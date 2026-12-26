@@ -46,10 +46,9 @@ function exportJournal(entries: Entry[]) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
 export default function Portfolio() {
-  const { data, t, lang, now } = useX()
+  const { data, t, lang, now, hidden, toggleHidden } = useX()
   const [period, setPeriod] = useState('1W'),
-    [tab, setTab] = useState('hold'),
-    [hidden, mask] = useState(false)
+    [tab, setTab] = useState('hold')
   const { wealth, value, profit, positions, entries } = totals(data, now)
   const start = period === 'ALL' ? Math.min(now - DAY, data.me.joined) : now - periods[period]
   const times = Array.from({ length: 97 }, (_, i) => Math.round(start + ((now - start) * i) / 96))
@@ -75,9 +74,7 @@ export default function Portfolio() {
   const none = (msg: string) => (
     <Empty title={msg}>
       <Button asChild variant="outline">
-        <Link href="/">
-          {t('浏览市场', 'Explore markets')}
-        </Link>
+        <Link href="/">{t('浏览市场', 'Explore markets')}</Link>
       </Button>
     </Empty>
   )
@@ -94,7 +91,9 @@ export default function Portfolio() {
             <button
               className="icon-btn"
               aria-label={t('切换金额可见性', 'Toggle balance visibility')}
-              onClick={() => mask(!hidden)}
+              aria-pressed={hidden}
+              title={hidden ? t('显示金额', 'Show figures') : t('隐藏金额', 'Hide figures')}
+              onClick={toggleHidden}
             >
               {hidden ? <EyeOff size={17} /> : <Eye size={17} />}
             </button>
@@ -107,7 +106,7 @@ export default function Portfolio() {
                   <v.icon size={15} />
                   {v.name}
                 </span>
-                <b className={i < 2 || profit === 0 ? '' : profit > 0 ? 'up' : 'down'}>
+                <b className={hidden || i < 2 || profit === 0 ? '' : profit > 0 ? 'up' : 'down'}>
                   {hidden ? '••••' : v.amount}
                 </b>
               </div>
@@ -176,17 +175,26 @@ export default function Portfolio() {
                             {p.side}
                           </span>
                         </td>
-                        <td data-label={t('份额', 'Shares')}>{number(p.lots / LOT, 4)}</td>
-                        <td data-label={t('均价 / 现价', 'Avg / Last')}>
-                          {number(p.cost / p.lots)}¢ / {mark}¢
+                        <td data-label={t('份额', 'Shares')}>
+                          {hidden ? '••••' : number(p.lots / LOT, 4)}
                         </td>
-                        <td data-label={t('持仓价值', 'Value')}>{cash(value)}</td>
+                        <td data-label={t('均价 / 现价', 'Avg / Last')}>
+                          {hidden ? '••••' : number(p.cost / p.lots) + '¢'} / {mark}¢
+                        </td>
+                        <td data-label={t('持仓价值', 'Value')}>{hidden ? '••••' : cash(value)}</td>
                         <td
                           data-label={t('浮动盈亏', 'Open P&L')}
-                          className={pnl > 0 ? 'up' : pnl < 0 ? 'down' : ''}
+                          className={hidden ? '' : pnl > 0 ? 'up' : pnl < 0 ? 'down' : ''}
                         >
-                          {sign(pnl)}
-                          {cash(pnl)} <span className="text-xs">({number((pnl / p.cost) * 100)}%)</span>
+                          {hidden ? (
+                            '••••'
+                          ) : (
+                            <>
+                              {sign(pnl)}
+                              {cash(pnl)}{' '}
+                              <span className="text-xs">({number((pnl / p.cost) * 100)}%)</span>
+                            </>
+                          )}
                         </td>
                         <td>
                           {status(m, now) === 'open' ? (
@@ -264,7 +272,7 @@ function Journal({
   lang: 'zh' | 'en'
   settled?: boolean
 }) {
-  const { t } = useX()
+  const { t, hidden } = useX()
   return (
     <div className="table-wrap">
       <table className="journal">
@@ -289,13 +297,13 @@ function Journal({
                 {names[r.type]} <b className={r.side === 'YES' ? 'up' : 'down'}>{r.side}</b>
               </td>
               <td data-label={t('价格', 'Price')}>{r.price}¢</td>
-              <td data-label={t('份额', 'Shares')}>{number(r.lots / LOT, 4)}</td>
-              <td data-label={t('金额', 'Amount')}>{number(r.amount / UNIT, 6, 2)}</td>
+              <td data-label={t('份额', 'Shares')}>{hidden ? '••••' : number(r.lots / LOT, 4)}</td>
+              <td data-label={t('金额', 'Amount')}>{hidden ? '••••' : number(r.amount / UNIT, 6, 2)}</td>
               <td
                 data-label={t('已实现盈亏', 'Realized P&L')}
-                className={r.realized > 0 ? 'up' : r.realized < 0 ? 'down' : ''}
+                className={hidden ? '' : r.realized > 0 ? 'up' : r.realized < 0 ? 'down' : ''}
               >
-                {r.type === 'buy' ? '—' : sign(r.realized) + cash(r.realized)}
+                {hidden ? '••••' : r.type === 'buy' ? '—' : sign(r.realized) + cash(r.realized)}
               </td>
               <td data-label={t('时间', 'Time')} className="muted">
                 {date(r.time, lang, true)}

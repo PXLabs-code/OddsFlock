@@ -24,7 +24,7 @@ export function Ticket({
   onOption?: (i: number) => void
   onDone?: () => void
 }) {
-  const { t, label, data, now, execute, busy } = useX()
+  const { t, label, data, now, execute, busy, hidden } = useX()
   const [mode, trade] = useState<'buy' | 'sell'>(startSell ? 'sell' : 'buy'),
     [side, setSide] = useState<Side>(initialSide)
   const [opt, choose] = useState(initial),
@@ -175,7 +175,7 @@ export function Ticket({
           </button>
         ))}
       </div>
-      {pos && (
+      {pos && !hidden && (
         <div className="held-summary">
           <span>
             <BriefcaseBusiness size={14} />
@@ -193,7 +193,7 @@ export function Ticket({
         </label>
         <span>
           <Wallet size={14} />
-          {t('可用', 'Available')} {buy ? cash(balance) : number(held / LOT, 4)}
+          {t('可用', 'Available')} {hidden ? '••••' : buy ? cash(balance) : number(held / LOT, 4)}
         </span>
       </div>
       <div className={cn('amount-input', error && 'invalid')}>

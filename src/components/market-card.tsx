@@ -47,9 +47,17 @@ export function Spark({ m, option = 0 }: { m: Market; option?: number }) {
     </svg>
   )
 }
-export function Delta({ v }: { v: number }) {
+export function Delta({ v, span = '24h' }: { v: number; span?: string }) {
+  const { t } = useX()
+  const value = (v > 0 ? '+' : '') + v
+  const description = span + ' · ' + value + t(' 个百分点', ' percentage points')
   return (
-    <span className={cn('delta', v > 0 ? 'up' : v < 0 ? 'down' : 'muted')} title="24h">
+    <span
+      className={cn('delta', v > 0 ? 'up' : v < 0 ? 'down' : 'muted')}
+      title={description}
+      aria-label={description}
+      role="img"
+    >
       {v !== 0 && (
         <svg viewBox="0 0 10 8" width={9} height={8}>
           <path d={v > 0 ? 'M0 8 5 0 10 8Z' : 'M0 0 5 8 10 0Z'} fill="currentColor" />

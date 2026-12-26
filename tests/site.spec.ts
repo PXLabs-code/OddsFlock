@@ -141,6 +141,13 @@ test('Detail time ranges, chart, order book, comments, related markets, multi-op
   for (const name of ['1H', '6H', '1D', '1W', '1M', 'ALL']) {
     await page.locator('.chart-head').getByText(name, { exact: true }).click()
     await expect(page.locator('.chart-head .active')).toHaveText(name)
+    await expect(page.locator('.primary-prob .delta')).toHaveAttribute(
+      'title',
+      new RegExp('^' + name + ' '),
+    )
+    const axis = page.locator('.chart-area svg text').filter({ hasText: /^\d+%$/ })
+    await expect(axis).toHaveCount(5)
+    expect(new Set(await axis.allTextContents()).size).toEqual(5)
     const path = await page.locator('.recharts-area-curve').getAttribute('d')
     if (path) paths.add(path)
   }
@@ -216,6 +223,9 @@ test('Accounts, suspension, dark mode, language, leaderboard and navigation', as
   await dlg.locator('[name=password]').fill('demo-password')
   await dlg.getByRole('button', { name: '注册', exact: true }).click()
   await expect(dlg).not.toBeVisible()
+  const receipt = page.locator('[data-sonner-toast]').first()
+  await expect(receipt).toHaveAttribute('data-y-position', 'bottom')
+  await expect(receipt).toHaveCSS('pointer-events', 'none')
   await expect(page.locator('.balance')).toHaveText('10,000.00')
   await page.locator('.account-btn').click()
   await expect(page.locator('.profile')).toContainText('Aster')
@@ -242,4 +252,65 @@ test('Accounts, suspension, dark mode, language, leaderboard and navigation', as
   await expect(page.locator('.rank-table tbody tr')).toHaveCount(21)
   await capture(page, 'ranking')
   await noOverflow(page)
+})
+
+test('Hide account figures across portfolio, header, menu, notifications and reload', async ({
+  page,
+}) => {
+  await page.locator('.market-card').first().locator('.orders .positive').click()
+  await page.locator('.amount-input input').fill('68')
+  await page.locator('.confirm-btn').click()
+  await page.getByRole('button', { name: '确认 买入 YES' }).click()
+  await page.locator('.balance').click()
+  const mask = page.getByRole('button', { name: '切换金额可见性' })
+  await mask.click()
+  await expect(page.locator('.balance')).toHaveText('••••••')
+  await expect(page.locator('.holdings')).not.toContainText('68.00')
+  await expect(page.locator('.holdings tbody')).not.toContainText('100')
+  await page.locator('.tabs').getByText('历史交易').click()
+  await expect(page.locator('.journal tbody')).not.toContainText('68.00')
+  await page.reload()
+  await expect(mask).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('.account-btn').click()
+  await expect(page.locator('.profile-head')).not.toContainText('9,932.00')
+  await page.keyboard.press('Escape')
+  await page.locator('.bell').click()
+  await expect(page.locator('.notifications')).toContainText('••••')
+  await page.getByRole('dialog').getByLabel('关闭').click()
+  await mask.click()
+  await expect(page.locator('.balance')).toHaveText('9,932.00')
+  await expect(page.locator('.holdings tbody')).toContainText('100')
+})
+
+test('Two tabs confirming twice cannot spend the same credits', async ({ page, context }) => {
+  const other = await context.newPage()
+  await other.goto('./')
+  const pages = [page, other]
+  const ready = await Promise.all(
+    pages.map(async (p) => {
+      await p.locator('.market-card').first().locator('.orders .positive').click()
+      await p.locator('.amount-input input').fill('6800')
+      await p.locator('.confirm-btn').click()
+      const confirm = p.getByRole('button', { name: '确认 买入 YES' })
+      await expect(confirm).toBeEnabled()
+      return confirm
+    }),
+  )
+  // Dispatch both clicks in one task to exercise the synchronous lock before React paints.
+  await Promise.all(
+    ready.map((button) =>
+      button.evaluate((node) => {
+        const btn = node as HTMLButtonElement
+        btn.click()
+        btn.click()
+      }),
+    ),
+  )
+  await Promise.all(pages.map((p) => expect(p.locator('.balance')).toHaveText('3,200.00')))
+  await page.goto('./portfolio/')
+  await expect(page.locator('.holdings tbody tr')).toHaveCount(1)
+  await expect(page.locator('.holdings tbody')).toContainText('10,000')
+  await page.locator('.tabs').getByText('历史交易').click()
+  await expect(page.locator('.journal tbody tr')).toHaveCount(1)
+  await other.close()
 })

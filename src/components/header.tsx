@@ -162,7 +162,7 @@ function GlobalSearch() {
   )
 }
 export function Header() {
-  const { data, t, lang, label, toggleLang, toggleTheme, dark, auth, execute, busy } = useX(),
+  const { data, t, lang, label, toggleLang, toggleTheme, dark, hidden, auth, execute, busy } = useX(),
     path = usePathname(),
     router = useRouter()
   const [modal, open] = useState<Popup>(null)
@@ -234,10 +234,14 @@ export function Header() {
             <Link
               href="/portfolio/"
               className="balance"
-              title={t('可用模拟积分', 'Available demo credits')}
+              title={
+                hidden
+                  ? t('在投资组合中显示金额', 'Show figures in Portfolio')
+                  : t('可用模拟积分', 'Available demo credits')
+              }
             >
               <Wallet size={18} />
-              {cash(me.balance)}
+              {hidden ? '••••••' : cash(me.balance)}
             </Link>
             {guest && (
               <div className="sign-in-links">
@@ -275,7 +279,7 @@ export function Header() {
                       <b>{me.name}</b>
                       <p>
                         {guest ? t('演示账户', 'Demo account') : t('个人账户', 'Personal account')} ·{' '}
-                        {cash(me.balance)}
+                        {hidden ? '••••••' : cash(me.balance)}
                       </p>
                     </div>
                   </div>
@@ -417,7 +421,7 @@ export function Header() {
                       : e.type === 'buy'
                         ? t('已买入', 'Bought')
                         : t('已卖出', 'Sold')}{' '}
-                    {e.side} · {cash(e.amount)}
+                    {e.side} · {hidden ? '••••' : cash(e.amount)}
                   </b>
                   <p>{label(m.title)}</p>
                   <small>{date(e.time, lang, true)}</small>

@@ -12,6 +12,8 @@ type Store = {
   now: number
   lang: Lang
   dark: boolean
+  hidden: boolean
+  toggleHidden: () => void
   busy: boolean
   t: (z: string, e: string) => string
   label: (a: Pair) => string
@@ -43,11 +45,14 @@ function Loader() {
 export function Exchange({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<Data>(),
     [lang, setLang] = useState<Lang>('zh'),
-    [dark, setDark] = useState(false)
+    [dark, setDark] = useState(false),
+    [hidden, setHidden] = useState(false)
   const [error, setError] = useState(false),
     [now, tick] = useState(0),
     [busy, setBusy] = useState(false)
   const lock = useRef(false),
+    pendingRefresh = useRef(false),
+    peerChannel = useRef<BroadcastChannel | null>(null),
     offset = useRef(0),
     seq = useRef(0),
     started = useRef(false)
@@ -60,7 +65,12 @@ export function Exchange({ children }: { children: React.ReactNode }) {
     setError(false)
   }, [])
   const refresh = useCallback(async () => {
-    if (lock.current) return
+    // A second tab can commit while this tab is submitting a competing order.
+    // Defer its notification until the transaction has either committed or aborted.
+    if (lock.current) {
+      pendingRefresh.current = true
+      return
+    }
     const version = ++seq.current
     try {
       const v = await run()
@@ -76,13 +86,22 @@ export function Exchange({ children }: { children: React.ReactNode }) {
       try {
         setLang(localStorage.getItem('px-lang') === 'en' ? 'en' : 'zh')
         setDark(localStorage.getItem('px-theme') === 'dark')
+        setHidden(localStorage.getItem('px-hide-balance') === '1')
       } catch {}
       void refresh()
     }
     void Promise.resolve().then(boot)
     const timer = setInterval(() => tick(Date.now() + offset.current), 5000)
     const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('px-sync')
+    peerChannel.current = channel
     if (channel) channel.onmessage = refresh
+    const syncPreferences = (e: StorageEvent) => {
+      if (e.key === 'px-hide-balance') setHidden(e.newValue === '1')
+      if (e.key === 'px-lang') setLang(e.newValue === 'en' ? 'en' : 'zh')
+      if (e.key === 'px-theme') setDark(e.newValue === 'dark')
+      if (e.key === 'predictx.user.v1' || !e.key) void refresh()
+    }
+    window.addEventListener('storage', syncPreferences)
     const poll = remote
       ? setInterval(() => {
           if (!document.hidden) void refresh()
@@ -91,7 +110,9 @@ export function Exchange({ children }: { children: React.ReactNode }) {
     window.addEventListener('focus', refresh)
     return () => {
       clearInterval(timer)
+      peerChannel.current = null
       channel?.close()
+      window.removeEventListener('storage', syncPreferences)
       if (poll) clearInterval(poll)
       window.removeEventListener('focus', refresh)
     }
@@ -101,6 +122,10 @@ export function Exchange({ children }: { children: React.ReactNode }) {
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'
     document.title = lang === 'zh' ? 'PredictX · 预测市场' : 'PredictX · Prediction Markets'
   }, [lang, dark])
+  const toggleHidden = () => {
+    setHidden(!hidden)
+    localStorage.setItem('px-hide-balance', hidden ? '0' : '1')
+  }
   const toggleTheme = () => {
     localStorage.setItem('px-theme', !dark ? 'dark' : 'light')
     setDark(!dark)
@@ -117,11 +142,7 @@ export function Exchange({ children }: { children: React.ReactNode }) {
     setBusy(true)
     try {
       accept(await task())
-      if (typeof BroadcastChannel !== 'undefined') {
-        const c = new BroadcastChannel('px-sync')
-        c.postMessage('refresh')
-        c.close()
-      }
+      peerChannel.current?.postMessage('refresh')
       return true
     } catch (e) {
       const code =
@@ -129,17 +150,28 @@ export function Exchange({ children }: { children: React.ReactNode }) {
           ? (e.message as keyof typeof errors)
           : 'network'
       toast.error(label(errors[code]))
-      if (['duplicate', 'closed', 'settled', 'conflict', 'blocked', 'moved'].includes(code)) {
-        try {
-          accept(await run())
-        } catch {
-          setError(true)
-        }
-      }
+      if (
+        [
+          'duplicate',
+          'closed',
+          'settled',
+          'conflict',
+          'blocked',
+          'moved',
+          'funds',
+          'holdings',
+          'locked',
+        ].includes(code)
+      )
+        pendingRefresh.current = true
       return false
     } finally {
       lock.current = false
       setBusy(false)
+      if (pendingRefresh.current) {
+        pendingRefresh.current = false
+        await refresh()
+      }
     }
   }
   if (!data)
@@ -174,6 +206,8 @@ export function Exchange({ children }: { children: React.ReactNode }) {
         t,
         label,
         dark,
+        hidden,
+        toggleHidden,
         toggleTheme,
         toggleLang,
         busy,
@@ -194,7 +228,16 @@ export function Exchange({ children }: { children: React.ReactNode }) {
       )}
       {data.me.blocked && <div className="error-bar">{label(errors.blocked)}</div>}
       {children}
-      <Toaster theme={dark ? 'dark' : 'light'} position="top-center" richColors closeButton />
+      <Toaster
+        theme={dark ? 'dark' : 'light'}
+        position="bottom-center"
+        className="trade-feedback"
+        offset={{ bottom: 'var(--feedback-bottom)' }}
+        mobileOffset={{ bottom: 'var(--feedback-bottom)', left: 0, right: 0 }}
+        duration={3000}
+        visibleToasts={2}
+        richColors
+      />
     </Ctx.Provider>
   )
 }

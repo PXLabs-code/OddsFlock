@@ -24,22 +24,30 @@ npm start -- --port 3100
 
 静态导出使用 `npm run build:static`（POSIX shell），产物位于 `out/`。该构建设置了 `PX_EXPORT=1`。Windows 可先在终端设置该环境变量再运行 `npm run build`。静态产物可由支持目录索引的 HTTPS 站点托管，保留所有 `_next` 和路由目录及其文本文件。切回 Next.js 服务器前再执行一次默认生产构建。无需在浏览器端执行任何数据库初始化脚本。
 
+如果挂载在已有站点的 `/predictx/` 子路径，可用以下命令生成应用。将生成的 `out/` 目录内的文件复制到 Web 根目录下的 `predictx/`，保留子目录结构和尾斜线。预览是静态文件的独立副本，修改工程后需要重新构建再同步。
+
+```sh
+NEXT_PUBLIC_BASE_PATH=/predictx npm run build:static
+```
+
 ## 三分钟验收
 
 1. 新浏览器进入首页时，演示账户 Nova 拥有 10,000 积分。按 `/` 聚焦搜索，用方向键选择结果，Enter 进入，Esc 关闭。可通过分类、排序和视图切换筛选 48 个市场。
 2. 点击 YES 或 NO 可快捷下单。点击标题进入详情，鼠标或手指在曲线上查看历史点。多选项市场支持切换目标选项，NO 表示选中的选项不会赢。
 3. 例如，报价 68¢ 时输入 68 积分，可得 100 份。确认后余额为 9,932。若仍按 68¢ 卖出 25 份，余额为 9,949。剩余 75 份若命中则总资产为 10,024，若未命中则为 9,949。实际数字取决于成交时的模拟报价。
-4. 在「投资组合」刷新页面，查看持仓、盈亏、历史、已结算与收藏。交易历史可导出 CSV。排行榜按 UTC 日、周一开周、月、历史和交易量切换。
+4. 在「投资组合」刷新页面，查看持仓、盈亏、历史、已结算与收藏。点击总资产旁的眼睛图标可隐藏账户金额，刷新后仍会记住此选项。此设置只影响界面显示，导出的 CSV 和管理后台仍有完整记录。排行榜按 UTC 日、周一开周、月、历史和交易量切换。
 5. 点击右上角头像打开菜单，可登录、注册、切换主题和语言。浏览器演示的注册账户从 10,000 积分单独起步。退出注册账户会回到演示账户。
 6. 本地演示账户通过「头像 → 管理后台」管理市场。新建市场在首页「最新」中位于前列。设置结算结果前请核对持仓和预计赔付，确认后不可回滚。用户管理支持冻结与恢复交易和互动权限，冻结不阻碍正常结算。
 
 ## 界面截图
 
-以下截图由 Playwright 在桌面端和移动端视口中实际运行应用生成。交易及历史数据均为演示。
+[查看完整截图手册](docs/PredictX-Preview.pdf)。以下截图由 Playwright 在桌面、平板和手机视口运行应用时生成。交易及行情均为演示。
 
-[桌面首页](docs/home-1440.png) · [手机首页](docs/home-390.png) · [市场详情](docs/market-1440.png) · [快捷交易](docs/quick-390.png) · [持仓及盈亏](docs/portfolio-1440.png) · [英文深色排行](docs/ranking-390.png)
+[桌面首页](docs/home-1440.png) · [手机首页](docs/home-390.png) · [平板首页](docs/home-834.png) · [桌面详情](docs/market-1440.png) · [手机详情](docs/market-390.png) · [快捷交易](docs/quick-390.png) · [持仓及盈亏](docs/portfolio-1440.png) · [英文深色排行](docs/ranking-390.png)
 
 ## 项目结构
+
+后续界面开发可参考 [PredictX 设计规范](DESIGN.md)。
 
 | 位置 | 职责 |
 | --- | --- |
@@ -79,7 +87,7 @@ npx supabase functions deploy market
 ```
 
 3. 函数入口在任何读写前用 `auth.getUser(jwt)` 校验访问令牌，故配置在函数内验证身份，适配较新的签名密钥。函数使用 Supabase 提供的服务端 `SUPABASE_URL` 和 `SUPABASE_SERVICE_ROLE_KEY`。绝不能将服务端密钥写入客户端或 `NEXT_PUBLIC_*`。
-4. 复制 `.env.example` 为 `.env.local`，填写 `NEXT_PUBLIC_SUPABASE_URL`、`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`。重启开发服务器或重新构建。匿名首页第一次读取会初始化样例市场；已有本地账户不会自动上传。
+4. 复制 `.env.example` 为 `.env.local`，填写 `NEXT_PUBLIC_SUPABASE_URL`、`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`。重启开发服务器或重新构建。匿名首页第一次读取会初始化样例市场。已有本地账户不会自动上传。
 5. 用正常邮箱注册管理员，确认邮箱。在平台管理权限下设置该用户的 `app_metadata.role` 为 `admin`，再重新登录。可在 Supabase SQL Editor 使用以下语句，替换为自己的 Auth UUID。不要向用户可自行编辑的 user_metadata 授权。
 
 ```sql
@@ -106,6 +114,15 @@ npm start -- --port 3100
 ```
 
 另一个终端内执行 `npm run e2e`。已有系统 Chromium 时会优先使用 `/usr/bin/chromium`，也可以指定 `CHROMIUM_PATH`。浏览器基准地址可用 `PX_URL` 覆盖，默认 `http://localhost:3100/`。设置 `PX_SHOTS` 可输出关键页面截图。应在**本地模式的隔离测试环境**运行浏览器测试，它会创建演示账户并执行结算。
+
+可选的跨浏览器套件会增加 WebKit 的 iPhone 13 和 iPad Pro 11 模拟参数，以及 Firefox 桌面视口。浏览器模拟能覆盖布局与主要交互，真机软键盘和特定系统版本的行为仍需在对应设备验证。请在已安装 Playwright 主机依赖的环境运行。
+
+```sh
+npx playwright install webkit firefox
+PX_ALL_BROWSERS=1 npm run e2e
+```
+
+各浏览器都会检查 8 组流程，包括市场检索与收藏、买入卖出和结算、图表与评论、创建及管理市场、账户与排行、金额隐藏、双标签重复提交，以及键盘和核心可访问性规则。双标签测试使用同一账户在两个页面各报单 6,800 积分并连续点击确认，要求只记一笔流水，两页余额均为 3,200 积分。
 
 数据库测试使用 PGlite 运行实际 SQL 迁移和并发提交。函数可在 `supabase/functions/` 中用 `deno check --node-modules-dir=none market/index.ts` 检查。标准测试不需要云端密钥，也不代替真实 Supabase 环境的联调。
 

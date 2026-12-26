@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
+import { chartScale } from '@/lib/chart-scale'
 import { seed } from '@domain/seed'
 import { apply, view, equity, totals } from '@domain/engine'
 import { quote, DAY, UNIT, LOT, START, type Action, type State, type Actor } from '@domain/model'
@@ -218,4 +219,26 @@ test('displayed assets equal reconstructed equity through repeated buys, sales a
     s.entries.reduce((total, e) => total + e.realized, START),
     s.users[0].balance,
   )
+})
+
+test('chart ticks cover every probability range and remain distinct on flat or fractional equity', () => {
+  const check = (low: number, high: number, isProbability: boolean) => {
+    const axis = chartScale(low, high, isProbability)
+    assert.ok(axis.low >= 0 && axis.low <= low && axis.high >= high)
+    if (isProbability) assert.ok(axis.high <= 100 && axis.ticks.every(Number.isInteger))
+    const labels = axis.ticks.map((n) => n.toFixed(axis.precision))
+    assert.equal(new Set(labels).size, 5)
+    const step = axis.ticks[1] - axis.ticks[0]
+    for (let i = 1; i < 5; i++) assert.ok(Math.abs(axis.ticks[i] - axis.ticks[i - 1] - step) < 1e-7)
+  }
+  for (let low = 0; low <= 100; low++) for (let high = low; high <= 100; high++) check(low, high, true)
+  for (const [l, h] of [
+    [0, 0],
+    [10000, 10000],
+    [9999.999999, 10000],
+    [0.000001, 0.000002],
+    [10001.25, 10018.12],
+    [0, 1000000],
+  ])
+    check(l, h, false)
 })

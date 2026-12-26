@@ -42,7 +42,7 @@ const example = traders.map((name, i) => {
   }
 })
 export default function Rankings() {
-  const { t, now, data } = useX(),
+  const { t, now, data, hidden } = useX(),
     [period, pick] = useState('1')
   const byVolume = period === '4',
     index = byVolume ? 3 : Number(period)
@@ -92,16 +92,17 @@ export default function Rankings() {
             <div className="rank-revenue">
               <span>{names[Number(period)]}</span>
               <b>
-                {byVolume
-                  ? cash(ranks[myRank].volume)
-                  : sign(displayed(ranks[myRank])) + cash(displayed(ranks[myRank]))}
+                {hidden
+                  ? '••••'
+                  : byVolume
+                    ? cash(ranks[myRank].volume)
+                    : sign(displayed(ranks[myRank])) + cash(displayed(ranks[myRank]))}
               </b>
             </div>
             <div className="rank-revenue">
               <span>{t('收益率', 'Return')}</span>
               <b>
-                {sign(rate(ranks[myRank]))}
-                {number(rate(ranks[myRank]), 2, 2)}%
+                {hidden ? '••••' : sign(rate(ranks[myRank])) + number(rate(ranks[myRank]), 2, 2) + '%'}
               </b>
             </div>
           </div>
@@ -126,7 +127,8 @@ export default function Rankings() {
             <tbody>
               {ranks.map((u, i) => {
                 const pnl = displayed(u),
-                  own = u.user === data.me.id
+                  own = u.user === data.me.id,
+                  masked = own && hidden
                 return (
                   <tr key={u.user} className={own ? 'mine' : ''}>
                     <td>
@@ -146,19 +148,16 @@ export default function Rankings() {
                         {own && <span className="state settled">{t('我', 'You')}</span>}
                       </div>
                     </td>
-                    <td className={pnl === 0 ? '' : pnl > 0 ? 'up' : 'down'}>
-                      {sign(pnl)}
-                      {cash(pnl)}
+                    <td className={masked || pnl === 0 ? '' : pnl > 0 ? 'up' : 'down'}>
+                      {masked ? '••••' : sign(pnl) + cash(pnl)}
                       <span className="vol-rate">
-                        {sign(pnl)}
-                        {number(rate(u), 2, 2)}%
+                        {masked ? '••••' : sign(pnl) + number(rate(u), 2, 2) + '%'}
                       </span>
                     </td>
-                    <td className={pnl === 0 ? '' : pnl > 0 ? 'up' : 'down'}>
-                      {sign(pnl)}
-                      {number(rate(u), 2, 2)}%
+                    <td className={masked || pnl === 0 ? '' : pnl > 0 ? 'up' : 'down'}>
+                      {masked ? '••••' : sign(pnl) + number(rate(u), 2, 2) + '%'}
                     </td>
-                    <td className="rank-volume">{cash(u.volume)}</td>
+                    <td className="rank-volume">{masked ? '••••' : cash(u.volume)}</td>
                   </tr>
                 )
               })}

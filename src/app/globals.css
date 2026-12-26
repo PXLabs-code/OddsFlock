@@ -2918,3 +2918,25 @@ tbody tr:hover {
     font-size: 14px;
   }
 }
+/* Transaction receipts are informational. Never block controls behind the notice. */
+[data-sonner-toaster].trade-feedback {
+  --feedback-bottom: 24px;
+  pointer-events: none;
+  font-family: inherit;
+}
+[data-sonner-toaster].trade-feedback [data-sonner-toast][data-styled='true'] {
+  inset-inline: 0;
+  width: max-content;
+  max-width: min(356px, calc(100vw - 30px));
+  margin-inline: auto;
+  pointer-events: none;
+  padding: 12px 16px;
+  border-radius: 12px;
+  gap: 9px;
+  font-size: 14px;
+}
+@media (max-width: 830px) {
+  [data-sonner-toaster].trade-feedback {
+    --feedback-bottom: calc(74px + env(safe-area-inset-bottom));
+  }
+}

@@ -13,7 +13,8 @@ import {
 } from 'recharts'
 import { useX } from './exchange'
 import { date, number } from '@/lib/utils'
-import { DAY } from '@domain/model'
+import { DAY, MINUTE } from '@domain/model'
+import { chartScale } from '@/lib/chart-scale'
 export type Sample = { time: number; value: number }
 export function Series({
   points,
@@ -30,23 +31,24 @@ export function Series({
     last = points[points.length - 1]
   const lo = Math.min(...points.map((p) => p.value)),
     hi = Math.max(...points.map((p) => p.value))
-  const step = probability
-    ? Math.max(1, Math.ceil((hi - lo + 1) / 4))
-    : Math.max(0.01, (hi - lo || 10) / 4)
-  const low = probability ? Math.max(Math.floor(lo - step * 0.8), 0) : Math.max(0, lo - step)
-  const high = probability ? Math.min(100, Math.ceil(hi + step * 0.8)) : hi + step
-  const ticks = Array.from({ length: 5 }, (_, i) =>
-    probability ? Math.round(low + ((high - low) * i) / 4) : low + ((high - low) * i) / 4,
-  )
+  const { low, high, ticks, precision } = chartScale(lo, hi, probability)
   const color = 'var(--blue)'
-  const formatX = (ts: number) =>
-    new Date(ts).toLocaleString(
-      lang === 'zh' ? 'zh-CN' : 'en-US',
-      last.time - first.time <= DAY
-        ? { hour: '2-digit', minute: '2-digit', hour12: false }
-        : { month: 'short', day: 'numeric' },
-    )
-  const formatY = (y: number) => (probability ? number(y, 0) + '%' : number(y, high - low < 10 ? 2 : 0))
+  const duration = last.time - first.time
+  const clock = new Intl.DateTimeFormat(
+    lang === 'zh' ? 'zh-CN' : 'en-US',
+    duration <= DAY
+      ? {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: duration < 6 * MINUTE ? '2-digit' : undefined,
+          hourCycle: 'h23',
+        }
+      : { month: 'short', day: 'numeric' },
+  )
+  const formatX = (ts: number) => clock.format(ts)
+  const candidates = Array.from({ length: 7 }, (_, i) => Math.round(first.time + (duration * i) / 6))
+  const timeTicks = candidates.filter((ts, i) => i === 0 || formatX(ts) !== formatX(candidates[i - 1]))
+  const formatY = (y: number) => (probability ? number(y, 0) + '%' : number(y, precision, precision))
   return (
     <div className="chart-area" role="img" aria-label={aria}>
       <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
@@ -67,9 +69,8 @@ export function Series({
             type="number"
             dataKey="time"
             domain={[first.time, last.time]}
-            ticks={Array.from({ length: 7 }, (_, i) =>
-              Math.round(first.time + ((last.time - first.time) * i) / 6),
-            )}
+            ticks={timeTicks}
+            interval="preserveStartEnd"
             tickFormatter={formatX}
             axisLine={false}
             tickLine={false}

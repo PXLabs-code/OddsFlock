@@ -69,7 +69,7 @@ function ProbChart({ m, option, choose }: { m: Market; option: number; choose: (
         <div className="primary-prob">
           <strong>{price}%</strong>
           <span>{t('发生概率', 'chance')}</span>
-          <Delta v={price - points[0].value} />
+          <Delta span={span} v={price - points[0].value} />
         </div>
         <Tabs
           pills
@@ -259,9 +259,7 @@ function Detail({ m, initial, side, sell }: { m: Market; initial: number; side: 
   return (
     <>
       <div className="crumbs">
-        <Link href="/">
-          {t('市场', 'Markets')}
-        </Link>
+        <Link href="/">{t('市场', 'Markets')}</Link>
         <ChevronRight size={14} />
         <Link href={'/?cat=' + m.category}>{label(categories[m.category])}</Link>
         <ChevronRight size={14} />
