@@ -14,3 +14,11 @@ playwright-report
 supabase/.temp
 supabase/.branches
 *.pem
+dist
+.dev.vars*
+*.key
+*.bundle
+.wrangler
+*.sqlite*
+PredictX.release.json
+PredictX.standard.json

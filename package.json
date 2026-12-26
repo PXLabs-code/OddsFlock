@@ -1,6 +1,6 @@
 {
   "name": "predictx",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "engines": {
     "node": ">=22.13"
@@ -10,11 +10,29 @@
     "build": "next build --webpack",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx tests/engine.test.ts",
-    "lint": "eslint src tests",
-    "check": "npm run typecheck && npm run lint && npm test",
+    "test": "npm run test:engine && npm run test:wallet && npm run test:contract && npm run test:testnet",
+    "lint": "eslint src tests worker scripts",
+    "check": "npm run typecheck && npm run lint && npm run contract:check && npm test",
     "e2e": "playwright test",
-    "build:static": "PX_EXPORT=1 next build --webpack"
+    "build:static": "PX_EXPORT=1 next build --webpack",
+    "contract:build": "node scripts/contract-build.mjs",
+    "contract:check": "node scripts/contract-build.mjs --verify-release",
+    "contract:input": "node scripts/contract-build.mjs --standard-json",
+    "test:engine": "node --import tsx tests/engine.test.ts",
+    "test:wallet": "node --import tsx tests/wallet-auth.test.ts && node --import tsx tests/wallet-client.test.ts",
+    "test:contract": "node --import tsx tests/pricing.test.ts && node --import tsx tests/contract.test.ts",
+    "test:testnet": "node --import tsx tests/testnet-guards.test.ts && node --import tsx tests/proof.test.ts && node --import tsx tests/activity.test.ts",
+    "testnet:verify": "node --import tsx scripts/testnet-verify-tempo.ts",
+    "testnet:simulate": "node --import tsx scripts/testnet-readonly.ts",
+    "build:worker": "npm run build:static && node scripts/build-worker.mjs",
+    "test:worker": "node --import tsx tests/worker.test.ts",
+    "e2e:web3": "PX_ANVIL=1 playwright test tests/onchain.spec.ts --workers=1",
+    "e2e:proof": "PX_PUBLIC_READS=1 playwright test tests/public-proof.spec.ts --workers=1",
+    "test:d1": "node --import tsx tests/d1.integration.ts",
+    "e2e:wallet": "playwright test tests/signin.spec.ts --project=desktop --project=mobile",
+    "anvil": "anvil --chain-id 31337 --silent --accounts 0 --host 127.0.0.1 --port 8545",
+    "package:site": "node scripts/package-site.mjs",
+    "testnet:receipts": "node --import tsx scripts/testnet-verify-browser.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5",
@@ -26,25 +44,35 @@
     "clsx": "^2.1.1",
     "lucide-react": "1.96.0",
     "next": "16.5.3",
+    "qrcode.react": "4.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "recharts": "^3.11.3",
     "sonner": "^2",
-    "tailwind-merge": "^3"
+    "tailwind-merge": "^3",
+    "viem": "2.58.15"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@electric-sql/pglite": "0.6.4",
+    "@foundry-rs/anvil": "1.7.1",
     "@playwright/test": "^1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.5.3",
     "prettier": "^3",
+    "solc": "0.8.34",
     "tailwindcss": "^4",
     "tsx": "^4",
     "typescript": "^5.9"
+  },
+  "overrides": {
+    "solc": {
+      "tmp": "0.2.7"
+    }
   }
 }

@@ -24,6 +24,8 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
     "tests/**/*.ts",
+    "worker/**/*.ts",
+    "scripts/**/*.ts",
     "supabase/functions/_shared/**/*.ts"
   ],
   "exclude": ["node_modules", "supabase/functions/market"]

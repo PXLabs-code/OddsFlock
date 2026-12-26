@@ -82,7 +82,10 @@ export default function Portfolio() {
     <>
       <div className="page-heading">
         <h1>{t('投资组合', 'Portfolio')}</h1>
-        <span className="demo-label">{t('模拟账户 · 单位为积分', 'Demo account · Credits')}</span>
+        <span className="demo-label">{t('模拟账户 · 积分', 'Demo · Credits')}</span>
+        <Link href="/web3/?view=holdings" className="w3-portfolio-link">
+          {t('链上持仓', 'On-chain positions')} <ArrowUpRight size={15} />
+        </Link>
       </div>
       <section className="portfolio-overview panel">
         <div className="portfolio-info">

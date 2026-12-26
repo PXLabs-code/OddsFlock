@@ -1,0 +1,81 @@
+{
+  "network": "Tempo Moderato",
+  "chainId": 42431,
+  "account": "0xca62953886C416821Bc1295eA3af96C428180F5a",
+  "contract": "0x531f04EFe2A44971C73B41875CBc456d4C9Cb1e4",
+  "runtimeHash": "0xab1f2e48216f7a014c0c026a49abaa002571ce22f3ae2ff0734e0c6ee322f852",
+  "units": "PX cents, whole shares, UTC milliseconds",
+  "height": "50936754",
+  "steps": [
+    {
+      "step": "deploy",
+      "hash": "0xcf5a47c242c3976654bd68bc1dab6fe417851898419168be25dd2f39d5c7baf1",
+      "block": "50934406",
+      "at": 1798319626000,
+      "cashCents": "0",
+      "yes": "0",
+      "gas": "10130691",
+      "delta": "0"
+    },
+    {
+      "step": "faucet",
+      "hash": "0x62013106bed352328f38e731dc1795f0efe3b41695aa63781615fb616691b1ce",
+      "block": "50934413",
+      "at": 1798319630000,
+      "cashCents": "1000000",
+      "yes": "0",
+      "gas": "530068",
+      "delta": "1000000"
+    },
+    {
+      "step": "createMarket",
+      "hash": "0xb21447cbdca704701e444367eeb35e20907aec2bdd56143829798aead3bc7c7d",
+      "block": "50934418",
+      "at": 1798319633000,
+      "cashCents": "1000000",
+      "yes": "0",
+      "gas": "3313269",
+      "delta": "0"
+    },
+    {
+      "step": "buy",
+      "hash": "0xdded33c515eabf3934c919c2704db50f721ee123749f8b939f42bb4056ab2bbb",
+      "block": "50934427",
+      "at": 1798319637000,
+      "cashCents": "993788",
+      "yes": "100",
+      "gas": "821228",
+      "delta": "-6212"
+    },
+    {
+      "step": "sell",
+      "hash": "0x0c0d89fef64836ed1c82e2b0e45d457027418130667d0f5c982cf3e007aa9159",
+      "block": "50934434",
+      "at": 1798319641000,
+      "cashCents": "995964",
+      "yes": "65",
+      "gas": "77596",
+      "delta": "2176"
+    },
+    {
+      "step": "resolve",
+      "hash": "0x76cff0522c75a810da1af562a694414660c76ec9014961f1d7ddac6c200d56fa",
+      "block": "50934773",
+      "at": 1798319823000,
+      "cashCents": "995964",
+      "yes": "65",
+      "gas": "286424",
+      "delta": "0"
+    },
+    {
+      "step": "claim",
+      "hash": "0x2948e8fc4c4497cbd66d288371ad290bfbcf9b86c4d93591e1633a199b0553bd",
+      "block": "50934780",
+      "at": 1798319827000,
+      "cashCents": "1002464",
+      "yes": "65",
+      "gas": "542050",
+      "delta": "6500"
+    }
+  ]
+}

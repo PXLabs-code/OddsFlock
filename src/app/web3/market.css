@@ -1,0 +1,1354 @@
+.web3 {
+  max-width: 1190px;
+  margin: 0 auto;
+  font-size: 14px;
+  --w-gap: 18px;
+  --w-pad: 22px;
+}
+.web3 :is(button, a):focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.web3 h2 {
+  font-size: 16px;
+}
+.chain-heading,
+.chain-heading h1,
+.chain-account,
+.chain-user,
+.chain-user button,
+.chain-contract button,
+.chain-tools,
+.chain-tools button,
+.chain-link,
+.chain-credits,
+.chain-credits small,
+.chain-contract small,
+.chain-credits button,
+.chain-address,
+.chain-address a,
+.chain-address button,
+.chain-nav,
+.block-height,
+.chain-warning,
+.chain-tagline,
+.chain-volume,
+.chain-state,
+.chain-rules h2,
+.round-choice,
+.chain-paging button,
+.chain-owner,
+.chain-status,
+.chain-receipt,
+.chain-history-hint,
+.chain-lots,
+.chain-lots span,
+.chain-position button,
+.contract-check b,
+.saved-contracts button,
+.chain-footer,
+.chain-submit,
+.w3-slip,
+.ticket-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.chain-heading,
+.chain-nav,
+.chain-footer,
+.w3-slip {
+  justify-content: space-between;
+}
+.chain-heading {
+  margin: 28px 0 20px;
+}
+.chain-heading h1 {
+  gap: 12px;
+}
+.chain-heading h1 span,
+.chain-state {
+  font-size: 12px;
+  line-height: 1.2;
+  border-radius: 6px;
+  padding: 5px 8px;
+  letter-spacing: 0;
+  font-weight: 600;
+  background: var(--blue-pale);
+  color: var(--blue);
+  white-space: nowrap;
+}
+.chain-heading .net-picker {
+  width: auto;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px 33px 9px 15px;
+  max-width: 50%;
+  cursor: pointer;
+}
+.chain-account {
+  gap: 0;
+  min-height: 92px;
+  padding: 16px var(--w-pad);
+  justify-content: space-between;
+}
+.chain-account > div + div {
+  border-left: 1px solid var(--line);
+  padding-left: clamp(16px, 3.1vw, 56px);
+}
+.chain-account small {
+  color: var(--muted);
+  min-height: 20px;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 3px;
+}
+.chain-user,
+.chain-credits {
+  gap: 13px;
+}
+.chain-credits > div > strong {
+  font-size: 17px;
+  letter-spacing: -0.025em;
+}
+.chain-credits strong span {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--muted);
+}
+.chain-user .wallet-glyph {
+  height: 42px;
+  width: 42px;
+  border-radius: 13px;
+}
+.chain-user button,
+.chain-contract button {
+  font-weight: 610;
+  font-size: 15px;
+  min-height: 26px;
+}
+.chain-user button:hover,
+.chain-contract button:hover,
+.chain-link:hover,
+.chain-position button:hover,
+.saved-contracts button:hover {
+  color: var(--blue);
+}
+.chain-link,
+.chain-status button {
+  font-weight: 560;
+  color: var(--blue);
+}
+.chain-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.chain-contract small svg {
+  color: var(--green);
+}
+.chain-tools {
+  gap: 8px;
+}
+.chain-tools button,
+.credit-get {
+  padding: 8px 13px;
+  line-height: 1.4;
+  color: var(--secondary);
+  font-weight: 550;
+  font-size: 13px;
+  border-radius: 9px;
+  background: var(--soft);
+  white-space: nowrap;
+}
+.chain-tools button:hover,
+.credit-get,
+.credit-get:hover,
+.chain-paging button:hover {
+  color: var(--blue);
+  background: var(--blue-pale);
+}
+.credit-get:hover {
+  box-shadow: inset 0 0 0 1px var(--blue);
+}
+.chain-nav {
+  border-bottom: 1px solid var(--line);
+  margin: 17px 0 18px;
+  gap: 12px;
+}
+.chain-nav .tabs {
+  gap: 30px;
+  border-bottom: none;
+  overflow: visible;
+  margin-bottom: -1px;
+}
+.chain-nav .tabs button {
+  height: 49px;
+  font-size: 15px;
+}
+.block-height {
+  font-size: 12px;
+  color: var(--muted);
+  gap: 5px;
+}
+.block-height i,
+.chain-state::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+}
+.block-height i.paused,
+.chain-state.halt::before {
+  background: var(--muted);
+}
+.block-height button {
+  width: 28px;
+  height: 32px;
+}
+.chain-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(332px, 30vw, 390px);
+  gap: var(--w-gap);
+  align-items: start;
+}
+.chain-primary,
+.chain-list,
+.w3-stack,
+.chain-review,
+.contract-check,
+.new-rounds,
+.chain-about {
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-gap);
+  min-width: 0;
+}
+.chain-list {
+  gap: 12px;
+}
+.chain-market {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 104px;
+  align-items: center;
+  gap: 16px;
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  padding: 19px var(--w-pad);
+  border: 1px solid var(--line);
+  text-align: left;
+}
+.chain-market:hover {
+  border-color: color-mix(in srgb, var(--blue) 45%, var(--line));
+  box-shadow: 0 2px 8px #12294d09;
+}
+.chain-market[aria-pressed='true'] {
+  border-color: var(--blue);
+  box-shadow:
+    0 0 0 1px var(--blue),
+    0 2px 6px #125df00b;
+}
+.chain-mark {
+  width: 48px;
+  height: 48px;
+  background: var(--blue-pale);
+  color: var(--blue);
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+}
+.kind-2 {
+  background: var(--green-bg);
+  color: var(--green);
+}
+.kind-3 {
+  color: color-mix(in srgb, var(--blue) 48%, var(--red));
+  background: color-mix(in srgb, var(--red-bg) 45%, var(--blue-pale));
+}
+.chain-event {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.chain-tagline,
+.chain-volume {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.chain-tagline b {
+  font-weight: 550;
+  margin-right: 2px;
+}
+.chain-tagline span {
+  margin-inline: 1px;
+}
+.chain-event strong {
+  display: block;
+  font-size: 17px;
+  letter-spacing: -0.025em;
+  line-height: 1.45;
+  font-weight: 620;
+  margin: 6px 0 8px;
+  color: var(--ink);
+}
+.chain-volume {
+  gap: 10px;
+}
+.chain-state {
+  display: inline-flex;
+  gap: 5px;
+  color: var(--green);
+  background: var(--green-bg);
+  font-size: 11px;
+  padding: 3px 7px;
+  line-height: 1.25;
+}
+.chain-state::before {
+  width: 5px;
+  height: 5px;
+}
+.chain-state.halt {
+  color: var(--muted);
+  background: var(--soft);
+}
+.chain-state.done {
+  color: var(--blue);
+  background: var(--blue-pale);
+}
+.chain-state.done::before {
+  display: none;
+}
+.chain-chance {
+  text-align: right;
+}
+.chain-chance > span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.chain-chance strong {
+  font-size: 26px;
+  letter-spacing: -0.045em;
+  font-weight: 660;
+  display: block;
+  line-height: 1.4;
+  margin: 1px 0 8px;
+}
+.chain-chance > div {
+  height: 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--red) 68%, var(--red-bg));
+  overflow: hidden;
+}
+.chain-chance i {
+  display: block;
+  height: 100%;
+  background: var(--green-strong);
+  border-right: 2px solid var(--panel);
+}
+.chain-ticket,
+.chain-rules,
+.new-rounds,
+.chain-about {
+  padding: var(--w-pad);
+}
+.chain-ticket {
+  position: sticky;
+  top: calc(var(--header) + 14px);
+  gap: 16px;
+  scroll-margin-top: 0;
+}
+.ticket-title {
+  align-items: baseline;
+  line-height: 1.5;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.ticket-title strong {
+  font-size: 15px;
+  font-weight: 610;
+  letter-spacing: -0.02em;
+}
+.ticket-title span {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.chain-ticket .ticket-tabs {
+  margin-top: -8px;
+}
+.chain-ticket .ticket-tabs span {
+  white-space: nowrap;
+}
+.w3-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.w3-sides button,
+.chain-submit {
+  border-radius: 10px;
+  height: 45px;
+  font-size: 15px;
+  font-weight: 630;
+  background: var(--soft);
+  color: var(--secondary);
+  justify-content: center;
+}
+.w3-sides button b {
+  font-size: 14px;
+  font-weight: 580;
+  margin-left: 4px;
+}
+.w3-sides .yes {
+  color: var(--green);
+  background: var(--green-bg);
+}
+.w3-sides .no {
+  color: var(--red);
+  background: var(--red-bg);
+}
+.w3-sides button[aria-pressed='true'],
+.w3-sides button:hover {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.chain-submit.yes {
+  background: var(--green-strong);
+  color: white;
+}
+.chain-submit.no {
+  background: var(--red-strong);
+  color: white;
+}
+.chain-submit:hover:enabled {
+  filter: brightness(0.94);
+}
+.wallet-trigger.sign-button,
+.w3-main[data-slot='button'] {
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 620;
+  border-radius: 10px;
+  white-space: normal;
+}
+.w3-slip {
+  font-size: 13px;
+  color: var(--secondary);
+}
+.w3-slip select {
+  font-weight: 550;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--ink);
+  padding: 4px 6px;
+  background: var(--soft);
+  border-radius: 7px;
+}
+.chain-ticket .ticket-math .w3-profit {
+  color: var(--green);
+}
+.chain-ticket .ticket-math b {
+  overflow-wrap: anywhere;
+}
+.chain-ticket .helper {
+  text-align: center;
+}
+.chain-ticket .amount-input input {
+  font-size: 23px;
+}
+.chain-rules h2 {
+  font-size: 15px;
+  white-space: nowrap;
+}
+.chain-rules .row > span {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: right;
+}
+.chain-rules p,
+.chain-about p,
+.chain-guide p,
+.w3-stack p,
+.chain-review p {
+  font-size: 13px;
+  color: var(--secondary);
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.chain-rules p {
+  margin-top: 13px;
+  font-size: 14px;
+}
+.chain-rules small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.chain-progress {
+  margin: 13px 0;
+}
+.chain-progress .row b,
+.chain-progress .row span {
+  font-size: 13px;
+}
+.chain-progress progress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border: none;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--blue);
+  margin-top: 9px;
+}
+.chain-progress progress::-webkit-progress-bar {
+  background: var(--soft);
+}
+.chain-progress progress::-webkit-progress-value {
+  background: var(--blue);
+  border-radius: 10px;
+}
+.chain-progress progress::-moz-progress-bar {
+  background: var(--blue);
+}
+.chain-owner,
+.chain-footer {
+  font-size: 12px;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+.chain-owner {
+  margin: 8px 0;
+}
+.chain-footer {
+  margin: 22px 0 0;
+  line-height: 1.6;
+}
+.chain-address {
+  display: inline-flex;
+  vertical-align: middle;
+  gap: 3px;
+  font-size: 13px;
+  max-width: 100%;
+  color: var(--secondary);
+  font-weight: 510;
+}
+.chain-address a {
+  display: inline;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  word-break: break-all;
+}
+.chain-address a svg {
+  display: inline;
+  vertical-align: middle;
+}
+.chain-address a:hover,
+.chain-address button:hover {
+  color: var(--blue);
+}
+.chain-address button {
+  padding: 5px;
+  border-radius: 6px;
+}
+.chain-address button:hover {
+  background: var(--soft);
+}
+.chain-status,
+.chain-warning,
+.chain-history-hint {
+  margin-top: 16px;
+  gap: 10px;
+  background: var(--blue-pale);
+  padding: 12px 16px;
+  line-height: 1.5;
+  border-radius: 11px;
+  color: var(--blue);
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.chain-status.confirmed {
+  background: var(--green-bg);
+  color: var(--green);
+}
+.chain-status.failed,
+.chain-warning {
+  background: var(--red-bg);
+  color: var(--red);
+  margin-bottom: 15px;
+}
+.chain-status button,
+.chain-warning button {
+  margin-left: auto;
+}
+.chain-history-hint {
+  margin: 0 0 9px;
+  font-size: 13px;
+  color: var(--muted);
+  background: var(--soft);
+  flex-wrap: nowrap;
+}
+.chain-journal,
+.chain-positions {
+  padding: var(--w-pad);
+}
+.chain-receipt {
+  gap: 20px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.chain-receipt:last-child,
+.chain-position:last-child {
+  border-bottom: 0;
+}
+.chain-receipt > div {
+  margin-right: auto;
+}
+.chain-receipt small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.chain-receipt > .up,
+.chain-receipt > .down {
+  font-weight: 570;
+}
+.chain-position {
+  border-bottom: 1px solid var(--line);
+  padding: 15px 0;
+  overflow-wrap: anywhere;
+}
+.chain-position .row > button {
+  font-size: 15px;
+  text-align: left;
+  font-weight: 600;
+}
+.chain-position:first-child {
+  padding-top: 0;
+}
+.chain-position:last-child {
+  padding-bottom: 0;
+}
+.chain-lots {
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 540;
+}
+.chain-lots > span button {
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: var(--soft);
+  font-size: 12px;
+  color: var(--blue);
+}
+.chain-position .chain-lots span button:hover {
+  background: var(--blue-pale);
+}
+.chain-paging {
+  font-size: 13px;
+  color: var(--muted);
+}
+.chain-paging button {
+  border-radius: 8px;
+  padding: 7px 12px;
+}
+.new-rounds,
+.chain-about {
+  gap: 12px;
+}
+.round-choice,
+.saved-contracts .row {
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 520;
+  text-align: left;
+  padding-top: 10px;
+  gap: 12px;
+}
+.round-choice > svg {
+  margin-left: auto;
+}
+.round-choice .chain-mark {
+  width: 35px;
+  height: 35px;
+  border-radius: 9px;
+}
+.round-choice svg {
+  width: 18px;
+}
+.round-choice:hover {
+  color: var(--blue);
+}
+.w3-stack,
+.chain-review,
+.contract-check,
+.chain-guide {
+  gap: 15px;
+  font-size: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.contract-check {
+  background: var(--soft);
+  border-radius: 11px;
+  padding: 14px;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--secondary);
+}
+.contract-check b {
+  color: var(--green);
+}
+.contract-check summary {
+  cursor: pointer;
+  font-size: 12px;
+}
+.contract-check code {
+  font-size: 12px;
+  word-break: break-all;
+}
+.saved-contracts .row {
+  padding-top: 4px;
+  margin-top: 4px;
+}
+.chain-guide > div {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 17px;
+}
+.chain-guide > div > span {
+  background: var(--blue-pale);
+  color: var(--blue);
+  line-height: 26px;
+  text-align: center;
+  border-radius: 50%;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  font-weight: 620;
+}
+.chain-guide b {
+  display: block;
+  margin-bottom: 3px;
+}
+@media (max-width: 1080px) {
+  .web3 {
+    --w-pad: 17px;
+    --w-gap: 14px;
+  }
+  .chain-account > div + div {
+    padding-left: 17px;
+  }
+  .chain-market {
+    grid-template-columns: 38px minmax(0, 1fr) 82px;
+    gap: 11px;
+  }
+  .chain-event strong {
+    font-size: 15px;
+  }
+  .chain-mark {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+  }
+  .chain-chance strong {
+    font-size: 23px;
+  }
+  .chain-tools button {
+    padding: 8px 10px;
+  }
+  .chain-credits {
+    gap: 8px;
+  }
+  .chain-user .wallet-glyph {
+    display: none;
+  }
+}
+@media (max-width: 950px) {
+  .chain-account > div + div {
+    padding-left: 12px;
+  }
+  .chain-credits {
+    flex-wrap: wrap;
+  }
+  .chain-grid {
+    grid-template-columns: minmax(0, 1fr) 306px;
+  }
+  .chain-market {
+    grid-template-columns: minmax(0, 1fr) 74px;
+    padding: 15px;
+  }
+  .chain-market .chain-mark {
+    display: none;
+  }
+  .chain-nav .tabs {
+    gap: 20px;
+  }
+}
+@media (max-width: 830px) {
+  .chain-heading {
+    margin: 20px 0 16px;
+  }
+  .chain-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .chain-account {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    row-gap: 14px;
+  }
+  .chain-account > div:nth-child(3) {
+    border: none;
+    padding: 0;
+  }
+  .chain-account > div:nth-child(2n) {
+    padding-left: 16px;
+  }
+  .chain-user .wallet-glyph {
+    display: grid;
+  }
+  .chain-list {
+    gap: 10px;
+  }
+  .chain-market .chain-mark {
+    display: grid;
+  }
+  .chain-market {
+    grid-template-columns: 42px minmax(0, 1fr) 97px;
+    gap: 14px;
+    padding: 16px;
+  }
+  .chain-market .chain-mark {
+    width: 42px;
+    height: 42px;
+  }
+  .chain-ticket {
+    position: static;
+    gap: 18px;
+    order: 2;
+  }
+  .chain-primary {
+    display: contents;
+  }
+  .chain-list,
+  .chain-paging {
+    order: 0;
+  }
+  .chain-primary > button {
+    order: 1;
+  }
+  .chain-rules,
+  .new-rounds {
+    order: 3;
+  }
+  .chain-receipt {
+    gap: 9px;
+  }
+  .chain-ticket .quick-amount button {
+    height: 40px;
+  }
+  .chain-ticket .amount-input input {
+    font-size: 22px;
+  }
+}
+@media (max-width: 600px) {
+  .web3 {
+    --w-pad: 14px;
+    --w-gap: 12px;
+  }
+  .chain-heading h1 {
+    font-size: 20px;
+    gap: 7px;
+  }
+  .chain-heading .net-picker {
+    font-size: 12px;
+    padding-left: 9px;
+    max-width: 51%;
+  }
+  .chain-heading h1 span {
+    font-size: 11px;
+    padding: 5px 6px;
+  }
+  .chain-account {
+    grid-template-columns: 1fr 1.12fr;
+    row-gap: 12px;
+    padding-block: 14px;
+  }
+  .chain-account > div:nth-child(2n) {
+    padding-left: 10px;
+  }
+  .chain-user .wallet-glyph {
+    display: none;
+  }
+  .chain-user button,
+  .chain-contract button {
+    font-size: 13px;
+    min-height: 24px;
+  }
+  .chain-credits strong {
+    font-size: 15px !important;
+  }
+  .chain-credits {
+    gap: 4px;
+  }
+  .chain-credits small,
+  .chain-account small {
+    font-size: 11px;
+    margin-bottom: 1px;
+  }
+  .chain-contract button svg {
+    width: 13px;
+  }
+  .chain-tools {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .chain-tools button,
+  .credit-get {
+    padding: 7px 9px;
+    font-size: 12px;
+    gap: 4px;
+    min-height: 36px;
+  }
+  .chain-nav {
+    margin: 10px 0 13px;
+    gap: 4px;
+  }
+  .chain-nav .tabs {
+    gap: 16px;
+  }
+  .chain-nav .tabs button {
+    font-size: 13px;
+    height: 44px;
+  }
+  .block-height {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .block-height > span {
+    display: none;
+  }
+  .block-height button {
+    width: 23px;
+  }
+  .chain-market {
+    grid-template-columns: minmax(0, 1fr) 74px;
+    gap: 11px;
+    padding: 13px 14px;
+  }
+  .chain-market .chain-mark {
+    display: none;
+  }
+  .chain-event strong {
+    font-size: 14px;
+    margin: 4px 0 6px;
+    line-height: 1.5;
+  }
+  .chain-tagline,
+  .chain-volume,
+  .chain-chance > span {
+    font-size: 11px;
+  }
+  .chain-chance strong {
+    font-size: 21px;
+  }
+  .chain-chance > div {
+    height: 5px;
+  }
+  .chain-rules .row {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .chain-rules p {
+    font-size: 13px;
+  }
+  .chain-receipt > div {
+    width: 100%;
+  }
+  .chain-receipt .chain-address {
+    margin-right: auto;
+  }
+  .chain-status {
+    padding: 10px 11px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .chain-status .chain-address {
+    font-size: 12px;
+  }
+  .chain-lots {
+    font-size: 12px;
+  }
+  .chain-position .row > button {
+    font-size: 14px;
+  }
+  .chain-position .row {
+    align-items: flex-start;
+  }
+  .w3-stack .field {
+    font-size: 16px;
+  }
+}
+@media (max-width: 375px) {
+  .chain-heading h1 {
+    font-size: 18px;
+  }
+  .chain-heading h1 span {
+    display: none;
+  }
+  .chain-nav .tabs {
+    gap: 12px;
+  }
+  .chain-tools button {
+    padding: 5px 7px;
+  }
+  .chain-tools button svg {
+    display: none;
+  }
+  .block-height {
+    font-size: 10px;
+  }
+  .chain-account {
+    grid-template-columns: 1fr 1fr;
+  }
+  .chain-credits strong {
+    font-size: 14px !important;
+  }
+  .chain-market {
+    padding: 11px 12px;
+    grid-template-columns: minmax(0, 1fr) 67px;
+  }
+  .chain-tagline {
+    font-size: 10.5px;
+  }
+  .chain-chance strong {
+    font-size: 19px;
+  }
+}
+@media (max-height: 743px) and (min-width: 831px) {
+  .chain-ticket {
+    position: static;
+  }
+}
+.chain-impact {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+}
+.chain-impact > span {
+  color: var(--muted);
+}
+.chain-receipt small.chain-fill {
+  font-size: 13px;
+  color: var(--ink);
+  font-weight: 550;
+}
+.chain-depth {
+  padding: var(--w-pad);
+  order: 4;
+}
+.chain-depth > .row {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.chain-depth h2 {
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.chain-depth > .row > span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.chain-depth > .row b {
+  color: var(--ink);
+  font-size: 15px;
+  margin-left: 5px;
+}
+.depth-plot {
+  display: flex;
+  gap: 10px;
+  margin: 21px 4px 35px 0;
+}
+.depth-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+  color: var(--muted);
+  font-size: 12px;
+  margin: -8px 0;
+  min-width: 51px;
+}
+.depth-line {
+  position: relative;
+  height: 120px;
+  flex: 1;
+}
+.depth-line svg {
+  overflow: visible;
+}
+.depth-line input {
+  position: absolute;
+  inset: -9px -7px;
+  width: calc(100% + 14px);
+  height: calc(100% + 18px);
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.depth-line:focus-within {
+  outline: 2px solid var(--blue);
+  outline-offset: 6px;
+  border-radius: 4px;
+}
+.depth-line i {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--panel);
+  background: var(--blue);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 16%, transparent);
+}
+.depth-guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  border-left: 1px dashed var(--muted);
+}
+.depth-labels {
+  margin-top: 7px;
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 12px;
+}
+.depth-output {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 13px;
+  background: var(--soft);
+  border-radius: 9px;
+}
+.depth-output strong {
+  font-weight: 590;
+}
+.depth-output small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--secondary);
+}
+.depth-output button {
+  min-height: 36px;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+.chain-depth p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+  margin-top: 9px;
+}
+@media (max-width: 600px) {
+  .depth-line {
+    height: 100px;
+  }
+  .depth-output {
+    font-size: 13px;
+    padding: 9px 10px;
+  }
+  .depth-output small {
+    font-size: 12px;
+  }
+  .depth-axis {
+    font-size: 11px;
+    min-width: 43px;
+  }
+  .depth-labels {
+    font-size: 11px;
+  }
+  .chain-depth > .row > span {
+    font-size: 12px;
+  }
+  .chain-depth > .row b {
+    font-size: 14px;
+  }
+}
+
+.chain-source,
+.chain-source button,
+.chain-log-head,
+.chain-log-head > span,
+.chain-log-head > div,
+.chain-log-loading,
+.chain-log-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.chain-source {
+  width: fit-content;
+  padding: 4px;
+  gap: 2px;
+  background: var(--soft);
+  border-radius: 10px;
+  margin-bottom: 16px;
+}
+.chain-source button {
+  font-weight: 550;
+  color: var(--secondary);
+  padding: 8px 13px;
+  line-height: 1.5;
+  font-size: 13px;
+  border-radius: 7px;
+}
+.chain-source button[aria-pressed='true'] {
+  background: var(--panel);
+  box-shadow: 0 1px 3px #10182815;
+  color: var(--blue);
+}
+.chain-source button:hover {
+  color: var(--blue);
+}
+.chain-log-head,
+.chain-log-summary {
+  justify-content: space-between;
+  margin: 8px 0 13px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.chain-log-head > div {
+  gap: 16px;
+}
+.chain-log-head button {
+  min-height: 32px;
+}
+.chain-log-loading,
+.chain-log-empty {
+  justify-content: center;
+  text-align: center;
+  margin: 26px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.chain-log-summary {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  margin: 16px 0 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.chain-log .chain-earlier {
+  display: flex;
+  margin: 19px auto 0;
+}
+@media (max-width: 600px) {
+  .chain-source {
+    width: 100%;
+  }
+  .chain-source button {
+    flex: 1;
+    justify-content: center;
+    padding: 9px 2px;
+    font-size: 12px;
+  }
+  .chain-log-head {
+    gap: 1px;
+  }
+  .chain-log-head > div {
+    flex-basis: 100%;
+    justify-content: space-between;
+  }
+  .chain-log-summary {
+    font-size: 11px;
+  }
+  .chain-log .chain-receipt {
+    font-size: 13px;
+  }
+}
+.chain-log-range,
+.chain-log-range > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  justify-content: space-between;
+}
+.chain-log-range {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 16px 0 19px;
+  flex-wrap: wrap;
+}
+.chain-log-range .field {
+  font-size: 14px;
+  height: 33px;
+  width: 155px;
+}
+.chain-log-range button {
+  color: var(--secondary);
+}
+@media (max-width: 600px) {
+  .chain-log-range > div {
+    flex: 1 1 100%;
+  }
+  .chain-log-range .field {
+    flex: 1;
+    min-width: 95px;
+    width: 50%;
+    height: 38px;
+    font-size: 16px;
+  }
+  .chain-log-range button {
+    height: 38px;
+  }
+}
+.chain-log-options summary {
+  padding: 6px 0;
+  cursor: pointer;
+  font-weight: 550;
+  color: var(--blue);
+  font-size: 13px;
+}
+.chain-log-options:not([open]) + .chain-log-summary {
+  margin-top: 8px;
+}
+.chain-log-range {
+  margin: 5px 0 15px;
+}
+@media (max-width: 600px) {
+  .chain-log .chain-history-hint {
+    font-size: 12px;
+    padding: 9px 11px;
+  }
+  .chain-log-head {
+    margin-bottom: 6px;
+  }
+  .chain-log .chain-receipt {
+    gap: 6px;
+    padding-block: 11px;
+  }
+}

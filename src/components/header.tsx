@@ -24,6 +24,9 @@ import {
   CircleHelp,
   CheckCheck,
   Coins,
+  Hexagon,
+  WalletCards,
+  ReceiptText,
   ChevronRight,
 } from 'lucide-react'
 import { useX } from './exchange'
@@ -32,6 +35,8 @@ import { Button } from './ui/button'
 import { base, cash, cn, date, marketPath } from '@/lib/utils'
 import { quote } from '@domain/model'
 import { remote } from '@/lib/gateway'
+import { useWallet, WalletButton } from './wallet'
+import { short } from '@/web3/client'
 type Popup = 'login' | 'register' | 'notice' | 'demo' | 'language' | null
 function GlobalSearch() {
   const [text, set] = useState(''),
@@ -162,10 +167,71 @@ function GlobalSearch() {
   )
 }
 export function Header() {
+  const { unavailable } = useX()
+  // Keep the chain view independent from the demo ledger and its permissions.
+  return unavailable ? <Web3Header /> : <DemoHeader />
+}
+
+function Web3Header() {
+  const { t, lang, dark, toggleLang, toggleTheme } = useX()
+  const proof = usePathname().startsWith('/web3/receipts')
+  const links = [
+    ['/', t('模拟市场', 'Markets'), ChartNoAxesCombined, false],
+    ['/rankings/', t('排行榜', 'Ranks'), Trophy, false],
+    ['/portfolio/', t('投资组合', 'Portfolio'), BriefcaseBusiness, false],
+    ['/web3/', 'Web3', Hexagon, !proof],
+    ['/web3/receipts/', t('测试回执', 'Receipts'), ReceiptText, proof],
+  ] as const
+  return (
+    <header className="topbar chain-header">
+      <div className="wrap head">
+        <Link href="/" className="wordmark" aria-label="PredictX">
+          <img src={base + '/mark.svg'} width={36} height={36} alt="" />
+          Predict<span>X</span>
+        </Link>
+        <nav className="nav">
+          {links.map(([href, title, Icon, selected]) => (
+            <Link
+              href={href}
+              key={href}
+              prefetch={false}
+              className={selected ? 'selected' : ''}
+              aria-current={selected ? 'page' : undefined}
+            >
+              <Icon size={20} />
+              {title}
+            </Link>
+          ))}
+        </nav>
+        <div className="account">
+          <WalletButton className="top-wallet" />
+          <button
+            className="icon-btn"
+            aria-label={t('Switch to English', '切换成中文')}
+            onClick={toggleLang}
+            title={lang === 'zh' ? 'English' : '简体中文'}
+          >
+            <Globe size={18} />
+          </button>
+          <button
+            className="icon-btn"
+            aria-label={dark ? t('切换浅色模式', 'Light mode') : t('切换深色模式', 'Dark mode')}
+            onClick={toggleTheme}
+          >
+            {dark ? <Sun size={19} /> : <Moon size={18} />}
+          </button>
+        </div>
+      </div>
+    </header>
+  )
+}
+
+function DemoHeader() {
   const { data, t, lang, label, toggleLang, toggleTheme, dark, hidden, auth, execute, busy } = useX(),
     path = usePathname(),
     router = useRouter()
   const [modal, open] = useState<Popup>(null)
+  const { session, show: openWallet } = useWallet()
   const { me, guest, admin } = data
   const notices = data.entries
     .filter((e) => e.user === me.id)
@@ -176,6 +242,7 @@ export function Header() {
     { url: '/', name: t('市场', 'Markets'), icon: ChartNoAxesCombined },
     { url: '/rankings/', name: t('排行榜', 'Leaderboard'), icon: Trophy },
     { url: '/portfolio/', name: t('投资组合', 'Portfolio'), icon: BriefcaseBusiness },
+    { url: '/web3/', name: 'Web3', icon: Hexagon },
   ]
   const reg = modal === 'register'
   const dismiss = () => open(null)
@@ -243,13 +310,14 @@ export function Header() {
               <Wallet size={18} />
               {hidden ? '••••••' : cash(me.balance)}
             </Link>
-            {guest && (
+            {guest && !session && (
               <div className="sign-in-links">
                 <button onClick={() => open('login')}>{t('登录', 'Log in')}</button>
                 <span>/</span>
                 <button onClick={() => open('register')}>{t('注册', 'Sign up')}</button>
               </div>
             )}
+            <WalletButton className="top-wallet" />
             <button
               className="icon-btn lang-btn"
               aria-label={t('Switch to English', '切换成中文')}
@@ -309,6 +377,14 @@ export function Header() {
                     </Menu.Item>
                   )}
                   <Menu.Separator />
+                  <Menu.Item className="menuitem blue" onSelect={() => openWallet(undefined, !!session)}>
+                    <WalletCards />
+                    {session ? short(session.address) : t('钱包登录', 'Connect wallet')}
+                  </Menu.Item>
+                  <Menu.Item className="menuitem" onSelect={() => router.push('/web3/')}>
+                    <Hexagon />
+                    {t('链上测试市场', 'On-chain markets')}
+                  </Menu.Item>
                   <Menu.Item className="menuitem" onSelect={toggleLang}>
                     <Globe />
                     {lang === 'zh' ? 'English' : '简体中文'}
@@ -351,6 +427,17 @@ export function Header() {
         }
       >
         <form className="stack" onSubmit={toAuth}>
+          <button
+            type="button"
+            className="wallet-choice"
+            onClick={() => {
+              dismiss()
+              openWallet(undefined, !!session)
+            }}
+          >
+            <WalletCards size={20} />
+            {t('使用 Web3 钱包登录', 'Sign in with a Web3 wallet')} <ChevronRight size={17} />
+          </button>
           {reg && (
             <label>
               {t('昵称', 'Nickname')}

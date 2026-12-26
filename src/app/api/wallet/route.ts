@@ -1,0 +1,31 @@
+import { localDatabase } from '@/web3/auth/local'
+import { forbidden, serveWallet, unavailable } from '@/web3/auth/server'
+import type { WalletDatabase } from '@/web3/auth/store'
+
+// Next dev recompiles routes as users navigate. Keep the same in-memory
+// database until the dev process exits, without sharing it in production.
+type LocalScope = { __predictxWalletLocalV1?: WalletDatabase }
+const local = process.env.NODE_ENV === 'development' ? (globalThis as LocalScope) : ({} as LocalScope)
+
+// Next.js dev/start only. Never fall back to per-instance sessions on a public host.
+// A static export has no POST handler and uses the separate D1-backed Worker adapter.
+export async function POST(request: Request) {
+  try {
+    const origin = request.headers.get('origin')
+    if (!origin) return forbidden()
+    const url = new URL(origin)
+    const target = new URL(request.url)
+    if (
+      !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
+      !['http:', 'https:'].includes(url.protocol) ||
+      url.protocol !== target.protocol ||
+      url.port !== target.port ||
+      url.host !== request.headers.get('host')
+    )
+      return forbidden()
+    local.__predictxWalletLocalV1 ??= localDatabase()
+    return serveWallet(request, url, local.__predictxWalletLocalV1, 'loopback')
+  } catch {
+    return unavailable()
+  }
+}

@@ -54,8 +54,3 @@ export interface MarketDataProvider {
   snapshot(symbol: string): Promise<{ time: number; yesCents: number; volume: number }>
   subscribe(symbol: string, onQuote: (time: number, yesCents: number) => void): () => void
 }
-export interface WalletConnector {
-  connect(): Promise<{ address: string; chainId: string }>
-  signChallenge(nonce: string): Promise<string>
-  disconnect(): Promise<void>
-}
