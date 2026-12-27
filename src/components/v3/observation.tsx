@@ -2,23 +2,24 @@
 import { useEffect, useState } from 'react'
 import { ExternalLink, ShieldCheck, RefreshCw, CircleAlert } from 'lucide-react'
 import { keccak256 } from 'viem'
-import { publicV3, requireV3 } from '@/v3/config'
+import { type V3Network, requireV3 } from '@/v3/config'
 import { apiV3 } from '@/v3/checkout'
 import { ServiceError } from '@/agents/protocol'
-import { catalogue } from '@/v3/catalogue'
+import type { catalogue } from '@/v3/catalogue'
+import { useSeries } from './series'
 import { isOracleAsset, oracleSources, sourceUrls, verifyProof, type Observation } from '@/v3/oracle'
 import recheck from '../../../docs/evidence/btc-recheck.json'
 import type { V3Receipt, V3Recheck } from '@/v3/types'
-import { language, pathPrefix } from '../agents/common'
+import { language } from '../agents/common'
 import { usd, utc } from './format'
 
-async function recoverPrices(r: V3Receipt, event: (typeof catalogue)[number]) {
+async function recoverPrices(r: V3Receipt, event: (typeof catalogue)[number], net: V3Network) {
   requireV3(isOracleAsset(event.asset) && r.sourceMarketId && r.proofHash)
   // The first settlement embeds all prices. Shared-price transactions have
   // empty calldata for the proof. Only use an archive matching the chain hash.
-  const proof = r.proof ?? (await apiV3().oracle({ marketId: r.sourceMarketId })).proof
+  const proof = r.proof ?? (await apiV3(net).oracle({ marketId: r.sourceMarketId })).proof
   requireV3(proof && proof !== '0x' && keccak256(proof) === r.proofHash)
-  const o = await verifyProof(publicV3, event.asset, event.closesAt, proof)
+  const o = await verifyProof(net, event.asset, event.closesAt, proof)
   requireV3(
     o.priceE8 === r.priceE8 &&
       o.observedAt === r.observedAt &&
@@ -28,12 +29,13 @@ async function recoverPrices(r: V3Receipt, event: (typeof catalogue)[number]) {
 }
 export function SignedPrices({ r, en }: { r: V3Receipt; en: boolean }) {
   const t = language(en)
+  const { catalogue, net, apiPath } = useSeries()
   const event = r.marketId ? catalogue[r.marketId - 1] : undefined
   const [observed, show] = useState<Observation | null>()
   useEffect(() => {
     if (!event || r.status !== 'confirmed' || r.action !== 'settle') return
     let active = true
-    recoverPrices(r, event).then(
+    recoverPrices(r, event, net).then(
       (o) => {
         if (active) show(o)
       },
@@ -44,9 +46,9 @@ export function SignedPrices({ r, en }: { r: V3Receipt; en: boolean }) {
     return () => {
       active = false
     }
-  }, [r, event])
+  }, [r, event, net])
   if (!event || r.action !== 'settle' || r.status !== 'confirmed' || !r.sourceMarketId) return null
-  const link = pathPrefix + '/api/v3/oracle/?marketId=' + r.sourceMarketId
+  const link = apiPath + 'oracle/?marketId=' + r.sourceMarketId
   if (!observed)
     return (
       <a className="vx-textlink" href={link} target="_blank" rel="noreferrer">
@@ -93,6 +95,7 @@ export function SignedPrices({ r, en }: { r: V3Receipt; en: boolean }) {
 }
 
 export function Revision({ id, digest, en }: { id: number; digest: string; en: boolean }) {
+  const { net, apiPath } = useSeries()
   const t = language(en)
   const archived = recheck.proofHash === digest && recheck.marketIds.includes(id)
   const [latest, save] = useState<V3Recheck>()
@@ -109,7 +112,7 @@ export function Revision({ id, digest, en }: { id: number; digest: string; en: b
     let active = true
     async function compare() {
       try {
-        const r = await apiV3().recheck({ marketId: id })
+        const r = await apiV3(net).recheck({ marketId: id })
         requireV3(r.proofHash === digest)
         if (active) {
           save(r)
@@ -130,7 +133,7 @@ export function Revision({ id, digest, en }: { id: number; digest: string; en: b
     return () => {
       active = false
     }
-  }, [phase, id, digest])
+  }, [phase, id, digest, net])
   function refresh() {
     if (busy) return
     save(undefined)
@@ -159,7 +162,7 @@ export function Revision({ id, digest, en }: { id: number; digest: string; en: b
         </button>
         <a
           className="vx-textlink"
-          href={pathPrefix + '/api/v3/recheck/?marketId=' + id}
+          href={apiPath + 'recheck/?marketId=' + id}
           target="_blank"
           rel="noreferrer"
         >

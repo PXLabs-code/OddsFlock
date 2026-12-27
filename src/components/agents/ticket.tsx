@@ -205,7 +205,7 @@ export function Ticket({
             type="text"
             inputMode="numeric"
             autoComplete="off"
-            maxLength={5}
+
             placeholder="0"
             value={qty}
             aria-invalid={invalid}

@@ -14,7 +14,7 @@ import {
   type Ticket,
   type Entry,
 } from '@/v3/checkout'
-import { publicV3 } from '@/v3/config'
+import { useSeries } from './series'
 import type { V3Intent, V3Market, V3Receipt, V3Evidence } from '@/v3/types'
 import { ServiceError } from '@/agents/protocol'
 import { language, navigate } from '../agents/common'
@@ -34,6 +34,7 @@ export function useReview(
   refresh: () => void,
   evidence?: V3Evidence,
 ) {
+  const { net, slug, query } = useSeries()
   const t = language(en)
   const { wallet, session } = useWallet()
   const [state, update] = useState<ReviewState>()
@@ -86,8 +87,8 @@ export function useReview(
     accept(false)
     update({ phase: 'preparing' })
     try {
-      if (entries(session.address).some(unresolved)) throw new Error('PENDING')
-      const ticket = await previewV3(intent, session, selected, evidence)
+      if (entries(session.address, net).some(unresolved)) throw new Error('PENDING')
+      const ticket = await previewV3(intent, session, selected, evidence, net)
       if (id === seq.current) update({ phase: 'check', ticket })
     } catch (e) {
       if (id === seq.current) update({ phase: 'error', error: problem(e, en) })
@@ -109,7 +110,7 @@ export function useReview(
     if (
       ticket.session.address !== session.address ||
       ticket.session.expiresAt !== session.expiresAt ||
-      session.chainId !== publicV3.chainId
+      session.chainId !== net.chainId
     )
       return close()
     running.current = true
@@ -283,7 +284,7 @@ export function useReview(
               </dl>
               <details className="vx-details">
                 <summary>{t('合约和调用数据', 'Contract and calldata')}</summary>
-                <code>{publicV3.address}</code>
+                <code>{net.address}</code>
                 <code>{ticket.plan.transaction.data}</code>
               </details>
               <label className="vx-accept">
@@ -312,14 +313,14 @@ export function useReview(
           {row?.hash && (
             <>
               <code className="vx-hash">{row.hash}</code>
-              <a className="vx-textlink" href={verifyUrl(row.hash, en)}>
+              <a className="vx-textlink" href={verifyUrl(row.hash, en, slug)}>
                 {t('打开交易核验', 'Check this receipt')}
                 <ChevronRight size={15} />
               </a>
             </>
           )}
           {phase === 'error' && (
-            <a href={navigate(en) + 'positions/'} className="vx-textlink">
+            <a href={navigate(en) + 'positions/' + query} className="vx-textlink">
               {t('持仓与待核验记录', 'Portfolio & pending activity')}
               <ChevronRight size={15} />
             </a>

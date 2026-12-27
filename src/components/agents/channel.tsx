@@ -1,7 +1,9 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { CircleAlert, CircleCheck, FileJson2, LoaderCircle, Play, Terminal, Unplug } from 'lucide-react'
-import { prefix as apiRoot, v3Operations } from '@/v3/protocol'
+import { hubOps } from '@/v31/protocol'
+import { v3Operations } from '@/v3/protocol'
+import { seriesPath } from '@/v31/series/registry'
 import { version, isRecord, mcpPath, mcpVersion, operations } from '@/agents/protocol'
 import { Code, CopyValue, language, navigate, useEndpoint, type PageProps } from './common'
 
@@ -46,7 +48,7 @@ export async function inspect(host: string, signal: AbortSignal) {
   const { tools } = await call('tools/list', 2)
   if (
     !Array.isArray(tools) ||
-    ![...v3Operations, ...operations].every((op) => tools.some((t) => t.name === op.name))
+    ![...v3Operations, ...hubOps, ...operations].every((op) => tools.some((t) => t.name === op.name))
   )
     throw Error('Tools')
   return tools.map((t) => String(t.name))
@@ -55,7 +57,18 @@ function requestTimer() {
   const start = performance.now()
   return () => Math.round(performance.now() - start)
 }
-export function Channel({ en, origin }: PageProps) {
+export function pythonBook(slug = 'v3') {
+  return [
+    'from predictx import PredictX',
+    '',
+    'api = PredictX()',
+    'series = ' + JSON.stringify(slug),
+    'book = api.markets(series, status="open")',
+    'for row in book["markets"]:',
+    '    print(row["marketId"], row["question"])',
+  ].join('\n')
+}
+export function Channel({ en, origin, slug = 'v3' }: PageProps & { slug?: string }) {
   const t = language(en)
   const host = useEndpoint(origin)
   const [tab, select] = useState(0)
@@ -63,7 +76,8 @@ export function Channel({ en, origin }: PageProps) {
   const [loading, wait] = useState(false)
   const trigger = useRef<AbortController>(null)
   useEffect(() => () => trigger.current?.abort(), [])
-  const urls = [host + mcpPath, host + apiRoot + 'markets/', host + apiRoot + 'markets/']
+  const markets = host + seriesPath(slug) + 'markets/'
+  const urls = [host + mcpPath, markets, markets, markets]
   const snippets = [
     config(host),
     [
@@ -78,6 +92,7 @@ export function Channel({ en, origin }: PageProps) {
       'const { markets } = await res.json()',
       'console.table(markets)',
     ].join('\n'),
+    pythonBook(slug),
   ]
   async function test() {
     if (trigger.current) return
@@ -93,7 +108,7 @@ export function Channel({ en, origin }: PageProps) {
         const names = await inspect(host, controller.signal)
         status = names.length + t(' 个工具可用', ' tools available')
       } else {
-        const response = await fetch(urls[tab] + (tab === 1 ? '?status=open' : ''), {
+        const response = await fetch(urls[tab] + (tab === 1 || tab === 3 ? '?status=open' : ''), {
           signal: controller.signal,
           credentials: 'omit',
           redirect: 'error',
@@ -123,7 +138,7 @@ export function Channel({ en, origin }: PageProps) {
       <div className="ax-codebox">
         <div className="ax-code-head">
           <div role="group" aria-label={t('连接方式', 'Integration method')}>
-            {['MCP', 'REST API', 'TypeScript'].map((label, i) => (
+            {['MCP', 'REST API', 'TypeScript', 'Python'].map((label, i) => (
               <button
                 key={label}
                 onClick={() => {
@@ -153,9 +168,19 @@ export function Channel({ en, origin }: PageProps) {
         <div className="ax-code-caption">
           <span>
             <FileJson2 size={14} />
-            {['mcp.json', 'shell', 'example.ts'][tab]}
+            {['mcp.json', 'shell', 'example.ts', 'example.py'][tab]}
           </span>
-          <span>{tab === 0 ? 'Streamable HTTP' : 'HTTPS · JSON'}</span>
+          <span>
+            {tab === 0 ? (
+              'Streamable HTTP'
+            ) : tab === 3 ? (
+              <a className="vx-python" href={navigate(en, true) + '#series'}>
+                {t('获取 Python SDK', 'Get Python SDK')}
+              </a>
+            ) : (
+              'HTTPS · JSON'
+            )}
+          </span>
         </div>
       </div>
       <div className="ax-connection">
@@ -163,7 +188,7 @@ export function Channel({ en, origin }: PageProps) {
           className="ax-primary"
           title={tab === 0 ? t('复制 MCP 地址', 'Copy MCP URL') : t('复制接口地址', 'Copy API URL')}
           en={en}
-          text={urls[tab]}
+          text={urls[tab] + (tab === 1 || tab === 3 ? '?status=open' : '')}
         />
         <button type="button" className="ax-secondary" disabled={loading} onClick={test}>
           {loading ? <LoaderCircle className="ax-spin" size={15} /> : <Play size={15} />}

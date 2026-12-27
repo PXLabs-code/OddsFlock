@@ -30,6 +30,7 @@ if (!process.env.WALLET_ORIGIN)
   console.warn('Local build only: public sign-in disabled. Set WALLET_ORIGIN for deployment.')
 const hash = (data) => createHash('sha256').update(data).digest('base64')
 const types = {
+  '.py': 'text/plain; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
   '.sha256': 'text/plain; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -47,6 +48,12 @@ const routes = [
   'en',
   'docs',
   'en/docs',
+  'agents',
+  'en/agents',
+  'delegate',
+  'en/delegate',
+  'status',
+  'en/status',
   'positions',
   'en/positions',
   'verify',
@@ -60,7 +67,7 @@ const routes = [
 const pages = new Set([...routes, '404', '_not-found'])
 function isPublicAsset(path) {
   if (path.split('/').some((p) => p.startsWith('.'))) return false
-  if (/^sdk\/v[23]\.mjs(?:\.sha256)?$/.test(path)) return true
+  if (/^sdk\/(?:(?:v[23]|delegate)\.mjs|predictx\.py)(?:\.sha256)?$/.test(path)) return true
   if (path === '404.html' || path === 'mark.svg') return true
   const file = basename(path)
   const dir = dirname(path)
@@ -180,12 +187,19 @@ const journal = JSON.parse(journalBytes.toString('utf8'))
 assert.equal(journal.dialect, 'sqlite')
 assert.equal(journal.entries[0]?.tag, '0000_wallet')
 assert.equal(journal.entries[1]?.tag, '0001_observations')
+assert.equal(journal.entries[2]?.tag, '0002_agent_forecasts')
 for (const [index, entry] of journal.entries.entries()) {
   assert.equal(entry.idx, index)
   assert(/^\d{4}_[\w-]+$/.test(entry.tag))
   const path = 'drizzle/' + entry.tag + '.sql'
   assert(!files.has(path) && (await lstat(join(root, path))).isFile(), 'Unexpected migration: ' + path)
   const sql = await readFile(join(root, path))
+  if (index === 2)
+    assert.equal(
+      createHash('sha256').update(sql).digest('hex'),
+      '5f66211fec9b88aa8f0e7a76e9e9384c8b983b7f2af850a261786d3a0602d1a0',
+      'Never change the forecast migration',
+    )
   if (index === 1)
     assert.equal(
       createHash('sha256').update(sql).digest('hex'),

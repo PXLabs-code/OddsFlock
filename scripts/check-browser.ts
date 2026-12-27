@@ -63,7 +63,7 @@ async function main() {
       }
       await expect(page.locator('.ax-channel pre')).toContainText(target.origin + mcpPath)
       await page.locator('.ax-connection .ax-secondary').click()
-      await expect(page.locator('.ax-channel-note .ax-ok')).toContainText('15', { timeout: 20_000 })
+      await expect(page.locator('.ax-channel-note .ax-ok')).toContainText('20', { timeout: 20_000 })
       await page.locator('.ax-menu a[href="/verify/"]').click()
       const sample =
         examples.find((e) => e.action === 'settle') || examples.find((e) => e.action === 'buy')
@@ -128,7 +128,8 @@ async function main() {
         await expect(page.locator('.vx-proof h2.vx-win')).toBeVisible({ timeout: 32000 })
         await expect(page.locator('.vx-proof')).toContainText('40 pxUSDC')
       }
-      await page.locator('.ax-menu a[href="/eth/"]').click()
+      await page.getByRole('combobox', { name: '切换市场系列' }).selectOption('eth-v2')
+      await expect(page).toHaveURL(target.origin + '/eth/')
       await expect(page.locator('.ax-status.ready')).toHaveCount(1, { timeout: 28_000 })
       await page.getByRole('button', { name: '获取链上报价' }).click()
       const dialog = page.locator('dialog.ax-response[open]')
@@ -154,7 +155,7 @@ async function main() {
       assert.deepEqual(errors, [])
       console.log({
         width,
-        tools: 15,
+        tools: 20,
         v3Receipt: sample.hash,
         market: quote.marketId,
         amountWei: quote.amountWei,

@@ -47,7 +47,7 @@ export function CopyValue({
         type="button"
         className={'ax-copy ' + className}
         title={label}
-        aria-label={label}
+        aria-label={iconOnly || !children || state === 'done' ? label : undefined}
         onClick={async () => {
           clearTimeout(timer.current)
           try {
@@ -60,6 +60,7 @@ export function CopyValue({
         }}
       >
         {state === 'done' ? <Check size={16} /> : <Copy size={16} />}
+        {!iconOnly && children && state !== 'done' && <span className="sr-only">{label} </span>}
         <span aria-live="polite" className={iconOnly ? 'sr-only' : ''}>
           {state === 'done' ? label : children || label}
         </span>

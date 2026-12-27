@@ -15,7 +15,7 @@ type Props = {
 }
 export function MarketList({ en, markets, current, display, favorites, toggle }: Props) {
   const t = language(en)
-  const [tab, setTab] = useState('open')
+  const [tab, setTab] = useState(markets.some((m) => m.status === 'open') ? 'open' : 'closed')
   const [filter, search] = useState('')
   const [sort, order] = useState('soon')
   const dates = Array.from(
@@ -63,7 +63,7 @@ export function MarketList({ en, markets, current, display, favorites, toggle }:
     <section className="vx-card vx-list" id="markets" aria-labelledby="vx-list-title" tabIndex={-1}>
       <div className="vx-between vx-list-head">
         <h2 id="vx-list-title">
-          {t('全部市场', 'All markets')}
+          {t('本系列市场', 'Series markets')}
           <span>{markets.length}</span>
         </h2>
         <div className="vx-search">

@@ -2,7 +2,6 @@ import { formatUnits } from 'viem'
 import { ServiceError } from '@/agents/protocol'
 import type { V3Intent, V3Market } from '@/v3/types'
 import { language, navigate } from '../agents/common'
-import { publicV3 } from '@/v3/config'
 
 const names: Record<string, string> = {
   BTC: 'Bitcoin',
@@ -16,8 +15,10 @@ const names: Record<string, string> = {
 }
 export const assetName = (s: string) => names[s] || s
 
-export const verifyUrl = (hash: string, en: boolean) => navigate(en) + 'verify/?hash=' + hash
-export const marketUrl = (id: number, en: boolean) => navigate(en) + '?market=' + id
+export const verifyUrl = (hash: string, en: boolean, slug = 'v3') =>
+  navigate(en) + 'verify/?hash=' + hash + (slug === 'v3' ? '' : '&series=' + slug)
+export const marketUrl = (id: number, en: boolean, slug = 'v3') =>
+  navigate(en) + '?market=' + id + (slug === 'v3' ? '' : '&series=' + slug)
 export const gas = (s: string) => formatUnits(BigInt(s), 18)
 const group = (s: string) => s.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 function exact(value: string, places: number, minimum = 0) {
@@ -124,7 +125,7 @@ export function problem(e: unknown, en: boolean) {
       return t('暂时无法核实测试网数据，请稍后刷新。', 'Could not verify testnet data. Refresh shortly.')
   }
 }
-export const favoriteKey = 'px:v3:favorites:' + publicV3.address
+export const favoritesFor = (address: string) => 'px:v3:favorites:' + address
 const marks: Record<string, { bg: string; body: React.ReactNode }> = {
   BTC: {
     bg: '#f7931a',

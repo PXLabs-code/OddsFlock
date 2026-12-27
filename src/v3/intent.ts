@@ -3,7 +3,7 @@ import { curveQuote, afterTradeBps } from '../eth/pricing'
 import { isRecord } from '../agents/protocol'
 import { abi } from './contract'
 import { identity, publicV3, requireV3 as check, assertNetwork, type V3Network } from './config'
-import { catalogue } from './catalogue'
+import { pinnedTerms } from '../v31/series/pins'
 import { dollar, dollarsE8, faucetAmount, parseV3 } from './protocol'
 import { isOracleAsset, observedAt, oracleFinalityDelay } from './oracle'
 import type {
@@ -64,7 +64,7 @@ export function checkMarketCount(net: V3Network, count: number) {
     Number.isSafeInteger(count) &&
       count >= 1 &&
       count <= 64 &&
-      (net.chainId === 31337 || count === catalogue.length),
+      (net.chainId === 31337 || count === pinnedTerms(net.address)?.length),
     'UNVERIFIED_DEPLOYMENT',
     'The market count differs from the pinned release.',
     503,
@@ -73,7 +73,7 @@ export function checkMarketCount(net: V3Network, count: number) {
 export function terms(net: V3Network, id: number) {
   check(Number.isSafeInteger(id) && id >= 1 && id <= 64)
   if (net.chainId === 31337) return undefined
-  const row = catalogue[id - 1]
+  const row = pinnedTerms(net.address)?.[id - 1]
   check(row, 'UNVERIFIED_MARKET', 'Unknown market in the pinned release.')
   return row
 }

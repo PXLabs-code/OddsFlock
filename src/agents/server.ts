@@ -2,12 +2,17 @@ import { type V3Network, assertNetwork } from '../v3/config'
 import { type V3ServerOptions } from '../v3/evidence'
 import { sourceCheck } from '../v3/source-check'
 import { historyResponse } from '../v3/history'
-import { executeV3 } from '../v3/execute'
+import { countHttp, type Channel } from '../v31/directory/activity'
+import { forecastPath } from '../v31/directory/sign'
+import { publishForecast } from '../v31/directory/publish'
+import { hub, routedV3 } from '../v31/hub'
+import { hubRoot, hubOps, hubParams } from '../v31/protocol'
+import { seriesBySlug } from '../v31/series/registry'
 import { v3Operations, v3Query, prefix } from '../v3/protocol'
 import { discover, discoveryPaths } from './discovery'
 import { handleMcp, rpcError } from './mcp'
 import { errorPayload, execute, safeError } from './execute'
-import { apiRoot, mcpPath, operations, queryInput, ServiceError } from './protocol'
+import { apiRoot, mcpPath, operations, queryInput, ServiceError, version } from './protocol'
 
 const root = apiRoot.slice(0, -1)
 const mcp = mcpPath.slice(0, -1)
@@ -16,6 +21,8 @@ const limit = 16384
 export function isAgentPath(pathname: string) {
   const path = trim(pathname)
   return (
+    path === trim(hubRoot) ||
+    path.startsWith(hubRoot) ||
     path === prefix.slice(0, -1) ||
     path.startsWith(prefix) ||
     path === root ||
@@ -67,14 +74,19 @@ export async function handleAgentRequest(
   origin = new URL(request.url).origin,
   network?: V3Network,
   options?: V3ServerOptions,
+  transport?: { peer?: string; defer?: (task: Promise<void>) => void },
 ): Promise<Response> {
+  const start = Date.now()
   const url = new URL(request.url)
   const path = trim(url.pathname)
   const rpc = path === mcp || path === '/mcp'
   const op = operations.find((item) => trim(item.path) === path)
-  const op3 = v3Operations.find((item) => trim(item.path) === path)
+  const scope = /^\/api\/v31\/series\/([a-z][a-z0-9-]{1,31})\/([a-z]+)$/.exec(path)
+  const op3 = v3Operations.find((item) => (scope ? item.key === scope[2] : trim(item.path) === path))
+  const ext = hubOps.find((o) => trim(o.path) === path)
+  const signing = path === trim(forecastPath)
   const allowed =
-    rpc || op3?.method === 'POST' || op?.method === 'POST'
+    signing || rpc || op3?.method === 'POST' || op?.method === 'POST'
       ? ['POST', 'OPTIONS']
       : path === prefix + 'history' || path === prefix + 'reference'
         ? ['GET', 'OPTIONS']
@@ -84,8 +96,8 @@ export async function handleAgentRequest(
   const isStatic =
     op3?.key === 'contract' || discoveryPaths.includes(path) || path === root || op?.key === 'contract'
   const dispatch = async () => {
-    if (rpc && cross !== null && cross !== origin)
-      return reject('FORBIDDEN', 'Use the canonical MCP origin or a server-side client.', 403)
+    if ((rpc || signing) && cross !== null && cross !== origin)
+      return reject('FORBIDDEN', 'Use the canonical origin or a server-side client.', 403)
     if (!isAgentPath(url.pathname)) return reject('NOT_FOUND', 'See /openapi.json.', 404)
     if (!allowed.includes(request.method))
       return reject('METHOD_NOT_ALLOWED', 'Use ' + allowed[0] + '.', 405)
@@ -93,12 +105,50 @@ export async function handleAgentRequest(
     if (url.search.length > 1024) return reject('QUERY_TOO_LONG', 'Use a shorter URL.', 414)
     if (request.method === 'POST' && url.search)
       return reject('INVALID_ARGUMENT', 'Use a JSON body only.', 400)
+    if (signing) {
+      if (
+        network ||
+        (url.origin !== origin && !/^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(origin))
+      )
+        return reject('FORBIDDEN', 'Invalid forecast origin.', 403)
+      return Response.json(
+        await publishForecast(await body(request), origin, transport?.peer ?? 'shared', options?.db),
+      )
+    }
     if (network) assertNetwork(network, origin)
     if (rpc) return handleMcp(request, await body(request), network, options)
+    if (path === trim(hubRoot)) {
+      if (url.search) return reject('INVALID_ARGUMENT', 'The directory takes no arguments.', 400)
+      return Response.json({
+        name: 'PredictX',
+        version,
+        testnet: true,
+        chainId: 84538453,
+        signing: 'external-only',
+        broadcast: false,
+        tools: hubOps.map((o) => ({ name: o.name, url: origin + o.path, description: o.description })),
+        v3: origin + prefix,
+        openapi: origin + '/openapi.json',
+        mcp: origin + mcpPath,
+        docs: origin + '/docs/',
+        python: origin + '/sdk/predictx.py',
+        evidence: origin + '/evidence/v31.json',
+        delegate: origin + '/sdk/delegate.mjs',
+        publicForecast: {
+          url: origin + forecastPath,
+          method: 'POST',
+          type: 'EIP-712 PublicForecast',
+          purpose:
+            'Explicit publication of an immutable probability. No wallet login, trading authority, order or transaction signature is accepted.',
+        },
+      })
+    }
+    if (ext) return Response.json(await hub(ext.key, hubParams(url.searchParams), options, network))
     if (path === trim(prefix))
       return Response.json({
         name: 'PredictX',
-        version: '3.0.0',
+        version,
+        directory: origin + hubRoot,
         testnet: true,
         asset: 'pxUSDC',
         evidence: origin + '/evidence/v3.json',
@@ -121,15 +171,18 @@ export async function handleAgentRequest(
     if (history) return historyResponse(request)
     if (op3) {
       const args = op3.method === 'GET' ? v3Query(op3.key, url.searchParams) : await body(request)
+      const scoped = scope ? seriesBySlug(scope[1]) : undefined
+      if (scope && (!scoped || network)) return reject('UNSUPPORTED_DEPLOYMENT', 'Unknown series.', 404)
       return Response.json(
-        await executeV3(
+        await routedV3(
           op3.key,
           args,
-          network,
+          scoped?.net ?? network,
           request.method === 'HEAD' ? { db: options?.db } : options,
         ),
       )
     }
+    if (path.startsWith(hubRoot)) return reject('NOT_FOUND', 'See /api/v31/.', 404)
     if (path.startsWith(prefix)) return reject('NOT_FOUND', 'See /api/v3/.', 404)
     if (!op) return discover(path, origin)
     const raw = op.method === 'GET' ? queryInput(op.key, url.searchParams) : await body(request)
@@ -143,6 +196,22 @@ export async function handleAgentRequest(
     response = rpc
       ? rpcError(null, error.code === 'INVALID_JSON' ? -32700 : -32600, error.message, error.status)
       : Response.json(errorPayload(error), { status: error.status })
+  }
+  const channel: Channel | null = rpc
+    ? 'mcp'
+    : op3
+      ? 'v3'
+      : ext?.key === 'activity'
+        ? null
+        : ext || signing
+          ? 'directory'
+          : op
+            ? 'legacy'
+            : null
+  if (options?.db && channel && ['GET', 'POST'].includes(request.method)) {
+    const counting = countHttp(options.db, channel, response.status, start).catch(() => {})
+    if (transport?.defer) transport.defer(counting)
+    else await counting
   }
   const headers = new Headers(response.headers)
   headers.set('x-content-type-options', 'nosniff')
@@ -159,7 +228,8 @@ export async function handleAgentRequest(
   )
   if (response.status === 503) headers.set('retry-after', '10')
   if (response.status === 405) headers.set('allow', allowed.join(', '))
-  headers.set('access-control-allow-origin', rpc ? origin : '*')
+  if (response.status === 429) headers.set('retry-after', '600')
+  headers.set('access-control-allow-origin', rpc || signing ? origin : '*')
   headers.set('access-control-allow-methods', allowed.join(', '))
   headers.set(
     'access-control-allow-headers',

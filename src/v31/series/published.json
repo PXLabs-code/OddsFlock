@@ -1,0 +1,710 @@
+[
+  {
+    "slug": "btc-hour-a",
+    "address": "0xdbAFc2BA8c122E0526CeB94221c209047806C190",
+    "block": "3742194",
+    "transaction": "0x637e380a467b0aecb099a00c64582cabc566bef08387fb7eeb1ba4dc504505f2",
+    "factory": "0x0F8C557F20F5c4A3931C52FE59CD0aBCEcD9E292",
+    "batch": 1,
+    "period": 3600,
+    "automatic": false,
+    "termsHash": "0x8973f0f13ac88b399acd7e6c92d88327c63e51d40c3e75c02273c8f7cf536dc2",
+    "catalogue": [
+      {
+        "asset": "BTC",
+        "targetE8": "4871166300000",
+        "closesAt": 1798365600
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4895768150000",
+        "closesAt": 1798365600
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4920370000000",
+        "closesAt": 1798365600
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4944971850000",
+        "closesAt": 1798365600
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4969573700000",
+        "closesAt": 1798365600
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4871166300000",
+        "closesAt": 1798369200
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4895768150000",
+        "closesAt": 1798369200
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4920370000000",
+        "closesAt": 1798369200
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4944971850000",
+        "closesAt": 1798369200
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4969573700000",
+        "closesAt": 1798369200
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4871166300000",
+        "closesAt": 1798372800
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4895768150000",
+        "closesAt": 1798372800
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4920370000000",
+        "closesAt": 1798372800
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4944971850000",
+        "closesAt": 1798372800
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4969573700000",
+        "closesAt": 1798372800
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4871166300000",
+        "closesAt": 1798376400
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4895768150000",
+        "closesAt": 1798376400
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4920370000000",
+        "closesAt": 1798376400
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4944971850000",
+        "closesAt": 1798376400
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4969573700000",
+        "closesAt": 1798376400
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4871166300000",
+        "closesAt": 1798380000
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4895768150000",
+        "closesAt": 1798380000
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4920370000000",
+        "closesAt": 1798380000
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4944971850000",
+        "closesAt": 1798380000
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4969573700000",
+        "closesAt": 1798380000
+      }
+    ]
+  },
+  {
+    "slug": "eth-hour-a",
+    "address": "0xEa0b5fC471C3F6f9Ea1d4FfecBA8E1861BA68bb4",
+    "block": "3742216",
+    "transaction": "0x4d9e875cf0cea32172acdea649a2a65f3496d49d8da4835a0783f17b617d3ee0",
+    "factory": "0x0F8C557F20F5c4A3931C52FE59CD0aBCEcD9E292",
+    "batch": 2,
+    "period": 3600,
+    "automatic": false,
+    "termsHash": "0x6b9faea6c8f41263b70b825f28aca80debb80f768990d70fba7524cad3c2daf4",
+    "catalogue": [
+      {
+        "asset": "ETH",
+        "targetE8": "156195270000",
+        "closesAt": 1798365600
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "156984135000",
+        "closesAt": 1798365600
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "157773000000",
+        "closesAt": 1798365600
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "158561865000",
+        "closesAt": 1798365600
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "159350730000",
+        "closesAt": 1798365600
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "156195270000",
+        "closesAt": 1798369200
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "156984135000",
+        "closesAt": 1798369200
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "157773000000",
+        "closesAt": 1798369200
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "158561865000",
+        "closesAt": 1798369200
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "159350730000",
+        "closesAt": 1798369200
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "156195270000",
+        "closesAt": 1798372800
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "156984135000",
+        "closesAt": 1798372800
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "157773000000",
+        "closesAt": 1798372800
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "158561865000",
+        "closesAt": 1798372800
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "159350730000",
+        "closesAt": 1798372800
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "156195270000",
+        "closesAt": 1798376400
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "156984135000",
+        "closesAt": 1798376400
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "157773000000",
+        "closesAt": 1798376400
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "158561865000",
+        "closesAt": 1798376400
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "159350730000",
+        "closesAt": 1798376400
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "156195270000",
+        "closesAt": 1798380000
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "156984135000",
+        "closesAt": 1798380000
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "157773000000",
+        "closesAt": 1798380000
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "158561865000",
+        "closesAt": 1798380000
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "159350730000",
+        "closesAt": 1798380000
+      }
+    ]
+  },
+  {
+    "slug": "btc-hour-b",
+    "address": "0x0F57581bD7B1d25D004BEc4e7d05F19A33f544AB",
+    "block": "3742236",
+    "transaction": "0x5a843256a762ec2ff6423edd736b8c26e3054e78c4b0ca4b12f52634c21036aa",
+    "factory": "0x0F8C557F20F5c4A3931C52FE59CD0aBCEcD9E292",
+    "batch": 3,
+    "period": 3600,
+    "automatic": false,
+    "termsHash": "0xae5b580223e2f9ffd4a883e56564248b8451157d9cf366040aebd80acb3474ae",
+    "catalogue": [
+      {
+        "asset": "BTC",
+        "targetE8": "4871166300000",
+        "closesAt": 1798383600
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4895768150000",
+        "closesAt": 1798383600
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4920370000000",
+        "closesAt": 1798383600
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4944971850000",
+        "closesAt": 1798383600
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4969573700000",
+        "closesAt": 1798383600
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4871166300000",
+        "closesAt": 1798387200
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4895768150000",
+        "closesAt": 1798387200
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4920370000000",
+        "closesAt": 1798387200
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4944971850000",
+        "closesAt": 1798387200
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4969573700000",
+        "closesAt": 1798387200
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4871166300000",
+        "closesAt": 1798390800
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4895768150000",
+        "closesAt": 1798390800
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4920370000000",
+        "closesAt": 1798390800
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4944971850000",
+        "closesAt": 1798390800
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4969573700000",
+        "closesAt": 1798390800
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4871166300000",
+        "closesAt": 1798394400
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4895768150000",
+        "closesAt": 1798394400
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4920370000000",
+        "closesAt": 1798394400
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4944971850000",
+        "closesAt": 1798394400
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4969573700000",
+        "closesAt": 1798394400
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4871166300000",
+        "closesAt": 1798398000
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4895768150000",
+        "closesAt": 1798398000
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4920370000000",
+        "closesAt": 1798398000
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4944971850000",
+        "closesAt": 1798398000
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4969573700000",
+        "closesAt": 1798398000
+      }
+    ]
+  },
+  {
+    "slug": "eth-hour-b",
+    "address": "0xAaed22546d314019920447305E03aA11a30f6353",
+    "block": "3742256",
+    "transaction": "0xda02d7b32369733b5e826bd529881e3e010b2a886b8d7ef58fe8bf4d4784ae25",
+    "factory": "0x0F8C557F20F5c4A3931C52FE59CD0aBCEcD9E292",
+    "batch": 4,
+    "period": 3600,
+    "automatic": false,
+    "termsHash": "0x02618900c7a9cd21bc3d1afb07412edfd9ddc0bd943ccb34c23ca05553bee9c8",
+    "catalogue": [
+      {
+        "asset": "ETH",
+        "targetE8": "156195270000",
+        "closesAt": 1798383600
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "156984135000",
+        "closesAt": 1798383600
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "157773000000",
+        "closesAt": 1798383600
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "158561865000",
+        "closesAt": 1798383600
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "159350730000",
+        "closesAt": 1798383600
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "156195270000",
+        "closesAt": 1798387200
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "156984135000",
+        "closesAt": 1798387200
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "157773000000",
+        "closesAt": 1798387200
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "158561865000",
+        "closesAt": 1798387200
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "159350730000",
+        "closesAt": 1798387200
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "156195270000",
+        "closesAt": 1798390800
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "156984135000",
+        "closesAt": 1798390800
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "157773000000",
+        "closesAt": 1798390800
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "158561865000",
+        "closesAt": 1798390800
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "159350730000",
+        "closesAt": 1798390800
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "156195270000",
+        "closesAt": 1798394400
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "156984135000",
+        "closesAt": 1798394400
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "157773000000",
+        "closesAt": 1798394400
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "158561865000",
+        "closesAt": 1798394400
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "159350730000",
+        "closesAt": 1798394400
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "156195270000",
+        "closesAt": 1798398000
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "156984135000",
+        "closesAt": 1798398000
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "157773000000",
+        "closesAt": 1798398000
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "158561865000",
+        "closesAt": 1798398000
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "159350730000",
+        "closesAt": 1798398000
+      }
+    ]
+  },
+  {
+    "slug": "daily",
+    "address": "0xD033c858c07e42080e9DDe8419ac29AE4d2bb9a0",
+    "block": "3742277",
+    "transaction": "0x0cc2e5a2bbd5b9cbfae56835bfae4c379c364f15dbbba4755bc7fac195300460",
+    "factory": "0x0F8C557F20F5c4A3931C52FE59CD0aBCEcD9E292",
+    "batch": 5,
+    "period": 86400,
+    "automatic": false,
+    "termsHash": "0xd1a8199629cb82d8708b7d7c385810d1d1633b9c1b2b507aaf0ecc7a02a709c4",
+    "catalogue": [
+      {
+        "asset": "BTC",
+        "targetE8": "4920370000000",
+        "closesAt": 1798416000
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "157773000000",
+        "closesAt": 1798416000
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4920370000000",
+        "closesAt": 1798502400
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "157773000000",
+        "closesAt": 1798502400
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4920370000000",
+        "closesAt": 1798588800
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "157773000000",
+        "closesAt": 1798588800
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4920370000000",
+        "closesAt": 1798675200
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "157773000000",
+        "closesAt": 1798675200
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4920370000000",
+        "closesAt": 1798761600
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "157773000000",
+        "closesAt": 1798761600
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4920370000000",
+        "closesAt": 1798848000
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "157773000000",
+        "closesAt": 1798848000
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4920370000000",
+        "closesAt": 1798934400
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "157773000000",
+        "closesAt": 1798934400
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4920370000000",
+        "closesAt": 1799020800
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "157773000000",
+        "closesAt": 1799020800
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4920370000000",
+        "closesAt": 1799107200
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "157773000000",
+        "closesAt": 1799107200
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "4920370000000",
+        "closesAt": 1799193600
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "157773000000",
+        "closesAt": 1799193600
+      }
+    ]
+  },
+  {
+    "slug": "weekly",
+    "address": "0xEa1E7711b901BA1b1208C72dDc577405D87BE701",
+    "block": "3742298",
+    "transaction": "0x61b33265e342aff6ab54082e8e4693d92df6043b6920737c16f02fda035c3350",
+    "factory": "0x0F8C557F20F5c4A3931C52FE59CD0aBCEcD9E292",
+    "batch": 6,
+    "period": 604800,
+    "automatic": false,
+    "termsHash": "0x5a442004a5b8650c140f07386db0820d3d7bb0ca7a69c4ae0fbf6bf00337e045",
+    "catalogue": [
+      {
+        "asset": "BTC",
+        "targetE8": "5166388500000",
+        "closesAt": 1798416000
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "165661650000",
+        "closesAt": 1798416000
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "5166388500000",
+        "closesAt": 1799625600
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "165661650000",
+        "closesAt": 1799625600
+      },
+      {
+        "asset": "BTC",
+        "targetE8": "5166388500000",
+        "closesAt": 1800230400
+      },
+      {
+        "asset": "ETH",
+        "targetE8": "165661650000",
+        "closesAt": 1800230400
+      }
+    ]
+  }
+]

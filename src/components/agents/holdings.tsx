@@ -420,7 +420,7 @@ function RecordRow({ en, item, from }: { en: boolean; item: RecordItem; from: Ad
                 type="text"
                 value={input}
                 placeholder="0x…"
-                maxLength={66}
+
                 onChange={(e) => setInput(e.target.value)}
               />
             </label>

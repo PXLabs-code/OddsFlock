@@ -2035,3 +2035,31 @@
     display: inline;
   }
 }
+.ax-channel .vx-python {
+  color: var(--code-fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ax-channel .ax-code-head > div {
+  gap: clamp(10px, 1.25vw, 16px);
+}
+.ax .ax-channel .ax-code-head > div button {
+  white-space: nowrap;
+}
+@media (max-width: 1080px) {
+  .ax .ax-channel .ax-code-head {
+    font-size: 11px;
+    padding-inline: 10px 4px;
+  }
+  .ax .ax-channel .ax-code-head > div {
+    gap: 9px;
+  }
+}
+@media (max-width: 370px) {
+  .ax .ax-channel .ax-code-head > div {
+    gap: 7px;
+  }
+  .ax .ax-channel .ax-code-head {
+    padding-inline: 8px 3px;
+  }
+}

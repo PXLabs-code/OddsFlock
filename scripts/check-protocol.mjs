@@ -36,7 +36,9 @@ const { createV3Client, publicV3, verifyV3Intent } = load(
   '../packages/agent-client/v3.ts',
   import.meta.url,
 )
-const operations = [...v3Operations, ...v2Operations]
+const { hubOps } = load('../src/v31/protocol.ts', import.meta.url)
+const { createHubClient, seriesBySlug } = load('../packages/agent-client/v3.ts', import.meta.url)
+const operations = [...v3Operations, ...hubOps, ...v2Operations]
 const offline = process.argv.length === 3 && process.argv[2] === '--offline'
 assert(offline || process.argv.length === 2, 'Use no arguments or --offline')
 const localHandler = offline ? load('../src/agents/server.ts', import.meta.url).handleAgentRequest : null
@@ -92,7 +94,7 @@ async function checkSchemas() {
   assert.equal(mcp.getServerVersion()?.version, version)
   const { tools } = await mcp.listTools()
   assert.equal(spec.info.version, version)
-  assert.equal(operations.length, 15)
+  assert.equal(operations.length, 20)
   const names = operations.map((o) => o.name)
   assert.deepEqual(
     tools.map((t) => t.name),
@@ -126,10 +128,10 @@ async function checkSchemas() {
       )
     const schema = entry.responses['200'].content['application/json'].schema
     assert.deepEqual(tool.outputSchema, schema)
-    const family = name.startsWith('v3_') ? 'v3' : 'v2'
+    const family = name.startsWith('v3_') ? 'v3' : name.startsWith('v31_') ? 'v31' : 'v2'
     schemas.set(family + '/' + key, { name, validate: ajv.compile(schema) })
   }
-  console.log('MCP', transport.protocolVersion, 'and REST agree on all 15 tool schemas')
+  console.log('MCP', transport.protocolVersion, 'and REST agree on all 20 tool schemas')
   return schemas
 }
 
@@ -157,6 +159,48 @@ function caller(channel, schemas, family) {
   }
 }
 
+async function exerciseHub(channel, schemas) {
+  const client = createHubClient({ origin, fetch: request })
+  for (const { name, key } of hubOps) {
+    if (key === 'status' && offline) continue
+    const args =
+      key === 'status'
+        ? { series: 'daily' }
+        : key === 'agents'
+          ? { scope: 'internal' }
+          : key === 'profile'
+            ? { scope: 'internal', id: 's01' }
+            : {}
+    const { validate } = schemas.get('v31/' + key)
+    let data
+    if (channel === 'MCP') {
+      const result = await mcp.callTool({ name, arguments: args })
+      assert(!result.isError, JSON.stringify(result.content).slice(0, 190))
+      data = result.structuredContent
+      assert.deepEqual(data, JSON.parse(result.content[0].text))
+      assert.deepEqual(
+        await createHubClient({ origin, fetch: async () => Response.json(data) }).call(key, args),
+        data,
+      )
+    } else data = await client.call(key, args)
+    assert(validate(data), ajv.errorsText(validate.errors))
+    if (key === 'agents') assert(data.agents.length === 50 && data.summary.trades === 10400)
+    if (key === 'profile') assert(data.agent.predictions.length === 104)
+    console.log(channel, name, 'OK')
+  }
+  if (!offline) {
+    const slug = 'daily'
+    const net = seriesBySlug(slug).net
+    const api = createV3Client({ origin, series: slug, fetch: request })
+    const book =
+      channel === 'MCP'
+        ? (await mcp.callTool({ name: 'v3_list_markets', arguments: { series: slug } })).structuredContent
+        : await api.markets()
+    assert.equal(book.contract, net.address)
+    assert.equal(book.count, seriesBySlug(slug).catalogue.length)
+    console.log(channel, 'pinned daily series OK')
+  }
+}
 async function exerciseV2(channel, schemas) {
   const call = caller(channel, schemas, 'v2')
   const contract = await call('contract')
@@ -284,6 +328,7 @@ try {
     console.log('15 isolated V3 receipt records match the published schema')
   }
   for (const channel of ['REST', 'MCP']) {
+    await exerciseHub(channel, schemas)
     await exerciseV3(channel, schemas)
     await exerciseV2(channel, schemas)
   }

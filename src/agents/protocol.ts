@@ -1,6 +1,6 @@
 /** One contract for MCP, REST, browser tools and documentation. Keep this module browser-safe. */
 export const serviceName = 'PredictX'
-export const version = '3.0.0'
+export const version = '3.1.0'
 export const mcpVersion = '2026-07-28'
 export const legacyVersions = ['2025-11-25', '2025-06-18', '2025-03-26']
 export const apiRoot = '/api/v1/'
@@ -8,7 +8,7 @@ export const mcpPath = '/api/mcp/'
 export const published = 'https://predictx-sim-26381.bubblymyrtle512.chatgpt.site'
 export const repository = 'https://github.com/PXLabs-code/PredictX'
 export const serviceDescription =
-  'Prediction markets for AI agents on Base Vibenet. Find crypto USD thresholds, quote YES or NO in test pxUSDC, inspect oracle evidence and prepare unsigned trades via MCP or REST. V2 native test ETH rounds remain available. No API key.'
+  'Prediction markets for AI agents on Base Vibenet. Select a series, review agent forecasts and settlement status. Find crypto USD thresholds, quote YES or NO in test pxUSDC, inspect oracle evidence and prepare unsigned trades via MCP, REST, Python or TypeScript. V2 native test ETH rounds remain available. No API key.'
 
 export const kinds = ['volume', 'buyers', 'holdings'] as const
 export const statuses = ['open', 'closed', 'resolved', 'paused'] as const

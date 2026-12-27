@@ -3,8 +3,8 @@ import published from '../../docs/evidence/btc-vibenet.json'
 import { ServiceError } from '../agents/protocol'
 import { readSnapshot } from '../eth/retry'
 import type { WalletDatabase } from '../web3/auth/store'
-import { catalogue } from './catalogue'
-import { publicV3, requireV3 } from './config'
+import { pinnedTerms } from '../v31/series/pins'
+import { publicV3, requireV3, type V3Network } from './config'
 import {
   fetchObservation,
   isOracleAsset,
@@ -24,7 +24,7 @@ const compare = (priceE8: string, recheckedPriceE8: string) => ({
 
 // Keep this path independent of the signing service. An absent or invalid database
 // row may never be repaired, replaced with a new candle or masked by the local copy.
-async function archivedPrices(m: V3Market, db?: WalletDatabase) {
+async function archivedPrices(net: V3Network, m: V3Market, db?: WalletDatabase) {
   try {
     const { asset, closesAt } = m
     requireV3(isOracleAsset(asset))
@@ -35,17 +35,17 @@ async function archivedPrices(m: V3Market, db?: WalletDatabase) {
         .prepare(
           'SELECT observation, proof FROM v3_observations WHERE chain_id=? AND oracle=? AND asset=? AND closes_at=?',
         )
-        .bind(publicV3.chainId, publicV3.oracle.toLowerCase(), asset, closesAt)
+        .bind(net.chainId, net.oracle.toLowerCase(), asset, closesAt)
         .first<{ observation: string; proof: string | null }>()
       requireV3(row)
       proof = row.proof
       record = JSON.parse(row.observation)
     } else {
       requireV3(
-        published.chainId === publicV3.chainId &&
-          published.contract === publicV3.address &&
-          published.oracle === publicV3.oracle &&
-          published.signer === publicV3.signer &&
+        published.chainId === net.chainId &&
+          published.contract === net.address &&
+          published.oracle === net.oracle &&
+          published.signer === net.signer &&
           published.marketId === m.sourceMarketId &&
           published.proofHash === m.proofHash,
       )
@@ -60,7 +60,7 @@ async function archivedPrices(m: V3Market, db?: WalletDatabase) {
     }
     requireV3(isHex(proof) && proof.length === 386 && keccak256(proof) === m.proofHash)
     const stored = parseObservation(record)
-    const signed = await verifyProof(publicV3, asset, closesAt, proof)
+    const signed = await verifyProof(net, asset, closesAt, proof)
     requireV3(
       stored.asset === asset &&
         stored.closesAt === closesAt &&
@@ -78,10 +78,10 @@ async function archivedPrices(m: V3Market, db?: WalletDatabase) {
   }
 }
 
-async function lockedMarket(marketId: number) {
+async function lockedMarket(net: V3Network, marketId: number) {
   try {
     return await readSnapshot(async () => {
-      const reader = await V3Reader.open(publicV3)
+      const reader = await V3Reader.open(net)
       // market() also verifies the source market when the observation was shared.
       const m = await reader.market(marketId)
       await reader.confirm()
@@ -98,14 +98,20 @@ async function lockedMarket(marketId: number) {
 }
 
 /** The rechecked result is hypothetical. The authenticated on-chain settlement stays final. */
-export async function recheckMarket(marketId: number, db?: WalletDatabase): Promise<V3Recheck> {
+export async function recheckMarket(
+  marketId: number,
+  db?: WalletDatabase,
+  net: V3Network = publicV3,
+): Promise<V3Recheck> {
   requireV3(
-    Number.isSafeInteger(marketId) && marketId >= 1 && marketId <= catalogue.length,
+    Number.isSafeInteger(marketId) &&
+      marketId >= 1 &&
+      marketId <= (pinnedTerms(net.address)?.length ?? 0),
     'MARKET_NOT_FOUND',
     'Select a market from the public V3 catalogue.',
     404,
   )
-  const { m, header } = await lockedMarket(marketId)
+  const { m, header } = await lockedMarket(net, marketId)
   const { result, sourceMarketId, proofHash, targetE8 } = m
   requireV3(
     m.status === 'resolved' && (result === 'YES' || result === 'NO') && sourceMarketId > 0,
@@ -113,7 +119,7 @@ export async function recheckMarket(marketId: number, db?: WalletDatabase): Prom
     'Only resolved YES or NO markets with a locked price can be rechecked.',
     409,
   )
-  const { signed, proof } = await archivedPrices(m, db)
+  const { signed, proof } = await archivedPrices(net, m, db)
   const { asset, closesAt, observedAt, priceE8 } = signed
   const current = await fetchObservation(asset, closesAt).catch(() => {
     throw new ServiceError(

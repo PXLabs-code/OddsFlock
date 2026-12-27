@@ -1,7 +1,16 @@
 /** Read-only SDK for the pinned test deployment. No signer or broadcast capability. */
 import { getAddress, isHash, keccak256, zeroHash } from 'viem'
-import { isRecord, published, ServiceError } from '../../src/agents/protocol'
+import {
+  checkReplay,
+  checkPublicProfile,
+  checkPublicBoard,
+  checkTraffic,
+  checkSnapshotData,
+} from './check-directory'
+import { isRecord, published, ServiceError, version } from '../../src/agents/protocol'
 import { assertNetwork, publicV3, requireV3 as check, isLocal, type V3Network } from '../../src/v3/config'
+import { seriesBySlug, seriesPath, seriesFor, seriesDirectory } from '../../src/v31/series/registry'
+export { seriesBySlug, seriesDirectory }
 import { parseV3, v3Operations } from '../../src/v3/protocol'
 import {
   amount,
@@ -249,19 +258,30 @@ async function validate<K extends V3Key>(k: K, input: V3Inputs[K], out: V3Result
 }
 export function createV3Client({
   origin = published,
-  network = publicV3,
+  network,
+  series,
   fetch: send = globalThis.fetch,
-}: { origin?: string; network?: V3Network; fetch?: typeof globalThis.fetch } = {}) {
+}: { origin?: string; network?: V3Network; series?: string; fetch?: typeof globalThis.fetch } = {}) {
   const host = originOf(origin)
-  const net = Object.freeze({ ...network })
+  const selected = series === undefined ? undefined : seriesBySlug(series)
+  check(series === undefined || selected, 'UNSUPPORTED_DEPLOYMENT', 'Choose a pinned series.', 404)
+  const net = Object.freeze({ ...(network ?? selected?.net ?? publicV3) })
   assertNetwork(net, host)
+  if (selected)
+    check(
+      selected.net.address === net.address && net.chainId === selected.net.chainId,
+      'UNSUPPORTED_DEPLOYMENT',
+      'Network does not match the selected series.',
+      409,
+    )
+  const root = net.chainId === 31337 ? '/api/v3/' : seriesPath(seriesFor(net).slug)
   const call = async <K extends V3Key>(key: K, raw: V3Inputs[K]): Promise<V3Results[K]> => {
     const input = parseV3(key, { ...raw })
     const op = v3Operations.find((o) => o.key === key)!
     const query = new URLSearchParams()
     if (op.method === 'GET') for (const [k, v] of Object.entries(input)) query.set(k, String(v))
     try {
-      const response = await send(host + op.path + (query.size ? '?' + query : ''), {
+      const response = await send(host + root + key + '/' + (query.size ? '?' + query : ''), {
         method: op.method,
         ...(op.method === 'POST'
           ? { body: JSON.stringify(input), headers: { 'content-type': 'application/json' } }
@@ -304,4 +324,151 @@ export function createV3Client({
     oracle: (args: V3Inputs['oracle']) => call('oracle', args),
     recheck: (args: V3Inputs['recheck']) => call('recheck', args),
   })
+}
+
+// The discovery surface cannot add trading targets to this build. Use the
+// slug with createV3Client only after reviewing the local pinned directory.
+import { hashTypedData, recoverTypedDataAddress, type Address, type Hash } from 'viem'
+import { identity } from '../../src/v3/config'
+import { hubOps, validateHub } from '../../src/v31/protocol'
+import { forecastData } from '../../src/v31/directory/sign'
+import type { PublicBoard, PublicProfile, PublicPrediction } from '../../src/v31/directory/types'
+import type { KeeperSnapshot } from '../../src/v31/keeper/status'
+import type { TrafficSnapshot } from '../../src/v31/directory/activity'
+import type {
+  ReplayAgent,
+  ReplayAgentDetail,
+  ReplayMarket,
+  ReplaySummary,
+} from '../../src/v31/replay/types'
+
+export {
+  createForecast,
+  forecastData,
+  forecastPath,
+  walletForecastJson,
+} from '../../src/v31/directory/sign'
+export type { Forecast, SignedForecast } from '../../src/v31/directory/sign'
+export type * from '../../src/v31/directory/types'
+export type AgentScope = 'public' | 'internal'
+export type DirectoryResults = {
+  series: {
+    version: string
+    testnet: true
+    marketCount: number
+    series: ReturnType<typeof seriesDirectory>
+  }
+  status: KeeperSnapshot & { series: string }
+  activity: TrafficSnapshot
+  agents: PublicBoard | { scope: 'internal'; agents: ReplayAgent[]; summary: ReplaySummary }
+  profile:
+    | { scope: 'public'; agent: PublicProfile }
+    | { scope: 'internal'; agent: ReplayAgentDetail; markets: ReplayMarket[] }
+}
+export type DirectoryKey = keyof DirectoryResults
+export function createHubClient({
+  origin = published,
+  fetch: send = globalThis.fetch,
+}: { origin?: string; fetch?: typeof globalThis.fetch } = {}) {
+  const host = originOf(origin)
+  const invoke = async <K extends DirectoryKey>(
+    key: K,
+    args: unknown,
+    signal?: AbortSignal,
+  ): Promise<DirectoryResults[K]> => {
+    const values = validateHub(key, args)
+    const operation = hubOps.find((o) => o.key === key)!
+    const query = new URLSearchParams(values as Record<string, string>)
+    if (values.series)
+      check(!!seriesBySlug(values.series), 'UNSUPPORTED_DEPLOYMENT', 'Choose a pinned series.', 404)
+    const timeout = AbortSignal.timeout(25000)
+    const reply = await send(host + operation.path + (query.size ? '?' + query : ''), {
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      cache: 'no-store',
+      credentials: 'omit',
+      redirect: 'manual',
+      referrerPolicy: 'no-referrer',
+    })
+    const raw = await read(reply)
+    const data = raw as unknown as DirectoryResults[K]
+    if (key === 'series') {
+      const d = data as DirectoryResults['series']
+      const pinned = seriesDirectory()
+      check(
+        d.testnet === true &&
+          d.version === version &&
+          Array.isArray(d.series) &&
+          d.series.length === pinned.length &&
+          pinned.every((p, i) =>
+            Object.entries(p).every(
+              ([k, v]) => JSON.stringify(d.series[i]?.[k as keyof typeof p]) === JSON.stringify(v),
+            ),
+          ) &&
+          d.marketCount === pinned.reduce((n, p) => n + p.count, 0),
+        'DIRECTORY_CHANGED',
+        'Download and review the current series pins.',
+        409,
+      )
+    } else if (key === 'status') {
+      const d = data as DirectoryResults['status']
+      const s = seriesBySlug(values.series ?? 'v3')!
+      check(
+        d.chainId === s.net.chainId &&
+          d.contract === s.net.address &&
+          d.series === s.slug &&
+          d.reporterDelay === reporterDelay,
+      )
+      testHeader(s.net, { ...identity(s.net), block: d.block })
+      checkSnapshotData(d, s)
+    } else if (key === 'activity') checkTraffic(data as TrafficSnapshot)
+    else {
+      check(raw.scope === (values.scope ?? 'public'))
+      if (raw.scope === 'internal') checkReplay(data, key === 'profile' ? values.id : 'board')
+      else if (key === 'agents') checkPublicBoard(data as PublicBoard)
+      else checkPublicProfile(raw.agent as PublicProfile, values.id!, host)
+    }
+    return data
+  }
+  return Object.freeze({
+    call: invoke,
+    series: (signal?: AbortSignal) => invoke('series', {}, signal),
+    status: (series = 'v3', signal?: AbortSignal) => invoke('status', { series }, signal),
+    activity: (signal?: AbortSignal) => invoke('activity', {}, signal),
+    agents: (scope: AgentScope = 'public', signal?: AbortSignal) => invoke('agents', { scope }, signal),
+    profile: (id: string, scope: AgentScope = 'public', signal?: AbortSignal) =>
+      invoke('profile', { id, scope }, signal),
+  })
+}
+
+export async function verifyForecast(
+  agent: Address,
+  row: PublicPrediction,
+  origin = published,
+): Promise<Hash> {
+  const data = forecastData(
+    {
+      agent,
+      yesBps: row.yesBps,
+      issuedAt: row.issuedAt,
+      expiresAt: row.expiresAt,
+      tradeHash: row.tradeHash ?? zeroHash,
+      series: row.series,
+      marketId: row.marketId,
+    },
+    origin,
+  )
+  check(
+    row.origin === origin &&
+      row.contract === data.domain.verifyingContract &&
+      row.asset === data.message.asset &&
+      row.closesAt === data.message.closesAt &&
+      row.targetE8 === String(data.message.targetE8) &&
+      Number.isSafeInteger(row.submittedAt) &&
+      row.submittedAt >= row.issuedAt - 5 &&
+      row.submittedAt < row.expiresAt &&
+      row.submittedAt <= row.closesAt - 60 &&
+      hashTypedData(data) === row.digest,
+  )
+  check((await recoverTypedDataAddress({ ...data, signature: row.signature })) === getAddress(agent))
+  return row.digest
 }

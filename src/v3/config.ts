@@ -2,6 +2,7 @@ import { isAddress, zeroAddress, type Address, type Hash } from 'viem'
 import { networks } from '../web3/networks'
 import { runtimeHash, oracleRuntimeHash } from './contract'
 import { release } from './release'
+import { pins } from '../v31/series/pins'
 import { ServiceError } from '../agents/protocol'
 
 export type V3Network = Readonly<{
@@ -37,9 +38,11 @@ export function requireV3(
 }
 export function assertNetwork(net: V3Network, origin?: string) {
   const local = net.chainId === 31337 && isLocal(net.rpc) && (!origin || isLocal(origin))
+  const extra = pins.find((p) => p.address === net.address)
+  const expected = extra ? { ...publicV3, address: extra.address, block: BigInt(extra.block) } : publicV3
   requireV3(
     (local ||
-      Object.keys(publicV3).every((k) => net[k as keyof V3Network] === publicV3[k as keyof V3Network])) &&
+      Object.keys(expected).every((k) => net[k as keyof V3Network] === expected[k as keyof V3Network])) &&
       net.runtimeHash === runtimeHash &&
       net.oracleHash === oracleRuntimeHash &&
       net.block > 0n &&

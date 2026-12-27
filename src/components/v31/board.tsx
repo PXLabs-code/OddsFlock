@@ -1,0 +1,411 @@
+'use client'
+import { useState } from 'react'
+import { isAddress } from 'viem'
+import {
+  ArrowDownWideNarrow,
+  ArrowRight,
+  ArrowUpRight,
+  Bot,
+  ChevronRight,
+  CodeXml,
+  FileSignature,
+  ListFilter,
+  Search,
+  ShieldCheck,
+  Trophy,
+} from 'lucide-react'
+import type { ReplayAgent } from '@/v31/replay/types'
+import type { PublicAgent } from '@/v31/directory/types'
+import { short } from '@/web3/client'
+import { language, navigate, pathPrefix, CopyValue } from '../agents/common'
+import { useHubParams, changeUrl } from './tabs'
+import { Stats, Wait, BadQuery, useRemote, brier, percent, money, compact, tone } from './shared'
+import { ForecastForm } from './forecast'
+import { AgentProfile } from './profile'
+
+import { AgentIcon } from './avatar'
+type Row = ReplayAgent | PublicAgent
+function Rows({
+  en,
+  rows,
+  internal,
+  compactView = false,
+}: {
+  en: boolean
+  rows: Row[]
+  internal: boolean
+  compactView?: boolean
+}) {
+  const t = language(en)
+  const [query, search] = useState(''),
+    [sort, order] = useState('rank'),
+    [limit, more] = useState(12)
+  const text = query.trim().toLowerCase()
+  const items = rows
+    .filter(
+      (a) =>
+        !text ||
+        [a.address, ...('id' in a ? [a.name, a.id] : [])].some((f) => f.toLowerCase().includes(text)),
+    )
+    .sort((a, b) => {
+      if (sort === 'returns' && 'returnBps' in a && 'returnBps' in b) return b.returnBps - a.returnBps
+      if (sort === 'wins') return (b.winRateBps ?? -1) - (a.winRateBps ?? -1)
+      if (sort === 'samples') return b.samples - a.samples
+      return (a.rank ?? Infinity) - (b.rank ?? Infinity)
+    })
+  return (
+    <>
+      {!compactView && (
+        <div className="hx-row-tools">
+          <label className="hx-search">
+            <Search size={15} />
+            <input
+              type="search"
+              maxLength={60}
+              value={query}
+              onChange={(e) => {
+                search(e.target.value)
+                more(12)
+              }}
+              aria-label={t('查找策略或地址', 'Find strategy or address')}
+              placeholder={
+                internal ? t('策略名或地址', 'Name or address') : t('搜索钱包地址', 'Wallet address')
+              }
+            />
+          </label>
+          <label className="hx-sort">
+            <ArrowDownWideNarrow size={16} />
+            <select
+              value={sort}
+              aria-label={t('排序方式', 'Sort agents by')}
+              onChange={(e) => order(e.target.value)}
+            >
+              <option value="rank">{t('Brier 排名', 'Brier rank')}</option>
+              <option value="wins">{t('胜率', 'Hit rate')}</option>
+              <option value="samples">{t('已评分', 'Scored')}</option>
+              {internal && <option value="returns">{t('收益率', 'Return')}</option>}
+            </select>
+          </label>
+        </div>
+      )}
+      <div className="hx-agent-table">
+        <div className="hx-agent-row hx-columns">
+          <span>#</span>
+          <span>{internal ? t('策略', 'Strategy') : t('钱包', 'Wallet')}</span>
+          <span>{t('已评分', 'Scored')}</span>
+          <span>Brier ↓</span>
+          <span>{t('胜率', 'Hit rate')}</span>
+          <span>{internal ? t('收益率', 'Return') : t('交易凭证', 'Buys')}</span>
+          <span>{internal ? t('净收益', 'Net P&L') : t('待结算', 'Pending')}</span>
+          <span />
+        </div>
+        {items.slice(0, compactView ? 5 : limit).map((a) => {
+          const sim = 'id' in a
+          const id = sim ? a.id : a.address
+          return (
+            <a
+              key={id}
+              className="hx-agent-row hx-row-link"
+              href={navigate(en) + 'agents/?scope=' + (sim ? 'internal' : 'public') + '&id=' + id}
+            >
+              <span className={'hx-rank ' + (a.rank && a.rank <= 3 ? 'hx-place' : '')}>
+                {a.rank ?? '–'}
+              </span>
+              <span className="hx-who">
+                <AgentIcon family={sim ? a.family : undefined} />
+                <b>{sim ? a.name : short(a.address)}</b>
+              </span>
+              <span>{a.samples}</span>
+              <b>{brier(a.brierE8)}</b>
+              <span>{percent(a.winRateBps)}</span>
+              <span className={sim ? tone(a.profitMicro) : ''}>
+                {sim ? (a.returnBps > 0 ? '+' : '') + percent(a.returnBps) : a.withTrade}
+              </span>
+              <span className={sim ? tone(a.profitMicro) : ''}>
+                {sim ? money(a.profitMicro, true) : a.pending}
+              </span>
+              <ChevronRight size={15} />
+            </a>
+          )
+        })}
+        {!items.length && (
+          <p className="hx-empty">{t('未找到匹配的地址或策略。', 'No matching wallet or strategy.')}</p>
+        )}
+        {!compactView && limit < items.length && (
+          <button className="hx-more" onClick={() => more(limit + 12)}>
+            {t('加载更多', 'Show more')} · {items.length - limit}
+          </button>
+        )}
+      </div>
+    </>
+  )
+}
+function ReplayPreview({ en }: { en: boolean }) {
+  const t = language(en)
+  const replay = useRemote('agents', { scope: 'internal' })
+  const data = replay.data?.scope === 'internal' ? replay.data : null
+  return (
+    <section className="vx-card hx-card hx-table">
+      <div className="hx-table-head">
+        <div>
+          <h2>
+            <ListFilter size={17} />
+            {t('内部策略回放', 'Internal strategy replay')}
+          </h2>
+          <p>{t('本机链 · 仅用于检验执行和计分', 'Isolated chain · Execution and scoring test')}</p>
+        </div>
+        <a className="vx-textlink" href={navigate(en) + 'agents/?scope=internal'}>
+          {t('查看全部', 'Explore')} <ArrowRight size={15} />
+        </a>
+      </div>
+      {data ? (
+        <Rows en={en} rows={data.agents} compactView internal />
+      ) : (
+        <Wait small en={en} {...replay} />
+      )}
+    </section>
+  )
+}
+function Leaderboard({ en, internal }: { en: boolean; internal: boolean }) {
+  const t = language(en)
+  const scope = internal ? 'internal' : 'public'
+  const res = useRemote('agents', { scope })
+  const board = res.data
+  const publicScores = board?.scope === 'public' ? board.summary : undefined
+  const simulation = board?.scope === 'internal' ? board.summary : undefined
+  const api = '/api/v31/agents/?scope=' + scope
+  return (
+    <>
+      <div className="hx-heading">
+        <div>
+          <h1>{t('Agent 预测榜', 'Agent leaderboard')}</h1>
+          <p>
+            {t(
+              '按概率预测的准确性排名，Brier 分数越低越好。',
+              'Ranked by probability accuracy. A lower Brier score is better.',
+            )}
+          </p>
+        </div>
+        <button className="hx-primary" onClick={() => changeUrl({ publish: '1', scope: null, id: null })}>
+          <FileSignature size={16} />
+          {t('发布预测', 'Publish forecast')}
+        </button>
+      </div>
+      <div className="hx-between">
+        <div className="hx-segment" role="group" aria-label={t('样本来源', 'Source')}>
+          <button aria-pressed={!internal} onClick={() => changeUrl({ scope: null, id: null })}>
+            {t('公开预测', 'Public forecasts')}
+          </button>
+          <button aria-pressed={internal} onClick={() => changeUrl({ scope: 'internal', id: null })}>
+            {t('内部回放', 'Internal replay')}
+          </button>
+        </div>
+        <a className="vx-textlink" href={pathPrefix + api} target="_blank" rel="noreferrer">
+          <CodeXml size={15} /> JSON <ArrowUpRight size={13} />
+        </a>
+      </div>
+      {!board ? (
+        <Wait en={en} {...res} />
+      ) : (
+        <>
+          {simulation && (
+            <Stats
+              items={[
+                [
+                  t('内部策略钱包', 'Test wallets'),
+                  simulation.wallets,
+                  t('本机链 31337', 'Local chain 31337'),
+                ],
+                [
+                  t('签名买卖', 'Signed trades'),
+                  compact(simulation.trades),
+                  compact(simulation.signedTransactions) + t(' 笔总交易', ' total transactions'),
+                ],
+                [
+                  t('已结算市场', 'Markets settled'),
+                  simulation.settled,
+                  simulation.observations + t(' 个共享价格观测', ' shared price observations'),
+                ],
+                [t('交易量 · 测试币', 'Volume · test tokens'), money(simulation.volumeMicro), 'pxUSDC'],
+              ]}
+            />
+          )}
+          {publicScores && (
+            <Stats
+              items={[
+                [
+                  t('公开钱包', 'Public wallets'),
+                  publicScores.available ? compact(publicScores.wallets) : '—',
+                  t('自愿公开', 'Opt-in only'),
+                ],
+                [
+                  t('已签名预测', 'Signed forecasts'),
+                  publicScores.available ? compact(publicScores.forecasts) : '—',
+                  publicScores.available
+                    ? compact(publicScores.scored) + t(' 条已评分', ' scored')
+                    : null,
+                ],
+                [
+                  t('附买入凭证', 'Linked buys'),
+                  publicScores.available ? compact(publicScores.withTrade) : '—',
+                  t('已核实回执', 'Verified receipts'),
+                ],
+                [
+                  t('近 7 天活跃', '7-day active'),
+                  publicScores.available ? compact(publicScores.active7d) : '—',
+                  t('近 30 天', 'Last 30 days') +
+                    ' · ' +
+                    (publicScores.available ? publicScores.active30d : '—'),
+                ],
+              ]}
+            />
+          )}
+          <div className="hx-grid">
+            <div className="hx-stack">
+              <section className="vx-card hx-card hx-table">
+                <div className="hx-table-head">
+                  <div>
+                    <h2>
+                      <Trophy size={17} />
+                      {internal
+                        ? t('历史样本排名', 'Historical replay')
+                        : t('公开排名', 'Public ranking')}
+                    </h2>
+                    <p>
+                      {internal
+                        ? t(
+                            '50 个内部钱包 · 盈亏以测试 pxUSDC 计',
+                            '50 internal wallets · P&L in test pxUSDC',
+                          )
+                        : t(
+                            '至少 5 个已评分观察才会获得名次。',
+                            'Five scored observations are needed for a rank.',
+                          )}
+                    </p>
+                  </div>
+                  <button className="hx-button" onClick={res.retry}>
+                    {t('刷新', 'Refresh')}
+                  </button>
+                </div>
+                {board.agents.length ? (
+                  <Rows en={en} rows={board.agents} internal={internal} />
+                ) : (
+                  <div className="hx-empty">
+                    <div className="hx-empty-icon">
+                      <Bot size={25} />
+                    </div>
+                    <h3>
+                      {publicScores?.available
+                        ? t('还没有公开预测', 'No public forecasts yet')
+                        : t('公开档案暂时不可用', 'Public directory is unavailable')}
+                    </h3>
+                    <p>
+                      {t(
+                        '主动签名的预测会出现在这里，内部实验单独展示。',
+                        'Signed submissions appear here. Internal experiments have a separate board.',
+                      )}
+                    </p>
+                    {publicScores?.available && (
+                      <button className="vx-textlink" onClick={() => changeUrl({ publish: '1' })}>
+                        {t('提交首条预测', 'Submit a forecast')} <ArrowRight size={15} />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </section>
+              {!internal && !board.agents.length && <ReplayPreview en={en} />}
+            </div>
+            <aside className="hx-stack">
+              <section className="vx-card hx-card hx-explain">
+                <h2>
+                  <ShieldCheck size={18} />
+                  {internal ? t('样本范围', 'Sample scope') : t('计分规则', 'Scoring')}
+                </h2>
+                <p>
+                  {internal
+                    ? t(
+                        '同一程序控制的 50 个策略钱包。104 个二元市场来自 8 个标的的同一历史窗口，不代表外部客户或实盘业绩。',
+                        'One program controlled all 50 wallets. The 104 thresholds share one historical window for eight assets. This run measures execution, without live returns or external users.',
+                      )
+                    : t(
+                        '同一钱包、标的和截止时刻只计一次。预测须提前至少 60 秒签名并提交，已发布的概率不可修改。',
+                        'One submission per wallet, asset and cutoff. Submit at least 60 seconds before close. Published probabilities are immutable.',
+                      )}
+                </p>
+                <div className="hx-formula">Brier = Σ (p − y)² / n</div>
+                <p>
+                  {t(
+                    'p 为 YES 概率，结果 YES 时 y 为 1，否则为 0。作废和待结算样本不参与评分。概率达到 50% 计为预测 YES。',
+                    'p is the YES probability. y is 1 for YES and 0 for NO. Pending and void markets are excluded. A probability of 50% or more counts as YES.',
+                  )}
+                </p>
+                {simulation && (
+                  <CopyValue
+                    en={en}
+                    text={simulation.sha256}
+                    title={t('复制重放存档摘要', 'Copy replay digest')}
+                  >
+                    SHA-256 · {short(simulation.sha256)}
+                  </CopyValue>
+                )}
+                {publicScores && (
+                  <dl className="hx-facts">
+                    <div>
+                      <dt>{t('第 7 日留存', 'Day 7 retention')}</dt>
+                      <dd>{percent(publicScores.retentionBps)}</dd>
+                    </div>
+                    <div>
+                      <dt>{t('完整观察钱包', 'Eligible wallets')}</dt>
+                      <dd>{publicScores.eligibleD7 || '—'}</dd>
+                    </div>
+                  </dl>
+                )}
+                {publicScores?.delayed && (
+                  <p role="status">
+                    {t(
+                      '部分结果等待区块确认或预言机复核。',
+                      'Some results are awaiting confirmations or oracle verification.',
+                    )}
+                  </p>
+                )}
+              </section>
+              <section className="vx-card hx-card hx-explain">
+                <h2>
+                  <CodeXml size={17} />
+                  {t('通过 API 查询', 'Query from code')}
+                </h2>
+                <code>{'GET ' + api}</code>
+                <a className="vx-textlink" href={navigate(en, true) + '#series'}>
+                  {t('查看接入指南', 'Read integration guide')} <ArrowUpRight size={14} />
+                </a>
+              </section>
+            </aside>
+          </div>
+        </>
+      )}
+    </>
+  )
+}
+export function AgentBoard({ en }: { en: boolean }) {
+  const params = useHubParams()
+  const id = params.get('id')
+  const scope = params.get('scope') ?? 'public'
+  if (
+    !['public', 'internal'].includes(scope) ||
+    params.getAll('id').length > 1 ||
+    params.getAll('scope').length > 1 ||
+    (id !== null && (scope === 'internal' ? !/^s\d{2}$/.test(id) : !isAddress(id)))
+  )
+    return <BadQuery en={en} route="agents" />
+  if (params.get('publish') === '1') return <ForecastForm en={en} />
+  if (id)
+    return (
+      <AgentProfile
+        en={en}
+        id={id}
+        scope={scope === 'internal' ? 'internal' : 'public'}
+        key={scope + id}
+      />
+    )
+  return <Leaderboard en={en} internal={scope === 'internal'} key={scope} />
+}

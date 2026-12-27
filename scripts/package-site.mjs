@@ -41,6 +41,7 @@ const journal = JSON.parse(journalBytes.toString('utf8'))
 assert.equal(journal.dialect, 'sqlite')
 assert.equal(journal.entries[0]?.tag, '0000_wallet')
 assert.equal(journal.entries[1]?.tag, '0001_observations')
+assert.equal(journal.entries[2]?.tag, '0002_agent_forecasts')
 const releaseText = (await regularFile('src/v3/release.ts')).toString('utf8')
 assert(
   /block:\s*[1-9][0-9]*n/.test(releaseText) && /count:\s*(?:[2-5]\d|6[0-4])[,\s]/.test(releaseText),

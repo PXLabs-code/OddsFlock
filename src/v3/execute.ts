@@ -4,14 +4,14 @@ import { publicV3, assertNetwork, identity, requireV3, type V3Network } from './
 import { abi, oracleAbi } from './contract'
 import { oracleSources } from './oracle'
 import { V3Reader } from './reader'
-import { parseV3 } from './protocol'
+import { parseV3, marketVersion } from './protocol'
 import { receiptV3 } from './receipt'
 import { evidence, type V3ServerOptions } from './evidence'
 import type { V3Key, V3Info } from './types'
 
 export const contractV3 = (net = publicV3): V3Info => ({
   ...identity(net),
-  version: '3.0.0',
+  version: marketVersion,
   rpc: net.rpc,
   blockNumber: String(net.block),
   abi,
@@ -34,7 +34,7 @@ export async function executeV3(
       'Rechecks require Base Vibenet.',
       409,
     )
-    return recheckMarket(parseV3('recheck', raw).marketId, options.db)
+    return recheckMarket(parseV3('recheck', raw).marketId, options.db, network)
   }
   return readSnapshot(() => snapshot(key, raw, network, options))
 }

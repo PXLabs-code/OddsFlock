@@ -105,7 +105,11 @@ function headersFor(key: string, asset: Asset) {
 }
 
 const worker = {
-  async fetch(request: Request, env: Bindings): Promise<Response> {
+  async fetch(
+    request: Request,
+    env: Bindings,
+    ctx?: { waitUntil(task: Promise<void>): void },
+  ): Promise<Response> {
     const url = new URL(request.url)
     let path: string
     try {
@@ -124,10 +128,19 @@ const worker = {
     if (isAgentPath(url.pathname))
       return apiResponse(
         request,
-        await handleAgentRequest(request, PUBLIC_ORIGIN, undefined, {
-          db: env.DB,
-          attestationKey: env.PX_V3_ORACLE_KEY,
-        }),
+        await handleAgentRequest(
+          request,
+          PUBLIC_ORIGIN,
+          undefined,
+          {
+            db: env.DB,
+            attestationKey: env.PX_V3_ORACLE_KEY,
+          },
+          {
+            peer: request.headers.get('CF-Connecting-IP') || 'shared',
+            defer: ctx && typeof ctx.waitUntil === 'function' ? (task) => ctx.waitUntil(task) : undefined,
+          },
+        ),
         true,
       )
     if (url.pathname === '/api/wallet/' || url.pathname === '/api/wallet') {

@@ -31,7 +31,17 @@ test('Packaged migration matches the tested schema and static routes serve their
     await readFile('dist/drizzle/0001_observations.sql', 'utf8'),
     await readFile('drizzle/0001_observations.sql', 'utf8'),
   )
+  assert.equal(
+    await readFile('dist/drizzle/0002_agent_forecasts.sql', 'utf8'),
+    await readFile('drizzle/0002_agent_forecasts.sql', 'utf8'),
+  )
   for (const path of [
+    '/agents/',
+    '/en/agents/',
+    '/delegate/',
+    '/en/delegate/',
+    '/status/',
+    '/en/status/',
     '/positions/',
     '/en/positions/',
     '/verify/',
@@ -141,6 +151,8 @@ test('Public discovery and MCP are served without redirects or wallet credential
   const headers = { Origin: 'https://client.example', Cookie: 'session=unrelated' }
   for (const path of [
     '/evidence/v3.json',
+    '/evidence/v31.json',
+    '/api/v31/',
     '/llms.txt',
     '/openapi.json',
     '/.well-known/api-catalog',
@@ -155,11 +167,13 @@ test('Public discovery and MCP are served without redirects or wallet credential
     assert(!response.headers.has('set-cookie'))
     assert((await response.text()).includes(origin))
   }
-  for (const v of ['v3', 'v2']) {
-    const name = v + '.mjs'
+  for (const name of ['v3.mjs', 'v2.mjs', 'delegate.mjs', 'predictx.py']) {
     const file = await get('/sdk/' + name)
     assert.equal(file.status, 200)
-    assert.match(file.headers.get('content-type')!, /^text\/javascript/)
+    assert.match(
+      file.headers.get('content-type')!,
+      name.endsWith('.py') ? /^text\/plain/ : /^text\/javascript/,
+    )
     assert.match(file.headers.get('content-disposition')!, /^attachment/)
     const hash = createHash('sha256')
       .update(await file.text())

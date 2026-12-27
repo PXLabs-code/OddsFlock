@@ -1,9 +1,21 @@
 'use client'
 import { WalletButton } from '../wallet'
 import { useEffect, useState } from 'react'
-import { BookOpen, CandlestickChart, Files, WalletCards, Globe, Moon, Sun, Workflow } from 'lucide-react'
+import {
+  Radar,
+  BookOpen,
+  CandlestickChart,
+  Files,
+  WalletCards,
+  Globe,
+  Moon,
+  Sun,
+  Workflow,
+} from 'lucide-react'
 import { v3Operations, v3Tools, parseV3 } from '@/v3/protocol'
 import { apiV3 } from '@/v3/checkout'
+import { createHubClient, type DirectoryKey } from '../../../packages/agent-client/v3'
+import { hubOps, hubTools, splitSeries } from '@/v31/protocol'
 import { operations, tools } from '@/agents/protocol'
 import { callTool, language, navigate, pathPrefix } from './common'
 
@@ -23,14 +35,22 @@ function usePageTools() {
     const context = (document as Document & { modelContext?: Registry }).modelContext
     if (typeof context?.registerTool !== 'function') return
     const controller = new AbortController()
-    for (const [i, tool] of [...v3Tools, ...tools].entries()) {
+    for (const [i, tool] of [...v3Tools, ...hubTools, ...tools].entries()) {
       // Browser agents and the interface use the exact same public, credential-free operations.
       const execute = async (args: unknown) => {
-        if (i >= v3Tools.length)
-          return callTool(operations[i - v3Tools.length].key, args, controller.signal)
+        if (i >= v3Tools.length + hubTools.length)
+          return callTool(operations[i - v3Tools.length - hubTools.length].key, args, controller.signal)
+        if (i >= v3Tools.length) {
+          return createHubClient({ origin: window.location.origin }).call(
+            hubOps[i - v3Tools.length].key as DirectoryKey,
+            args,
+            controller.signal,
+          )
+        }
         const { key } = v3Operations[i]
-        const input = parseV3(key, args)
-        const client = apiV3()
+        const selected = splitSeries(args)
+        const input = parseV3(key, selected.args)
+        const client = apiV3(selected.series?.net)
         return (client[key] as (input: unknown) => Promise<unknown>)(input)
       }
       try {
@@ -50,7 +70,7 @@ export function AgentNav({
 }: {
   en: boolean
   docs: boolean
-  page?: 'markets' | 'verify' | 'positions' | 'eth'
+  page?: 'markets' | 'verify' | 'positions' | 'eth' | 'agents' | 'delegate' | 'status'
   view?: 'trade' | 'receipts' | 'portfolio'
 }) {
   const t = language(en)
@@ -121,6 +141,12 @@ export function AgentNav({
             current: !docs && page === 'markets',
           },
           {
+            url: navigate(en) + 'agents/',
+            title: t('Agent 榜', 'Agents'),
+            Icon: Radar,
+            current: page === 'agents' || page === 'delegate' || page === 'status',
+          },
+          {
             url: navigate(en) + 'positions/',
             title: t('我的持仓', 'Portfolio'),
             Icon: WalletCards,
@@ -133,7 +159,6 @@ export function AgentNav({
             current: page === 'verify',
           },
           { url: navigate(en, true), title: t('接入文档', 'API docs'), Icon: BookOpen, current: docs },
-          { url: navigate(en) + 'eth/', title: t('ETH 市场', 'ETH'), Icon: Workflow, current: false },
         ]
   return (
     <header className="ax-head">
@@ -151,7 +176,15 @@ export function AgentNav({
               key={url}
               aria-current={current ? 'page' : undefined}
               href={url}
-              onClick={() => remember('px-lang', en ? 'en' : 'zh')}
+              onClick={(event) => {
+                remember('px-lang', en ? 'en' : 'zh')
+                if (!view && page !== 'eth' && url !== navigate(en, true)) {
+                  const params = new URLSearchParams(window.location.search)
+                  const slug = params.get('series')
+                  if (slug && params.getAll('series').length === 1 && /^[a-z][a-z0-9-]{1,31}$/.test(slug))
+                    event.currentTarget.search = '?series=' + slug
+                }
+              }}
             >
               <Icon size={19} />
               {title}

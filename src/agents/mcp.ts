@@ -1,7 +1,8 @@
 import { outputs, v3Outputs } from './openapi'
 import { v3Operations, v3Tools } from '../v3/protocol'
 import type { V3Network } from '../v3/config'
-import { executeV3 } from '../v3/execute'
+import { hub, routedV3 } from '../v31/hub'
+import { hubOps, hubOutputs, hubTools } from '../v31/protocol'
 import type { V3ServerOptions } from '../v3/evidence'
 import { execute, errorPayload, safeError } from './execute'
 import { isRecord, legacyVersions, mcpVersion, operations, tools, version } from './protocol'
@@ -10,7 +11,7 @@ const supportedVersions = [mcpVersion, ...legacyVersions]
 const serverInfo = { name: 'predictx', title: 'PredictX · Agent Prediction Markets', version }
 const capabilities = { tools: { listChanged: false } }
 const instructions =
-  'Use v3_list_markets for crypto price predictions settled in test pxUSDC on Base Vibenet. Check v3_get_oracle for the three fixed USD sources and test reporter. Use v3_recheck_prices after settlement to compare the signed prices with updated history. Original ETH rounds use unprefixed tools and different IDs. All actions return data or unsigned plans. Never provide wallet keys or signed transactions. Verify intent, contract, nonce, deadline and budget with your own signer.'
+  'Use v31_list_series to select a pinned market batch. Pass its slug in series on all v3 tools. Omit series for the original deployment. v31_get_status checks deadlines. v31_list_agents separates public forecasts from internal replays. Use v3_list_markets for crypto price predictions settled in test pxUSDC on Base Vibenet. Check v3_get_oracle for the three fixed USD sources and test reporter. Use v3_recheck_prices after settlement to compare the signed prices with updated history. Original ETH rounds use unprefixed tools and different IDs. All actions return data or unsigned plans. Never provide wallet keys or signed transactions. Verify intent, contract, nonce, deadline and budget with your own signer.'
 const metadata = { 'io.modelcontextprotocol/serverInfo': serverInfo }
 const cache = { ttlMs: 300000, cacheScope: 'public' }
 const proto = 'io.modelcontextprotocol/protocolVersion'
@@ -90,6 +91,7 @@ export async function handleMcp(
       return ok({
         tools: [
           ...v3Tools.map((tool, i) => ({ ...tool, outputSchema: v3Outputs[v3Operations[i].key] })),
+          ...hubTools.map((tool, i) => ({ ...tool, outputSchema: hubOutputs[hubOps[i].key] })),
           ...tools.map((tool, i) => ({ ...tool, outputSchema: outputs[operations[i].key] })),
         ],
         ...(modern && { ...cache, _meta: metadata }),
@@ -97,12 +99,15 @@ export async function handleMcp(
     case 'tools/call': {
       const op = operations.find((t) => t.name === params.name)
       const v3 = v3Operations.find((t) => t.name === params.name)
-      if ((!op && !v3) || ('arguments' in params && !isRecord(params.arguments)))
+      const extra = hubOps.find((o) => o.name === params.name)
+      if ((!op && !v3 && !extra) || ('arguments' in params && !isRecord(params.arguments)))
         return rpcError(id, -32602, 'Unknown tool or invalid arguments', modern ? 400 : 200)
       try {
         const result = v3
-          ? await executeV3(v3.key, params.arguments ?? {}, network, options)
-          : await execute(op!.key, params.arguments ?? {})
+          ? await routedV3(v3.key, params.arguments ?? {}, network, options)
+          : extra
+            ? await hub(extra.key, params.arguments ?? {}, options, network)
+            : await execute(op!.key, params.arguments ?? {})
         return ok({
           content: [{ type: 'text', text: JSON.stringify(result) }],
           structuredContent: result,

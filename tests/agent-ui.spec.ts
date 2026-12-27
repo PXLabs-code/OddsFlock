@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test as base, type Page } from '@playwright/test'
 import { mcpVersion, names, tools } from '../src/agents/protocol'
+import { hubTools } from '../src/v31/protocol'
 import { v3Names, v3Tools } from '../src/v3/protocol'
 import { vibenet } from '../src/eth/deployment'
 
@@ -173,7 +174,15 @@ test.describe('Static agent discovery', () => {
         if (docs) {
           await expect(main.locator('a[href="/api/v1/"]').first()).toBeVisible()
           await expect(main.locator('a[href*="github.com/"]')).toHaveCount(0)
-          for (const file of ['v3.mjs', 'v3.mjs.sha256', 'v2.mjs']) {
+          for (const file of [
+            'v3.mjs',
+            'v3.mjs.sha256',
+            'v2.mjs',
+            'predictx.py',
+            'predictx.py.sha256',
+            'delegate.mjs',
+            'delegate.mjs.sha256',
+          ]) {
             const link = main.locator('a[href="/sdk/' + file + '"]')
             await expect(link).toBeVisible()
             await expect(link).toHaveAttribute('download', file)
@@ -206,7 +215,7 @@ test.describe('Static agent discovery', () => {
 type BrowserTool = (typeof tools)[number] & { execute: (input: unknown) => Promise<unknown> }
 type AgentDocument = Document & { modelContext: { active: Map<string, BrowserTool> } }
 
-test('Browser agents register fifteen unprivileged tools and respect the input schemas', async ({
+test('Browser agents register twenty unprivileged tools and respect the input schemas', async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -224,7 +233,7 @@ test('Browser agents register fifteen unprivileged tools and respect the input s
   await page.goto('/en/')
   await expect
     .poll(() => page.evaluate(() => (document as AgentDocument).modelContext.active.size))
-    .toBe(15)
+    .toBe(20)
   const registered = await page.evaluate(() =>
     Array.from(
       (document as AgentDocument).modelContext.active.values(),
@@ -236,7 +245,7 @@ test('Browser agents register fifteen unprivileged tools and respect the input s
       }),
     ),
   )
-  expect(registered).toEqual([...v3Tools, ...tools])
+  expect(registered).toEqual([...v3Tools, ...hubTools, ...tools])
   await expect(
     page.evaluate(() =>
       (document as AgentDocument).modelContext.active
@@ -294,7 +303,7 @@ test('MCP connection checks the modern discovery and tool list, and reports unav
   await expect(channel.locator('pre')).toContainText(new URL('/api/mcp/', page.url()).href)
   const check = channel.getByRole('button', { name: 'Test connection' })
   await check.click()
-  await expect(channel.getByText(/15 tools available/)).toBeVisible({ timeout: 15000 })
+  await expect(channel.getByText(/20 tools available/)).toBeVisible({ timeout: 15000 })
   expect(calls).toEqual(
     ['server/discover', 'tools/list'].map((method) => [method, method, mcpVersion, mcpVersion].join('|')),
   )
@@ -309,7 +318,7 @@ test('MCP connection checks the modern discovery and tool list, and reports unav
   await expect(page).toHaveURL(/\/en\/docs\/$/)
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   await page.getByRole('button', { name: 'Check APIs' }).click()
-  await expect(page.getByText('15 MCP tools · 8 V3 routes')).toBeVisible()
+  await expect(page.getByText('20 MCP tools · 8 V3 routes')).toBeVisible()
   const downloads: string[] = []
   page.on('request', (request) => {
     const { pathname } = new URL(request.url())

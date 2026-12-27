@@ -12,6 +12,7 @@ export async function publicSdk() {
   const assets = {}
   for (const [v, entry] of [
     ['v3', 'v3.ts'],
+    ['delegate', 'delegate.ts'],
     ['v2', 'index.ts'],
   ]) {
     const name = v + '.mjs'
@@ -42,7 +43,9 @@ export async function publicSdk() {
     assert.equal(output.imports.length, 0)
     for (const f of Object.keys(output.inputs)) {
       assert(
-        /^(node_modules\/|packages\/agent-client\/|src\/(agents|eth|web3|v3)\/)/.test(f),
+        /^(node_modules\/|packages\/agent-client\/|src\/(agents|eth|web3|v3)\/|src\/v31\/(series\/|protocol\.ts$|contracts\/|directory\/sign\.ts$|keeper\/status\.ts$|delegate\/))/.test(
+          f,
+        ),
         'Unexpected SDK input ' + f,
       )
       assert(
@@ -50,7 +53,13 @@ export async function publicSdk() {
         'Unexpected server or wallet code ' + f,
       )
     }
-    assert(output.exports.includes(v === 'v3' ? 'createV3Client' : 'createAgentClient'))
+    assert(
+      output.exports.includes(
+        v === 'v3' ? 'createV3Client' : v === 'delegate' ? 'createDelegateClient' : 'createAgentClient',
+      ),
+    )
+    if (v === 'v3')
+      assert(output.exports.includes('createHubClient') && output.exports.includes('verifyForecast'))
     const [file] = out.outputFiles
     assert.doesNotMatch(
       file.text,
@@ -60,6 +69,18 @@ export async function publicSdk() {
     assets[name] = Buffer.from(file.contents)
     assets[name + '.sha256'] = Buffer.from(hash + '  ' + name + '\n')
   }
+  const python = join(project, 'packages', 'python', 'predictx.py')
+  assert((await lstat(python)).isFile())
+  const py = await readFile(python)
+  assert(py.length > 5000 && py.length <= 192 * 1024)
+  assert.doesNotMatch(
+    py.toString(),
+    /PX_V3_ORACLE_KEY|eth_sendRawTransaction|eth_sendTransaction|personal_sign|subprocess\.|import (?:os|subprocess)/,
+  )
+  assets['predictx.py'] = py
+  assets['predictx.py.sha256'] = Buffer.from(
+    createHash('sha256').update(py).digest('hex') + '  predictx.py\n',
+  )
   return assets
 }
 export async function verifySdk(directory) {

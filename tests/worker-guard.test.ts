@@ -27,6 +27,7 @@ test('Sites archives only the checked Worker, D1 migrations and MCP metadata', a
     'worker',
     'src',
     'packages/agent-client',
+    'packages/python',
     'docs/evidence',
     'tsconfig.json',
     'package.json',
@@ -112,6 +113,8 @@ test('Sites archives only the checked Worker, D1 migrations and MCP metadata', a
   for (const name of [
     'src/components/v3/account.tsx',
     'src/eth/checkout.ts',
+    'src/v31/verified/snapshot.json',
+    'packages/python/predictx.py',
     'docs/evidence/btc-recheck.json',
     'worker/index.ts',
   ]) {

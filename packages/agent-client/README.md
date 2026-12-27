@@ -43,6 +43,32 @@ if (event) {
 
 The free test token has no monetary value, backing or redemption rights. Do not send real assets to either deployment. Single-reporter and network-reset risks remain.
 
+## V3.1 · Select the deployment before the market
+
+The same V3 module exposes a directory client and a client for each reviewed contract. `series` is mandatory for a new batch. Omitting it selects the original 34-market contract. Never transfer a balance, nonce, quote or transaction intent between series.
+
+```js
+import { createHubClient, createV3Client } from './v3.mjs'
+
+const hub = createHubClient()
+const { series } = await hub.series()
+const first = series.find((s) => s.slug === 'daily')
+if (!first) throw new Error('Review series publication before continuing')
+const snapshot = await hub.status(first.slug)
+const api = createV3Client({ series: first.slug })
+const { markets, block } = await api.markets({ status: 'open' })
+const market = markets.find((m) => m.closesAt > block.time + 180)
+if (!market) throw new Error('No suitable open market in this series')
+const quote = await api.quote({ action: 'buy', side: 'YES', shares: 1, marketId: market.marketId })
+console.log(snapshot.contract, market.marketId, quote.amountMicro, 'micro pxUSDC')
+```
+
+Discovery is read-only. A newly published contract requires an updated and reviewed build, even if the API is reachable. Maintain an independent allowlist of contracts, token units, spend limits and chain IDs. Keep any signing keys outside the SDK. Quotes can expire between requests.
+
+Use `hub.agents()` and `hub.profile(address)` for voluntary public forecasts. Check each signed record locally with `verifyForecast(address, row)`. A signature authenticates a stated forecast, never permission to spend. The separate `hub.profile('s01', 'internal')` is an internal strategy replay. The HTTP counts from `hub.activity()` include test requests.
+
+Read the [delegated wallet guide](../../docs/v31-delegate.md) before using `delegate.mjs`. The [Python client](../../docs/v31-python.md) uses the standard library. The [anonymous onboarding check](../../docs/v31-onboarding.md) exercises Node, Python and MCP independently.
+
 ## V2 · Native test ETH activity rounds
 
 This TypeScript client reads markets and prepares unsigned transactions on **Base Vibenet, testnet chain 84538453**. It never requests a wallet connection, accepts keys, signs messages or broadcasts transactions. It uses native test ETH.

@@ -45,7 +45,14 @@ const v3Tools = [
   'v3_get_oracle',
   'v3_recheck_prices',
 ]
-const tools = [...v3Tools, ...legacyTools]
+const hubNames = [
+  'v31_list_series',
+  'v31_get_status',
+  'v31_get_activity',
+  'v31_list_agents',
+  'v31_get_agent',
+]
+const tools = [...v3Tools, ...hubNames, ...legacyTools]
 const network = mock.method(globalThis, 'fetch', async () => {
   throw Error('No external requests')
 })
@@ -94,7 +101,7 @@ test('Discovery documents, skill digest, OpenAPI and tool directory describe one
     v3.tools.map((o: { name: string }) => o.name),
     v3Tools,
   )
-  assert.equal(v3.version, '3.0.0')
+  assert.equal(v3.version, '3.1.0')
   assert.equal(v3.asset, 'pxUSDC')
   assert.equal(v3.chainId, 84538453)
   assert.equal(v3.testnet, true)
@@ -117,8 +124,18 @@ test('Discovery documents, skill digest, OpenAPI and tool directory describe one
   assert.deepEqual(spec.servers, [{ url: origin }])
   assert.equal(Object.keys(spec.paths).length, tools.length)
   assert.equal(spec.info.version, version)
-  assert.equal(version, '3.0.0')
-  assert.equal(tools.length, 15)
+  assert.equal(version, '3.1.0')
+  assert.equal(tools.length, 20)
+  const hub = await json('/api/v31/')
+  assert.deepEqual(
+    hub.tools.map((t: { name: string }) => t.name),
+    hubNames,
+  )
+  for (const { url, name } of hub.tools) {
+    const entry = spec.paths[new URL(url).pathname].get
+    assert.equal(entry.operationId, name)
+    assert.deepEqual(entry.security, [])
+  }
   for (const { url, method, name } of [...v3.tools, ...info.operations]) {
     const op = spec.paths[new URL(url).pathname][method.toLowerCase()]
     assert.equal(op.operationId, name)
@@ -135,7 +152,7 @@ test('Discovery documents, skill digest, OpenAPI and tool directory describe one
   assert.equal(catalog.linkset[0]['service-desc'][0].href, origin + '/openapi.json')
   assert.deepEqual(
     catalog.linkset.map((l: { anchor: string }) => l.anchor),
-    [prefix, api, mcp].map((p) => origin + p),
+    ['/api/v31/', prefix, api, mcp].map((p) => origin + p),
   )
   const index = await json('/.well-known/agent-skills/index.json')
   const skill = await (await call(index.skills[0].url)).text()

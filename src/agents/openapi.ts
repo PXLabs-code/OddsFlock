@@ -1,4 +1,5 @@
-import { v3Operations, actions, marketStates, assets } from '../v3/protocol'
+import { hubOps, hubOutputs } from '../v31/protocol'
+import { marketVersion, v3Operations, actions, marketStates, assets } from '../v3/protocol'
 import type { V3Key } from '../v3/types'
 import { operations, serviceDescription, version, type Operation } from './protocol'
 const text = { type: 'string' }
@@ -297,7 +298,7 @@ export const v3Outputs: Record<V3Key, object> = {
     abi: arr({ type: 'object' }),
     oracleAbi: arr({ type: 'object' }),
     sources: arr(text),
-    version: { const: version },
+    version: { const: marketVersion },
   }),
   oracle: object({ ...v3Evidence, ...observation }, Object.keys(v3Evidence)),
   recheck: object({
@@ -346,6 +347,13 @@ export function openapi(origin: string) {
       schema: v3Outputs[op.key],
       units:
         'Test pxUSDC amounts use millionths and USD prices use 1e8. Both are integer strings. Times are Unix seconds. Native value is always zero.',
+    })),
+    ...hubOps.map((op) => ({
+      ...op,
+      tag: 'V3.1 · Agent network',
+      schema: hubOutputs[op.key],
+      units:
+        'Public and isolated runs are separate. Times use UTC Unix seconds. No signing or broadcast.',
     })),
     ...operations.map((op) => ({
       ...op,

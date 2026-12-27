@@ -1,7 +1,9 @@
+import { seriesParam } from '../v31/protocol'
 import { isAddress, zeroAddress } from 'viem'
 import { check, invalid, isRecord, type Schema } from '../agents/protocol'
 import type { V3Inputs, V3Intent, V3Key } from './types'
 
+export const marketVersion = '3.0.0'
 export const prefix = '/api/v3/'
 export const actions = ['faucet', 'buy', 'sell', 'settle', 'claim', 'voidMarket'] as const
 export const assets = ['BTC', 'ETH', 'SOL', 'XRP', 'LINK', 'ADA', 'DOGE', 'LTC'] as const
@@ -115,7 +117,7 @@ const descriptions: Record<V3Key, string> = {
 export const v3Operations = (Object.keys(v3Names) as V3Key[]).map((key) => ({
   key,
   name: v3Names[key],
-  inputSchema: v3Schemas[key],
+  inputSchema: { ...v3Schemas[key], properties: { ...v3Schemas[key].properties, series: seriesParam } },
   description: descriptions[key],
   method: key === 'prepare' || key === 'portfolio' ? 'POST' : 'GET',
   path: prefix + key + '/',
@@ -165,7 +167,7 @@ export function parseV3<K extends V3Key>(key: K, value: unknown): V3Inputs[K] {
 export function v3Query(key: V3Key, params: URLSearchParams) {
   const raw: Record<string, number | string> = Object.create(null)
   for (const [k, v] of params) {
-    const properties = v3Schemas[key].properties!
+    const properties: Record<string, Schema> = { ...v3Schemas[key].properties, series: seriesParam }
     if (!Object.hasOwn(properties, k) || Object.hasOwn(raw, k)) invalid()
     if (properties[k].type === 'integer') {
       if (!/^[1-9][0-9]{0,5}$/.test(v)) invalid(k)

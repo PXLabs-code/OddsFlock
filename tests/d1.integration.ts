@@ -16,7 +16,10 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { parseSiweMessage } from 'viem/siwe'
-import { getAddress } from 'viem/utils'
+import { getAddress, hashTypedData } from 'viem/utils'
+import { published } from '../src/agents/protocol'
+import { createForecast, forecastData, forecastPath } from '../src/v31/directory/sign'
+import { seriesBook } from '../src/v31/series/registry'
 import type { WalletDatabase, WalletSession } from '../src/web3/auth/store'
 
 const host = '127.0.0.1'
@@ -69,6 +72,7 @@ async function migrate(db: WalletDatabase) {
   )
   assert.equal(journal.dialect, 'sqlite')
   assert.equal(journal.entries[0]?.tag, '0000_wallet')
+  assert.equal(journal.entries[2]?.tag, '0002_agent_forecasts')
   for (const [index, { idx, tag }] of journal.entries.entries()) {
     assert.equal(idx, index)
     assert.match(tag, /^\d{4}_[\w-]+$/)
@@ -180,4 +184,105 @@ test('packaged Worker and fresh D1 enforce SIWE, the bookmark limit and guarded 
   assert.equal((await current('saved')).status, 409)
   assert.equal((await post({ action: 'session' }, later.cookie)).data.session, null)
   assert.deepEqual((await post({ action: 'session' }, cookie)).data.session, expected)
+})
+// dispatchFetch is entirely in the local emulator. The PUBLIC_ORIGIN literal
+// binds the public opinion to a canonical domain. External fetches are denied.
+test('packaged forecast publication is atomic, immutable and isolated from sign-in and request counts', async (t) => {
+  const worker = await startWorker()
+  t.after(() => worker.dispose())
+  const db = await worker.getD1Database('DB')
+  await migrate(db)
+  const fresh = seriesBook
+    .flatMap((s) =>
+      s.catalogue.map((m, i) => ({ series: s.slug, marketId: i + 1, closesAt: m.closesAt })),
+    )
+    .find((m) => m.closesAt > Date.now() / 1000 + 600)
+  const read = async (path: string) => worker.dispatchFetch(published + path)
+  const stats = async () => {
+    const response = await read('/api/v31/activity/')
+    assert.equal(response.status, 200)
+    return (await response.json()) as {
+      available: boolean
+      totals: { requests: number; clientErrors: number; succeeded: number }
+    }
+  }
+  const before = await stats()
+  assert.equal(before.available, true)
+  assert.equal(before.totals.requests, 0)
+  assert.equal((await read('/api/v31/series/')).status, 200)
+  assert.equal((await read('/api/v31/agents/?scope=public')).status, 200)
+  if (!fresh) {
+    t.diagnostic('No currently open term. Offline signature and SQLite checks run separately.')
+    return
+  }
+  const signer = privateKeyToAccount(generatePrivateKey())
+  const input = createForecast({
+    series: fresh.series,
+    marketId: fresh.marketId,
+    yesBps: 6100,
+    agent: signer.address,
+  })
+  const data = forecastData(input, published)
+  const signed = { ...input, signature: await signer.signTypedData(data) }
+  async function send(payload: object, from = published) {
+    const r = await worker.dispatchFetch(published + forecastPath, {
+      method: 'POST',
+      headers: { Origin: from, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    assert(!r.headers.has('set-cookie'))
+    assert.equal(r.headers.get('access-control-allow-origin'), published)
+    assert.match(r.headers.get('cache-control') ?? '', /no-store/)
+    return {
+      status: r.status,
+      data: (await r.json()) as {
+        accepted: boolean
+        duplicate: boolean
+        digest: string
+        error?: { code: string }
+      },
+    }
+  }
+  assert.equal((await send(signed, 'https://wrong.example')).status, 403)
+  assert.equal((await send({ ...signed, yesBps: 6200 })).status, 403)
+  assert.equal((await send({ ...signed, order: 'buy' })).status, 400)
+  const rows = await Promise.all([send(signed), send(signed), send(signed)])
+  assert.deepEqual(
+    rows.map((x) => x.status),
+    [200, 200, 200],
+  )
+  assert(rows.every((x) => x.data.accepted && x.data.digest === hashTypedData(data)))
+  assert.equal(rows.filter((x) => !x.data.duplicate).length, 1)
+  const other = { ...input, yesBps: 6200 }
+  const conflict = await send({
+    ...other,
+    signature: await signer.signTypedData(forecastData(other, published)),
+  })
+  assert.equal(conflict.status, 409)
+  assert.equal(conflict.data.error?.code, 'FORECAST_LOCKED')
+  const selected = await db
+    .prepare('SELECT COUNT(*) AS n, MIN(yes_bps) AS original FROM v31_forecasts')
+    .first<{ n: number; original: number }>()
+  assert.equal(selected?.n, 1)
+  assert.equal(selected?.original, 6100)
+  const res = await read('/api/v31/profile/?id=' + signer.address)
+  assert.equal(res.status, 200)
+  const profile = (await res.json()) as {
+    agent: { address: string; rank: number | null; predictions: { signature: string }[] }
+  }
+  assert.equal(profile.agent.address, signer.address)
+  assert.equal(profile.agent.rank, null)
+  assert.equal(profile.agent.predictions.length, 1)
+  assert.equal(profile.agent.predictions[0].signature, signed.signature)
+  let after = await stats()
+  for (let i = 0; i < 20 && after.totals.requests < 10; i++) {
+    await new Promise((r) => setTimeout(r, 30))
+    after = await stats()
+  }
+  assert.equal(after.totals.requests, 10)
+  assert.equal(after.totals.succeeded, 6)
+  assert.equal(after.totals.clientErrors, 4)
+  assert(!JSON.stringify(after).includes(signer.address))
+  assert(!JSON.stringify(after).includes(signed.signature))
+  assert.equal((await stats()).totals.requests, after.totals.requests)
 })

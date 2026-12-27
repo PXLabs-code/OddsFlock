@@ -13,8 +13,8 @@ import { useEffect, useReducer, useState, useSyncExternalStore } from 'react'
 import { useWallet } from '@/components/wallet'
 import { apiV3 } from '@/v3/checkout'
 import { v3Operations } from '@/v3/protocol'
-import { catalogue } from '@/v3/catalogue'
-import { publicV3 } from '@/v3/config'
+import { seriesBySlug } from '@/v31/series/registry'
+import { SeriesContext, SeriesSwitch, useSeries } from './series'
 import type { V3Book, V3Evidence, V3Portfolio, V3Side, V3Market } from '@/v3/types'
 import { language, navigate, pathPrefix, type PageProps } from '../agents/common'
 import { Channel } from '../agents/channel'
@@ -22,7 +22,7 @@ import { MarketChart } from './chart'
 import { MarketList } from './list'
 import { TicketPanel, type Selection } from './ticket'
 import { Portfolio, Verification } from './account'
-import { favoriteKey, marketUrl, problem, usd, utc } from './format'
+import { favoritesFor, marketUrl, problem, usd, utc } from './format'
 
 export type MarketPage = 'markets' | 'positions' | 'verify'
 const subscribe = (notify: () => void) => {
@@ -45,6 +45,7 @@ const goto = (id: string) => {
 }
 
 function useSource(page: MarketPage, en: boolean) {
+  const { net } = useSeries()
   const { session } = useWallet()
   const [book, setBook] = useState<V3Book>()
   const [portfolio, fund] = useState<V3Portfolio>()
@@ -52,7 +53,7 @@ function useSource(page: MarketPage, en: boolean) {
   const [loading, show] = useState(true)
   const [now, tick] = useState(0)
   const [iteration, refresh] = useReducer((n) => n + 1, 0)
-  const from = session?.chainId === publicV3.chainId ? session.address : undefined
+  const from = session?.chainId === net.chainId ? session.address : undefined
   useEffect(() => {
     const clock = () => tick(Math.floor(Date.now() / 1000))
     const timer = setInterval(clock, 1000)
@@ -71,7 +72,7 @@ function useSource(page: MarketPage, en: boolean) {
       busy = true
       show(true)
       try {
-        const client = apiV3()
+        const client = apiV3(net)
         const [markets, balance] = await Promise.allSettled([
           client.markets({}),
           from ? client.portfolio({ from }) : Promise.resolve(undefined),
@@ -103,7 +104,7 @@ function useSource(page: MarketPage, en: boolean) {
       clearInterval(poll)
       document.removeEventListener('visibilitychange', load)
     }
-  }, [page, from, en, iteration])
+  }, [page, from, en, iteration, net])
   const ownerData = from && portfolio?.from.toLowerCase() === from.toLowerCase() ? portfolio : undefined
   const stale =
     !!issue ||
@@ -113,6 +114,7 @@ function useSource(page: MarketPage, en: boolean) {
   return { book, now, portfolio: ownerData, issue, loading, stale, refresh, iteration }
 }
 function useEvidence(m: V3Market | undefined, iteration: number) {
+  const { net } = useSeries()
   const [record, recorded] = useState<V3Evidence>()
   const marketId = m?.marketId,
     phase = m?.status
@@ -124,7 +126,7 @@ function useEvidence(m: V3Market | undefined, iteration: number) {
       if (busy || document.hidden) return
       busy = true
       try {
-        const evidence = await apiV3().oracle({ marketId })
+        const evidence = await apiV3(net).oracle({ marketId })
         if (active) recorded(evidence)
       } catch {
         if (active) recorded(undefined)
@@ -138,10 +140,11 @@ function useEvidence(m: V3Market | undefined, iteration: number) {
       active = false
       clearInterval(retry)
     }
-  }, [marketId, phase, iteration])
+  }, [marketId, phase, iteration, net])
   return record?.marketId === marketId ? record : undefined
 }
 function useFavorites() {
+  const favoriteKey = favoritesFor(useSeries().net.address)
   const [stars, set] = useState<number[]>([])
   const [local, sessionOnly] = useState(false)
   useEffect(() => {
@@ -159,7 +162,7 @@ function useFavorites() {
       clearTimeout(timer)
       window.removeEventListener('storage', restore)
     }
-  }, [])
+  }, [favoriteKey])
   const toggle = (id: number) => {
     const changed = stars.includes(id) ? stars.filter((i) => i !== id) : [...stars, id]
     set(changed)
@@ -172,6 +175,7 @@ function useFavorites() {
   return { stars, toggle, local }
 }
 function Catalogue({ en, failed }: { en: boolean; failed: boolean }) {
+  const { catalogue, slug } = useSeries()
   const t = language(en)
   return (
     <section className="vx-card vx-block">
@@ -196,7 +200,7 @@ function Catalogue({ en, failed }: { en: boolean; failed: boolean }) {
           {t('已部署市场条款', 'Deployed markets')} · {catalogue.length}
         </summary>
         {catalogue.map(({ asset, targetE8, closesAt }, i) => (
-          <a className="vx-sample" href={marketUrl(i + 1, en)} key={i}>
+          <a className="vx-sample" href={marketUrl(i + 1, en, slug)} key={i}>
             <span>
               #{i + 1} {asset} ≥ {usd(targetE8)}
             </span>
@@ -207,7 +211,67 @@ function Catalogue({ en, failed }: { en: boolean; failed: boolean }) {
     </section>
   )
 }
-export function MarketTerminal({ en, origin, page }: PageProps & { page: MarketPage }) {
+export function MarketTerminal(props: PageProps & { page: MarketPage }) {
+  const params = new URLSearchParams(useSyncExternalStore(subscribe, search, empty))
+  const chosen = params.getAll('series')
+  const selection = chosen.length <= 1 ? seriesBySlug(chosen[0] ?? 'v3') : undefined
+  const t = language(props.en)
+  if (!selection)
+    return (
+      <div className="vx">
+        <section className="vx-card vx-block vx-unknown" role="alert">
+          <h1>{t('未收录的市场系列', 'Unrecognized market series')}</h1>
+          <p>
+            {t(
+              '该地址不在已核验的合约列表中，无法发起交易。',
+              'No verified contract matches this series. Trading disabled.',
+            )}
+          </p>
+          <a className="vx-textlink" href={navigate(props.en)}>
+            {t('返回市场', 'Return to markets')} <ChevronRight size={15} />
+          </a>
+        </section>
+      </div>
+    )
+  const allowed = (key: string, pattern: RegExp) =>
+    !params.has(key) || (params.getAll(key).length === 1 && pattern.test(params.get(key)!))
+  if (
+    (props.page === 'markets' &&
+      (!allowed('market', /^[1-9][0-9]?$/) ||
+        Number(params.get('market')) > selection.catalogue.length ||
+        !allowed('side', /^(?:YES|NO)$/) ||
+        !allowed('action', /^(?:buy|sell)$/))) ||
+    (props.page === 'verify' && params.getAll('hash').length > 1)
+  ) {
+    const reset =
+      navigate(props.en) +
+      (props.page === 'verify' ? 'verify/' : '') +
+      (selection.slug === 'v3' ? '' : '?series=' + selection.slug)
+    return (
+      <div className="vx">
+        <section role="alert" className="vx-card vx-block vx-unknown">
+          <h1>{t('无法识别该链接', 'Invalid market link')}</h1>
+          <p>
+            {t(
+              '链接中的市场、方向或交易参数无效或重复。请返回本系列重新选择。',
+              'A market, side or transaction parameter is invalid or repeated. Choose the intended market again.',
+            )}
+          </p>
+          <a className="vx-textlink" href={reset}>
+            {t('返回当前系列', 'Back to this series')} <ChevronRight size={15} />
+          </a>
+        </section>
+      </div>
+    )
+  }
+  return (
+    <SeriesContext.Provider value={selection}>
+      <SelectedTerminal {...props} key={selection.slug} />
+    </SeriesContext.Provider>
+  )
+}
+function SelectedTerminal({ en, origin, page }: PageProps & { page: MarketPage }) {
+  const { slug, query } = useSeries()
   const t = language(en)
   const params = new URLSearchParams(useSyncExternalStore(subscribe, search, empty))
   const { now, book, portfolio, issue, loading, stale, refresh, iteration } = useSource(page, en)
@@ -215,7 +279,11 @@ export function MarketTerminal({ en, origin, page }: PageProps & { page: MarketP
   const id = Number(params.get('market'))
   const m =
     book?.markets.find((item) => item.marketId === id) ??
-    book?.markets.find((item) => item.status === 'open' && item.marketId >= 3) ??
+    book?.markets.find(
+      (item) =>
+        item.status === 'open' &&
+        (slug === 'v3' ? item.marketId >= 3 : slug.includes('-hour-') ? item.marketId % 5 === 3 : true),
+    ) ??
     book?.markets.find((item) => item.status === 'open') ??
     book?.markets[0]
   const selection: Selection = {
@@ -226,7 +294,7 @@ export function MarketTerminal({ en, origin, page }: PageProps & { page: MarketP
   const evidence = useEvidence(page === 'markets' ? m : undefined, iteration)
   const [revision, select] = useReducer((n) => n + 1, 0)
   const display = (item: V3Market, side?: V3Side) => {
-    const url = marketUrl(item.marketId, en) + (side ? '&side=' + side : '')
+    const url = marketUrl(item.marketId, en, slug) + (side ? '&side=' + side : '')
     if (location.pathname + location.search !== url) window.history.pushState({}, '', url)
     window.dispatchEvent(new Event('px:v3:selection'))
     select()
@@ -269,6 +337,7 @@ export function MarketTerminal({ en, origin, page }: PageProps & { page: MarketP
             </>
           )}
         </div>
+        <SeriesSwitch en={en} page={page} />
         <div className="vx-actions">
           {page === 'markets' && (
             <button className="vx-textlink vx-all" onClick={() => goto('markets')}>
@@ -298,7 +367,12 @@ export function MarketTerminal({ en, origin, page }: PageProps & { page: MarketP
         </div>
       )}
       {page === 'verify' ? (
-        <Verification ready={now > 0} en={en} initial={(params.get('hash') || '').slice(0, 67)} />
+        <Verification
+          key={params.get('hash') ?? ''}
+          ready={now > 0}
+          en={en}
+          initial={(params.get('hash') || '').slice(0, 67)}
+        />
       ) : page === 'positions' ? (
         <Portfolio en={en} now={now} book={book} portfolio={portfolio} refresh={refresh} />
       ) : (
@@ -309,7 +383,7 @@ export function MarketTerminal({ en, origin, page }: PageProps & { page: MarketP
                 '此 ID 不在本次部署中，请重新选择。',
                 'Unknown market ID. Choose a market from this release.',
               )}
-              <a href={navigate(en)}>
+              <a href={navigate(en) + query}>
                 {t('返回', 'Reset')}
                 <ChevronRight size={15} />
               </a>
@@ -357,7 +431,7 @@ export function MarketTerminal({ en, origin, page }: PageProps & { page: MarketP
                 />
               )}
               <div className="vx-channel">
-                <Channel en={en} origin={origin} />
+                <Channel en={en} origin={origin} slug={slug} />
                 <nav
                   className="vx-card vx-block vx-directory"
                   aria-label={t('Agent 工具', 'Agent tools')}
@@ -373,6 +447,9 @@ export function MarketTerminal({ en, origin, page }: PageProps & { page: MarketP
                       REST API <ArrowUpRight size={14} />
                     </a>
                   </div>
+                  <a href={pathPrefix + '/api/v31/'}>
+                    {t('系列与代理接口', 'Series & agent APIs')} <ArrowUpRight size={14} />
+                  </a>
                   {v3Operations.map((op) => (
                     <a href={navigate(en, true) + '#' + op.name} key={op.key}>
                       {op.name}

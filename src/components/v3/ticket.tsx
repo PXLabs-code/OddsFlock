@@ -12,10 +12,10 @@ import {
 import { useState } from 'react'
 import { curveQuote, afterTradeBps } from '@/eth/pricing'
 import { dollar } from '@/v3/protocol'
-import { publicV3 } from '@/v3/config'
+import { useSeries } from './series'
 import type { V3Market, V3Portfolio, V3Evidence, V3Side, V3Intent } from '@/v3/types'
 import { useWallet } from '@/components/wallet'
-import { language, navigate, pathPrefix } from '../agents/common'
+import { language, navigate } from '../agents/common'
 import { cents, px, odds, usd, utc, actionName, state } from './format'
 import { Revision } from './observation'
 import { reporterDelay } from '@/v3/oracle'
@@ -42,6 +42,7 @@ export function GasLink({ en }: { en: boolean }) {
   )
 }
 export function Rules({ en, m, evidence }: { en: boolean; m: V3Market; evidence?: V3Evidence }) {
+  const { apiPath } = useSeries()
   const t = language(en)
   return (
     <details className="vx-rules">
@@ -77,13 +78,14 @@ export function Rules({ en, m, evidence }: { en: boolean; m: V3Market; evidence?
           </span>
         </a>
       ))}
-      <a href={pathPrefix + '/api/v3/oracle/?marketId=' + m.marketId} target="_blank" rel="noreferrer">
+      <a href={apiPath + 'oracle/?marketId=' + m.marketId} target="_blank" rel="noreferrer">
         {t('价格凭证', 'Oracle evidence')} · JSON <ExternalLink size={13} />
       </a>
     </details>
   )
 }
 export function TicketPanel({ m, en, selection, portfolio, evidence, now, stale, refresh }: Props) {
+  const { net, query, slug } = useSeries()
   const t = language(en)
   const [buy, change] = useState(!selection.sell)
   const [side, choose] = useState<V3Side>(selection.side)
@@ -91,7 +93,7 @@ export function TicketPanel({ m, en, selection, portfolio, evidence, now, stale,
   const { session, wallet, show, ready, stage } = useWallet()
   const active =
     session &&
-    session.chainId === publicV3.chainId &&
+    session.chainId === net.chainId &&
     wallet &&
     portfolio &&
     portfolio.from.toLowerCase() === session.address.toLowerCase()
@@ -346,7 +348,7 @@ export function TicketPanel({ m, en, selection, portfolio, evidence, now, stale,
               {payout ? actionName('claim', en) : t('确认零兑付', 'Confirm zero payout')}
             </button>
           ) : (
-            <a className="vx-primary" href={navigate(en) + 'positions/'}>
+            <a className="vx-primary" href={navigate(en) + 'positions/' + query}>
               {t('查看我的持仓', 'View portfolio')}
             </a>
           )
@@ -358,6 +360,14 @@ export function TicketPanel({ m, en, selection, portfolio, evidence, now, stale,
           <button className="ax-secondary" onClick={refresh}>
             {t('更新结算状态', 'Refresh settlement')}
           </button>
+        )}
+        {open && m.closesAt - now > 60 && (
+          <a
+            className="vx-textlink vx-forecast-link"
+            href={navigate(en) + 'agents/?publish=1&series=' + slug + '&market=' + m.marketId}
+          >
+            {t('签名发布概率预测', 'Publish a signed forecast')} <ArrowUpRight size={14} />
+          </a>
         )}
         <div className="vx-caption vx-disclaimer">
           <CircleHelp size={13} />

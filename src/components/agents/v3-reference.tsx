@@ -13,18 +13,22 @@ import {
   ShieldCheck,
   Terminal,
 } from 'lucide-react'
-import { mcpPath, operations, version } from '@/agents/protocol'
+import { mcpPath, mcpVersion, operations, version, ServiceError } from '@/agents/protocol'
+import { hubOps, hubRoot } from '@/v31/protocol'
+import { seriesBook, seriesPath } from '@/v31/series/registry'
+import { px } from '../v3/format'
 import { prefix, v3Operations } from '@/v3/protocol'
 import { assertNetwork, publicV3 } from '@/v3/config'
 import { catalogue } from '@/v3/catalogue'
 import { examples as releaseReceipts } from '@/v3/examples'
 import { oracleSources, reporterDelay } from '@/v3/oracle'
-import type { V3Key } from '@/v3/types'
+import type { V3Key, V3Order, V3Quote } from '@/v3/types'
 import { config, inspect } from './channel'
 import { Code, CopyValue, language, navigate, pathPrefix } from './common'
 import './v3-reference.css'
 
 type Props = { en: boolean; host: string }
+type SeriesProps = Props & { series: string }
 const methodPath = (key: V3Key) => v3Operations.find((op) => op.key === key)!.path
 const marker = (name: string) => '#' + name
 
@@ -88,6 +92,7 @@ export function V3Nav({ en }: { en: boolean }) {
           {t('接入文档', 'API docs')}
         </h2>
         <a {...link('connect')}>{t('快速开始', 'Quickstart')}</a>
+        <a {...link('series')}>{t('市场系列与 SDK', 'Series & SDKs')}</a>
         <a className="v3-nav-file" {...link('sdk')}>
           Node.js SDK
         </a>
@@ -149,7 +154,7 @@ const verifyExample = [
   'console.log("SHA-256 OK", actual)',
 ].join('\n')
 
-function SdkSetup({ en, host }: Props) {
+function SdkSetup({ en, host, series }: SeriesProps) {
   const t = language(en)
   return (
     <section id="sdk">
@@ -158,8 +163,8 @@ function SdkSetup({ en, host }: Props) {
       </h2>
       <p>
         {t(
-          '使用 Node.js 22 或更高版本。将两个文件下载到同一个空目录，保留原文件名。这个 JavaScript 模块也适用于 TypeScript 项目，无需安装依赖。',
-          'Use Node.js 22 or later. Download both files into a new folder and keep the filenames. This self-contained JavaScript module also works in TypeScript projects.',
+          '使用 Node.js 22 或更高版本。将两个文件下载到同一个空目录，导入前请通过独立可信渠道核对摘要。该模块同样支持 TypeScript 项目。',
+          'Use Node.js 22+. Save both files in a new folder. Verify against an independently trusted digest before importing. The module also works in TypeScript projects.',
         )}
       </p>
       <div className="ax-doc-links">
@@ -190,18 +195,18 @@ function SdkSetup({ en, host }: Props) {
       </p>
       <details>
         <summary>{t('查看本地查询示例', 'View local read example')}</summary>
-        <Example en={en} code={sdkExample(host)} title="quickstart.mjs · JavaScript" />
+        <Example en={en} code={sdkExample(host, series)} title="quickstart.mjs · JavaScript" />
       </details>
     </section>
   )
 }
 
-function sdkExample(host: string) {
+function sdkExample(host: string, series: string) {
   return [
     sdkImport,
     '',
     'const api = createV3Client({',
-    '  origin: ' + JSON.stringify(host),
+    '  origin: ' + JSON.stringify(host) + ', series: ' + JSON.stringify(series),
     '})',
     'const book = await api.markets({ status: "open" })',
     'console.table(book.markets)',
@@ -217,71 +222,383 @@ function isPublished() {
   }
 }
 
-const live = isPublished()
-const tabs = ['MCP', 'cURL', 'TypeScript SDK']
-type Result = { ok: boolean; label: string; data?: string }
+// The published client pins each deployment and rechecks the book and integer
+// AMM quote. Only these three read operations are available in the preview.
+function guideFetch(host: string, series: string, mcp: boolean, signal: AbortSignal): typeof fetch {
+  const root = seriesPath(series)
+  let next = 0
+  return async (input, init) => {
+    const url = new URL(String(input))
+    const path = url.pathname
+    const name =
+      path === hubRoot + 'series/'
+        ? 'v31_list_series'
+        : path === root + 'markets/'
+          ? 'v3_list_markets'
+          : path === root + 'quote/'
+            ? 'v3_get_quote'
+            : undefined
+    if (
+      !name ||
+      url.origin !== location.origin ||
+      host !== location.origin + pathPrefix ||
+      (init?.method ?? 'GET') !== 'GET'
+    )
+      throw Error()
+    const options = {
+      credentials: 'omit',
+      redirect: 'error',
+      referrerPolicy: 'no-referrer',
+      cache: 'no-store',
+      signal,
+    } as const
+    if (!mcp) return fetch(host + path + url.search, options)
 
-function Quickstart({ en, host }: Props) {
+    const args: Record<string, number | string> = name === 'v31_list_series' ? {} : { series }
+    url.searchParams.forEach((value, key) => {
+      args[key] = key === 'marketId' || key === 'shares' ? Number(value) : value
+    })
+    const id = ++next
+    const response = await fetch(host + mcpPath, {
+      ...options,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        'MCP-Protocol-Version': mcpVersion,
+        'Mcp-Method': 'tools/call',
+        'Mcp-Name': name,
+      },
+      body: JSON.stringify(toolCall(id, name, args)),
+    })
+    if (!response.ok || !/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') ?? ''))
+      throw Error()
+    const message = await response.json()
+    const result = message?.result
+    if (
+      message?.id !== id ||
+      message?.jsonrpc !== '2.0' ||
+      message.error ||
+      result?.isError !== false ||
+      !result.structuredContent
+    )
+      throw Error()
+    // Let the same SDK revalidate MCP structured data as it does the REST response.
+    return Response.json(result.structuredContent)
+  }
+}
+function toolCall(id: number, name: string, args: object) {
+  return {
+    jsonrpc: '2.0',
+    id,
+    method: 'tools/call',
+    params: {
+      _meta: { 'io.modelcontextprotocol/protocolVersion': mcpVersion },
+      name,
+      arguments: args,
+    },
+  }
+}
+const firstOrder = (marketId: number): V3Order => ({ marketId, action: 'buy', side: 'YES', shares: 1 })
+
+async function preview(host: string, series: string, mcp: boolean, signal: AbortSignal) {
+  const { createHubClient, createV3Client } = await import('../../../packages/agent-client/v3')
+  const options = { origin: location.origin, fetch: guideFetch(host, series, mcp, signal) }
+  await createHubClient(options).series(signal)
+  const api = createV3Client({ ...options, series })
+  const book = await api.markets({ status: 'open' })
+  const market = book.markets.find((row) => row.closesAt > book.block.time + 120)
+  if (!market) return
+  const quote = await api.quote(firstOrder(market.marketId))
+  if (
+    quote.deadline <= Date.now() / 1000 ||
+    BigInt(quote.block.height) < BigInt(book.block.height) ||
+    quote.block.time < book.block.time ||
+    (quote.block.height === book.block.height &&
+      (quote.block.hash !== book.block.hash ||
+        quote.yesReserveMicro !== market.yesReserveMicro ||
+        quote.noReserveMicro !== market.noReserveMicro))
+  )
+    throw Error()
+  return { quote, question: market.question }
+}
+
+function nodeQuote(host: string, series: string) {
+  return [
+    sdkImport,
+    'import { createHubClient } from "./v3.mjs"',
+    'const origin = ' + JSON.stringify(host),
+    'await createHubClient({ origin }).series()',
+    'const api = createV3Client({ origin, series: ' + JSON.stringify(series) + ' })',
+    'const book = await api.markets({ status: "open" })',
+    'const m = book.markets.find(x => x.closesAt > book.block.time + 120)',
+    'if (!m) throw Error("Choose another series")',
+    'const q = await api.quote({',
+    '  marketId: m.marketId, side: "YES", action: "buy", shares: 1',
+    '})',
+    'console.log(m.question, q.amountMicro, q.deadline)',
+  ].join('\n')
+}
+
+function pythonQuote(series: string) {
+  return [
+    'from predictx import PredictX',
+    'api = PredictX()',
+    'api.series()',
+    'series = ' + JSON.stringify(series),
+    'book = api.markets(series=series, status="open")',
+    'for m in book["markets"]:',
+    '    if m["closesAt"] > book["block"]["time"] + 120:',
+    '        q = api.quote(m["marketId"], "YES", "buy", 1, series=series)',
+    '        print(m["question"], q["amountMicro"], q["deadline"])',
+    '        break',
+    'else:',
+    '    print("Choose another series")',
+  ].join('\n')
+}
+
+function shellQuote(host: string, series: string) {
+  return [
+    'base="' + host + seriesPath(series) + '"',
+    'curl -fsS "' + host + hubRoot + 'series/" &&',
+    'id=$(curl -fsS "${base}markets/?status=open" |',
+    "  jq -er '.block.time as $now | first(.markets[] |",
+    '    select(.closesAt > $now + 120) | .marketId) |',
+    '    select(type == "number" and . >= 1 and . <= 64 and . == floor)\') &&',
+    'curl -fsS "${base}quote/?marketId=$id&side=YES&action=buy&shares=1"',
+  ].join('\n')
+}
+
+const verifyFiles = [
+  "python3 -I - <<'PY'",
+  'from pathlib import Path',
+  'from hashlib import sha256',
+  'for name in ("predictx.py", "delegate.mjs"):',
+  '    if not Path(name).is_file():',
+  '        continue',
+  '    digest = sha256(Path(name).read_bytes()).hexdigest()',
+  '    expected = Path(name + ".sha256").read_text().split()[0]',
+  '    if digest != expected:',
+  '        raise SystemExit("SHA-256 mismatch")',
+  '    print(name, digest)',
+  'PY',
+].join('\n')
+
+function SeriesGuide({ en, host, series, quote }: Props & { series: string; quote?: V3Quote }) {
+  const t = language(en)
+  const tool = quote ? 'v3_get_quote' : 'v3_list_markets'
+  const args = quote ? { series, ...firstOrder(quote.marketId) } : { series, status: 'open' }
+  return (
+    <section id="series">
+      <h2>
+        <Layers3 size={21} />
+        {t('选择系列与接入 SDK', 'Choose a series and SDK')}
+      </h2>
+      <p>
+        {t('先从', 'Start with the ')}
+        <a href={pathPrefix + hubRoot + 'series/'}>{t('系列清单', 'series registry')}</a>
+        {t(
+          '核对合约和截止时间。每个系列的市场编号、余额、仓位与 nonce 各自独立。省略系列会选择原始 v3。',
+          ' to check contracts and cutoffs. Market IDs, balances, positions and nonces are separate for each series. Omitting the series selects the original v3.',
+        )}
+      </p>
+      <dl className="v3-options">
+        <div>
+          <dt>Node.js</dt>
+          <dd>
+            {t(
+              '在 createV3Client 中指定一次 series。将上方示例保存为 quote.mjs，用 node quote.mjs 运行。',
+              'Set series once in createV3Client. Save the example above as quote.mjs and run node quote.mjs.',
+            )}{' '}
+            <a href="#sdk">{t('获取 v3.mjs', 'Get v3.mjs')}</a>
+          </dd>
+        </div>
+        <div>
+          <dt>Python</dt>
+          <dd>
+            {t(
+              '每次调用 markets 和 quote 均传 series。示例保存为 quote.py，放在已核验的 predictx.py 旁，用 python3 quote.py 运行。',
+              'Pass series to both markets and quote. Save the Python example as quote.py beside the verified predictx.py and run python3 quote.py.',
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>MCP</dt>
+          <dd>
+            {t(
+              '先调用 v31_list_series。将同一 series 传给 v3_list_markets 和 v3_get_quote。检查 result.isError，再读取 result.structuredContent。',
+              'Call v31_list_series first. Pass the same series to v3_list_markets and v3_get_quote. Check result.isError before using result.structuredContent.',
+            )}
+          </dd>
+        </div>
+      </dl>
+      <details>
+        <summary>
+          {t('查看 MCP 调用', 'Inspect the MCP call')} · {tool}
+        </summary>
+        <p>
+          {quote
+            ? t(
+                '使用上方报价中的市场编号。重新查询前应再次检查市场是否开放。',
+                'This uses the quoted market ID. Check that the market is still open before reusing it.',
+              )
+            : t(
+                '先查询开放市场。点击上方获取报价后，此示例会带入选中的市场编号。',
+                'Start with open markets. Fetch a quote above to populate this example with its market ID.',
+              )}
+        </p>
+        <Example
+          title="Streamable HTTP · JSON-RPC"
+          en={en}
+          code={[
+            'curl -fsS "' + host + mcpPath + '" \\',
+            '  -H "Content-Type: application/json" \\',
+            '  -H "Accept: application/json, text/event-stream" \\',
+            '  -H "MCP-Protocol-Version: ' + mcpVersion + '" \\',
+            '  -H "Mcp-Method: tools/call" \\',
+            '  -H "Mcp-Name: ' + tool + '" \\',
+            "  --data-binary @- <<'JSON'",
+            JSON.stringify(toolCall(1, tool, args), null, 2),
+            'JSON',
+          ].join('\n')}
+        />
+      </details>
+      <div className="v3-downloads">
+        {['predictx.py', 'delegate.mjs'].map((file) => (
+          <div key={file} className="ax-doc-links">
+            {[file, file + '.sha256'].map((name) => (
+              <a key={name} href={pathPrefix + '/sdk/' + name} download={name}>
+                <ArrowDownToLine size={15} />
+                {name}
+              </a>
+            ))}
+          </div>
+        ))}
+      </div>
+      <p className="v3-note">
+        {t(
+          '同源校验值只能检查文件是否一致。请另从可信渠道核对摘要，审阅代码和部署清单后再导入。清单不一致时请停止并核对版本。',
+          'Same-origin checksums only test file consistency. Match each digest with an independently trusted release and review code and deployment pins before import. Stop on a registry mismatch.',
+        )}
+      </p>
+      <details>
+        <summary>{t('在本地校验下载文件', 'Check downloaded files locally')}</summary>
+        <p>
+          {t(
+            '把需要的文件和对应的 .sha256 保存到同一空目录。在该目录运行下面的命令，确认每个下载文件都有对应的输出。',
+            'Save each file you need with its .sha256 in a new folder. Run this command there and check for one digest per download.',
+          )}
+        </p>
+        <Example title="Python 3.10+ · SHA-256" en={en} code={verifyFiles} />
+      </details>
+      <p className="v3-note">
+        {t(
+          '报价无需授权钱包。delegate.mjs 仅用于另行审核的限额策略。请勿输入密钥、授予代币权限或根据报价自动签名。',
+          'A quote needs no wallet authorization. Use delegate.mjs only for a separately reviewed spending policy. Never supply keys, approve tokens or sign automatically from a quote.',
+        )}{' '}
+        <a href={navigate(en) + 'delegate/'}>{t('授权钱包说明', 'Agent wallet guide')}</a>
+      </p>
+    </section>
+  )
+}
+const live = isPublished()
+const tabs = ['MCP', 'cURL', 'TypeScript SDK', 'Python']
+type Result = { ok: boolean; label: string; data?: string; quote?: V3Quote }
+
+function Quickstart({ en, host, series, choose }: SeriesProps & { choose: (slug: string) => void }) {
   const t = language(en)
   const [tab, setTab] = useState(0)
+  const [directoryResult, setDirectoryResult] = useState(false)
   const [running, setRunning] = useState(false)
   const [result, setResult] = useState<Result>()
   const pending = useRef<AbortController | null>(null)
-  const open = methodPath('markets') + '?status=open'
-  const snippets = [
-    config(host),
-    ['curl -fsS \\', '  -H "Accept: application/json" \\', '  "' + host + open + '"'].join('\n'),
-    sdkExample(host),
-  ]
+  const open = seriesPath(series) + 'markets/?status=open'
+  const snippets = [config(host), shellQuote(host, series), nodeQuote(host, series), pythonQuote(series)]
   const notes = [
     t(
-      '将配置合并到支持 Streamable HTTP 的 MCP 客户端。检查仅访问工具目录和服务信息。',
-      'Add this to a Streamable HTTP client. The check reads the MCP and V3 directories.',
+      '配置 Streamable HTTP 客户端。检查接口只查询工具清单，获取报价会调用三个只读工具。',
+      'Configure a Streamable HTTP client. Check APIs reads the directory. Get quote calls three read-only tools.',
     ),
     t(
-      '查询开放中的市场和区块信息。该请求不需要账户或 API 密钥。',
-      'Read open markets with their block data. No account or API key is needed.',
+      '示例使用 cURL 和 jq。浏览器会额外核对合约、市场条款和报价。',
+      'Use cURL and jq. The browser also checks the contract, market terms and quote.',
     ),
     t(
-      'JavaScript ESM · Node.js 22+。本地运行前请先下载、校验并审阅 SDK。网页试跑只发起读取请求。',
-      'JavaScript ESM · Node.js 22+. Download, verify and review the SDK before local use. The browser demo only reads data.',
+      'JavaScript ESM · Node.js 22+。下载、校验并审阅 SDK 后再在本地运行。',
+      'JavaScript ESM · Node.js 22+. Download, verify and review the SDK before running locally.',
+    ),
+    t(
+      'Python 3.10+，仅需标准库和已验证的 predictx.py。浏览器只核对等价的请求。',
+      'Python 3.10+ and a verified predictx.py. The browser checks the equivalent read-only request.',
     ),
   ]
   const code = snippets[tab]
-  useEffect(() => () => pending.current?.abort(), [])
-  const switchTab = (i: number) => {
-    if (i === tab) return
+  useEffect(() => {
+    // Use a pinned replacement when the default edition ages out. Loading
+    // the page never automatically queries a series or downloads an SDK.
+    const now = Date.now() / 1000
+    const active = seriesBook.filter((s) => s.catalogue.some((m) => m.closesAt > now + 120))
+    const next =
+      active.find((s) => s.slug === 'daily') ?? active.find((s) => s.slug !== 'v3') ?? active[0]
+    const timer = setTimeout(() => {
+      if (next) choose(next.slug)
+    }, 0)
+    return () => {
+      clearTimeout(timer)
+      pending.current?.abort()
+    }
+  }, [choose])
+  useEffect(() => {
+    const q = result?.quote
+    if (!q) return
+    const timer = setTimeout(
+      () => {
+        setResult((current) =>
+          current?.quote === q
+            ? {
+                ok: false,
+                label: language(en)('报价已过期，请重新获取。', 'Quote expired. Request another quote.'),
+              }
+            : current,
+        )
+      },
+      Math.max(0, q.deadline * 1000 - Date.now()),
+    )
+    return () => clearTimeout(timer)
+  }, [result, en])
+  const reset = () => {
     pending.current?.abort()
     pending.current = null
     setRunning(false)
     setResult(undefined)
-    setTab(i)
   }
-  async function run() {
+  async function run(directory = false) {
     if (pending.current) return
     const c = new AbortController()
     pending.current = c
-    const timeout = setTimeout(() => c.abort(), 15000)
+    const timeout = setTimeout(() => c.abort(), 25000)
     setRunning(true)
+    setDirectoryResult(directory)
     setResult(undefined)
     const done = (r: Result) => {
       if (pending.current === c) setResult(r)
     }
-    const get = (path: string) =>
-      fetch(host + path, {
-        signal: c.signal,
-        credentials: 'omit',
-        redirect: 'error',
-        cache: 'no-store',
-        headers: { accept: 'application/json' },
-      })
     try {
-      if (tab === 0) {
-        const [names, resp] = await Promise.all([inspect(host, c.signal), get(prefix)])
+      if (directory) {
+        const [names, resp] = await Promise.all([
+          inspect(host, c.signal),
+          fetch(host + prefix, {
+            signal: c.signal,
+            credentials: 'omit',
+            redirect: 'error',
+            cache: 'no-store',
+            headers: { accept: 'application/json' },
+          }),
+        ])
         if (!resp.ok) throw Error()
         const directory = await resp.json()
         if (
-          names.length !== v3Operations.length + operations.length ||
+          names.length !== v3Operations.length + operations.length + hubOps.length ||
           directory.version !== version ||
           directory.chainId !== publicV3.chainId ||
           directory.asset !== 'pxUSDC' ||
@@ -307,71 +624,142 @@ function Quickstart({ en, host }: Props) {
         })
         return
       }
-      // The SDK validates both the raw cURL response and its own read. No signing code is loaded.
-      const { createV3Client } = await import('../../../packages/agent-client/v3')
-      const raw = tab === 1 ? await get(open) : undefined
       if (!live) throw Error()
-      const sdk = createV3Client({
-        origin: location.origin,
-        fetch: async (input, init) => {
-          if (raw) return raw
-          if (String(input) !== location.origin + open || init?.method !== 'GET') throw Error()
-          return get(open)
-        },
-      })
-      const data = await sdk.markets({ status: 'open' })
-      const label = data.markets.length
-        ? data.markets.length +
-          t(' 个市场开放', data.markets.length === 1 ? ' open market' : ' open markets')
-        : t('当前没有开放市场', 'No open markets')
+      const sample = await preview(host, series, tab === 0, c.signal)
+      if (!sample) {
+        done({
+          ok: false,
+          label: t(
+            '该系列暂无开放超过两分钟的市场，请更换系列。',
+            'No market in this series stays open for two minutes. Choose another series.',
+          ),
+        })
+        return
+      }
+      const { quote, question } = sample
       done({
         ok: true,
-        label: label + ' · ' + t('区块 ', 'Block ') + data.block.height,
-        data: JSON.stringify(data, null, 2),
+        quote,
+        label: series + ' #' + quote.marketId + ' · ' + question,
+        data: JSON.stringify({ ...quote, series, question }, null, 2),
       })
-    } catch {
+    } catch (e) {
       done({
         ok: false,
         label: c.signal.aborted
           ? t('请求超时，请重试。', 'Request timed out. Retry.')
-          : tab !== 0 && !live
+          : !live
             ? t(
                 'V3 部署信息尚未发布，暂时无法核验行情。',
                 'V3 deployment pending. Market data cannot be verified yet.',
               )
-            : t('无法核验返回数据，请稍后重试。', 'Could not verify the response. Retry later.'),
+            : e instanceof ServiceError && e.code === 'DIRECTORY_CHANGED'
+              ? t(
+                  '系列清单已变化。请刷新页面并重新核验 SDK。',
+                  'Series registry changed. Reload and verify the current SDK.',
+                )
+              : t('无法核验返回数据，请稍后重试。', 'Could not verify the response. Retry later.'),
       })
     } finally {
       clearTimeout(timeout)
-      c.abort()
       if (pending.current === c) {
         pending.current = null
         setRunning(false)
       }
     }
   }
+  const feedback = (
+    <>
+      <div role="status" aria-live="polite">
+        {running ? (
+          <span>{t('正在读取…', 'Reading…')}</span>
+        ) : (
+          result && (
+            <span className={result.ok ? 'ax-ok' : 'ax-bad'}>
+              {result.ok ? <Check size={16} /> : <CircleAlert size={16} />}
+              {result.label}
+            </span>
+          )
+        )}
+        {result?.quote && (
+          <div className="v3-preview">
+            <strong>1 YES · {px(result.quote.amountMicro)} pxUSDC</strong>
+            <small>
+              {t('报价有效至', 'Quote expires')}{' '}
+              {new Date(result.quote.deadline * 1000).toISOString().slice(11, 19)} UTC
+            </small>
+          </div>
+        )}
+      </div>
+      {result?.data && (
+        <details className="v3-data">
+          <summary>{t('查看响应', 'View response')} · JSON</summary>
+          <pre tabIndex={0}>{result.data}</pre>
+        </details>
+      )}
+    </>
+  )
   return (
     <>
       <div id="connect" className="ax-title">
         <h1>{t('AI Agent 接入指南', 'Agent quickstart')}</h1>
-        <span>V3 · pxUSDC</span>
+        <span>V3.1 · pxUSDC</span>
       </div>
       <p>
         {t(
-          '连接 Base Vibenet 测试网，查询加密资产预测市场并获取 YES 或 NO 报价。无需登录，签名和广播由本地钱包完成。',
-          'Connect to Base Vibenet testnet to discover crypto markets and quote YES or NO shares. No login required. Your wallet controls signing and broadcast.',
+          '无需登录或钱包即可查询 1 份 YES 的测试价格。示例选取首个距截止超过两分钟的市场，不下单。',
+          'Preview one test YES share without a wallet or login. We use the first market with over two minutes left. No order is placed.',
         )}
       </p>
+      <div className="v3-pick">
+        <label>
+          {t('市场系列', 'Market series')}
+          <select
+            value={series}
+            onChange={(e) => {
+              reset()
+              choose(e.target.value)
+            }}
+          >
+            {seriesBook.map((s) => (
+              <option key={s.slug} value={s.slug}>
+                {s.slug}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="ax-primary" type="button" onClick={() => run()} disabled={running}>
+          {running && !directoryResult ? (
+            <LoaderCircle size={16} className="ax-spin" />
+          ) : (
+            <Play size={15} />
+          )}
+          {t('获取报价', 'Get quote')}
+        </button>
+        <span>Base Vibenet · {t('测试网', 'Testnet')}</span>
+      </div>
+      {!directoryResult && feedback}
       <div className="ax-codebox v3-sample">
         <div className="ax-code-head">
           <div role="group" aria-label={t('接入方式', 'Connection method')}>
             {tabs.map((tabName, i) => (
-              <button key={tabName} type="button" aria-pressed={i === tab} onClick={() => switchTab(i)}>
+              <button
+                key={tabName}
+                type="button"
+                aria-pressed={i === tab}
+                onClick={() => {
+                  if (i !== tab) {
+                    reset()
+                    setTab(i)
+                  }
+                }}
+              >
                 {tabName}
               </button>
             ))}
           </div>
           <CopyValue
+            key={code}
             en={en}
             text={code}
             iconOnly
@@ -385,39 +773,24 @@ function Quickstart({ en, host }: Props) {
       </div>
       <p className="v3-note">{notes[tab]}</p>
       <div className="ax-doc-actions">
-        <button className="ax-primary" type="button" onClick={run} disabled={running}>
-          {running ? <LoaderCircle size={16} className="ax-spin" /> : <Play size={15} />}
-          {tab === 0 ? t('检查接口', 'Check APIs') : t('运行请求', 'Run request')}
-        </button>
+        {tab === 0 && (
+          <button className="ax-secondary" type="button" onClick={() => run(true)} disabled={running}>
+            {t('检查接口', 'Check APIs')}
+          </button>
+        )}
         <CopyValue
+          key={open}
           en={en}
           text={host + (tab === 0 ? mcpPath : open)}
           className="ax-secondary"
           title={tab === 0 ? t('复制 MCP 地址', 'Copy MCP URL') : t('复制请求地址', 'Copy request URL')}
         />
-        <a href={tab === 2 ? '#sdk' : navigate(en)}>
-          {tab === 2 ? t('下载与校验', 'Download & verify') : t('查看市场', 'View markets')}
+        <a href={tab === 2 ? '#sdk' : '#series'}>
+          {tab >= 2 ? t('下载与校验', 'Download & verify') : t('接入步骤', 'Integration steps')}
           <ArrowUpRight size={14} />
         </a>
       </div>
-      <div role="status" aria-live="polite">
-        {running ? (
-          <span>{t('正在读取…', 'Reading…')}</span>
-        ) : (
-          result && (
-            <span className={result.ok ? 'ax-ok' : 'ax-bad'}>
-              {result.ok ? <Check size={16} /> : <CircleAlert size={16} />}
-              {result.label}
-            </span>
-          )
-        )}
-      </div>
-      {result?.data && (
-        <details className="v3-data">
-          <summary>{t('查看响应', 'View response')} · JSON</summary>
-          <pre tabIndex={0}>{result.data}</pre>
-        </details>
-      )}
+      {directoryResult && feedback}
       <div className="v3-units">
         <div>
           <b>1 pxUSDC</b>
@@ -432,10 +805,11 @@ function Quickstart({ en, host }: Props) {
           <code>5,000 bps</code>
         </div>
       </div>
+      <SeriesGuide en={en} host={host} series={series} quote={result?.quote} />
     </>
   )
 }
-function Workflow({ en, host }: Props) {
+function Workflow({ en, host, series }: SeriesProps) {
   const t = language(en)
   const steps = [
     [
@@ -505,24 +879,7 @@ function Workflow({ en, host }: Props) {
               'Verify and review v3.mjs using the steps above. Save this example as quote.mjs. Run node quote.mjs to read a quote without placing an order.',
             )}
           </p>
-          <Example
-            en={en}
-            title="quote.mjs · Node.js"
-            code={[
-              sdkImport,
-              'const api = createV3Client({ origin: ' + JSON.stringify(host) + ' })',
-              'const { markets } = await api.markets({ status: "open" })',
-              'if (markets.length) {',
-              '  const quote = await api.quote({',
-              '    marketId: markets[0].marketId, action: "buy",',
-              '    side: "YES", shares: 10',
-              '  })',
-              '  console.log(quote.amountMicro, quote.deadline)',
-              '} else {',
-              '  console.log("No open markets")',
-              '}',
-            ].join('\n')}
-          />
+          <Example en={en} title="quote.mjs · Node.js" code={nodeQuote(host, series)} />
         </details>
       </section>
       <section id="settlement">
@@ -607,7 +964,7 @@ function Deployment({ en }: Pick<Props, 'en'>) {
     <section id="deployment">
       <h2>
         <ShieldCheck size={21} />
-        {t('核验测试网部署', 'Verify the test deployment')}
+        {t('核验原始 v3 部署', 'Verify the original v3 deployment')}
       </h2>
       <p>
         Base Vibenet · {publicV3.chainId} ·{' '}
@@ -712,12 +1069,13 @@ function example(host: string, key: V3Key) {
   ].join('\n')
 }
 export function V3Reference({ en, host }: Props) {
+  const [series, choose] = useState('daily')
   const t = language(en)
   return (
     <>
-      <Quickstart en={en} host={host} />
-      <SdkSetup en={en} host={host} />
-      <Workflow en={en} host={host} />
+      <Quickstart en={en} host={host} series={series} choose={choose} />
+      <SdkSetup en={en} host={host} series={series} />
+      <Workflow en={en} host={host} series={series} />
       <Deployment en={en} />
       {v3Operations.map((op) => (
         <section key={op.key} id={op.name} className="v3-route">

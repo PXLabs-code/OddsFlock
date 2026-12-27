@@ -7,7 +7,8 @@ import type { Statement, WalletDatabase } from './store'
 
 export function localDatabase(): WalletDatabase {
   const db = new DatabaseSync(':memory:')
-  db.exec(readFileSync(join(process.cwd(), 'drizzle/0000_wallet.sql'), 'utf8'))
+  for (const name of ['0000_wallet', '0001_observations', '0002_agent_forecasts'])
+    db.exec(readFileSync(join(process.cwd(), 'drizzle/' + name + '.sql'), 'utf8'))
 
   class LocalStatement implements Statement {
     constructor(

@@ -1,6 +1,10 @@
 import { notFound } from 'next/navigation'
 import { isAgentPath, handleAgentRequest } from '@/agents/server'
 
+import { localDatabase } from '@/web3/auth/local'
+import type { WalletDatabase } from '@/web3/auth/store'
+let directory: WalletDatabase | undefined
+
 // Next dev / self-hosted deployments share the same transport as the Sites Worker.
 // Never build discovery links from untrusted Host or X-Forwarded-* values.
 async function route(request: Request) {
@@ -24,6 +28,13 @@ async function route(request: Request) {
       { status: 503 },
     )
   }
-  return handleAgentRequest(base ? new Request(url, request) : request, origin)
+  // Local-only public profile fixtures. Never create isolated production scores.
+  if (local) directory ??= localDatabase()
+  return handleAgentRequest(
+    base ? new Request(url, request) : request,
+    origin,
+    undefined,
+    local ? { db: directory } : undefined,
+  )
 }
 export { route as GET, route as POST, route as HEAD, route as OPTIONS }

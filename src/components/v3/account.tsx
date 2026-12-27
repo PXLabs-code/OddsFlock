@@ -16,9 +16,8 @@ import {
 import { useWallet } from '@/components/wallet'
 import { short } from '@/web3/client'
 import { networks } from '@/web3/networks'
-import { publicV3 } from '@/v3/config'
+import { useSeries, seriesName } from './series'
 import { examples } from '@/v3/examples'
-import { catalogue } from '@/v3/catalogue'
 import { SignedPrices } from './observation'
 import { inspectV3Receipt } from '@/v3/receipt'
 import { entries, dismissV3, reconcileV3, unresolved, type Entry } from '@/v3/checkout'
@@ -41,15 +40,16 @@ function Activity({
   now,
 }: Pick<AccountProps, 'en' | 'refresh' | 'now'> & { owner: Address }) {
   const t = language(en)
+  const { slug, net } = useSeries()
   const [rows, list] = useState<Entry[]>()
   const [message, report] = useState('')
-  const [hash, edit] = useState('')
+  const [hash, edit] = useState<{ id: string; value: string }>()
   const [busy, pending] = useState(false)
-  const [confirm, accept] = useState(false)
+  const [confirm, accept] = useState<string>()
   useEffect(() => {
     const sync = () => {
       try {
-        list(entries(owner))
+        list(entries(owner, net))
       } catch (e) {
         report(problem(e, en))
       }
@@ -62,7 +62,7 @@ function Activity({
       window.removeEventListener('storage', sync)
       window.removeEventListener('px:v3:activity', sync)
     }
-  }, [owner, en])
+  }, [owner, en, net])
   const labels = {
     confirmed: t('已确认', 'Confirmed'),
     failed: t('已回滚', 'Reverted'),
@@ -75,17 +75,19 @@ function Activity({
     pending(true)
     report('')
     try {
-      if (clear && confirm) await dismissV3(row)
-      else {
-        const value = hash.trim().toLowerCase() || row.hash || ''
+      if (clear) {
+        if (confirm !== row.id) return
+        await dismissV3(row)
+      } else {
+        const value = (hash?.id === row.id ? hash.value.trim().toLowerCase() : '') || row.hash || ''
         if (!isHash(value))
           return report(t('请粘贴完整交易哈希。', 'Paste the complete transaction hash.'))
         const r = await reconcileV3(row, value)
         report(labels[r.status])
         refresh()
       }
-      accept(false)
-      edit('')
+      accept(undefined)
+      edit(undefined)
     } catch (e) {
       report(problem(e, en))
     } finally {
@@ -125,7 +127,7 @@ function Activity({
               </small>
             </div>
             {row.hash && (
-              <a className="vx-textlink" href={verifyUrl(row.hash, en)}>
+              <a className="vx-textlink" href={verifyUrl(row.hash, en, slug)}>
                 {short(row.hash)}
                 <ChevronRight size={14} />
               </a>
@@ -138,8 +140,8 @@ function Activity({
                   row.hash ? t('如已加速，粘贴替代哈希', 'Replacement hash if sped up') : '0x…'
                 }
                 aria-label={t('钱包返回的交易哈希', 'Wallet transaction hash')}
-                value={hash}
-                onChange={(e) => edit(e.target.value)}
+                value={hash?.id === row.id ? hash.value : ''}
+                onChange={(e) => edit({ id: row.id, value: e.target.value })}
               />
               <button className="ax-secondary" disabled={busy} onClick={() => handle(row)}>
                 {t('核对并更新状态', 'Check & update')}
@@ -153,7 +155,11 @@ function Activity({
                   )}
                 </p>
                 <label className="vx-accept">
-                  <input type="checkbox" checked={confirm} onChange={(e) => accept(e.target.checked)} />
+                  <input
+                    type="checkbox"
+                    checked={confirm === row.id}
+                    onChange={(e) => accept(e.target.checked ? row.id : undefined)}
+                  />
                   {t(
                     '已独立核实钱包中没有待处理的对应请求。',
                     'I verified that the wallet has no open request for this action.',
@@ -161,7 +167,7 @@ function Activity({
                 </label>
                 <button
                   className="ax-secondary"
-                  disabled={busy || !confirm || now * 1000 < row.time + 120000}
+                  disabled={busy || confirm !== row.id || now * 1000 < row.time + 120000}
                   onClick={() => handle(row, true)}
                 >
                   {t('解除本机拦截', 'Clear local lock')}
@@ -175,6 +181,7 @@ function Activity({
   )
 }
 export function Portfolio({ book, portfolio, en, refresh, now }: AccountProps) {
+  const { slug, query } = useSeries()
   const { session, show, wallet, ready } = useWallet()
   const t = language(en)
   const positions = portfolio?.positions.filter((p) => BigInt(p.yes) || BigInt(p.no)) || []
@@ -230,7 +237,7 @@ export function Portfolio({ book, portfolio, en, refresh, now }: AccountProps) {
           </dl>
           <div className="vx-between">
             <GasLink en={en} />
-            <a href={navigate(en)} className="vx-textlink">
+            <a href={navigate(en) + query} className="vx-textlink">
               {t('前往市场', 'Trade')} <ArrowUpRight size={15} />
             </a>
           </div>
@@ -258,7 +265,7 @@ export function Portfolio({ book, portfolio, en, refresh, now }: AccountProps) {
                   className="vx-position"
                   key={p.marketId}
                   href={
-                    marketUrl(p.marketId, en) +
+                    marketUrl(p.marketId, en, slug) +
                     (m?.status === 'open' ? '&action=sell&side=' + (p.yes === '0' ? 'NO' : 'YES') : '')
                   }
                 >
@@ -293,14 +300,16 @@ export function Portfolio({ book, portfolio, en, refresh, now }: AccountProps) {
   )
 }
 function Sample({ en, selected }: { en: boolean; selected?: string }) {
+  const item = useSeries()
+  const { slug, net, apiPath } = item
   const t = language(en)
   return (
     <section className="vx-card vx-block">
       <div className="vx-between">
-        <h2>{t('V3 测试网实测', 'V3 testnet run')}</h2>
+        <h2>{slug === 'v3' ? t('V3 测试网实测', 'V3 testnet run') : seriesName(item, en)}</h2>
         <a
           className="vx-textlink"
-          href={pathPrefix + '/evidence/v3.json'}
+          href={pathPrefix + (slug === 'v3' ? '/evidence/v3.json' : '/api/v31/series/')}
           target="_blank"
           rel="noreferrer"
         >
@@ -308,39 +317,45 @@ function Sample({ en, selected }: { en: boolean; selected?: string }) {
         </a>
       </div>
       <p>
-        {t(
-          '选择一笔真实的公开测试交易，直接向 Base Vibenet RPC 核验。',
-          'Choose a public test transaction to verify against Base Vibenet RPC.',
-        )}
+        {slug !== 'v3'
+          ? t(
+              '请输入此合约的直接交易哈希。授权钱包的回执请在授权钱包页核验。',
+              'Enter a direct transaction hash for this contract. For delegated transactions use Agent wallet.',
+            )
+          : t(
+              '选择一笔真实的公开测试交易，直接向 Base Vibenet RPC 核验。',
+              'Choose a public test transaction to verify against Base Vibenet RPC.',
+            )}
       </p>
-      {examples.map(({ action, hash }) => (
-        <a
-          className="vx-sample"
-          key={hash}
-          href={verifyUrl(hash, en)}
-          aria-current={hash === selected ? 'page' : undefined}
-        >
-          <span>
-            {action === 'settleShared'
-              ? t('复用价格结算', 'Shared price')
-              : actionName(action as V3Intent['action'], en)}
-          </span>
-          <span>
-            {short(hash)}
-            <ChevronRight size={14} />
-          </span>
-        </a>
-      ))}
+      {slug === 'v3' &&
+        examples.map(({ action, hash }) => (
+          <a
+            className="vx-sample"
+            key={hash}
+            href={verifyUrl(hash, en)}
+            aria-current={hash === selected ? 'page' : undefined}
+          >
+            <span>
+              {action === 'settleShared'
+                ? t('复用价格结算', 'Shared price')
+                : actionName(action as V3Intent['action'], en)}
+            </span>
+            <span>
+              {short(hash)}
+              <ChevronRight size={14} />
+            </span>
+          </a>
+        ))}
       <dl className="vx-facts">
         <div>
           <dt>{t('市场合约', 'Market')}</dt>
           <dd>
             <CopyValue
               en={en}
-              text={publicV3.address}
-              title={t('复制市场合约', 'Copy market contract') + ' ' + short(publicV3.address)}
+              text={net.address}
+              title={t('复制市场合约', 'Copy market contract') + ' ' + short(net.address)}
             >
-              {short(publicV3.address)}
+              {short(net.address)}
             </CopyValue>
           </dd>
         </div>
@@ -349,21 +364,16 @@ function Sample({ en, selected }: { en: boolean; selected?: string }) {
           <dd>
             <CopyValue
               en={en}
-              text={publicV3.oracle}
-              title={t('复制预言机', 'Copy oracle') + ' ' + short(publicV3.oracle)}
+              text={net.oracle}
+              title={t('复制预言机', 'Copy oracle') + ' ' + short(net.oracle)}
             >
-              {short(publicV3.oracle)}
+              {short(net.oracle)}
             </CopyValue>
           </dd>
         </div>
       </dl>
       <div className="vx-between">
-        <a
-          href={pathPrefix + '/api/v3/contract/'}
-          target="_blank"
-          rel="noreferrer"
-          className="vx-textlink"
-        >
+        <a href={apiPath + 'contract/'} target="_blank" rel="noreferrer" className="vx-textlink">
           ABI · JSON <ExternalLink size={13} />
         </a>
         <a href={networks[84538453].explorer} target="_blank" rel="noreferrer" className="vx-textlink">
@@ -374,6 +384,7 @@ function Sample({ en, selected }: { en: boolean; selected?: string }) {
   )
 }
 function Details({ r, en }: { r: V3Receipt; en: boolean }) {
+  const { catalogue, slug, apiPath } = useSeries()
   const t = language(en)
   const event = r.marketId ? catalogue[r.marketId - 1] : undefined
   const values = [
@@ -435,21 +446,21 @@ function Details({ r, en }: { r: V3Receipt; en: boolean }) {
       <div className="vx-between">
         <a
           className="vx-textlink"
-          href={pathPrefix + '/api/v3/receipt/?hash=' + r.hash}
+          href={apiPath + 'receipt/?hash=' + r.hash}
           target="_blank"
           rel="noreferrer"
         >
           JSON <ExternalLink size={15} />
         </a>
         <CopyValue
-          text={new URL(verifyUrl(r.hash, en), location.origin).href}
+          text={new URL(verifyUrl(r.hash, en, slug), location.origin).href}
           en={en}
           title={t('复制链接', 'Copy link')}
         >
           {t('复制链接', 'Copy link')}
         </CopyValue>
         {r.marketId && (
-          <a className="vx-textlink" href={marketUrl(r.marketId, en)}>
+          <a className="vx-textlink" href={marketUrl(r.marketId, en, slug)}>
             {t('打开市场', 'View market')} #{r.marketId} <ChevronRight size={14} />
           </a>
         )}
@@ -458,6 +469,7 @@ function Details({ r, en }: { r: V3Receipt; en: boolean }) {
   )
 }
 export function Verification({ en, initial, ready }: { en: boolean; initial: string; ready: boolean }) {
+  const { net } = useSeries()
   const t = language(en)
   const [hash, edit] = useState('')
   const [receipt, set] = useState<V3Receipt>()
@@ -480,7 +492,7 @@ export function Verification({ en, initial, ready }: { en: boolean; initial: str
         )
       pending(true)
       try {
-        const r = await inspectV3Receipt(hash as Hash)
+        const r = await inspectV3Receipt(hash as Hash, net)
         if (id === seq.current) set(r)
       } catch (e) {
         if (id === seq.current) warn(problem(e, en))
@@ -488,7 +500,7 @@ export function Verification({ en, initial, ready }: { en: boolean; initial: str
         if (id === seq.current) pending(false)
       }
     },
-    [en],
+    [en, net],
   )
   const invalidate = useCallback(() => {
     seq.current++

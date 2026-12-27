@@ -187,7 +187,7 @@ export function Receipts({ en, initial }: { en: boolean; initial: string }) {
               <input
                 id="et-hash-input"
                 disabled={!interactive}
-                maxLength={68}
+
                 spellCheck={false}
                 autoCapitalize="none"
                 autoComplete="off"

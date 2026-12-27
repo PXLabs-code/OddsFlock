@@ -27,11 +27,11 @@ export function pageInfo({ en, docs, page = 'markets' }: Props): Metadata {
           : 'PredictX · AI Agent 预测市场 | MCP 与 REST API'
   const description = en
     ? docs
-      ? 'Query live testnet markets and quotes, replay trades and verify unsigned orders. MCP and REST reference with runnable requests and a local TypeScript client.'
+      ? 'Query live testnet markets and quotes, replay trades and verify unsigned orders. MCP and REST reference with runnable requests and a local Python and TypeScript clients.'
       : serviceDescription
     : docs
-      ? 'AI Agent 如何通过 MCP 或 REST 读取链上市场、模拟策略、获取报价并核对未签名订单。包含使用示例、结算规则与 TypeScript 客户端。'
-      : '面向 AI Agent 的链上预测市场。通过 MCP、REST API 或 TypeScript 查询 YES / NO 概率、回放策略和准备非托管订单。用测试 pxUSDC 预测八种加密资产的美元价格，公开查询免密钥。支持原生测试 ETH 市场与链上凭证核验。'
+      ? 'AI Agent 如何通过 MCP 或 REST 读取链上市场、模拟策略、获取报价并核对未签名订单。包含使用示例、结算规则及 Python 和 TypeScript 客户端。'
+      : '面向 AI Agent 的链上预测市场。通过 MCP、REST API、Python 或 TypeScript 查询 YES / NO 概率、回放策略和准备非托管订单。用测试 pxUSDC 预测八种加密资产的美元价格，公开查询免密钥。支持原生测试 ETH 市场与链上凭证核验。'
   const path = docs ? 'docs/' : page === 'markets' ? '' : page + '/'
   const zh = origin + '/' + path,
     eng = origin + '/en/' + path
@@ -88,6 +88,18 @@ export function AgentEntry({ en = false, docs = false, page = 'markets' }: Props
         provider: { '@type': 'Organization', name: 'PredictX', url: origin + '/' },
       },
       {
+        '@type': 'WebAPI',
+        '@id': origin + '/#directory',
+        name: 'PredictX agent and settlement directory',
+        description:
+          'Published market series, opt-in signed probability forecasts, testnet settlement status and anonymous HTTP counts.',
+        url: origin + '/api/v31/',
+        documentation: origin + '/en/docs/#series',
+        isAccessibleForFree: true,
+        version,
+        provider: { '@type': 'Organization', name: 'PredictX', url: origin + '/' },
+      },
+      {
         '@type': docs ? 'TechArticle' : 'WebPage',
         name: title,
         description,
@@ -123,12 +135,17 @@ export function AgentEntry({ en = false, docs = false, page = 'markets' }: Props
               : 'Base Vibenet 测试网 · 仅限测试 pxUSDC 与 ETH'}
           </span>
           <nav aria-label={en ? 'Machine-readable resources' : '机器可读资源'}>
+            {page !== 'eth' && (
+              <a href={(process.env.NEXT_PUBLIC_BASE_PATH || '') + (en ? '/en/eth/' : '/eth/')}>
+                {en ? 'ETH markets' : 'ETH 市场'}
+              </a>
+            )}
             {[
               '/openapi.json',
               '/skill.md',
               '/llms.txt',
               '/.well-known/api-catalog',
-              '/evidence/v3.json',
+              '/evidence/v31.json',
             ].map((path, i) => (
               <a
                 key={path}

@@ -34,9 +34,83 @@
 }
 .ax .v3-docs .v3-sample pre {
   min-height: 0;
+  max-height: min(37dvh, 325px);
+  overflow: auto;
   font-size: 13px;
   line-height: 1.62;
   padding: 15px 18px 18px;
+}
+.v3-pick,
+.v3-pick label,
+.v3-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 15px;
+}
+.v3-pick {
+  justify-content: flex-start;
+  margin-top: 17px;
+  color: var(--secondary);
+  font-size: 13px;
+}
+.v3-pick > span {
+  margin-left: auto;
+}
+.v3-pick label {
+  color: var(--ink);
+  font-weight: 550;
+}
+.v3-pick select {
+  font: 510 14px var(--matrix);
+  padding: 7px 10px;
+  min-height: 40px;
+  background: var(--panel);
+  border: 1px solid var(--darkline);
+  border-radius: 8px;
+}
+.v3-pick select:hover {
+  border-color: var(--blue);
+}
+.v3-preview {
+  margin-top: 10px;
+  padding: 12px 15px;
+  border-radius: 9px;
+  background: var(--soft);
+}
+.v3-preview strong {
+  font-size: 17px;
+  letter-spacing: -0.015em;
+}
+.v3-preview small {
+  color: var(--secondary);
+  font-size: 13px;
+}
+.v3-docs #series :is(p, dd) a {
+  color: var(--blue);
+  text-underline-offset: 3px;
+  text-decoration: underline;
+}
+.v3-docs #series details summary {
+  padding: 7px 0;
+}
+.ax .v3-downloads {
+  margin: 15px 0;
+  padding: 8px 15px;
+  border-radius: 10px;
+  background: var(--soft);
+}
+.ax .v3-downloads .ax-doc-links {
+  margin: 0;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+.ax .v3-downloads .ax-doc-links a {
+  min-height: 40px;
+}
+.v3-downloads .ax-doc-links + .ax-doc-links {
+  border-top: 1px solid var(--line);
 }
 .ax .v3-docs .v3-note {
   font-size: 13px;
@@ -204,12 +278,15 @@
   }
 }
 @media (max-width: 780px) {
+  .v3-pick select {
+    font-size: 16px;
+  }
   .ax .v3-docs aside {
     padding: 0;
   }
   .ax .v3-docs aside nav {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 6px;
   }
   .ax .v3-docs aside nav a[href='#connect'] {
@@ -255,6 +332,31 @@
 @media (max-width: 620px) {
   .ax .v3-docs aside nav {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ax .v3-docs aside a[href='#series'] {
+    grid-column: 1 / -1;
+  }
+  .v3-pick {
+    align-items: end;
+    gap: 8px;
+  }
+  .v3-pick label {
+    flex: 1;
+    min-width: 0;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .v3-pick select {
+    min-width: 0;
+    width: 100%;
+  }
+  .v3-pick .ax-primary {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+  .v3-pick > span {
+    display: none;
   }
 }
 @media (max-width: 550px) {
@@ -302,6 +404,10 @@
   }
 }
 @media (max-width: 375px) {
+  .ax .v3-downloads .ax-doc-links {
+    flex-direction: column;
+    align-items: flex-start;
+  }
   .ax .v3-docs .ax-code-head {
     padding-left: 9px;
     padding-right: 3px;
