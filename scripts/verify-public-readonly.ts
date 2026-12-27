@@ -12,6 +12,7 @@ import { published } from '../src/agents/protocol'
 import { replayAgents, getReplayAgent, replayMarkets, replaySummary } from '../src/v31/replay'
 import { localDatabase } from '../src/web3/auth/local'
 import type worker from '../worker/index'
+import { checkAnonymousCookies } from './public-edge'
 
 const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('base64')
 const pages = [
@@ -20,14 +21,24 @@ const pages = [
   '/agents/',
   '/en/agents/',
   '/agents/?publish=1',
+  '/en/agents/?publish=1',
+  '/agents/?scope=internal&id=s01',
   '/status/',
   '/en/status/',
   '/positions/',
+  '/en/positions/',
   '/delegate/',
+  '/en/delegate/',
   '/verify/',
+  '/en/verify/',
   '/docs/',
   '/en/docs/',
   '/eth/',
+  '/en/eth/',
+  '/web3/',
+  '/web3/?view=holdings',
+  '/web3/receipts/',
+  '/portfolio/',
 ]
 type Fetcher = (r: Request) => Promise<Response>
 const session = (action = 'session') =>
@@ -39,21 +50,33 @@ const session = (action = 'session') =>
     credentials: 'omit',
   })
 
-async function read(fetcher: Fetcher, path: string, status = 200) {
-  const res = await fetcher(new Request(published + path, { redirect: 'error', credentials: 'omit' }))
-  assert.equal(res.status, status, path + ' returned ' + res.status)
-  assert(!res.headers.has('set-cookie'), path + ' set a cookie')
-  return res
-}
-
-async function check(fetcher: Fetcher, live: boolean, originals: Map<string, string>) {
+async function check(request: Fetcher, live: boolean, originals: Map<string, string>) {
+  let managed = 0
+  const fetcher: Fetcher = async (req) => {
+    const response = await request(req)
+    managed += checkAnonymousCookies(response.headers, live)
+    return response
+  }
+  async function read(path: string, status = 200) {
+    const res = await fetcher(new Request(published + path, { redirect: 'error', credentials: 'omit' }))
+    assert.equal(res.status, status, path + ' returned ' + res.status)
+    return res
+  }
+  const assets = new Set<string>()
+  function compare(key: string, hash: string) {
+    if (live) assert.equal(hash, originals.get(key), key + ' differs from the candidate build')
+    else originals.set(key, hash)
+  }
   for (const path of pages) {
-    const res = await read(fetcher, path)
+    const res = await read(path)
     const csp = res.headers.get('content-security-policy') ?? ''
     for (const directive of ["frame-ancestors 'none'", "script-src 'self'", "object-src 'none'"])
       assert(csp.includes(directive), path + ' lacks ' + directive)
     assert.equal(res.headers.get('x-content-type-options'), 'nosniff')
     assert.equal(res.headers.get('cross-origin-opener-policy'), 'same-origin-allow-popups')
+    assert.equal(res.headers.get('referrer-policy'), 'same-origin')
+    assert.equal(res.headers.get('x-frame-options'), 'DENY')
+    compare(path + ' CSP', digest(new TextEncoder().encode(csp)))
     const body = new Uint8Array(await res.arrayBuffer())
     const hash = digest(body)
     const html = new TextDecoder().decode(body)
@@ -69,19 +92,30 @@ async function check(fetcher: Fetcher, live: boolean, originals: Map<string, str
       assert(html.includes('vx-replay-entry'), path + ' lacks the discovery link')
       assert(!html.includes('href="/agents/?publish=1'), path + ' exposed publication')
     }
-    if (live) assert.equal(hash, originals.get(path), path + ' differs from the candidate build')
-    else originals.set(path, hash)
+    compare(path, hash)
+    for (const match of html.matchAll(/(?:src|href)="(\/_next\/static\/[^"?#]+?\.(?:js|css))"/g)) {
+      const asset = new URL(match[1], published)
+      assert.equal(asset.origin, published)
+      assert(asset.pathname.startsWith('/_next/static/'))
+      assets.add(asset.pathname)
+    }
   }
-  const policy = await read(fetcher, '/api/v31/')
+  assert([...assets].some((path) => path.endsWith('.js')))
+  assert([...assets].some((path) => path.endsWith('.css')))
+  for (const path of assets) {
+    const res = await read(path)
+    assert.match(res.headers.get('content-type') ?? '', path.endsWith('.js') ? /javascript/ : /text\/css/)
+    compare(path, digest(new Uint8Array(await res.arrayBuffer())))
+  }
+  const policy = await read('/api/v31/')
   assert.equal((await policy.json()).publicForecast.readOnly, true)
   const result = await fetcher(session())
   assert.equal(result.status, 200)
   assert.match(result.headers.get('cache-control') ?? '', /no-store/)
-  assert(!result.headers.has('set-cookie'))
   const data = await result.json()
   assert(data.readOnly === true && data.session === null && data.logoutSession === null)
-  for (const path of ['/api/v4/', '/v4/']) await read(fetcher, path, 404)
-  const agents = await read(fetcher, '/api/v31/agents/?scope=internal')
+  for (const path of ['/api/v4/', '/v4/']) await read(path, 404)
+  const agents = await read('/api/v31/agents/?scope=internal')
   const replay = await agents.json()
   assert.equal(replay.scope, 'internal')
   assert.equal(replay.summary.chainId, 31337)
@@ -90,7 +124,7 @@ async function check(fetcher: Fetcher, live: boolean, originals: Map<string, str
   assert.deepEqual(replay.agents, replayAgents)
   const sample = getReplayAgent('s01')
   assert(sample)
-  const profile = await (await read(fetcher, '/api/v31/profile/?scope=internal&id=s01')).json()
+  const profile = await (await read('/api/v31/profile/?scope=internal&id=s01')).json()
   assert.deepEqual(profile, { scope: 'internal', agent: sample, markets: replayMarkets })
   const totals = sample.predictions.reduce(
     (sum, row) => {
@@ -106,10 +140,13 @@ async function check(fetcher: Fetcher, live: boolean, originals: Map<string, str
   assert.equal(sample.brierE8, Math.round(totals.error / sample.samples))
   assert.equal(sample.profitMicro, String(totals.pnl))
   assert.equal(sample.curveMicro.at(-1), sample.profitMicro)
+  if (live) console.log('Responses with a managed Cloudflare cookie:', managed)
   console.log(
     live ? 'Live' : 'Offline',
     pages.length,
-    'pages, public policy, anonymous session, private route isolation and replay verified.',
+    'page URLs with matching CSP and',
+    assets.size,
+    'static resources, public policy, anonymous session, private route isolation and replay verified.',
   )
 }
 

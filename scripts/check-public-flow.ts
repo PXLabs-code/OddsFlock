@@ -3,7 +3,7 @@
  * no form submissions, no saved browser state and no off-site traffic.
  */
 import assert from 'node:assert/strict'
-import { chromium, firefox, webkit, expect } from '@playwright/test'
+import { chromium, firefox, webkit, expect, type Locator } from '@playwright/test'
 import { published } from '../src/agents/protocol'
 
 async function main() {
@@ -22,13 +22,14 @@ async function main() {
     executablePath: engine === chromium ? process.env.CHROMIUM_PATH : undefined,
   })
   try {
-    for (const width of [1440, 390, 320]) {
+    for (const width of [1440, 390, 360, 320]) {
       const mobile = width < 600
       const context = await browser.newContext({
         serviceWorkers: 'block',
         acceptDownloads: false,
         viewport: { width, height: mobile ? 844 : 960 },
         hasTouch: mobile,
+        isMobile: mobile && engine !== firefox,
         locale: 'zh-CN',
         reducedMotion: 'reduce',
       })
@@ -77,6 +78,16 @@ async function main() {
           assert.equal(page.url(), published + path)
           await expect(page.locator('.top-wallet')).toHaveAttribute('data-blocked', 'true')
         }
+        const clearSearch = async (field: Locator) => {
+          const clear = page.locator('.ax-search-clear')
+          await expect(clear.locator('svg')).toBeVisible()
+          const box = await clear.boundingBox()
+          assert(box && box.width >= 44 && box.height >= 44, 'Small search reset target')
+          if (mobile) await clear.tap()
+          else await clear.click()
+          await expect(field).toHaveValue('')
+          await expect(field).toBeFocused()
+        }
         const check = async (stage: string) => {
           await expect(page.locator('.top-wallet')).toHaveAttribute('data-blocked', 'true')
           await expect(
@@ -102,10 +113,15 @@ async function main() {
         await expect(page.locator('.vx-market h1')).toBeVisible()
         await expect.poll(() => reads).toBeGreaterThan(0)
         const search = page.getByRole('searchbox', { name: '搜索市场' })
+        await expect(page.locator('.ax-menu a[href="/positions/"]')).toHaveCount(0)
+        await expect(page.locator('.ax-menu a[href="/status/"]')).toBeVisible()
+        await search.fill('no-such-market')
+        await expect(page.locator('.vx-list .vx-empty')).toBeVisible()
+        await search.press('Escape')
+        await expect(search).toHaveValue('')
         await search.fill('BTC')
         await expect(page.locator('.vx-listing').first()).toContainText('BTC')
-        await page.getByRole('button', { name: '清空搜索' }).click()
-        await expect(search).toHaveValue('')
+        await clearSearch(search)
         const entry = page.locator('.vx-replay-entry')
         await expect(entry).toBeVisible()
         await expect(entry).toHaveAttribute('href', '/agents/?scope=internal')
@@ -126,15 +142,44 @@ async function main() {
         await expect(coverage.locator('details p')).toContainText('账户总回报')
         await expect(page.getByRole('button', { name: /发布预测|提交首条预测/ })).toHaveCount(0)
         await check('public board')
+        const row = page.locator('.hx-row-link')
+        await row.first().click()
+        await expect(page.locator('.hx-curve')).toBeVisible()
+        await page.locator('.hx-profile-nav a').first().click()
+        await expect(coverage).toBeVisible()
+        await expect(row).toHaveCount(5)
+        await check('back to public preview')
         await page.getByRole('button', { name: '内部回放', exact: true }).click()
         await expect(page.locator('.hx-stats')).toContainText('10,400')
         await expect(coverage).toHaveCount(0)
         const query = page.getByRole('searchbox', { name: '查找策略或地址' })
         await query.fill('Axis 01')
-        const row = page.locator('.hx-row-link')
         await expect(row).toHaveCount(1)
         await expect(row).toContainText('Axis 01')
-        await page.locator('.hx-sort select').selectOption('returns')
+        const sort = page.locator('.hx-sort select')
+        for (const [key, column, value] of [
+          ['rank', 4, '0.0529'],
+          ['wins', 5, '94.23%'],
+          ['samples', 3, '104'],
+          ['returns', 6, '+5.84%'],
+        ] as const) {
+          await sort.selectOption(key)
+          const metric = row.locator(':scope > :nth-child(' + column + ')')
+          await expect(metric).toBeVisible()
+          await expect(metric).toHaveText(value)
+          await expect(page.locator('.hx-columns [data-sorted=true]')).toBeVisible()
+          const separated = await row.evaluate((node) => {
+            const rects = [...node.children]
+              .filter((el) => el.textContent && el.getClientRects().length)
+              .map((el) => {
+                const text = document.createRange()
+                text.selectNodeContents(el)
+                return text.getBoundingClientRect()
+              })
+            return rects.every((box, i) => !i || box.left - rects[i - 1].right >= 2)
+          })
+          assert(separated, 'Crowded replay cells at ' + width + ' for ' + key)
+        }
         await check('replay filter')
         await row.click()
         const curve = page.locator('.hx-curve [role=slider]')
@@ -151,8 +196,33 @@ async function main() {
         await expect(page.locator('html')).toHaveClass(/dark/)
         await check('English profile and dark theme')
         await page.locator('.hx-profile-nav a').first().click()
-        await expect(page.locator('.hx-row-link').first()).toBeVisible()
+        const restored = page.getByRole('searchbox', { name: 'Find strategy or address' })
+        await expect(restored).toHaveValue('Axis 01')
+        await expect(sort).toHaveValue('returns')
+        await expect(row).toHaveCount(1)
+        await expect(row).toBeInViewport()
+        await clearSearch(restored)
+        await expect(row).toHaveCount(12)
         await check('return to ranking')
+        await page.locator('.hx-more').click()
+        await expect(row).toHaveCount(24)
+        const id = await row.last().getAttribute('id')
+        await row.last().click()
+        await expect(page.locator('.hx-curve')).toBeVisible()
+        await page.goBack()
+        await expect(row).toHaveCount(24)
+        await expect(row.last()).toHaveAttribute('id', String(id))
+        await expect(row.last()).toBeInViewport()
+        await expect(sort).toHaveValue('returns')
+        await check('browser Back to expanded list')
+
+        await go('/?series=weekly')
+        await expect(page.locator('.vx-series-select select')).toHaveValue('weekly')
+        await page.locator('.ax-menu a[href="/status/"]').click()
+        await expect(page.locator('.hx-status-row').first()).toBeVisible()
+        await expect(page.locator('.ax-menu [aria-current=page]')).toHaveText('结算状态')
+        assert.equal(new URL(page.url()).searchParams.get('series'), 'weekly')
+        await check('settlements for selected series')
 
         for (const path of ['/agents/?publish=1', '/en/agents/?publish=1', '/positions/', '/delegate/']) {
           await go(path)
