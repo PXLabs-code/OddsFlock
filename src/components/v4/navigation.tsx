@@ -8,7 +8,7 @@ type Route = {
   agent: string
   creator: string
   metric: Metric
-  scope: 'agents' | 'traders' | ''
+  scope: 'agents' | 'traders' | 'weekly' | 'fixed' | ''
   period: Period
   en: boolean
 }
@@ -30,7 +30,8 @@ export function useRoute(): Route {
     agent: q.get('agent') || '',
     creator: q.get('creator') || '',
     metric: q.get('metric') === 'roi' ? 'roi' : 'pnl',
-    scope: scope === 'agents' || scope === 'traders' ? scope : '',
+    scope:
+      scope === 'agents' || scope === 'traders' || scope === 'weekly' || scope === 'fixed' ? scope : '',
     period: periods.find((v) => v === q.get('period')) ?? 'week',
     en: q.get('lang') === 'en',
   }

@@ -6,7 +6,7 @@ import {
   requireRegistry,
   type Registry,
 } from './registry'
-import { getBoard, getDetail, inspectHistory } from './polymarket'
+import { getBoard, getDetail, weekly, inspectHistory } from './polymarket'
 import type { Period, RegistrySnapshot } from './types'
 import { openEvidence, type EvidenceStore } from './evidence/store'
 
@@ -174,9 +174,10 @@ function pinOf(value: unknown) {
 
 type Services = {
   open: () => Registry
-  evidence?: () => Pick<EvidenceStore, 'recordBoard' | 'trail'>
+  evidence?: () => Pick<EvidenceStore, 'recordBoard' | 'trail' | 'fixed'>
   getBoard: typeof getBoard
   getDetail: typeof getDetail
+  weekly: typeof weekly
   inspectHistory: typeof inspectHistory
 }
 
@@ -187,6 +188,7 @@ const local: Services = {
   evidence: () => (evidence ??= openEvidence()),
   getBoard,
   getDetail,
+  weekly,
   inspectHistory,
 }
 
@@ -210,6 +212,18 @@ export async function handleLab(request: Request, services: Services = local) {
     if (request.method === 'GET') {
       const viewer = query.get('viewer')
       const period = periodOf(query.get('period'))
+      if (query.has('weekly')) {
+        requireRegistry(
+          query.size === 3 && isViewer(viewer) && period === 'week' && query.get('weekly') === '1',
+        )
+        const current = await services.weekly().catch(() => null)
+        try {
+          const fixed = services.evidence?.().fixed() ?? null
+          return reply({ weekly: { current, fixed, archiveUnavailable: false } })
+        } catch {
+          return reply({ weekly: { current, fixed: null, archiveUnavailable: true } })
+        }
+      }
       const trail = query.get('trail')
       const detail = query.get('detail')
       const inspect = query.get('inspect')

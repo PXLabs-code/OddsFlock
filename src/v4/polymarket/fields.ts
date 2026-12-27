@@ -56,7 +56,7 @@ function standing(raw: unknown, user?: string): Standing {
   }
 }
 
-export function publicList(raw: unknown, limit: 10 | 1000 = 10) {
+export function publicList(raw: unknown, limit: 10 | 500 | 1000 = 10) {
   const { data } = object(raw)
   check(Array.isArray(data) && data.length <= limit)
   const rows = data.map((x) => standing(x))

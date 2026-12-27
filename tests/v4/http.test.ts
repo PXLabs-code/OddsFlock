@@ -4,6 +4,7 @@ import { test, type TestContext } from 'node:test'
 import { createPolymarket } from '../../src/v4/polymarket'
 import { handleLab } from '../../src/v4/http'
 import { createRegistry } from '../../src/v4/registry'
+import type { WeeklyDirectory } from '../../src/v4/evidence/model'
 import type { DetailData, Inspection, Period, Snapshot } from '../../src/v4/types'
 
 const host = '127.0.0.1:3100'
@@ -81,6 +82,9 @@ function setup(t: TestContext) {
         })),
       }
     },
+    async weekly() {
+      throw Error('Unexpected weekly list')
+    },
     async inspectHistory() {
       throw Error('Unexpected inspection')
     },
@@ -101,6 +105,7 @@ function setup(t: TestContext) {
       detail?: DetailData
       inspection?: Inspection
       trail?: unknown
+      weekly?: WeeklyDirectory
       error?: { code: string }
     }
     return { status: response.status, ...data }
@@ -517,5 +522,54 @@ test('history reads are local, disjoint and allow only canonical public address 
   assert.equal(r.status, 200)
   assert.deepEqual(r.trail, { address, period: 'week', samples: [] })
   assert.equal(opens, 1)
+  untouched()
+})
+
+test('weekly readers are separately available, strictly scoped, and do not touch registrations', async (t) => {
+  const { get, services, untouched } = setup(t)
+  let calls = 0
+  const live = { asOf: 120, rows: [] }
+  const fixed = { asOf: 90, rows: [] }
+  services.evidence = () => ({
+    fixed: () => {
+      calls++
+      return fixed
+    },
+    recordBoard: () => {
+      throw Error('unexpected write')
+    },
+    trail: () => {
+      throw Error('unexpected read')
+    },
+  })
+  services.weekly = async () => {
+    calls++
+    return live
+  }
+  const valid = query + '&weekly=1'
+  for (const q of [
+    query + '&weekly=',
+    query + '&weekly=0',
+    valid + '&weekly=1',
+    valid + '&pin=' + pin,
+    valid + '&detail=' + address,
+    valid + '&trail=' + address,
+    valid.replace('demo-a', 'guest'),
+    valid.replace('period=week', 'period=day'),
+    valid + '&limit=50',
+  ])
+    assert.equal((await get(q)).status, 400, q)
+  assert.equal(calls, 0)
+  assert.deepEqual((await get(valid)).weekly, { current: live, fixed, archiveUnavailable: false })
+  assert.equal(calls, 2)
+  services.weekly = async () => {
+    throw Error('provider-details')
+  }
+  assert.deepEqual((await get(valid)).weekly, { current: null, fixed, archiveUnavailable: false })
+  services.evidence = () => {
+    throw Error('local-path')
+  }
+  services.weekly = async () => live
+  assert.deepEqual((await get(valid)).weekly, { current: live, fixed: null, archiveUnavailable: true })
   untouched()
 })

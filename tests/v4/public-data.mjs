@@ -18,6 +18,17 @@ export function fixture(url, asOf) {
       { user_id: wallet(4), user_name: 'Delta', rank: 4, pnl: -5 },
     ]
     if (period === 'day') sample.splice(0, 1)
+    if (period === 'week' && q.get('limit') === '500') {
+      return Response.json({
+        data: Array.from({ length: 45 }, (_, i) => ({
+          user_id: '0x' + (i + 1).toString(16).padStart(40, '0'),
+          user_name: 'Demo Pilot ' + String(i + 1).padStart(2, '0'),
+          rank: i + 1,
+          pnl: i ? 20 - i : 9012345.67,
+          profile_image: 'never-return-to-browser',
+        })),
+      })
+    }
     if (!user) return Response.json({ data: sample })
     const x = sample.find((s) => s.user_id === user)
     return Response.json({ data: x ? { ...x, rank_pnl: x.rank } : null })

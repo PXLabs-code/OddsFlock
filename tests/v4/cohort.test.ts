@@ -71,6 +71,30 @@ test('twenty rounds visit every original member once without survivor bias or ze
     await assert.rejects(collectRound(db, reader), /ROUND_TOO_SOON/)
   }
   assert.equal(db.members().length, cohortSize)
+  const fixed = db.fixed()!
+  assert.equal(fixed.asOf, state.time)
+  assert.equal(fixed.rows.length, cohortSize)
+  assert.deepEqual(
+    { ...fixed.rows[0] },
+    {
+      address: address(0),
+      initialRank: 1,
+      platformRank: null,
+      pnlMicro: null,
+      standing: 'not_seen',
+    },
+  )
+  assert.deepEqual(
+    { ...fixed.rows[19] },
+    {
+      address: address(19),
+      initialRank: 20,
+      platformRank: 1,
+      pnlMicro: 0,
+      standing: 'found',
+    },
+  )
+  assert(!JSON.stringify(fixed).includes('never-save-this-profile'))
   assert.equal(new Set(state.visits).size, cohortSize)
   assert.deepEqual([...state.visits].sort(), db.members())
   const first = db.trail(address(0), 'week').samples
@@ -95,6 +119,7 @@ test('an unavailable first round does not freeze the wrong cohort, later outages
   state.bad = true
   await assert.rejects(collectRound(db, reader), /NO_INITIAL_COHORT/)
   assert.equal(db.members().length, 0)
+  assert.equal(db.fixed(), null)
   state.time += 60
   state.bad = false
   await collectRound(db, reader)
@@ -107,6 +132,30 @@ test('an unavailable first round does not freeze the wrong cohort, later outages
   assert.equal(report.rounds[1].notSeen, 0)
   assert.equal(db.trail(address(0), 'week').samples[0].standing, 'unavailable')
   assert.equal(report.rounds[1].returned, null)
+  assert(db.fixed()!.rows.every((r) => r.standing === 'unavailable' && r.platformRank === null))
+})
+
+test('weekly directory makes one bounded read without pulling profiles, positions or non-public fields', async () => {
+  const requests: string[] = []
+  const api = createPolymarket({
+    now: () => start * 1000,
+    fetcher: async (input) => {
+      requests.push(String(input))
+      return fixture(String(input), start)
+    },
+  })
+  const view = await api.weekly()
+  assert.equal(view.asOf, start)
+  assert.equal(view.rows.length, 45)
+  assert.equal(view.rows[0].platformRank, 1)
+  assert.equal(view.rows[0].pnlMicro, 9_012_345_670_000)
+  assert.equal(view.rows[44].name, 'Demo Pilot 45')
+  assert(!JSON.stringify(view).includes('never-return-to-browser'))
+  assert.deepEqual((await api.weekly()).rows, view.rows)
+  assert.equal(requests.length, 1)
+  const request = new URL(requests[0])
+  assert.equal(request.pathname, '/v2/leaderboard')
+  assert.deepEqual(Object.fromEntries(request.searchParams), { time_period: 'week', limit: '500' })
 })
 
 test('study is atomic, refuses foreign files, and survives restart without storing usernames', async (t) => {

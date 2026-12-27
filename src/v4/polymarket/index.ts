@@ -1,3 +1,4 @@
+import type { WeeklySample } from '../evidence/model'
 import type {
   Agent,
   DetailData,
@@ -182,6 +183,19 @@ export function createPolymarket(
     }
   }
 
+  async function weekly(): Promise<WeeklySample> {
+    const page = await reads.read(
+      'leaderboard',
+      { time_period: 'week', limit: '500' },
+      reads.deadline(),
+      (body) => publicList(body, 500),
+    )
+    return {
+      asOf: page.at,
+      rows: page.value.map((r) => ({ ...r, standing: r.pnlMicro === null ? 'unranked' : 'found' })),
+    }
+  }
+
   async function getDetail(address: string, period: Period): Promise<DetailData> {
     const user = addressOf(address)
     check(Object.hasOwn(spans, period))
@@ -208,7 +222,7 @@ export function createPolymarket(
       positions: positions?.value ?? null,
     }
   }
-  return { getBoard, getDetail, inspectHistory, takeStats: () => reads.takeStats() }
+  return { getBoard, getDetail, weekly, inspectHistory, takeStats: () => reads.takeStats() }
 }
 
-export const { getBoard, getDetail, inspectHistory } = createPolymarket()
+export const { getBoard, getDetail, weekly, inspectHistory } = createPolymarket()

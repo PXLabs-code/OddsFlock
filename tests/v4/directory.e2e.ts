@@ -313,3 +313,133 @@ test('local public observation history deduplicates refreshes and exports only t
   await expect(history.locator('li')).toHaveCount(1)
   expect(unexpected).toEqual([])
 })
+
+test('filtering preserves original ranks and comparisons cannot select duplicate traders', async ({
+  page,
+}) => {
+  const unexpected = guard(page)
+  await page.goto('/v4/?scope=traders')
+  const rows = page.getByTestId('trader-row')
+  await page.getByTestId('filters').click()
+  await page.getByTestId('positive').check()
+  await expect(rows).toHaveCount(2)
+  const input = page.getByLabel('搜索交易者或地址')
+  await input.fill('atlas')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.locator('.of-rank')).toContainText('2')
+  await input.fill('')
+  await page.getByTestId('comparable').check()
+  await page.getByTestId('minimum').selectOption('5')
+  await expect(rows).toHaveCount(0)
+  await page.getByRole('button', { name: '清除搜索和筛选' }).click()
+  await expect(rows).toHaveCount(4)
+  await page.getByTestId('compare').click()
+  const comparison = page.getByTestId('comparison')
+  await expect(comparison.getByRole('columnheader')).toHaveCount(3)
+  await expect(comparison).toContainText('+15.00%')
+  await expect(
+    page.getByTestId('pick-2').locator('option[value="poly-' + wallet(2) + '"]'),
+  ).toBeDisabled()
+  await page.getByTestId('pick-2').selectOption('poly-' + wallet(3))
+  await expect(comparison.getByRole('columnheader')).toHaveCount(4)
+  await expect(comparison).toContainText('成本不明')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(unexpected).toEqual([])
+})
+
+test('typing a new address does not transmit it; explicit lookup opens only a public detail', async ({
+  page,
+}) => {
+  const unexpected = guard(page)
+  const revealed: string[] = []
+  page.on('request', (req) => {
+    if (req.url().includes(wallet(5))) revealed.push(req.method())
+  })
+  await page.goto('/v4/?scope=traders&lang=en')
+  const input = page.getByLabel('Trader or address')
+  await input.fill(wallet(0))
+  await expect(page.getByTestId('address-link')).toHaveCount(0)
+  await input.fill(wallet(5))
+  await expect(page.getByTestId('address-link')).toBeVisible()
+  expect(revealed).toEqual([])
+  await page.getByTestId('address-link').click()
+  await expect(
+    page.locator('a[href="https://polymarket.com/profile/' + wallet(5) + '"]').first(),
+  ).toBeVisible()
+  await expect(page.getByTestId('follow')).toHaveCount(0)
+  await expect(page.getByTestId('watch')).toHaveCount(0)
+  expect(revealed.length).toBeGreaterThan(0)
+  expect(revealed.every((m) => m === 'GET')).toBe(true)
+  expect(unexpected).toEqual([])
+})
+
+test('weekly sample paginates, searches and opens a reference on a narrow screen', async ({ page }) => {
+  const unexpected = guard(page)
+  await page.setViewportSize({ width: 320, height: 740 })
+  await page.goto('/v4/?period=day&scope=traders')
+  await page.getByTestId('scope-weekly').click()
+  const rows = page.getByTestId('weekly-row')
+  await expect(rows).toHaveCount(20)
+  await expect(rows.first()).toContainText('Demo Pilot 01')
+  await layout(page)
+  await page.getByRole('button', { name: '下一页' }).click()
+  await expect(rows.first()).toContainText('Demo Pilot 21')
+  await page.getByRole('button', { name: '下一页' }).click()
+  await expect(rows).toHaveCount(5)
+  await expect(page.getByRole('button', { name: '下一页' })).toBeDisabled()
+  await page.getByLabel('查找样本').fill('pilot 13')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('Demo Pilot 13')
+  await page.getByTestId('weekly-fixed').click()
+  await expect(page.getByTestId('weekly')).toContainText('还没有固定样本')
+  await page.getByTestId('weekly-live').click()
+  await rows.first().click()
+  await expect(page.getByTestId('period-week')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('follow')).toHaveCount(0)
+  await layout(page)
+  await page.goBack()
+  await expect(rows).toHaveCount(20)
+  expect(unexpected).toEqual([])
+})
+
+test('fixed sample separates missing data, confirmed drops and rises from the current board', async ({
+  page,
+}) => {
+  const unexpected = guard(page)
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.route('**/api/v4/**weekly=1', async (route) => {
+    const original = await route.fetch()
+    const body = await original.json()
+    body.weekly.current = null
+    body.weekly.fixed = {
+      asOf: 1780000000,
+      rows: [501, null, 1, 4].map((platformRank, i) => ({
+        address: wallet(i + 1),
+        initialRank: i + 1,
+        platformRank,
+        standing: platformRank === null ? 'not_seen' : 'found',
+        pnlMicro: platformRank === null ? null : i * 1000000000,
+      })),
+    }
+    await route.fulfill({ response: original, json: body })
+  })
+  await page.goto('/v4/?scope=fixed')
+  const rows = page.getByTestId('weekly-row')
+  await expect(rows).toHaveCount(4)
+  await page.getByRole('button', { name: '排名上升' }).click()
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('首次 #3')
+  await expect(rows).toContainText('+2')
+  await page.getByRole('button', { name: '500 名后' }).click()
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('501')
+  await page.getByRole('button', { name: '本轮未见' }).click()
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('首次 #2')
+  await expect(rows.locator('strong')).toHaveText('—')
+  await layout(page)
+  await page.getByTestId('weekly-live').click()
+  await expect(page.getByTestId('weekly')).toContainText('周榜暂时不可用')
+  expect(unexpected).toEqual([])
+})

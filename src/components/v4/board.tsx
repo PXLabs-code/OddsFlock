@@ -1,5 +1,7 @@
+import { Weekly } from './weekly'
 import { ArrowUpRight, ChevronRight, Crown, Plus, Search, Trophy, X } from 'lucide-react'
 import { useState } from 'react'
+import { Refine, allRows, includesAgent } from './compare'
 import type { Agent } from '@/v4/types'
 import { Avatar, Flight } from './art'
 import { AgentLink, displayName, Filters, Profile, Rules, Source, Stat } from './bits'
@@ -263,15 +265,21 @@ function Results({ publicBoard }: { publicBoard: boolean }) {
     route: { metric },
   } = useDesk()
   const [search, query] = useState('')
+  const [criteria, change] = useState(allRows)
+  const term = search.trim().toLowerCase()
+  const filtered = term !== '' || Object.values(criteria).some(Boolean)
+  const direct = /^0x[0-9a-f]{40}$/.test(term) && !/^0x0{40}$/.test(term)
   const agents = publicBoard ? data.references : data.agents
+  const lookup = direct && !agents.some((a) => a.polymarketAddress === term)
   const cohort = agents.filter((a) => a.archivedAt === null)
   const rank = (a: Agent) => (metric === 'roi' ? a.roiRank : a.pnlRank)
   const ordered = agents
     .filter((a) => rank(a) !== null)
     .sort((a, b) => rank(a)! - rank(b)! || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   const match = (a: Agent) =>
-    [a.name, a.polymarketAddress, a.creatorId, a.id].some((field) =>
-      field.toLowerCase().includes(search.trim().toLowerCase()),
+    includesAgent(a, criteria) &&
+    [a.name, a.description, a.polymarketAddress, a.creatorId, a.id].some((field) =>
+      field.toLowerCase().includes(term),
     )
   const visible = ordered.filter(match)
   const unranked = agents.filter((a) => rank(a) === null && match(a))
@@ -317,16 +325,47 @@ function Results({ publicBoard }: { publicBoard: boolean }) {
               )}
             </div>
           </div>
+          <Refine
+            agents={[...ordered, ...cohort.filter((a) => rank(a) === null)]}
+            count={visible.length + unranked.length}
+            options={criteria}
+            onChange={change}
+            reference={publicBoard}
+          />
+          {lookup && (
+            <div className="of-lookup">
+              <Link
+                to={{ agent: 'poly-' + term, scope: 'traders' }}
+                className="of-text"
+                data-testid="address-link"
+              >
+                {t('查看该公开地址', 'Look up public address')} · {shortAddress(term)}
+                <ArrowUpRight size={15} />
+              </Link>
+              <span className="of-muted">
+                {t(
+                  '打开后将查询 Polymarket，不会登记地址。',
+                  'Opens a public Polymarket lookup without listing the address.',
+                )}
+              </span>
+            </div>
+          )}
           {!!visible.length && <ByRank agents={visible} rank={rank} publicBoard={publicBoard} />}
-          {!visible.length && !unranked.length && !error && (
+          {!visible.length && !unranked.length && !error && !lookup && (
             <div className="of-empty">
               <Trophy size={22} />
-              {search
+              {filtered
                 ? t('没有符合条件的记录。', 'No matching records.')
                 : t('本期公开榜暂无记录。', 'No public records in this period.')}
-              {search && (
-                <button className="of-text" onClick={() => query('')}>
-                  {t('清空搜索', 'Clear search')}
+              {filtered && (
+                <button
+                  className="of-text"
+                  onClick={() => {
+                    query('')
+                    change(allRows)
+                  }}
+                >
+                  {t('清除搜索和筛选', 'Clear search and filters')}
                 </button>
               )}
             </div>
@@ -360,7 +399,9 @@ function Results({ publicBoard }: { publicBoard: boolean }) {
 
 export function Board() {
   const { data, t, route } = useDesk()
-  const publicBoard = route.scope ? route.scope === 'traders' : !data.agents.length
+  const weekly = route.scope === 'weekly' || route.scope === 'fixed'
+  const active = data.agents.filter((a) => a.archivedAt === null).length
+  const publicBoard = route.scope ? route.scope === 'traders' : !active
   return (
     <>
       <div className="of-heading">
@@ -376,11 +417,11 @@ export function Board() {
       <div className="of-cohorts">
         <div className="of-scopes" role="group" aria-label={t('榜单范围', 'Cohort')}>
           <button
-            aria-pressed={!publicBoard}
+            aria-pressed={!weekly && !publicBoard}
             data-testid="scope-agents"
             onClick={() => go(route, { scope: 'agents' })}
           >
-            {t('登记 Agent', 'Listed agents')} <span>{data.agents.length}</span>
+            {t('登记 Agent', 'Listed agents')} <span>{active}</span>
           </button>
           <button
             aria-pressed={publicBoard}
@@ -389,25 +430,38 @@ export function Board() {
           >
             {t('公开交易者', 'Public traders')}
           </button>
+          <button
+            data-testid="scope-weekly"
+            aria-pressed={weekly}
+            onClick={() => go(route, { scope: 'weekly', period: 'week' })}
+          >
+            {t('周榜观察', 'Weekly sample')}
+          </button>
         </div>
-        <span className="of-muted">
-          {publicBoard ? (
-            <>
-              {!data.agents.length && <b>{t('暂无登记 Agent。', 'No agents listed yet. ')}</b>}
-              {t(
-                '仅供参考 · Polymarket 盈利榜前 10 名。',
-                'Reference only · Up to 10 Polymarket PnL leaders.',
-              )}
-            </>
-          ) : (
-            t(
-              '由用户自行登记，地址归属和自动化均未核验。',
-              'Self-reported listings. Address ownership and automation are unverified.',
-            )
-          )}
-        </span>
+        {!weekly && (
+          <span className="of-muted">
+            {publicBoard ? (
+              <>
+                {!active && <b>{t('暂无在榜登记 Agent。', 'No active listings. ')}</b>}
+                {t(
+                  '仅供参考 · Polymarket 盈利榜前 10 名。',
+                  'Reference only · Up to 10 Polymarket PnL leaders.',
+                )}
+              </>
+            ) : (
+              t(
+                '由用户自行登记，地址归属和自动化均未核验。',
+                'Self-reported listings. Address ownership and automation are unverified.',
+              )
+            )}
+          </span>
+        )}
       </div>
-      <Results key={publicBoard ? 'traders' : 'agents'} publicBoard={publicBoard} />
+      {weekly ? (
+        <Weekly key={data.asOf} />
+      ) : (
+        <Results key={publicBoard ? 'traders' : 'agents'} publicBoard={publicBoard} />
+      )}
     </>
   )
 }

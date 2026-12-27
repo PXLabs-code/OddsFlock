@@ -1,4 +1,4 @@
-import type { Trail } from './evidence/model'
+import type { Trail, WeeklyDirectory } from './evidence/model'
 import type { Command, DetailData, Inspection, Period, ReviewProgress, Snapshot, Viewer } from './types'
 
 const root = (process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/v4/'
@@ -23,12 +23,14 @@ async function request(
     detail,
     inspect,
     trail,
+    weekly,
     progress,
   }: {
     action?: { requestId: string; command: Command }
     signal?: AbortSignal
     pin?: string
     detail?: string
+    weekly?: boolean
     trail?: string
     inspect?: string
     progress?: (value: ReviewProgress) => void
@@ -39,6 +41,7 @@ async function request(
   const timeout = AbortSignal.timeout(inspect ? 70_000 : 18_000)
   const unknown = action ? 'RESULT_UNKNOWN' : 'READ_FAILED'
   const query = new URLSearchParams({ viewer, period })
+  if (weekly) query.set('weekly', '1')
   if (detail) query.set('detail', detail)
   if (trail) query.set('trail', trail)
   if (inspect) query.set('inspect', inspect)
@@ -70,7 +73,10 @@ async function request(
     }
     const reply = await response.json()
     if (!response.ok) throw new LabClientError(reply?.error?.code || unknown)
-    if (trail) {
+    if (weekly) {
+      if (!reply?.weekly || typeof reply.weekly.archiveUnavailable !== 'boolean')
+        throw new LabClientError(unknown)
+    } else if (trail) {
       if (
         reply?.trail?.address !== trail ||
         reply.trail.period !== period ||
@@ -101,6 +107,10 @@ export async function readLab(
   pin?: string,
 ): Promise<Snapshot> {
   return (await request(viewer, period, { signal, pin })).snapshot
+}
+
+export async function readWeekly(viewer: Viewer, signal?: AbortSignal): Promise<WeeklyDirectory> {
+  return (await request(viewer, 'week', { weekly: true, signal })).weekly
 }
 
 export async function readTrail(

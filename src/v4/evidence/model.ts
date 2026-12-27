@@ -81,3 +81,23 @@ export function fromDirectory(agent: Agent, period: Period, asOf: number): Obser
     ...scanFields(agent),
   }
 }
+
+export type WeeklyRow = {
+  address: string
+  name?: string
+  pnlMicro: number | null
+  platformRank: number | null
+  initialRank?: number | null
+  standing: StandingState
+}
+
+export type WeeklySample = {
+  asOf: number
+  rows: WeeklyRow[]
+}
+
+export type WeeklyDirectory = {
+  current: WeeklySample | null
+  fixed: WeeklySample | null
+  archiveUnavailable: boolean
+}

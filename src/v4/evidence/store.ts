@@ -1,3 +1,4 @@
+import type { WeeklyRow, WeeklySample } from './model'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -172,6 +173,26 @@ export function openEvidence(path = defaultPath()) {
         )
         .all(user, period) as TrailEntry[]
       return { address: user, period, samples }
+    },
+    fixed(): WeeklySample | null {
+      return atomic(
+        db,
+        () => {
+          const round = latest()
+          if (!round) return null
+          const rows = db
+            .prepare(
+              `SELECT m.address,first.platformRank initialRank, recent.platformRank,recent.pnlMicro,recent.standing FROM members m
+          JOIN observations first ON first.source='cohort' AND first.address=m.address AND first.slot=0
+          JOIN observations recent ON recent.source='cohort' AND recent.address=m.address AND recent.slot=?
+          ORDER BY m.initialOrder`,
+            )
+            .all(round.seq) as WeeklyRow[]
+          check(rows.length === cohortSize)
+          return { asOf: round.started, rows }
+        },
+        false,
+      )
     },
     report() {
       return atomic(
