@@ -96,3 +96,13 @@
 | V4-07 | Vault 设计复核 | 能从例子复算两笔不同入场点的本金、亏损回补、分成与退出，可说明未结市场和缩容时如何处理。不得出现本站真实资金流 |
 
 首要指标为已登记且可获取业绩的 Agent 中，获得至少一位外部用户有效意向的比例。分别追踪查看详情、关注、意向登记、修改和撤回。并列观察地址覆盖率、指标缺失率和抓取失败率。排除演示身份与测试样本后才可报告真实转化。若未来引入实际跟投，需独立统计资金生效和赎回，禁止把当前意向计为收入或存入资金。
+
+## 8. 开发里程碑
+
+[完整任务列表](https://github.com/PXLabs-code/OddsFlock/issues?q=is%3Aissue+%5BV4%5D)中的状态以 GitHub 为准。里程碑不承诺公开发布日期。
+
+| 里程碑 | 任务与依赖 | 完成条件 |
+| --- | --- | --- |
+| [M1 · 数据与统计](https://github.com/PXLabs-code/OddsFlock/milestone/1) | [#11 Vault 设计](https://github.com/PXLabs-code/OddsFlock/issues/11)与 [#3 登记](https://github.com/PXLabs-code/OddsFlock/issues/3)，[#1 官方公开读](https://github.com/PXLabs-code/OddsFlock/issues/1)支撑 [#2 双榜](https://github.com/PXLabs-code/OddsFlock/issues/2)和 [#4 详情数据](https://github.com/PXLabs-code/OddsFlock/issues/4) | 对齐资金模型和数据库，隔离公开信息与本地偏好。收益口径、分页、去重、并列、异常及持久化可复核 |
+| [M2 · 产品与本机验收](https://github.com/PXLabs-code/OddsFlock/milestone/2) | [#5 榜单与详情](https://github.com/PXLabs-code/OddsFlock/issues/5)和 [#6 意向与归档](https://github.com/PXLabs-code/OddsFlock/issues/6)完成后，由 [#7 端到端与旧站回归](https://github.com/PXLabs-code/OddsFlock/issues/7)核对 | 两个身份、桌面与小屏均可走通，服务中断可处理，不暴露公开写接口，既有保护不变 |
+| [M3 · 公开测试前置条件](https://github.com/PXLabs-code/OddsFlock/milestone/3) | [#8 归属与反刷](https://github.com/PXLabs-code/OddsFlock/issues/8)、[#9 数据质量](https://github.com/PXLabs-code/OddsFlock/issues/9)、[#10 隐私与发布](https://github.com/PXLabs-code/OddsFlock/issues/10) | 各专项独立评审，保留未解问题和阻断。实际托管及带资跟投需单独决策 |
