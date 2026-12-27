@@ -13,7 +13,7 @@ export type RegistryAgent = {
   archivedAt: number | null
   watchers: number
   intentCount: number
-  intentMicro: number
+  intentMicro: number | null
   watching: boolean
   myIntentMicro: number
 }
@@ -29,6 +29,8 @@ export type RegistryCommand =
   | { kind: 'archive'; agentId: string }
 export type Period = 'day' | 'week' | 'month' | 'all'
 export type Agent = RegistryAgent & {
+  closedPages?: number | null // null if the read failed, including malformed pages
+  listingActivity?: { before: number; after: number } | null
   reference: boolean // Polymarket public trader. Never label as bot/Agent or allow intent.
   pnlMicro: number | null // Official Polymarket leaderboard, USD
   platformRank: number | null

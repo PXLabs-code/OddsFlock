@@ -142,7 +142,9 @@ function Managed({ agent: a }: { agent: Agent }) {
         </Row>
         <Row label={t('关注人数', 'Bookmarks')}>{a.watchers}</Row>
         <Row label={t('意向人数', 'Interested profiles')}>{a.intentCount}</Row>
-        <Row label={t('意向合计', 'Potential allocation')}>{money(a.intentMicro)} USD</Row>
+        <Row label={t('意向合计', 'Potential allocation')}>
+          {a.intentMicro === null ? t('已隐藏', 'Hidden') : money(a.intentMicro) + ' USD'}
+        </Row>
       </div>
       <div className="of-split">
         <Link className="of-text" to={{ agent: a.id }}>
@@ -174,7 +176,9 @@ function Managed({ agent: a }: { agent: Agent }) {
             'Archiving blocks new bookmarks and removes all registered interest. History and existing bookmarks remain. The name and address stay reserved. This cannot be undone.',
           )}
         >
-          <Row label={t('将清除的意向', 'Interest to remove')}>{money(a.intentMicro)} USD</Row>
+          <Row label={t('将清除的意向', 'Interest to remove')}>
+            {a.intentMicro === null ? t('已隐藏', 'Hidden') : money(a.intentMicro) + ' USD'}
+          </Row>
           <button
             className="of-button of-danger"
             data-testid="confirm-archive"
@@ -226,7 +230,9 @@ export function Studio() {
             {active.reduce((n, a) => n + a.intentCount, 0)}
           </Stat>
           <Stat label={t('意向合计 · USD', 'Potential allocation · USD')}>
-            {money(active.reduce((n, a) => n + a.intentMicro, 0))}
+            {active.some((a) => a.intentMicro === null)
+              ? t('已隐藏', 'Hidden')
+              : money(active.reduce((sum, a) => sum + (a.intentMicro ?? 0), 0))}
           </Stat>
         </div>
         <p className="of-help">

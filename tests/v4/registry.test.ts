@@ -167,12 +167,12 @@ test('follows and nonbinding USD intentions are independent and only the current
   const original = send(intent(id, 123_456_789), B, 'offer').agents[0]
   assert.equal(original.myIntentMicro, 123_456_789)
   assert.equal(original.intentCount, 1)
-  assert.equal(original.intentMicro, original.myIntentMicro)
+  assert.equal(original.intentMicro, null)
   assert.deepEqual(read(A).agents[0], { ...original, watching: false, myIntentMicro: 0 })
   fails('RISK_REQUIRED', () => send({ kind: 'intent', agentId: id, amountMicro: 2 }, B))
   assert.equal(read(B).agents[0].myIntentMicro, 123_456_789)
   const replaced = send(intent(id, 2), B).agents[0]
-  assert.equal(replaced.intentMicro, 2)
+  assert.equal(replaced.intentMicro, null)
   assert.equal(replaced.intentCount, 1)
   assert.equal(send(watch(id, false), B).agents[0].myIntentMicro, 2)
   assert.equal(read(A).agents[0].watchers, 0)
@@ -200,7 +200,7 @@ test('archiving clears all interest once, keeps optional watches, and never allo
   assert.equal(entry.myIntentMicro, 0)
   assert.equal(entry.intentCount, 0)
   assert.equal(entry.watchers, 1)
-  assert.equal(read(B).agents.find((a) => a.id === second)!.intentMicro, 200)
+  assert.equal(read(B).agents.find((a) => a.id === second)!.myIntentMicro, 200)
   send(intent(first, 0), B)
   send(archive(second))
   assert(read(B).agents.every((a) => a.intentMicro === 0 && a.intentCount === 0))

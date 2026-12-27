@@ -125,6 +125,26 @@ function Identity({ agent: a }: { agent: Agent }) {
         {!a.reference && (
           <>
             <p>{a.description}</p>
+            <p className="of-help" data-testid="listing-history">
+              {t(
+                '榜单展示地址历史，无法确认由此策略产生。',
+                'Rankings show address history. Strategy attribution is unverified.',
+              )}
+              {a.listingActivity ? (
+                <>
+                  {t(
+                    ' 本期按平仓头寸末次活动统计，登记前（含当秒） ',
+                    ' Closed positions by last activity in this period, through listing time ',
+                  )}
+                  {a.listingActivity.before}
+                  {t(' 笔，登记后至归档或当前 ', ' · after listing until archive or now ')}
+                  {a.listingActivity.after}
+                  {t(' 笔。', '.')}
+                </>
+              ) : (
+                t(' 分段数据暂缺。', ' Breakdown unavailable.')
+              )}
+            </p>
             <small>
               {t('永久编号', 'Listing ID')} · {a.id}
             </small>

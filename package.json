@@ -16,6 +16,7 @@
     "start:v4": "node scripts/v4-lab.mjs start",
     "e2e:v4": "playwright test --config scripts/v4-browser.config.ts",
     "test:v4": "node --import tsx --test tests/v4/*.test.ts",
+    "audit:v4": "node --import tsx scripts/v4-audit.ts",
     "build": "next build --webpack",
     "start": "next start",
     "typecheck": "tsc --noEmit",

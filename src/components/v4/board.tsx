@@ -264,6 +264,7 @@ function Results({ publicBoard }: { publicBoard: boolean }) {
   } = useDesk()
   const [search, query] = useState('')
   const agents = publicBoard ? data.references : data.agents
+  const cohort = agents.filter((a) => a.archivedAt === null)
   const rank = (a: Agent) => (metric === 'roi' ? a.roiRank : a.pnlRank)
   const ordered = agents
     .filter((a) => rank(a) !== null)
@@ -337,6 +338,15 @@ function Results({ publicBoard }: { publicBoard: boolean }) {
             </div>
           )}
           <div className="of-caption">
+            {!error && cohort.length > 0 && (
+              <div data-testid="coverage">
+                {t('本期可排名 · 全组', 'Eligible in this period · whole group')} {cohort.length}
+                {' · PnL '}
+                {cohort.filter((a) => a.pnlRank !== null).length}/{cohort.length}
+                {t(' · 平仓 ROI ', ' · Closed ROI ')}
+                {cohort.filter((a) => a.roiRank !== null).length}/{cohort.length}
+              </div>
+            )}
             {t(
               '平仓 ROI 按累计买入成本估算，可能遗漏未实现亏损。“—”表示缺少可比数据。',
               'Closed ROI uses estimated aggregate buy cost. Open losses may be absent. A dash means no comparable data.',

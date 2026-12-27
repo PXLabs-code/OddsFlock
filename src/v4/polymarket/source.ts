@@ -14,6 +14,18 @@ const maxBytes = 4 * 1024 * 1024
 const lifetime = 60_000
 const maxReads = 128
 const maxParallel = 6
+export const limits = {
+  parallel: maxParallel,
+  per10s: 160,
+  cacheMs: lifetime,
+  cacheEntries: maxReads,
+  requestMs: 4000,
+  budgetMs: 8500,
+  pages: 5,
+} as const
+function counters() {
+  return { requests: 0, positions: 0, hits: 0, joined: 0, peak: 0, rejected: 0, failures: 0, http429: 0 }
+}
 
 async function json(response: Response) {
   if (
@@ -51,6 +63,14 @@ export class PublicReads {
   private readonly pending = new Map<string, Promise<Saved>>()
   private readonly waiters: (() => void)[] = []
   private active = 0
+  private starts: number[] = []
+  private stats = counters()
+
+  takeStats() {
+    const snapshot = this.stats
+    this.stats = counters()
+    return snapshot
+  }
   readonly now: () => number
   private readonly fetcher: typeof fetch
   private readonly requestMs: number
@@ -59,8 +79,8 @@ export class PublicReads {
   constructor(options: Options = {}) {
     this.now = options.now ?? Date.now
     this.fetcher = options.fetcher ?? ((url, init) => fetch(url, init))
-    this.requestMs = options.requestMs ?? 4000
-    this.budgetMs = options.budgetMs ?? 8500
+    this.requestMs = options.requestMs ?? limits.requestMs
+    this.budgetMs = options.budgetMs ?? limits.budgetMs
   }
 
   deadline() {
@@ -74,11 +94,27 @@ export class PublicReads {
     } else this.active++
   }
 
-  private async load<T>(url: string, deadline: number, decode: (body: unknown) => T): Promise<Saved> {
+  private async load<T>(
+    route: Route,
+    url: string,
+    deadline: number,
+    decode: (body: unknown) => T,
+  ): Promise<Saved> {
     await this.slot()
     try {
       const remaining = deadline - this.now()
       if (remaining <= 0) throw Error('READ_TIMEOUT')
+      // Share a conservative sliding budget across all routes on this reader.
+      const now = this.now()
+      this.starts = this.starts.filter((t) => t > now - 10_000)
+      if (this.starts.length >= limits.per10s) {
+        this.stats.rejected++
+        throw Error('LOCAL_RATE_LIMIT')
+      }
+      this.starts.push(now)
+      this.stats.requests++
+      if (route === 'positions') this.stats.positions++
+      this.stats.peak = Math.max(this.stats.peak, this.active)
       const response = await this.fetcher(url, {
         method: 'GET',
         cache: 'no-store',
@@ -87,6 +123,7 @@ export class PublicReads {
         headers: { Accept: 'application/json' },
         signal: AbortSignal.timeout(Math.min(remaining, this.requestMs)),
       })
+      if (response.status === 429) this.stats.http429++
       const value = decode(await json(response))
       const item = { value, at: this.now() }
       if (this.cache.size >= maxReads) this.cache.delete(this.cache.keys().next().value!)
@@ -110,12 +147,20 @@ export class PublicReads {
     const url = base + route + '?' + new URLSearchParams(params)
     const old = this.cache.get(url)
     const now = this.now()
-    if (old && old.at <= now && old.at + lifetime > now)
+    if (old && old.at <= now && old.at + lifetime > now) {
+      this.stats.hits++
       return { value: old.value as T, at: Math.floor(old.at / 1000), cached: true }
+    }
     this.cache.delete(url)
     let task = this.pending.get(url)
-    if (!task) {
-      task = this.load(url, deadline, decode).finally(() => this.pending.delete(url))
+    if (task) this.stats.joined++
+    else {
+      task = this.load(route, url, deadline, decode)
+        .catch((error) => {
+          this.stats.failures++
+          throw error
+        })
+        .finally(() => this.pending.delete(url))
       this.pending.set(url, task)
     }
     const row = await task

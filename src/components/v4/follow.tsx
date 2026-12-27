@@ -99,8 +99,8 @@ function Interest({ agent: a, close }: { agent: RegistryAgent; close: () => void
         )}
         <p className="of-help">
           {t(
-            '此金额计入公开的意向合计，可随时修改或撤回。',
-            'This amount is included in the public interest total. Edit or withdraw it at any time.',
+            '合计金额已隐藏。本机可切换身份查看个人金额，请勿填写真实偏好。可随时修改或撤回。',
+            'Totals are hidden. Anyone here can switch demo profiles and see individual amounts. Use fictional amounts only. Edit or withdraw anytime.',
           )}
         </p>
         <label className="of-risk">
@@ -231,7 +231,9 @@ export function Follow({ agent: a }: { agent: RegistryAgent }) {
       <div className="of-box">
         <Row label={t('关注人数', 'Bookmarks')}>{a.watchers}</Row>
         <Row label={t('意向人数', 'Interested profiles')}>{a.intentCount}</Row>
-        <Row label={t('意向合计', 'Potential allocation')}>{money(a.intentMicro)} USD</Row>
+        <Row label={t('意向合计', 'Potential allocation')}>
+          {a.intentMicro === null ? t('已隐藏', 'Hidden') : money(a.intentMicro) + ' USD'}
+        </Row>
         {!!a.myIntentMicro && (
           <Row label={t('我的意向', 'My interest')}>{exact(a.myIntentMicro)} USD</Row>
         )}

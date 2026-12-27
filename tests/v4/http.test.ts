@@ -286,11 +286,11 @@ test('two viewers can register, watch, change and withdraw an intention even whe
   assert(mine.watching)
   const theirs = (await get()).snapshot!.agents[0]
   assert.equal(theirs.intentCount, 1)
-  assert.equal(theirs.intentMicro, offer.amountMicro)
+  assert.equal(theirs.intentMicro, null)
   assert.equal(theirs.myIntentMicro, 0)
   assert(!theirs.watching)
   const updated = await post(body({ ...offer, amountMicro: 200_000_000 }, 'demo-b'))
-  assert.equal(updated.snapshot?.agents[0].intentMicro, 200_000_000)
+  assert.equal(updated.snapshot?.agents[0].myIntentMicro, 200_000_000)
   assert.equal(updated.snapshot?.agents[0].intentCount, 1)
   const withdrawn = await post(body({ kind: 'intent', agentId: agent.id, amountMicro: 0 }, 'demo-b'))
   assert.equal(withdrawn.snapshot?.agents[0].intentMicro, 0)

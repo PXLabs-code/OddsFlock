@@ -10,7 +10,7 @@ import {
   publicList,
   type Standing,
 } from './fields'
-import { PublicReads, type Options, type Read } from './source'
+import { limits, PublicReads, type Options, type Read } from './source'
 
 const spans = {
   day: { days: 1, interval: '1d', fidelity: '1h' },
@@ -43,7 +43,9 @@ function rank(rows: Agent[]) {
   return rows.map((row) => ({ ...row, ...scores.get(row.id) }))
 }
 
-export function createPolymarket(options: Options = {}) {
+export function createPolymarket(
+  options: Options & { onSample?: (address: string, rows: ClosedRow[]) => void } = {},
+) {
   const reads = new PublicReads(options)
   async function measure(user: string, period: Period, asOf: number, deadline: number) {
     const start = asOf - spans[period].days * 86400
@@ -55,7 +57,7 @@ export function createPolymarket(options: Options = {}) {
     let cached = false
     // A truncated page is not the whole portfolio. Re-send user and original
     // sort arguments with the opaque cursor on each page.
-    for (let n = 0; n < 5; n++) {
+    for (let n = 0; n < limits.pages; n++) {
       const params: Record<string, string> = {
         user,
         status: 'CLOSED',
@@ -73,12 +75,22 @@ export function createPolymarket(options: Options = {}) {
         rows.push(row)
       }
       cursor = page.value.cursor
-      if (!cursor || before <= start)
-        return { closed: measureClosed(rows, period, asOf, true), at, cached }
+      if (!cursor || before <= start) {
+        const closed = measureClosed(rows, period, asOf, true)
+        const sample = rows.filter((r) => r.last_event_at > start && r.last_event_at <= asOf)
+        if (closed.reason === null) options.onSample?.(user, sample)
+        return { pages: n + 1, closed, at, cached, sample: closed.reason === 'invalid' ? null : sample }
+      }
       check(!seen.has(cursor))
       seen.add(cursor)
     }
-    return { closed: measureClosed([], period, asOf, false), at, cached }
+    return {
+      pages: limits.pages,
+      closed: measureClosed([], period, asOf, false),
+      at,
+      cached,
+      sample: null,
+    }
   }
 
   async function getBoard(registry: RegistrySnapshot, period: Period, pin?: string): Promise<Snapshot> {
@@ -119,6 +131,18 @@ export function createPolymarket(options: Options = {}) {
       return {
         ...row,
         reference,
+        closedPages: closed?.pages ?? null,
+        listingActivity:
+          reference || !closed?.sample
+            ? null
+            : {
+                before: closed.sample.filter((r) => r.last_event_at <= row.createdAt).length,
+                after: closed.sample.filter(
+                  (r) =>
+                    r.last_event_at > row.createdAt &&
+                    (row.archivedAt === null || r.last_event_at <= row.archivedAt),
+                ).length,
+              },
         name: reference ? account?.name || row.name : row.name,
         pnlMicro: account?.pnlMicro ?? null,
         platformRank: account?.platformRank ?? null,
@@ -183,7 +207,7 @@ export function createPolymarket(options: Options = {}) {
       positions: positions?.value ?? null,
     }
   }
-  return { getBoard, getDetail }
+  return { getBoard, getDetail, takeStats: () => reads.takeStats() }
 }
 
 export const { getBoard, getDetail } = createPolymarket()

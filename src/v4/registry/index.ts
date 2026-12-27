@@ -211,7 +211,7 @@ function project(db: DatabaseSync, viewer: Viewer, asOf: number): RegistrySnapsh
       `
     SELECT a.id,a.name,a.description,a.polymarketAddress,a.creatorId,a.createdAt,a.archivedAt,
     coalesce(sum(p.watching),0) watchers,count(*) FILTER(WHERE p.intentMicro>0) intentCount,
-    coalesce(sum(p.intentMicro),0) intentMicro,
+    CASE WHEN max(p.intentMicro)>0 THEN NULL ELSE 0 END intentMicro,
     coalesce(max(p.watching) FILTER(WHERE p.viewer=?),0) watching,
     coalesce(max(p.intentMicro) FILTER(WHERE p.viewer=?),0) myIntentMicro
     FROM agents a LEFT JOIN preferences p ON p.agentId=a.id GROUP BY a.id

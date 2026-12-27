@@ -270,6 +270,8 @@ test('pagination stops at the window boundary and refuses disorder, duplicate re
       assert.equal(agent.closed.roiBps, null, mode)
       assert(pages <= 5)
       if (mode === 'page-limit') assert.equal(pages, 5)
+      if (mode === 'page-limit') assert.equal(agent.closedPages, 5)
+      if (mode === 'wrong-user') assert.equal(agent.closedPages, null)
     }
   }
 })
@@ -372,4 +374,33 @@ test('mismatched standing, duplicate public identities and out-of-order history 
   const detail = await api.getDetail(wallet(1), 'week')
   assert.equal(detail.points, null)
   assert.equal(detail.positions?.length, 1)
+})
+
+test('listing activity uses last event, excludes post-archive rows and never attributes public history', async () => {
+  const api = createPolymarket({ now, fetcher: adapter((url) => fixture(url, asOf)) })
+  const input = registry(1, 4)
+  input.agents[0].createdAt = asOf - 120
+  const board = await api.getBoard(input, 'week')
+  assert.deepEqual(board.agents[0].listingActivity, { before: 1, after: 1 })
+  assert.equal(board.agents[1].listingActivity, null)
+  assert(board.references.every((a) => a.listingActivity === null))
+  input.agents[0].archivedAt = asOf - 61
+  assert.deepEqual((await api.getBoard(input, 'week')).agents[0].listingActivity, { before: 1, after: 0 })
+})
+
+test('sliding quota blocks new requests across routes, preserves cache and recovers after ten seconds', async () => {
+  let time = now()
+  const api = new PublicReads({ now: () => time, fetcher: adapter(() => Response.json({})) })
+  const get = (i: number) =>
+    api.read(i % 2 ? 'positions' : 'leaderboard', { user: String(i) }, api.deadline(), (v) => v)
+  for (let i = 0; i < 160; i++) await get(i)
+  time += 9999
+  await assert.rejects(get(160), /LOCAL_RATE_LIMIT/)
+  assert((await get(159)).cached)
+  const stats = api.takeStats()
+  assert.equal(stats.requests, 160)
+  assert.equal(stats.rejected, 1)
+  time++
+  await get(160)
+  assert.equal(api.takeStats().requests, 1)
 })

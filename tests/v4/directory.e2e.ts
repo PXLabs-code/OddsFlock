@@ -70,6 +70,7 @@ test('first visit, independent rankings, public source and four windows without 
   await expect(page.getByTestId('period-week')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByTestId('metric-pnl')).toHaveAttribute('aria-pressed', 'true')
   const rows = page.getByTestId('trader-row')
+  await expect(page.getByTestId('coverage')).toContainText('ROI 2/4')
   await expect(rows.first()).toHaveAttribute('data-agent', 'poly-' + wallet(2))
   await expect(page.getByTestId('follow')).toHaveCount(0)
   await page.getByTestId('metric-roi').click()
@@ -133,6 +134,9 @@ for (const mobile of [false, true]) {
       await expect(managed).toBeVisible()
       const agentUrl = '/v4/?agent=' + agent.id + query
       await page.goto(agentUrl)
+      await expect(page.getByTestId('listing-history')).toContainText(
+        mobile ? 'Breakdown unavailable' : '登记前',
+      )
       await layout(page)
       await expect(page.getByTestId('follow')).toHaveCount(0)
       if (!mobile) {
@@ -155,7 +159,8 @@ for (const mobile of [false, true]) {
       await expect(page.getByTestId('cancel-follow')).toBeVisible()
       const changed = await interest(page, '80.000001')
       const mine = changed.agents.find((r) => r.id === agent.id)!
-      expect(mine.intentMicro).toBe(80_000_001)
+      expect(mine.intentMicro).toBeNull()
+      expect(mine.myIntentMicro).toBe(80_000_001)
       expect(mine.intentCount).toBe(1)
       await page.goto('/v4/?tab=portfolio' + query)
       await layout(page)
@@ -167,7 +172,8 @@ for (const mobile of [false, true]) {
       await interest(page, '25.5')
       await switchTo(page, own)
       await page.goto('/v4/?tab=studio' + query)
-      await expect(managed).toContainText('25.5')
+      await expect(managed).toContainText(mobile ? 'Hidden' : '已隐藏')
+      await expect(managed).not.toContainText('25.5')
       await managed.getByTestId('archive').click()
       const archived = await commit(page, page.getByTestId('confirm-archive'))
       const after = archived.agents.find((r) => r.id === agent.id)!
@@ -179,6 +185,9 @@ for (const mobile of [false, true]) {
         null,
       ])
       await page.goto(agentUrl)
+      await expect(page.getByTestId('listing-history')).toContainText(
+        mobile ? 'Breakdown unavailable' : '登记前',
+      )
       await switchTo(page, visitor)
       await expect(page.getByTestId('follow')).toHaveCount(0)
       await expect(watch).toHaveAttribute('aria-pressed', 'true')
