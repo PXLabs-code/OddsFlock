@@ -348,7 +348,15 @@
   outline: none;
 }
 .hx-search {
-  width: min(55%, 288px);
+  flex: 1;
+  max-width: 288px;
+}
+.hx-search input {
+  width: 100%;
+  padding-right: 4px;
+}
+.hx-search input:focus-visible {
+  outline: none;
 }
 .hx-sort select {
   appearance: none;
@@ -392,6 +400,13 @@
   grid-template-columns:
     25px minmax(135px, 1.96fr) minmax(48px, 0.7fr) minmax(55px, 0.86fr) minmax(55px, 0.9fr)
     minmax(58px, 0.9fr) minmax(68px, 1fr) 14px;
+}
+.hx-agent-row [data-sorted='true'] {
+  color: var(--blue);
+  font-weight: 650;
+}
+.hx-agent-row > :not(.hx-who) {
+  white-space: nowrap;
 }
 .hx-agent-row > :first-child,
 .hx-status-row > :first-child,
@@ -1252,7 +1267,7 @@
     gap: 6px;
     font-size: 12px;
   }
-  .hx-agent-row > :nth-child(6) {
+  .hx-agent-row > :nth-child(7) {
     display: none;
   }
   .hx-stats dd {
@@ -1294,11 +1309,13 @@
     line-height: 1.5;
   }
   .hx-agent-row {
-    grid-template-columns: 21px minmax(112px, 1fr) 54px 53px 13px;
-    gap: 5px;
+    grid-template-columns: 22px minmax(0, 1fr) 62px 72px 14px;
+    gap: 8px;
   }
-  .hx-agent-row > :nth-child(3),
-  .hx-agent-row > :nth-child(7) {
+  /* Keep Brier and the selected metric visible even on a narrow display. */
+  .hx-agent-table:not([data-sort='samples']) .hx-agent-row > :nth-child(3),
+  .hx-agent-table:not([data-sort='returns']) .hx-agent-row > :nth-child(6),
+  .hx-agent-table:is([data-sort='samples'], [data-sort='returns']) .hx-agent-row > :nth-child(5) {
     display: none;
   }
   .hx-status-row {
@@ -1500,14 +1517,14 @@
     max-width: 42vw;
   }
   .hx-agent-row {
-    grid-template-columns: 18px minmax(98px, 1fr) 48px 47px 11px;
-    gap: 3px;
+    grid-template-columns: 22px minmax(0, 1fr) 56px 64px 13px;
+    gap: 6px;
     padding-inline: 10px;
   }
   .hx .hx-status-tabs button {
     padding-inline: 6px;
   }
-  .hx-search svg {
+  .hx-search > svg {
     display: none;
   }
   .hx-agent-row > .hx-who {
@@ -1551,7 +1568,7 @@
   .hx h1 {
     font-size: 18px;
   }
-  .hx .hx-stats dd {
+  .hx .hx-stats dd:not(.hx-caption) {
     font-size: 18px;
   }
   .hx .hx-stats > div {
@@ -1601,10 +1618,6 @@
   cursor: default;
 }
 @media (max-width: 600px) {
-  .hx-agent-row {
-    column-gap: 9px;
-    grid-template-columns: 22px minmax(93px, 1fr) 50px 55px 11px;
-  }
   .hx-agent-row .hx-rank {
     width: 20px;
     height: 20px;
@@ -1617,15 +1630,6 @@
   }
   .hx .hx-heading .hx-primary {
     min-height: 41px;
-  }
-}
-@media (max-width: 365px) {
-  .hx-agent-row {
-    column-gap: 6px;
-    grid-template-columns: 18px minmax(84px, 1fr) 43px 51px 11px;
-  }
-  .hx .hx-who b {
-    font-size: 11px;
   }
 }
 .hx-ledger {
@@ -1711,8 +1715,8 @@
   font-size: 1rem;
 }
 .hx .hx-search,
-.hx .hx-sort select {
-  min-height: 44px;
+.hx .hx-sort {
+  height: 46px;
 }
 @media (max-width: 620px) {
   .hx .hx-heading:has(.hx-scope-label) {
