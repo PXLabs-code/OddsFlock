@@ -10,6 +10,14 @@ export function navigate(en: boolean, docs = false) {
   return pathPrefix + (en ? '/en/' : '/') + (docs ? 'docs/' : '')
 }
 const noSubscribe = () => () => {}
+// Static HTML cannot handle edits. Enable controlled fields when React has
+// attached handlers, independently of the network and wallet session.
+export const useHydrated = () =>
+  useSyncExternalStore(
+    noSubscribe,
+    () => true,
+    () => false,
+  )
 export const useEndpoint = (origin: string) =>
   useSyncExternalStore(
     noSubscribe,

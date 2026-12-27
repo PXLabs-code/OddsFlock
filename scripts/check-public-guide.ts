@@ -132,6 +132,7 @@ async function main() {
         assert.deepEqual(calls, discover)
         await page.locator('.ax-menu a[href$="/docs/"]').click()
         const select = page.locator('.v3-pick select')
+        await expect(select).toBeEnabled()
         await expect(select).toHaveValue('weekly')
         await expect(page).toHaveURL(published + home + 'docs/?series=weekly')
         await expect(page.locator('[data-wallet-paused]')).toBeVisible()
@@ -185,6 +186,10 @@ async function main() {
         await verify('switch series clears quote')
         await page.locator('.ax-language').click()
         await expect(page).toHaveURL(published + other + 'docs/?series=daily')
+        // The static default is also daily. Wait for the URL to be applied
+        // and the stylesheet to load before checking layout and switching again.
+        await expect(select).toBeEnabled()
+        await page.waitForLoadState('load')
         await expect(select).toHaveValue('daily')
         await expect(page.locator('.v3-preview')).toHaveCount(0)
         await verify('switch language keeps series')

@@ -589,6 +589,7 @@ function Quickstart({ en, host, series, choose }: SeriesProps & { choose: (slug:
   const t = language(en)
   const { blocked } = useWallet()
   const [tab, setTab] = useState(0)
+  const [seriesReady, setSeriesReady] = useState(false)
   const [directoryResult, setDirectoryResult] = useState(false)
   const [running, setRunning] = useState(false)
   const [result, setResult] = useState<Result>()
@@ -628,6 +629,7 @@ function Quickstart({ en, host, series, choose }: SeriesProps & { choose: (slug:
       active[0]
     const timer = setTimeout(() => {
       if (next) choose(next.slug)
+      setSeriesReady(true)
     }, 0)
     return () => {
       clearTimeout(timer)
@@ -659,7 +661,7 @@ function Quickstart({ en, host, series, choose }: SeriesProps & { choose: (slug:
     setResult(undefined)
   }
   async function run(directory = false) {
-    if (pending.current) return
+    if (!seriesReady || pending.current) return
     const c = new AbortController()
     pending.current = c
     const timeout = setTimeout(() => c.abort(), 25000)
@@ -804,6 +806,7 @@ function Quickstart({ en, host, series, choose }: SeriesProps & { choose: (slug:
           <span className="v3-native">
             <select
               value={series}
+              disabled={!seriesReady}
               onChange={(e) => {
                 reset()
                 choose(e.target.value)
@@ -823,7 +826,12 @@ function Quickstart({ en, host, series, choose }: SeriesProps & { choose: (slug:
             <ChevronDown size={15} aria-hidden="true" />
           </span>
         </label>
-        <button className="ax-primary" type="button" onClick={() => run()} disabled={running}>
+        <button
+          className="ax-primary"
+          type="button"
+          onClick={() => run()}
+          disabled={!seriesReady || running}
+        >
           {running && !directoryResult ? (
             <LoaderCircle size={16} className="ax-spin" />
           ) : (
@@ -841,6 +849,7 @@ function Quickstart({ en, host, series, choose }: SeriesProps & { choose: (slug:
               <button
                 key={tabName}
                 type="button"
+                disabled={!seriesReady}
                 aria-pressed={i === tab}
                 onClick={() => {
                   if (i !== tab) {
@@ -869,7 +878,12 @@ function Quickstart({ en, host, series, choose }: SeriesProps & { choose: (slug:
       <p className="v3-note">{notes[tab]}</p>
       <div className="ax-doc-actions">
         {tab === 0 && (
-          <button className="ax-secondary" type="button" onClick={() => run(true)} disabled={running}>
+          <button
+            className="ax-secondary"
+            type="button"
+            onClick={() => run(true)}
+            disabled={!seriesReady || running}
+          >
             {t('检查接口', 'Check APIs')}
           </button>
         )}

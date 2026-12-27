@@ -6,7 +6,7 @@ import { type Leg, type Side } from '@/agents/protocol'
 import { simulate, type SimulationResult } from '@/agents/simulate'
 import { curveQuote, UNIT } from '@/eth/pricing'
 import { browserClient } from '@/agents/browser'
-import { Code, CopyValue, language, pathPrefix } from './common'
+import { Code, CopyValue, language, pathPrefix, useHydrated } from './common'
 import { number, price, compact } from './products'
 import { useWallet } from '../wallet'
 
@@ -64,6 +64,7 @@ export function Ticket({
 }: Props) {
   const t = language(en)
   const { blocked } = useWallet()
+  const hydrated = useHydrated()
   const shares = Number(qty)
   const invalid = !Number.isInteger(shares) || shares < 1 || shares > 10000
   const leg: Leg = { action: buy ? 'buy' : 'sell', side, shares }
@@ -154,7 +155,7 @@ export function Ticket({
                   show(undefined)
                 }}
                 aria-pressed={paper === Boolean(i)}
-                disabled={busy}
+                disabled={!hydrated || busy}
               >
                 {name}
               </button>
@@ -165,7 +166,7 @@ export function Ticket({
           </span>
         </div>
       )}
-      <fieldset disabled={busy}>
+      <fieldset disabled={!hydrated || busy}>
         <legend className="sr-only">{t('订单参数', 'Order parameters')}</legend>
         <div className="ax-selector">
           <div>
