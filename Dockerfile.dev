@@ -1,0 +1,37 @@
+# Local tools only. Pin the multi-platform index, not a single CPU architecture.
+FROM node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS deps
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    npm_config_update_notifier=false \
+    PYTHONDONTWRITEBYTECODE=1
+WORKDIR /workspace
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates python3 \
+    && rm -rf /var/lib/apt/lists/* \
+    && chown node:node /workspace
+USER node
+COPY --chown=node:node package.json package-lock.json ./
+RUN --mount=type=cache,target=/home/node/.npm,uid=1000,gid=1000 \
+    npm ci --include=dev --include=optional --ignore-scripts --no-audit --no-fund \
+    && node node_modules/@foundry-rs/anvil/bin.mjs --version
+
+# Only browser acceptance needs the browser binaries, system libraries and D1.
+FROM deps AS qa
+ENV PLAYWRIGHT_BROWSERS_PATH=/home/node/browsers \
+    PX_D1_TOOLS=/home/node/d1 \
+    WALLET_ORIGIN=https://predictx.invalid
+USER root
+RUN ./node_modules/.bin/playwright install-deps chromium firefox webkit \
+    && rm -rf /var/lib/apt/lists/*
+USER node
+RUN ./node_modules/.bin/playwright install --only-shell chromium firefox webkit
+COPY --chown=node:node docker/d1/package*.json /home/node/d1/
+RUN --mount=type=cache,target=/home/node/.npm,uid=1000,gid=1000 \
+    npm ci --prefix "$PX_D1_TOOLS" --ignore-scripts --no-audit --no-fund
+COPY --chown=node:node . .
+CMD ["sh", "docker/wallet-qa.sh"]
+
+FROM deps AS dev
+COPY --chown=node:node . .
+# Next listens on all container interfaces by default. An explicit 0.0.0.0
+# would also become the internal request URL, which must remain loopback.
+CMD ["npm", "run", "dev"]

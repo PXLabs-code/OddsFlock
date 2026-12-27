@@ -1,6 +1,9 @@
 import type { NextConfig } from 'next'
 const exporting = process.env.PX_EXPORT === '1'
 const config: NextConfig = {
+  // Compose publishes on IPv4 loopback. Next defaults to localhost for HMR.
+  // This only affects the dev server's own assets, never wallet API origins.
+  allowedDevOrigins: ['127.0.0.1'],
   output: exporting ? 'export' : undefined,
   // The static build is served by worker/index.ts. It must not prerender a live API response.
   pageExtensions: exporting ? ['tsx', 'jsx', 'js'] : ['tsx', 'ts', 'jsx', 'js'],
