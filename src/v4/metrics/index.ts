@@ -21,6 +21,7 @@ export type ClosedMetric = {
 }
 
 const days: Record<Period, number> = { day: 1, week: 7, month: 30, all: Infinity }
+export const windowStart = (period: Period, asOf: number) => asOf - days[period] * 86_400
 const seconds = (x: number) => Number.isSafeInteger(x) && x > 0 && x <= 253_402_300_799
 
 function unavailable(reason: NonNullable<ClosedMetric['reason']>): ClosedMetric {
@@ -83,7 +84,7 @@ export function measureClosed(
   if (complete !== true) return unavailable('incomplete')
   if (!Array.isArray(rows) || !Object.hasOwn(days, period) || !seconds(asOf))
     return unavailable('invalid')
-  const start = asOf - days[period] * 86_400
+  const start = windowStart(period, asOf)
   const tokens = new Set<string>()
   const cost = { units: 0n, places: 6 }
   const realized = { units: 0n, places: 6 }

@@ -1,4 +1,5 @@
 import type { ClosedMetric } from './metrics'
+import type { Coverage } from './metrics/evidence'
 
 // USD expressions use 6 fractional digits, rates use basis points, times use UTC seconds.
 // Registry intentions are informational only. No credentials or custody.
@@ -28,7 +29,19 @@ export type RegistryCommand =
   | { kind: 'intent'; agentId: string; amountMicro: number; riskAccepted?: true }
   | { kind: 'archive'; agentId: string }
 export type Period = 'day' | 'week' | 'month' | 'all'
+export type ReviewProgress = { pages: number; received: number }
+export type Inspection = {
+  address: string
+  period: Period
+  asOf: number
+  closed: ClosedMetric
+  coverage: Coverage | null
+  pages: number
+  fetchedAt: number
+  cached: boolean
+}
 export type Agent = RegistryAgent & {
+  coverage?: Coverage | null
   closedPages?: number | null // null if the read failed, including malformed pages
   listingActivity?: { before: number; after: number } | null
   reference: boolean // Polymarket public trader. Never label as bot/Agent or allow intent.

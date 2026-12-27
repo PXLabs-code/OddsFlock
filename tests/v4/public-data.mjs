@@ -43,7 +43,13 @@ export function fixture(url, asOf) {
       else throw Error('Invalid cursor')
     } else if (user === wallet(2)) data = [closed(3, 200, 20)]
     else if (user === wallet(3)) data = [closed(4, 0, 1)]
-    else if (user === wallet(4)) {
+    else if (user === wallet(7)) {
+      data =
+        q.get('limit') === '500'
+          ? [closed(1, 0, -2), closed(2, 40, 4), closed(3, 5, 0)]
+          : [closed(1, 0, -2)]
+      next_cursor = q.get('limit') === '500' ? null : 'pending'
+    } else if (user === wallet(4)) {
       if (q.has('cursor')) return Response.json({ error: 'interrupted' }, { status: 503 })
       data = [closed(5, 10, 1)]
       next_cursor = 'broken'

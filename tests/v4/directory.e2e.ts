@@ -258,3 +258,26 @@ test('dedicated launcher serves only discovery. Legacy wallet, transaction and p
   expect(bad.status()).toBe(403)
   expect(bad.headers()['access-control-allow-origin']).toBeUndefined()
 })
+
+test('history review presents bounded progress, separates missing costs and uses realized-only decline', async ({
+  page,
+}) => {
+  const unexpected = guard(page)
+  await page.goto('/v4/?agent=poly-' + wallet(7) + '&lang=en')
+  const evidence = page.getByTestId('history-evidence')
+  await expect(evidence).toContainText('Partial history')
+  await expect(page.getByTestId('realized-drawdown')).toContainText('8.00')
+  await page.getByTestId('inspect').click()
+  await expect(evidence).toContainText('Period covered')
+  await expect(evidence).toContainText('33.33%')
+  await expect(evidence).toContainText('Reviewed closed ROI estimate—')
+  await expect(evidence).toContainText('Profitable 1 · Flat 1 · Losing 1')
+  await page.getByTestId('period-day').click()
+  await expect(evidence).toContainText('Partial history')
+  await expect(evidence).not.toContainText('33.33%')
+  await page.goto('/v4/?agent=poly-' + wallet(4))
+  await page.getByTestId('inspect').click()
+  await expect(evidence.getByRole('alert')).toContainText('复核未完成')
+  await expect(page.getByTestId('inspect')).toBeEnabled()
+  expect(unexpected).toEqual([])
+})

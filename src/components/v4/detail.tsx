@@ -5,6 +5,7 @@ import type { Agent, DetailData, Position } from '@/v4/types'
 import { History, Periods, Profile, Row, Rules, Source, Stat } from './bits'
 import { Avatar } from './art'
 import { Chart } from './chart'
+import { Decline, HistoryEvidence } from './performance'
 import { Follow } from './follow'
 import { exact, explanation, money, percent, periodName, tone, utc } from './format'
 import { Link, useDesk } from './navigation'
@@ -282,6 +283,7 @@ function DetailPanels({ agent: a }: { agent: Agent }) {
           <Rules />
         </div>
         {loading ? spinner : result?.points ? <Chart data={result.points} /> : unavailable('history')}
+        {!loading && result?.points && <Decline points={result.points} />}
         <p className="of-muted">
           {t(
             '曲线为累计已实现盈亏，与官方周期 PnL 的口径和时点可能不同。',
@@ -289,6 +291,7 @@ function DetailPanels({ agent: a }: { agent: Agent }) {
           )}
         </p>
       </section>
+      <HistoryEvidence key={[address, period, refresh, a.coverage?.asOf].join(':')} agent={a} />
       <section className="of-panel of-stack">
         <div className="of-split">
           <h2>{t('当前公开仓位', 'Current holdings')}</h2>

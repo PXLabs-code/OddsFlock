@@ -6,23 +6,52 @@ import {
   requireRegistry,
   type Registry,
 } from './registry'
-import { getBoard, getDetail } from './polymarket'
+import { getBoard, getDetail, inspectHistory } from './polymarket'
 import type { Period } from './types'
 
 const maxBody = 4096
 const localHosts = new Set(['localhost', '127.0.0.1', '[::1]'])
 const localPeers = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
 
+const privateHeaders = {
+  'Cache-Control': 'private, no-store',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+}
+
 function reply(data: unknown, status = 200) {
-  return Response.json(data, {
-    status,
-    headers: {
-      'Cache-Control': 'private, no-store',
-      'Cross-Origin-Resource-Policy': 'same-origin',
-      'X-Content-Type-Options': 'nosniff',
-      'Referrer-Policy': 'no-referrer',
-      'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+  return Response.json(data, { status, headers: privateHeaders })
+}
+
+// Never expose upstream cursors or individual positions. On disconnect
+// stop before issuing the next read; an in-flight page can have other readers.
+function reviewStream(request: Request, inspect: typeof inspectHistory, address: string, period: Period) {
+  const encoder = new TextEncoder()
+  let cancelled = false
+  const stream = new ReadableStream({
+    async start(controller) {
+      function send(value: unknown) {
+        if (cancelled || request.signal.aborted) throw Error('CANCELLED')
+        controller.enqueue(encoder.encode(JSON.stringify(value) + '\n'))
+      }
+      try {
+        request.signal.throwIfAborted()
+        const inspection = await inspect(address, period, undefined, (progress) => send({ progress }))
+        send({ inspection })
+      } catch {
+        if (!cancelled && !request.signal.aborted) send({ error: { code: 'READ_FAILED' } })
+      } finally {
+        if (!cancelled) controller.close()
+      }
     },
+    cancel() {
+      cancelled = true
+    },
+  })
+  return new Response(stream, {
+    headers: { ...privateHeaders, 'Content-Type': 'application/x-ndjson', Vary: 'Accept' },
   })
 }
 
@@ -146,6 +175,7 @@ type Services = {
   open: () => Registry
   getBoard: typeof getBoard
   getDetail: typeof getDetail
+  inspectHistory: typeof inspectHistory
 }
 
 let registry: Registry | undefined
@@ -153,6 +183,7 @@ const local: Services = {
   open: () => (registry ??= createRegistry()),
   getBoard,
   getDetail,
+  inspectHistory,
 }
 
 // Dependencies can be replaced in Node tests. The Next route supplies only
@@ -164,8 +195,17 @@ export async function handleLab(request: Request, services: Services = local) {
       const viewer = query.get('viewer')
       const period = periodOf(query.get('period'))
       const detail = query.get('detail')
+      const inspect = query.get('inspect')
       const pin = pinOf(query.get('pin') ?? undefined)
-      requireRegistry(isViewer(viewer) && query.size === (detail !== null || pin ? 3 : 2))
+      requireRegistry(
+        isViewer(viewer) && query.size === (detail !== null || inspect !== null || pin ? 3 : 2),
+      )
+      if (inspect !== null) {
+        requireRegistry(address(inspect))
+        if (request.headers.get('accept') === 'application/x-ndjson')
+          return reviewStream(request, services.inspectHistory, inspect, period)
+        return reply({ inspection: await services.inspectHistory(inspect, period) })
+      }
       if (detail !== null) {
         requireRegistry(address(detail))
         return reply({ detail: await services.getDetail(detail, period) })

@@ -32,7 +32,7 @@ async function main() {
     await writeFile(
       file,
       JSON.stringify(
-        { version: '4.1', source: 'Polymarket Data API v2', limits, started, reports },
+        { version: '4.2', source: 'Polymarket Data API v2', limits, started, reports },
         null,
         2,
       ) + '\n',

@@ -4,7 +4,7 @@ import { test, type TestContext } from 'node:test'
 import { createPolymarket } from '../../src/v4/polymarket'
 import { handleLab } from '../../src/v4/http'
 import { createRegistry } from '../../src/v4/registry'
-import type { DetailData, Period, Snapshot } from '../../src/v4/types'
+import type { DetailData, Inspection, Period, Snapshot } from '../../src/v4/types'
 
 const host = '127.0.0.1:3100'
 const origin = 'http://' + host
@@ -81,6 +81,9 @@ function setup(t: TestContext) {
         })),
       }
     },
+    async inspectHistory() {
+      throw Error('Unexpected inspection')
+    },
     async getDetail(polymarketAddress, period) {
       observed.details.push([polymarketAddress, period])
       return { polymarketAddress, period, points: null, positions: null, asOf: 1_800_000_000 }
@@ -96,6 +99,7 @@ function setup(t: TestContext) {
     const data = (await response.json()) as {
       snapshot?: Snapshot
       detail?: DetailData
+      inspection?: Inspection
       error?: { code: string }
     }
     return { status: response.status, ...data }
@@ -374,4 +378,91 @@ test('an offline Polymarket read cannot block withdrawal or transmit private pre
     assert(!read.url.includes(agent.id))
     assert.doesNotMatch(read.url, /981234567|do-not-forward|private|local-request|demo-[ab]/)
   }
+})
+
+test('inspection accepts one public address, rejects supplied time windows and leaks no private fields', async (t) => {
+  const { services, get, untouched } = setup(t)
+  const calls: string[] = []
+  services.inspectHistory = async (value, period) => {
+    calls.push(value)
+    return {
+      address: value,
+      period,
+      asOf: 123,
+      fetchedAt: 123,
+      pages: 1,
+      cached: false,
+      coverage: null,
+      closed: { reason: 'empty', events: 0, realizedMicro: null, costMicro: null, roiBps: null },
+    }
+  }
+  for (const extra of [
+    '',
+    '0x' + 'A'.repeat(40),
+    zero,
+    pin,
+    address + '&period=month',
+    address + '&pin=' + pin,
+    address + '&detail=' + address,
+    address + '&asOf=42',
+    address + '&inspect=' + address,
+  ]) {
+    assert.equal((await get(query + '&inspect=' + extra)).status, 400)
+  }
+  assert.equal(calls.length, 0)
+  const ok = await get(query + '&inspect=' + address)
+  assert.equal(ok.status, 200)
+  assert.equal(ok.inspection?.address, address)
+  assert.deepEqual(calls, [address])
+  assert(!JSON.stringify(ok).includes('demo-a'))
+  untouched()
+})
+
+test('streamed review yields counts, suppresses raw failures and stops at cancellation without borrowing credentials', async (t) => {
+  const { services, call } = setup(t)
+  const stream = () =>
+    handleLab(
+      new Request(endpoint + query + '&inspect=' + address, {
+        headers: { ...headers, accept: 'application/x-ndjson' },
+      }),
+      services,
+    )
+  services.inspectHistory = async (value, period, _anchor, notify) => {
+    notify?.({ pages: 1, received: 1 })
+    throw Error('sensitive-provider-diagnostics')
+  }
+  const failed = await stream()
+  assert.equal(failed.headers.get('content-type'), 'application/x-ndjson')
+  assert.match(failed.headers.get('cache-control')!, /no-store/)
+  const lines = (await failed.text())
+    .trim()
+    .split('\n')
+    .map((s) => JSON.parse(s))
+  assert.deepEqual(lines, [{ progress: { pages: 1, received: 1 } }, { error: { code: 'READ_FAILED' } }])
+  const release = Promise.withResolvers<void>()
+  const ended = Promise.withResolvers<void>()
+  let passed = false
+  services.inspectHistory = async (value, period, _anchor, notify) => {
+    notify?.({ pages: 1, received: 1 })
+    await release.promise
+    try {
+      notify?.({ pages: 2, received: 2 })
+      passed = true
+    } finally {
+      ended.resolve()
+    }
+    throw Error()
+  }
+  const reader = (await stream()).body!.getReader()
+  assert.match(new TextDecoder().decode((await reader.read()).value), /received/)
+  await reader.cancel()
+  release.resolve()
+  await ended.promise
+  assert.equal(passed, false)
+  const blocked = await call(
+    new Request(endpoint + query + '&inspect=' + address, {
+      headers: { ...headers, accept: 'application/x-ndjson', authorization: 'no' },
+    }),
+  )
+  assert.equal(blocked.status, 403)
 })

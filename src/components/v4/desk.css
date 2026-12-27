@@ -2337,3 +2337,20 @@ body:has(.of-modal) .of-notice {
     min-height: 40px;
   }
 }
+
+.of-outcomes {
+  display: flex;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 5px;
+  margin-bottom: 8px;
+}
+.of-outcomes > span:nth-child(1) {
+  background: var(--green);
+}
+.of-outcomes > span:nth-child(2) {
+  background: var(--line);
+}
+.of-outcomes > span:nth-child(3) {
+  background: var(--red);
+}

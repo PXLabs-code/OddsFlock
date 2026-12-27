@@ -38,3 +38,46 @@ test('listing outage is not zero ROI coverage and failed reads are never cached'
     assert.equal(pass.hits, 0)
   }
 })
+
+test('matched comparisons replay the original addresses, never replace a missing cohort or send raw fields', async () => {
+  const { comparisonInput, compareWindow } = await import('../../src/v4/polymarket/comparison')
+  const { PublicReads } = await import('../../src/v4/polymarket/source')
+  const { wallet } = await import('./public-data.mjs')
+  const input = {
+    version: '4.1',
+    reports: ['week', 'day', 'month', 'all'].map((period) => ({
+      period,
+      cold: {
+        asOf,
+        positions: 20,
+        rows: [
+          { address: wallet(1), roiBps: null },
+          { address: wallet(2), roiBps: 900 },
+          { address: wallet(4), roiBps: 50 },
+        ],
+      },
+    })),
+  }
+  const [week] = comparisonInput(input, asOf)
+  const result = await compareWindow(new PublicReads(options), week.period, week.cold)
+  assert.equal(result.priorRequests, 20)
+  assert.equal(result.requests, 5)
+  assert.equal(result.gained, 1)
+  assert.equal(result.changed, 1)
+  assert.equal(result.lost, 1)
+  assert.equal(result.failed, 1)
+  assert(!JSON.stringify(result).includes('0x'))
+  for (const invalid of [
+    null,
+    { ...input, version: 'unknown' },
+    { ...input, reports: input.reports.slice(0, 3) },
+  ]) {
+    assert.throws(() => comparisonInput(invalid, asOf))
+  }
+  assert.throws(() => comparisonInput(input, asOf - 1))
+  for (const address of ['https://example.org', wallet(2), wallet(0)]) {
+    const copy = structuredClone(input)
+    copy.reports[3].cold.rows[0].address = address
+    assert.throws(() => comparisonInput(copy, asOf))
+  }
+})

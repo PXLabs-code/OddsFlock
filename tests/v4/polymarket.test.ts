@@ -404,3 +404,58 @@ test('sliding quota blocks new requests across routes, preserves cache and recov
   await get(160)
   assert.equal(api.takeStats().requests, 1)
 })
+
+test('queued and joined reads expire independently while the six original requests remain usable', async () => {
+  const release = Promise.withResolvers<void>()
+  let calls = 0
+  const api = new PublicReads({
+    now,
+    fetcher: adapter(async () => {
+      calls++
+      await release.promise
+      return Response.json({ ok: true })
+    }),
+  })
+  const read = (id: number, ms = 5000) =>
+    api.read('positions', { user: String(id) }, now() + ms, (v) => v)
+  const pending = Array.from({ length: 6 }, (_, i) => read(i))
+  try {
+    await Promise.all([
+      assert.rejects(read(0, 25), /READ_TIMEOUT/),
+      assert.rejects(read(8, 25), /READ_TIMEOUT/),
+    ])
+    assert.equal(calls, 6)
+  } finally {
+    release.resolve()
+  }
+  await Promise.all(pending)
+  assert.equal((await read(0)).cached, true)
+  assert.equal((await read(8)).cached, false)
+  assert.equal(calls, 7)
+})
+test('a server-specified rate limit pauses new upstream reads but keeps valid cached responses', async () => {
+  for (const header of ['12', new Date(now() + 12000).toUTCString()]) {
+    let time = now()
+    let calls = 0
+    const api = new PublicReads({
+      now: () => time,
+      fetcher: adapter(() => {
+        calls++
+        return calls === 2
+          ? Response.json({ error: 'limit' }, { status: 429, headers: { 'Retry-After': header } })
+          : Response.json({ ok: true })
+      }),
+    })
+    const read = (n: number) => api.read('leaderboard', { user: String(n) }, api.deadline(), (v) => v)
+    await read(1)
+    await assert.rejects(read(2))
+    time += 11999
+    await assert.rejects(read(3), /UPSTREAM_COOLDOWN/)
+    assert.equal((await read(1)).cached, true)
+    assert.equal(calls, 2)
+    time++
+    await read(2)
+    assert.equal(calls, 3)
+    assert.equal(api.takeStats().http429, 1)
+  }
+})

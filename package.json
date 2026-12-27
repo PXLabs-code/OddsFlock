@@ -17,6 +17,7 @@
     "e2e:v4": "playwright test --config scripts/v4-browser.config.ts",
     "test:v4": "node --import tsx --test tests/v4/*.test.ts",
     "audit:v4": "node --import tsx scripts/v4-audit.ts",
+    "compare:v4": "node --import tsx scripts/v4-compare.ts",
     "build": "next build --webpack",
     "start": "next start",
     "typecheck": "tsc --noEmit",

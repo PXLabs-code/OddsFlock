@@ -69,9 +69,9 @@ export function forAddress(raw: unknown, user: string) {
   return data === null ? null : standing(data, user)
 }
 
-export function closedPage(raw: unknown, user: string) {
+export function closedPage(raw: unknown, user: string, limit: number) {
   const { data, pagination } = object(raw)
-  check(Array.isArray(data) && data.length <= 100)
+  check(Array.isArray(data) && data.length <= limit)
   const page = object(pagination)
   const cursor = page.next_cursor
   check(cursor === null || (typeof cursor === 'string' && cursor.length > 0 && cursor.length <= 4096))

@@ -22,6 +22,11 @@ export const limits = {
   requestMs: 4000,
   budgetMs: 8500,
   pages: 5,
+  pageSize: 250,
+  deepPages: 20,
+  deepPageSize: 500,
+  deepBudgetMs: 65_000,
+  deepRequestMs: 8_500,
 } as const
 function counters() {
   return { requests: 0, positions: 0, hits: 0, joined: 0, peak: 0, rejected: 0, failures: 0, http429: 0 }
@@ -64,6 +69,7 @@ export class PublicReads {
   private readonly waiters: (() => void)[] = []
   private active = 0
   private starts: number[] = []
+  private retryAt = 0
   private stats = counters()
 
   takeStats() {
@@ -73,13 +79,13 @@ export class PublicReads {
   }
   readonly now: () => number
   private readonly fetcher: typeof fetch
-  private readonly requestMs: number
+  private readonly requestMs?: number
   private readonly budgetMs: number
 
   constructor(options: Options = {}) {
     this.now = options.now ?? Date.now
     this.fetcher = options.fetcher ?? ((url, init) => fetch(url, init))
-    this.requestMs = options.requestMs ?? limits.requestMs
+    this.requestMs = options.requestMs
     this.budgetMs = options.budgetMs ?? limits.budgetMs
   }
 
@@ -87,10 +93,24 @@ export class PublicReads {
     return this.now() + this.budgetMs
   }
 
-  private async slot() {
+  private async slot(deadline: number) {
     if (this.active >= maxParallel) {
       if (this.waiters.length >= 64) throw Error('READ_QUEUE_FULL')
-      await new Promise<void>((resolve) => this.waiters.push(resolve))
+      await new Promise<void>((resolve, reject) => {
+        const wake = () => {
+          clearTimeout(timer)
+          resolve()
+        }
+        const timer = setTimeout(
+          () => {
+            const index = this.waiters.indexOf(wake)
+            if (index >= 0) this.waiters.splice(index, 1)
+            reject(Error('READ_TIMEOUT'))
+          },
+          Math.max(0, deadline - this.now()),
+        )
+        this.waiters.push(wake)
+      })
     } else this.active++
   }
 
@@ -99,13 +119,18 @@ export class PublicReads {
     url: string,
     deadline: number,
     decode: (body: unknown) => T,
+    extended: boolean,
   ): Promise<Saved> {
-    await this.slot()
+    await this.slot(deadline)
     try {
       const remaining = deadline - this.now()
       if (remaining <= 0) throw Error('READ_TIMEOUT')
       // Share a conservative sliding budget across all routes on this reader.
       const now = this.now()
+      if (now < this.retryAt) {
+        this.stats.rejected++
+        throw Error('UPSTREAM_COOLDOWN')
+      }
       this.starts = this.starts.filter((t) => t > now - 10_000)
       if (this.starts.length >= limits.per10s) {
         this.stats.rejected++
@@ -121,9 +146,18 @@ export class PublicReads {
         credentials: 'omit',
         redirect: 'error',
         headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(Math.min(remaining, this.requestMs)),
+        signal: AbortSignal.timeout(
+          Math.min(remaining, this.requestMs ?? (extended ? limits.deepRequestMs : limits.requestMs)),
+        ),
       })
-      if (response.status === 429) this.stats.http429++
+      if (response.status === 429) {
+        this.stats.http429++
+        const retry = response.headers.get('retry-after')?.trim()
+        if (retry) {
+          const until = /^\d+$/.test(retry) ? this.now() + Number(retry) * 1000 : Date.parse(retry)
+          if (Number.isSafeInteger(until)) this.retryAt = Math.max(this.retryAt, until)
+        }
+      }
       const value = decode(await json(response))
       const item = { value, at: this.now() }
       if (this.cache.size >= maxReads) this.cache.delete(this.cache.keys().next().value!)
@@ -141,6 +175,7 @@ export class PublicReads {
     params: Record<string, string>,
     deadline: number,
     decode: (body: unknown) => T,
+    extended = false,
   ): Promise<Read<T>> {
     // Each endpoint + query always uses the same decoder. The key includes
     // user, window, position status and cursor where applicable.
@@ -153,9 +188,18 @@ export class PublicReads {
     }
     this.cache.delete(url)
     let task = this.pending.get(url)
-    if (task) this.stats.joined++
-    else {
-      task = this.load(route, url, deadline, decode)
+    if (deadline <= now) throw Error('READ_TIMEOUT')
+    if (task) {
+      // Joining an in-flight deep read must not lend its deadline to a
+      // newer, shorter request, or cancel the other request on timeout.
+      this.stats.joined++
+      const inflight = task
+      task = new Promise<Saved>((resolve, reject) => {
+        const timer = setTimeout(() => reject(Error('READ_TIMEOUT')), deadline - now)
+        void inflight.then(resolve, reject).finally(() => clearTimeout(timer))
+      })
+    } else {
+      task = this.load(route, url, deadline, decode, extended)
         .catch((error) => {
           this.stats.failures++
           throw error

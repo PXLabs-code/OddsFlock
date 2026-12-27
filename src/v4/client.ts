@@ -1,4 +1,4 @@
-import type { Command, DetailData, Period, Snapshot, Viewer } from './types'
+import type { Command, DetailData, Inspection, Period, ReviewProgress, Snapshot, Viewer } from './types'
 
 const root = (process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/v4/'
 
@@ -20,25 +20,34 @@ async function request(
     signal,
     pin,
     detail,
+    inspect,
+    progress,
   }: {
     action?: { requestId: string; command: Command }
     signal?: AbortSignal
     pin?: string
     detail?: string
+    inspect?: string
+    progress?: (value: ReviewProgress) => void
   },
 ) {
   if (!['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname))
     throw new LabClientError('LAB_DISABLED')
-  const timeout = AbortSignal.timeout(18_000)
+  const timeout = AbortSignal.timeout(inspect ? 70_000 : 18_000)
   const unknown = action ? 'RESULT_UNKNOWN' : 'READ_FAILED'
   const query = new URLSearchParams({ viewer, period })
   if (detail) query.set('detail', detail)
+  if (inspect) query.set('inspect', inspect)
   const pinned = pin?.startsWith('poly-') ? pin : undefined
   if (pinned) query.set('pin', pinned)
   try {
     const response = await fetch(action ? root : root + '?' + query, {
       method: action ? 'POST' : 'GET',
-      headers: { 'X-OddsFlock-Lab': '1', ...(action && { 'Content-Type': 'application/json' }) },
+      headers: {
+        'X-OddsFlock-Lab': '1',
+        ...(progress && { Accept: 'application/x-ndjson' }),
+        ...(action && { 'Content-Type': 'application/json' }),
+      },
       cache: 'no-store',
       credentials: 'omit',
       mode: 'same-origin',
@@ -51,9 +60,16 @@ async function request(
       body: action ? JSON.stringify({ viewer, period, pin: pinned, ...action }) : undefined,
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
+    if (response.ok && progress && inspect) {
+      const inspection = await parseReview(response, inspect, period, progress)
+      return { inspection }
+    }
     const reply = await response.json()
     if (!response.ok) throw new LabClientError(reply?.error?.code || unknown)
-    if (detail) {
+    if (inspect) {
+      if (reply?.inspection?.address !== inspect || reply.inspection.period !== period)
+        throw new LabClientError(unknown)
+    } else if (detail) {
       if (reply?.detail?.polymarketAddress !== detail || reply.detail.period !== period)
         throw new LabClientError(unknown)
     } else if (reply?.snapshot?.viewer?.id !== viewer || reply.snapshot.period !== period) {
@@ -83,6 +99,77 @@ export async function readDetail(
   signal?: AbortSignal,
 ): Promise<DetailData> {
   return (await request(viewer, period, { detail, signal })).detail
+}
+
+// Responses may be split at any byte. A cancelled or incomplete stream
+// never substitutes a preliminary count for a final, checked report.
+export async function parseReview(
+  response: Response,
+  address: string,
+  period: Period,
+  report: (p: ReviewProgress) => void,
+) {
+  const reader = response.body?.getReader()
+  const fail = () => new LabClientError('READ_FAILED')
+  if (!reader || response.headers.get('content-type')?.split(';')[0] !== 'application/x-ndjson')
+    throw fail()
+  let pending = '',
+    total = 0,
+    pages = 0,
+    received = 0
+  let result: Inspection | undefined
+  const decoder = new TextDecoder('utf-8', { fatal: true })
+  try {
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > 64 * 1024) throw fail()
+      const lines = (pending + decoder.decode(value, { stream: true })).split('\n')
+      pending = lines.pop()!
+      for (const line of lines) {
+        const item = JSON.parse(line)
+        if (result || item.error) throw fail()
+        if (item.progress) {
+          const p = item.progress
+          if (
+            p.pages !== pages + 1 ||
+            !Number.isSafeInteger(p.received) ||
+            p.received < received ||
+            p.received > 10000
+          )
+            throw fail()
+          pages = p.pages
+          received = p.received
+          report({ pages, received })
+        } else {
+          const inspection = item.inspection
+          if (
+            inspection?.address !== address ||
+            inspection.period !== period ||
+            inspection.pages !== pages ||
+            !pages
+          )
+            throw fail()
+          result = inspection
+        }
+      }
+    }
+    if (pending || decoder.decode() || !result) throw fail()
+    return result
+  } finally {
+    void reader.cancel().catch(() => {})
+  }
+}
+
+export async function inspectLab(
+  viewer: Viewer,
+  inspect: string,
+  period: Period,
+  signal?: AbortSignal,
+  progress?: (value: ReviewProgress) => void,
+): Promise<Inspection> {
+  return (await request(viewer, period, { inspect, signal, progress })).inspection
 }
 
 export async function sendLab(

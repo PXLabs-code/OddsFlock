@@ -1,5 +1,7 @@
 # V4.0 数据设计 · Polymarket 公开读
 
+> V4.2 已调整分页、统计和请求预算，当前实现以[复核说明](v4.2.md)为准。下文保留 V4.0 的接口基线。
+
 [产品要求](v4-prd.md) · [官方 Data API v2](https://docs.polymarket.com/api-reference/data-api/overview) · [旧版迁移说明](https://docs.polymarket.com/migrate/data-api-v1-to-v2)
 
 [读取与缓存](../src/v4/polymarket/source.ts) · [响应校验](../src/v4/polymarket/fields.ts) · [榜单与详情聚合](../src/v4/polymarket/index.ts) · [复算说明](v4-returns.md)

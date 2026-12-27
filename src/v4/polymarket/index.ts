@@ -1,15 +1,15 @@
-import type { Agent, DetailData, Period, RegistryAgent, RegistrySnapshot, Snapshot } from '../types'
+import type {
+  Agent,
+  DetailData,
+  ReviewProgress,
+  Period,
+  RegistryAgent,
+  RegistrySnapshot,
+  Snapshot,
+} from '../types'
 import { measureClosed, rankAgents, type ClosedRow } from '../metrics'
-import {
-  addressOf,
-  check,
-  closedPage,
-  forAddress,
-  history,
-  openPositions,
-  publicList,
-  type Standing,
-} from './fields'
+import { addressOf, check, forAddress, history, openPositions, publicList, type Standing } from './fields'
+import { walkClosed } from './closed'
 import { limits, PublicReads, type Options, type Read } from './source'
 
 const spans = {
@@ -47,49 +47,48 @@ export function createPolymarket(
   options: Options & { onSample?: (address: string, rows: ClosedRow[]) => void } = {},
 ) {
   const reads = new PublicReads(options)
+  // Reuse one observation time within the public cache lifetime. The
+  // registry clock still advances for writes and creation cooldowns.
+  const anchors = new Map<Period, number>()
+  function anchor(period: Period, asOf: number) {
+    const old = anchors.get(period)
+    if (old !== undefined && old <= asOf && (asOf - old) * 1000 < limits.cacheMs) return old
+    anchors.set(period, asOf)
+    return asOf
+  }
+
   async function measure(user: string, period: Period, asOf: number, deadline: number) {
-    const start = asOf - spans[period].days * 86400
-    const seen = new Set<string>()
-    const rows: ClosedRow[] = []
-    let before = Infinity
-    let cursor: string | null = null
-    let at = Infinity
-    let cached = false
-    // A truncated page is not the whole portfolio. Re-send user and original
-    // sort arguments with the opaque cursor on each page.
-    for (let n = 0; n < limits.pages; n++) {
-      const params: Record<string, string> = {
-        user,
-        status: 'CLOSED',
-        sort_by: 'TIMESTAMP',
-        sort_direction: 'DESC',
-        limit: '100',
-      }
-      if (cursor) params.cursor = cursor
-      const page = await reads.read('positions', params, deadline, (body) => closedPage(body, user))
-      at = Math.min(at, page.at)
-      cached ||= page.cached
-      for (const row of page.value.rows) {
-        check(row.last_event_at <= before)
-        before = row.last_event_at
-        rows.push(row)
-      }
-      cursor = page.value.cursor
-      if (!cursor || before <= start) {
-        const closed = measureClosed(rows, period, asOf, true)
-        const sample = rows.filter((r) => r.last_event_at > start && r.last_event_at <= asOf)
-        if (closed.reason === null) options.onSample?.(user, sample)
-        return { pages: n + 1, closed, at, cached, sample: closed.reason === 'invalid' ? null : sample }
-      }
-      check(!seen.has(cursor))
-      seen.add(cursor)
-    }
+    const result = await walkClosed(reads, user, period, asOf, deadline, 'board')
+    if (result.closed.reason === null && result.sample) options.onSample?.(user, result.sample)
+    return result
+  }
+
+  async function inspectHistory(
+    address: string,
+    period: Period,
+    asOf?: number,
+    report?: (progress: ReviewProgress) => void,
+  ) {
+    check(Object.hasOwn(spans, period))
+    asOf ??= anchor(period, Math.floor(reads.now() / 1000))
+    const result = await walkClosed(
+      reads,
+      address,
+      period,
+      asOf,
+      reads.now() + limits.deepBudgetMs,
+      'deep',
+      report,
+    )
     return {
-      pages: limits.pages,
-      closed: measureClosed([], period, asOf, false),
-      at,
-      cached,
-      sample: null,
+      address: addressOf(address),
+      period,
+      asOf,
+      closed: result.closed,
+      coverage: result.coverage,
+      pages: result.pages,
+      fetchedAt: result.at,
+      cached: result.cached,
     }
   }
 
@@ -98,6 +97,7 @@ export function createPolymarket(
     const pinned = pin ? addressOf(pin.slice(5)) : undefined
     if (pin) check(pin === 'poly-' + pinned)
     const { asOf, viewer } = registry
+    const observedAt = anchor(period, asOf)
     const deadline = reads.deadline()
     const projection = new Map<string, ReturnType<typeof measure>>()
     async function describe(
@@ -108,7 +108,7 @@ export function createPolymarket(
       const user = addressOf(row.polymarketAddress)
       let result = projection.get(user)
       if (!result) {
-        result = measure(user, period, asOf, deadline)
+        result = measure(user, period, observedAt, deadline)
         projection.set(user, result)
       }
       const [closed, standing] = await Promise.all([
@@ -131,6 +131,7 @@ export function createPolymarket(
       return {
         ...row,
         reference,
+        coverage: closed?.coverage ?? null,
         closedPages: closed?.pages ?? null,
         listingActivity:
           reference || !closed?.sample
@@ -207,7 +208,7 @@ export function createPolymarket(
       positions: positions?.value ?? null,
     }
   }
-  return { getBoard, getDetail, takeStats: () => reads.takeStats() }
+  return { getBoard, getDetail, inspectHistory, takeStats: () => reads.takeStats() }
 }
 
-export const { getBoard, getDetail } = createPolymarket()
+export const { getBoard, getDetail, inspectHistory } = createPolymarket()

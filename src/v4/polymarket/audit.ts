@@ -48,8 +48,16 @@ export async function auditPeriod(period: Period, options: Options = {}) {
         ...a.closed,
         fetchedAt: a.fetchedAt,
         closedPages: a.closedPages,
+        checked: a.coverage?.checked ?? null,
+        missingCost: a.coverage?.missingCost ?? null,
         interruption:
-          a.closed.reason !== 'incomplete' ? null : a.closedPages ? 'page_limit' : 'read_failed',
+          a.closed.reason !== 'incomplete'
+            ? null
+            : a.coverage?.missingCost
+              ? 'cost_gap'
+              : a.closedPages
+                ? 'page_limit'
+                : 'read_failed',
         check: sample && a.closed.roiBps !== null ? compare(sample, a.closed.roiBps) : null,
       }
     })
