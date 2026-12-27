@@ -1,6 +1,6 @@
 # PredictX 钱包身份与合约收藏
 
-> **AUTH-01 仍阻断发布。** 正式域名的 MetaMask 告警尚无解除证据。仅使用匿名查询，禁止连接或签名。本页说明 `fix/wallet-auth` 的本机候选版本。Sites 18 未同步这些改动。请先阅读[事故复盘](incidents/2026-12-27-wallet-login.md)、[本轮验收](incidents/2026-12-27-wallet-auth-acceptance.md)和[验收单](wallet-release-checklist.md)。
+> **AUTH-01 仍阻断发布。** 正式域名的 MetaMask 告警尚无解除证据。仅使用匿名查询，禁止连接或签名。本页说明当前主线的身份协议。Sites 18 未同步这些改动。请先阅读[事故复盘](incidents/2026-12-27-wallet-login.md)、[本轮验收](incidents/2026-12-27-wallet-auth-acceptance.md)和[验收单](wallet-release-checklist.md)。
 
 钱包签名只建立站点登录会话。合约操作仍由钱包逐笔确认，链上权限由合约校验。登录不会转出资产、签署代币授权、导入私钥或授权 Agent 自动交易。网页仅支持钱包登录。
 
@@ -13,6 +13,8 @@
 | 纯静态导出                     | 仅 HTML 与静态资源                                 | 可读公开文档，登录和链上接口需要同源 Worker。                                                       |
 
 本地开发按[交接步骤](handoff.md)启动，仅绑定回环地址。服务端按 `src/web3/networks.ts` 校验链 ID。登录目标为 Base Vibenet（84538453），仅回环来源另允许 Anvil（31337）。登录测试只需要一次性、零余额测试身份，无需资金和 RPC。当前签名验证仅支持 EOA，未实现 ERC-1271 和 ERC-6492。
+
+[Docker 开发服务](docker.md)只向宿主机的 IPv4 回环地址发布一个端口，内外使用相同端口。不要用容器名、容器 IP 或 `0.0.0.0` 作为钱包来源。会话健康检查不连接钱包、不签发挑战，不需要任何 Cookie。浏览器还必须成功加载 Next 开发资源。
 
 新界面只允许签名登录。公开 Agent 查询与链上预演均无需会话，签名或广播必须由客户端钱包单独批准。保留的合约收藏接口只保存公开地址，对新交易界面的固定合约没有控制权。
 

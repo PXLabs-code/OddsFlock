@@ -1,6 +1,6 @@
 # PredictX 第一阶段路线图
 
-2026-12-27 UTC · 当前分支 `fix/wallet-auth` · **钱包发布阻断，V3.2 暂停**。进度依据[故障清单](BUGS.md)和[验收报告](incidents/2026-12-27-wallet-auth-acceptance.md)。本表不授权部署、对外申诉或使用资金。
+2026-12-27 UTC · 开发主线 `main` 使用 [Docker 环境](docker.md) · **钱包发布阻断，V3.2 暂停**。进度依据[故障清单](BUGS.md)和[验收报告](incidents/2026-12-27-wallet-auth-acceptance.md)。本表不授权部署、对外申诉或使用资金。
 
 | 顺序 | 负责人和工作 | 已有证据 | 进入下一步的条件 |
 | --- | --- | --- | --- |

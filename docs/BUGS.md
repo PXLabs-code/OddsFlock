@@ -17,6 +17,10 @@
 | AUTH-11 | P1 | VERIFIED | 同一 Provider 先注入后通告，身份提示无法用于刷新恢复 |
 | AUTH-12 | P0 | VERIFIED | 旧验收范围不足，不能单靠模拟通过作发布判断 |
 | AUTH-13 | P1 | VERIFIED | Windows 的换行、路径和脚本差异阻碍本机验收 |
+| DEV-01 | P1 | VERIFIED | Docker 内显式绑定 0.0.0.0 时，同源会话返回 403 |
+| DEV-02 | P1 | VERIFIED | 开发页在 IPv4 回环地址下无法完成热更新连接，登录入口不可用 |
+| DEV-03 | P2 | VERIFIED | 开发监听首次遍历整个工作树，启动期间遗漏修改 |
+| DEV-04 | P2 | BLOCKED | x86 主机仿真 ARM64 时 Chromium 不能打开空白页，缺少原生 Mac 浏览器结果 |
 
 ## AUTH-01 · 正式来源风险
 
@@ -108,3 +112,31 @@
 - **预期和根因**　各系统应验证相同字节和路径白名单。问题来自构建对路径、shell 和换行的假设。
 - **修复和文件**　`.gitattributes` 固定相关文件为 LF，`scripts/build-static.mjs`、`build-worker.mjs`、`release-inputs.mjs`、`package-site.mjs` 与 `tests/worker-guard.test.ts` 处理精确路由映射和平台差异。未修改已应用 SQL、哈希、SDK 证据或安全阈值。
 - **回归、验收和剩余风险**　打包、负向篡改检查、匿名 API 和签名预测 API 回归通过。当前 Windows 不允许创建文件符号链接，其负向用例使用实际 NTFS 目录联接验证同一拒绝逻辑。其他系统仍执行文件符号链接检查。
+
+## DEV-01 · Docker 开发实例拒绝同源会话
+
+- **复现和实际**　开发服务显式传入 `--hostname 0.0.0.0`，Windows 分别通过 `127.0.0.1` 与 `localhost` 同源查询会话，均返回 403。健康检查无法通过。
+- **预期和根因**　同源匿名会话应返回 200。Next 用显式主机名构造内部请求 URL，触发原有非回环拦截。
+- **修复和文件**　[Dockerfile.dev](../Dockerfile.dev)沿用默认监听方式。[Compose](../compose.yaml)只把相同端口发布到宿主机 IPv4 回环地址。[健康检查](../docker/health.mjs)验证匿名会话和只读标志，不更改服务端校验。
+- **回归、验收和剩余风险**　两种本机来源均为 200，外部来源与字面量 `null` 均为 403。自定义端口停签时查询与退出为 200，挑战、验签及收藏写入为 403。ARM64 仿真验证同源 200、跨源 403。仍需在原生 macOS 上复核 Docker Desktop 网络配置。
+
+## DEV-02 · 开发资源未允许 IPv4 回环主机
+
+- **复现和实际**　会话接口可用，但 `127.0.0.1` 首次载入后钱包按钮仍禁用。Windows 浏览器的首轮开发页登录回归 8/12，4 项失败或超时。相同服务在 `localhost` 能交互。
+- **预期和根因**　两个入口都应完成页面初始化。观察到 `/_next/hmr` 在 IPv4 地址下无接收帧且发生连接错误，开发服务器记录了来源阻断，客户端尚未发起会话查询。
+- **修复和文件**　[next.config.ts](../next.config.ts)给开发资源增加精确的 `127.0.0.1` 例外。钱包 API 无变化。新增[开发模式测试配置](../scripts/docker-dev.config.ts)并由 [QA 入口](../docker/wallet-qa.sh)调用。
+- **回归、验收和剩余风险**　两种主机的开发连接均收到帧且无连接错误，钱包入口可交互。Windows 宿主机和 Linux 容器分别独立跑过 12/12。该检查不覆盖真正的扩展或移动钱包。
+
+## DEV-03 · Compose Watch 首次同步过慢
+
+- **复现和实际**　开发副本含多套浏览器和本地依赖缓存。以根目录做初始同步时，探针创建后未在预期时间内同步，监听器稍后才报告就绪。
+- **预期和根因**　大目录的初始扫描延后了事件监听。常用项目目录应可以独立增量更新。
+- **修复和文件**　[Compose](../compose.yaml)改为分目录监听。启动时带 `--build`，以当前源码建立初始镜像。宿主机依赖、浏览器、Git 元数据与构建产物不在监听范围。
+- **回归、验收和剩余风险**　Windows 临时静态文件的新增、修改和移除均在运行中的容器内得到确认。另从独立工作树运行 `docker compose up --build --watch`，在 Chromium 中把临时 React 组件计数设为 1，再编辑源码。页面自动更新文字，计数仍为 1。离线期间的变化需要重建。其他 Docker Desktop 文件系统后端仍须实测。
+
+## DEV-04 · ARM64 仿真中 Chromium 子进程退出
+
+- **复现和实际**　在 x86 Windows 的 Docker Desktop 中交叉构建 `Dockerfile.dev` 的 `qa` 目标，指定 `linux/arm64`。容器使用 `--network none` 和 1 GB 共享内存。Playwright 默认启动 Chromium 后，`browser.newPage()` 即失败，尚未访问项目页面。QEMU 报信号 5，Chromium 记录子进程启动失败及 GPU 进程不可用。
+- **预期和定位**　应能打开空白页并渲染静态文本。ARM64 浏览器版本可读，动态库解析成功。更换仿真 CPU 后仍失败。已定位到此环境中浏览器的进程启动，底层原因未确认。不能据此推断原生 Mac 表现。
+- **处理和文件**　保留 [Dockerfile.dev](../Dockerfile.dev) 的原生架构选择和完整测试。未更改浏览器安全设置。按 [Mac 复核步骤](docker.md#新-mac-的首次复核)在对应原生设备运行。
+- **回归、验收和剩余风险**　同一仿真环境的 Firefox 和 WebKit 静态渲染通过。原生 Linux AMD64 容器通过全部浏览器回归。ARM64 仿真下的完整 Chromium 结果仍缺失，原生 Apple Silicon 尚未验收。
