@@ -162,9 +162,11 @@ function savedProvider() {
   }
 }
 
-export function WalletProvider({ children }: { children: React.ReactNode }) {
+export function WalletProvider({ children, staticExport = false }: { children: React.ReactNode; staticExport?: boolean }) {
   const { t, lang } = useWalletUI()
-  const block = useSyncExternalStore(subscribeWalletBlock, walletBlockReason, () => null)
+  // The Worker serves static HTML. Render the public restriction even before
+  // hydration. The live policy still comes from the actual browser origin.
+  const block = useSyncExternalStore(subscribeWalletBlock, walletBlockReason, () => staticExport ? 'readOnly' as const : null)
   const blocked = block !== null
   const [reportedRisk, setReportedRisk] = useState(false)
   const [session, setSession] = useState<Session | null>(null)

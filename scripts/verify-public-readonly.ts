@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { published } from '../src/agents/protocol'
+import { replayAgents, getReplayAgent, replayMarkets, replaySummary } from '../src/v31/replay'
 import { localDatabase } from '../src/web3/auth/local'
 import type worker from '../worker/index'
 
@@ -41,7 +42,11 @@ async function check(fetcher: Fetcher, live: boolean, originals: Map<string, str
       assert(csp.includes(directive), path + ' lacks ' + directive)
     assert.equal(res.headers.get('x-content-type-options'), 'nosniff')
     assert.equal(res.headers.get('cross-origin-opener-policy'), 'same-origin-allow-popups')
-    const hash = digest(new Uint8Array(await res.arrayBuffer()))
+    const body = new Uint8Array(await res.arrayBuffer())
+    const hash = digest(body)
+    const html = new TextDecoder().decode(body)
+    assert(/<button\b[^>]*data-blocked="true"/.test(html), path + ' must render read-only before hydration')
+    assert(!/<button\b[^>]*>[^<]*(?:钱包登录|Connect wallet)/i.test(html), path + ' exposed a sign-in prompt')
     if (live) assert.equal(hash, originals.get(path), path + ' differs from the candidate build')
     else originals.set(path, hash)
   }
@@ -59,7 +64,23 @@ async function check(fetcher: Fetcher, live: boolean, originals: Map<string, str
   assert.equal(replay.scope, 'internal')
   assert.equal(replay.summary.chainId, 31337)
   assert.equal(replay.agents.length, replay.summary.wallets)
-  assert(replay.agents.length > 0)
+  assert.deepEqual(replay.summary, replaySummary)
+  assert.deepEqual(replay.agents, replayAgents)
+  const sample = getReplayAgent('s01')
+  assert(sample)
+  const profile = await (await read(fetcher, '/api/v31/profile/?scope=internal&id=s01')).json()
+  assert.deepEqual(profile, { scope: 'internal', agent: sample, markets: replayMarkets })
+  const totals = sample.predictions.reduce((sum, row) => {
+    const outcome = replayMarkets[row.index].result === 'YES' ? 10_000 : 0
+    sum.error += (row.yesBps - outcome) ** 2
+    sum.pnl += BigInt(row.profitMicro)
+    return sum
+  }, { error: 0, pnl: 0n })
+  assert.equal(sample.samples, sample.predictions.length)
+  assert.equal(new Set(sample.predictions.map(p => p.index)).size, sample.samples)
+  assert.equal(sample.brierE8, Math.round(totals.error / sample.samples))
+  assert.equal(sample.profitMicro, String(totals.pnl))
+  assert.equal(sample.curveMicro.at(-1), sample.profitMicro)
   console.log(live ? 'Live' : 'Offline', pages.length, 'pages, public policy, anonymous session, private route isolation and replay verified.')
 }
 

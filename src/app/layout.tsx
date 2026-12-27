@@ -14,7 +14,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="zh-CN" suppressHydrationWarning>
       <body>
-        <Providers>{children}</Providers>
+        <Providers staticExport={process.env.PX_EXPORT === '1'}>{children}</Providers>
       </body>
     </html>
   )
