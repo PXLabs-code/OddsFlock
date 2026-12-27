@@ -30,6 +30,10 @@ async function commit(page: Page, button: Locator): Promise<Snapshot> {
     button.click(),
   ])
   expect(response.status()).toBe(200)
+  const headers = await response.request().allHeaders()
+  const origin = new URL(page.url()).origin
+  expect(headers.origin).toBe(origin)
+  expect([undefined, origin + '/']).toContain(headers.referer)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   return (await response.json()).snapshot
 }

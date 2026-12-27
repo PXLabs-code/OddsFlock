@@ -42,6 +42,11 @@ async function request(
       cache: 'no-store',
       credentials: 'omit',
       mode: 'same-origin',
+      // With the document's no-referrer policy WebKit and Firefox send
+      // Origin: null on same-origin POSTs. Share only our local origin for
+      // writes, never the page path, strategy identifier or search string.
+      referrer: action ? location.origin + '/' : '',
+      referrerPolicy: action ? 'same-origin' : 'no-referrer',
       redirect: 'error',
       body: action ? JSON.stringify({ viewer, period, pin: pinned, ...action }) : undefined,
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
