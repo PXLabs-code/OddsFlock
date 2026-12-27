@@ -13,6 +13,50 @@ export function requestId() {
   return crypto.randomUUID()
 }
 
+async function localFetch(
+  query: URLSearchParams,
+  action: object | undefined,
+  signal: AbortSignal | undefined,
+  ms: number,
+  progress = false,
+) {
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname))
+    throw new LabClientError('LAB_DISABLED')
+  const timeout = AbortSignal.timeout(ms)
+  return fetch(action ? root : root + '?' + query, {
+    method: action ? 'POST' : 'GET',
+    headers: {
+      'X-OddsFlock-Lab': '1',
+      ...(progress && { Accept: 'application/x-ndjson' }),
+      ...(action && { 'Content-Type': 'application/json' }),
+    },
+    cache: 'no-store',
+    credentials: 'omit',
+    mode: 'same-origin',
+    // With the document's no-referrer policy WebKit and Firefox send
+    // Origin: null on same-origin POSTs. Share only our local origin for
+    // writes, never the page path, strategy identifier or search string.
+    referrer: action ? location.origin + '/' : '',
+    referrerPolicy: action ? 'same-origin' : 'no-referrer',
+    redirect: 'error',
+    body: action ? JSON.stringify(action) : undefined,
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  })
+}
+
+export async function localJson(query: URLSearchParams, action?: object, signal?: AbortSignal) {
+  const unknown = action ? 'RESULT_UNKNOWN' : 'READ_FAILED'
+  try {
+    const response = await localFetch(query, action, signal, 35000)
+    const body = await response.json()
+    if (!response.ok) throw new LabClientError(body?.error?.code || unknown)
+    return body
+  } catch (error) {
+    if (error instanceof LabClientError) throw error
+    throw new LabClientError(unknown)
+  }
+}
+
 async function request(
   viewer: Viewer,
   period: Period,
@@ -36,9 +80,6 @@ async function request(
     progress?: (value: ReviewProgress) => void
   },
 ) {
-  if (!['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname))
-    throw new LabClientError('LAB_DISABLED')
-  const timeout = AbortSignal.timeout(inspect ? 70_000 : 18_000)
   const unknown = action ? 'RESULT_UNKNOWN' : 'READ_FAILED'
   const query = new URLSearchParams({ viewer, period })
   if (weekly) query.set('weekly', '1')
@@ -48,25 +89,13 @@ async function request(
   const pinned = pin?.startsWith('poly-') ? pin : undefined
   if (pinned) query.set('pin', pinned)
   try {
-    const response = await fetch(action ? root : root + '?' + query, {
-      method: action ? 'POST' : 'GET',
-      headers: {
-        'X-OddsFlock-Lab': '1',
-        ...(progress && { Accept: 'application/x-ndjson' }),
-        ...(action && { 'Content-Type': 'application/json' }),
-      },
-      cache: 'no-store',
-      credentials: 'omit',
-      mode: 'same-origin',
-      // With the document's no-referrer policy WebKit and Firefox send
-      // Origin: null on same-origin POSTs. Share only our local origin for
-      // writes, never the page path, strategy identifier or search string.
-      referrer: action ? location.origin + '/' : '',
-      referrerPolicy: action ? 'same-origin' : 'no-referrer',
-      redirect: 'error',
-      body: action ? JSON.stringify({ viewer, period, pin: pinned, ...action }) : undefined,
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-    })
+    const response = await localFetch(
+      query,
+      action ? { viewer, period, pin: pinned, ...action } : undefined,
+      signal,
+      inspect ? 70_000 : 18_000,
+      !!progress,
+    )
     if (response.ok && progress && inspect) {
       const inspection = await parseReview(response, inspect, period, progress)
       return { inspection }

@@ -24,7 +24,7 @@ function series(data: Points) {
   return { coordinates, path, min, max }
 }
 
-export function Chart({ data }: { data: Points }) {
+export function Chart({ data, paper = false }: { data: Points; paper?: boolean }) {
   const id = useId()
   const { t } = useDesk()
   const { coordinates: points, path, min, max } = series(data)
@@ -33,8 +33,10 @@ export function Chart({ data }: { data: Points }) {
     return <p className="of-muted">{t('暂无观测记录。', 'No observations for this period.')}</p>
   const last = points.length - 1
   const current = points[Math.min(hover ?? last, last)]
-  const label = t('累计已实现盈亏', 'Cumulative realized PnL')
-  const value = money(current.value, true) + ' USDC'
+  const label = paper
+    ? t('模拟已实现盈亏', 'Realized paper PnL')
+    : t('累计已实现盈亏', 'Cumulative realized PnL')
+  const value = money(current.value, true) + (paper ? t(' 虚拟美元', ' virtual USD') : ' USDC')
   if (!last)
     return (
       <p>

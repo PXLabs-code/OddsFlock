@@ -8,6 +8,7 @@ import {
   ChevronDown,
   CircleAlert,
   FileText,
+  FlaskConical,
   Globe,
   LoaderCircle,
   Moon,
@@ -19,6 +20,10 @@ import {
 } from 'lucide-react'
 import { LabClientError, readLab, requestId, sendLab } from '@/v4/client'
 import type { Command, Snapshot, Viewer } from '@/v4/types'
+import { PaperDesk } from '../v5/paper'
+import type { BookCommand, Bookshelf } from '@/v5/paper/books'
+import { readBooks, sendBook, exportBook } from '@/v5/paper/client'
+import { downloadJson } from './export'
 import { Mark } from './art'
 import { Modal } from './bits'
 import { message } from './feedback'
@@ -50,6 +55,7 @@ function Navigation({ switchTo, reload }: { switchTo: (v: Viewer) => void; reloa
   const nav = [
     ['board', t('排行榜', 'Leaderboard'), ChartNoAxesCombined],
     ['portfolio', t('我的关注', 'Saved agents'), Bookmark],
+    ['paper', t('模拟跟投', 'Paper trading'), FlaskConical],
     ['studio', t('登记管理', 'Registry'), FileText],
   ] as const
   function toggle() {
@@ -71,6 +77,7 @@ function Navigation({ switchTo, reload }: { switchTo: (v: Viewer) => void; reloa
             {nav.map(([tab, label, Icon]) => (
               <Link
                 key={tab}
+                data-testid={'nav-' + tab}
                 to={{ tab, scope: tab === 'board' ? route.scope : '' }}
                 aria-current={route.tab === tab ? 'page' : undefined}
               >
@@ -115,10 +122,16 @@ function Navigation({ switchTo, reload }: { switchTo: (v: Viewer) => void; reloa
         <div>
           <span className="of-source">
             <Radio size={15} />
-            Polymarket Data API v2
+            {route.tab === 'paper'
+              ? t('本机模拟 · 虚拟美元', 'Local simulation · Virtual USD')
+              : 'Polymarket Data API v2'}
           </span>
           <span className="of-clock-date">{utc(asOf, true)}</span>
-          <span className="of-clock-info">{t('公开数据 · 只读', 'Public data · Read only')}</span>
+          <span className="of-clock-info">
+            {route.tab === 'paper'
+              ? t('按需更新', 'On demand')
+              : t('公开数据 · 只读', 'Public data · Read only')}
+          </span>
         </div>
         <button className="of-text" disabled={busy} onClick={reload} data-testid="refresh">
           <RefreshCw size={14} />
@@ -129,8 +142,8 @@ function Navigation({ switchTo, reload }: { switchTo: (v: Viewer) => void; reloa
         <Modal
           title={t('切换本地身份', 'Switch local profile')}
           description={t(
-            '演示身份可自由切换，共享本机登记。每个身份有自己的关注和意向，不适合公开或私密账户。',
-            'Demo profiles share one local registry with separate bookmarks and interest. Anyone here can switch profiles.',
+            '演示身份可自由切换，共享本机登记。各自保留关注、意向和模拟账本。任何人都可以切换，请勿填入私密信息。',
+            'Demo profiles share one local registry with separate bookmarks, interest and paper books. Anyone here can switch profiles.',
           )}
           close={() => show(false)}
         >
@@ -163,7 +176,7 @@ function Screen() {
   if (route.creator) return <Creator />
   return <Board />
 }
-type Notice = { error?: string; success?: string }
+type Notice = { error?: string; success?: string; en?: boolean }
 function Feedback({ notice, t, dismiss }: { notice: Notice; t: Translate; dismiss: () => void }) {
   const { error, success } = notice
   useEffect(() => {
@@ -182,7 +195,20 @@ function Feedback({ notice, t, dismiss }: { notice: Notice; t: Translate; dismis
   )
 }
 
-type Load = { key: string; rev: number; data?: Snapshot; failure?: string }
+type Load = { key: string; rev: number; data?: Snapshot; shelf?: Bookshelf; failure?: string }
+function localBooks(shelf: Bookshelf, period: Snapshot['period']) {
+  // A paper-only visit never requests the registry, leaderboard or public
+  // profiles. Only the shared navigation reads this shell.
+  const data: Snapshot = {
+    asOf: shelf.at,
+    period,
+    viewer: { id: shelf.viewer, nextCreationAt: 0 },
+    agents: [],
+    references: [],
+    referencesError: false,
+  }
+  return { shelf, data }
+}
 export function V4App() {
   const route = useRoute(),
     t = language(route.en)
@@ -195,38 +221,51 @@ export function V4App() {
   const [refresh, bump] = useState(0)
   const lock = useRef(false)
   const pin = route.tab === 'board' && /^poly-0x[a-f0-9]{40}$/.test(route.agent) ? route.agent : undefined
-  const key = [viewer, period, pin].join('/')
+  const paper = route.tab === 'paper'
+  const key = [viewer, paper ? 'paper' : 'directory', period, pin].join('/')
   const current = state?.key === key ? state : undefined
   const data = current?.data
   const reading = current?.rev !== refresh
 
   useEffect(() => {
     document.documentElement.lang = route.en ? 'en' : 'zh-CN'
-    document.title = 'OddsFlock · ' + (route.en ? 'Polymarket performance' : 'Polymarket 业绩榜')
-  }, [route.en])
+    document.title =
+      'OddsFlock · ' +
+      (paper
+        ? route.en
+          ? 'Paper trading'
+          : '模拟跟投'
+        : route.en
+          ? 'Polymarket performance'
+          : 'Polymarket 业绩榜')
+  }, [route.en, paper])
   useEffect(() => {
     try {
       document.documentElement.classList.toggle('dark', localStorage.getItem('px-theme') === 'dark')
     } catch {}
   }, [])
   useEffect(() => {
+    if (!route.ready) return
     const controller = new AbortController()
     const signal = controller.signal
-    readLab(viewer, period, signal, pin)
+    const load = paper
+      ? readBooks(viewer, undefined, undefined, signal).then((shelf) => localBooks(shelf, period))
+      : readLab(viewer, period, signal, pin).then((data) => ({ data }))
+    load
       .then((result) => {
         if (signal.aborted) return
-        if (result.viewer.id !== viewer || result.period !== period)
+        if (result.data.viewer.id !== viewer || result.data.period !== period)
           throw new LabClientError('READ_FAILED')
-        setState({ key, rev: refresh, data: result })
+        setState({ key, rev: refresh, ...result })
         setUnresolved(undefined)
       })
       .catch((e) => {
         if (signal.aborted) return
         const failure = e instanceof LabClientError ? e.code : 'READ_FAILED'
-        setState((old) => ({ key, rev: refresh, data: old?.key === key ? old.data : undefined, failure }))
+        setState((old) => ({ ...(old?.key === key ? old : {}), key, rev: refresh, failure }))
       })
     return () => controller.abort()
-  }, [key, period, pin, refresh, viewer])
+  }, [key, period, pin, refresh, viewer, paper, route.ready])
 
   function reload() {
     if (lock.current || reading) return
@@ -243,7 +282,7 @@ export function V4App() {
       id = requestId()
       const result = await sendLab(viewer, command, id, period, pin)
       setState((old) => (old?.key === key ? { data: result.snapshot, key, rev: refresh } : old))
-      notify({ success })
+      notify({ success, en: route.en })
       return result
     } catch (e) {
       const error = e instanceof LabClientError ? e.code : id ? 'RESULT_UNKNOWN' : 'REQUEST_FAILED'
@@ -252,6 +291,41 @@ export function V4App() {
     } finally {
       lock.current = false
       setBusy(false)
+    }
+  }
+  async function paperTask(
+    task:
+      | { command: BookCommand; success: string }
+      | { id: string; before?: number }
+      | { exportId: string; revision: number },
+  ) {
+    const writing = 'command' in task
+    if (lock.current || reading || !data || !paper || (writing && unresolved)) return false
+    lock.current = true
+    setBusy(true)
+    notify(undefined)
+    let id = ''
+    try {
+      if ('exportId' in task) {
+        const payload = await exportBook(viewer, task.exportId, task.revision)
+        downloadJson('oddsflock-paper-' + task.exportId.slice(0, 8) + '-r' + task.revision, payload)
+        return true
+      }
+      if (writing) id = requestId()
+      const shelf = writing
+        ? await sendBook(viewer, task.command, id)
+        : await readBooks(viewer, task.id, task.before)
+      setState((old) => (old?.key === key ? { ...localBooks(shelf, period), key, rev: refresh } : old))
+      if (writing) notify({ success: task.success, en: route.en })
+      return true
+    } catch (err) {
+      const error = err instanceof LabClientError ? err.code : id ? 'RESULT_UNKNOWN' : 'READ_FAILED'
+      if (error === 'RESULT_UNKNOWN') setUnresolved(id || '—')
+      notify({ error })
+      return false
+    } finally {
+      setBusy(false)
+      lock.current = false
     }
   }
   if (!data)
@@ -263,7 +337,16 @@ export function V4App() {
         </span>
         {current?.failure && !reading ? (
           <>
-            <p role="alert">{message(current.failure, t)}</p>
+            <p role="alert">
+              {paper && current.failure === 'READ_FAILED'
+                ? t('模拟账本读取失败，请检查本机文件。', 'Could not open the paper database.')
+                : message(current.failure, t)}
+            </p>
+            {paper && (
+              <a href={route.en ? '?lang=en' : '?'} className="of-text">
+                {t('返回排行榜', 'Back to leaderboard')}
+              </a>
+            )}
             <button className="of-button" onClick={reload}>
               {t('重新加载', 'Reload')}
             </button>
@@ -271,9 +354,11 @@ export function V4App() {
         ) : (
           <span role="status">
             <LoaderCircle size={20} />
-            {t('正在读取登记与公开数据', 'Loading the registry and public data') +
-              ' · ' +
-              periodName(period, t)}
+            {paper
+              ? t('正在读取本机模拟记录', 'Opening paper books')
+              : t('正在读取登记与公开数据', 'Loading the registry and public data') +
+                ' · ' +
+                periodName(period, t)}
           </span>
         )}
       </div>
@@ -327,16 +412,18 @@ export function V4App() {
               )}
             </p>
           )}
-          <Screen />
+          {paper && current.shelf ? <PaperDesk shelf={current.shelf} task={paperTask} /> : <Screen />}
         </main>
         <footer className="of-bound">
           <ShieldCheck size={15} />
           {t(
-            'Polymarket 公开数据仅供参考。意向仅在本地记录，不支付、不下单。',
-            'Public Polymarket data for reference only. Local interest never triggers payments or orders.',
+            'Polymarket 公开数据仅供参考。意向与模拟仅在本机记录，不支付、不下单。',
+            'Public Polymarket data for reference only. Local interest and simulations never trigger payments or orders.',
           )}
         </footer>
-        {notice && <Feedback notice={notice} t={t} dismiss={() => notify(undefined)} />}
+        {notice && (!notice.success || notice.en === route.en) && (
+          <Feedback notice={notice} t={t} dismiss={() => notify(undefined)} />
+        )}
       </div>
     </DeskContext.Provider>
   )

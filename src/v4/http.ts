@@ -8,6 +8,9 @@ import {
 } from './registry'
 import { getBoard, getDetail, weekly, inspectHistory } from './polymarket'
 import type { Period, RegistrySnapshot } from './types'
+import { openBooks, type PaperStore } from '../v5/paper/storage'
+import { validBookId } from '../v5/paper/books'
+import { parseBookCommand } from '../v5/paper/commands'
 import { openEvidence, type EvidenceStore } from './evidence/store'
 
 const maxBody = 4096
@@ -145,11 +148,12 @@ async function readBody(request: Request) {
     if (colon) keys++
     return ''
   })
-  // The sole numeric field uses integer micro dollars. Do not let a tiny
-  // exponent round to zero and unintentionally withdraw an existing amount.
+  // All amounts, rates, times and revisions must be integers. Exponents
+  // could round to zero and unintentionally withdraw an existing amount.
   requireRegistry(!/\d[.eE]/.test(unquoted))
   requireRegistry(keys === Object.keys(raw).length + Object.keys(raw.command).length)
-  const allowed = ['viewer', 'requestId', 'command', 'period']
+  const allowed = ['viewer', 'requestId', 'command']
+  if (Object.hasOwn(raw, 'period')) allowed.push('period')
   if (Object.hasOwn(raw, 'pin')) allowed.push('pin')
   requireRegistry(
     Object.keys(raw).length === allowed.length && allowed.every((k) => Object.hasOwn(raw, k)),
@@ -174,6 +178,7 @@ function pinOf(value: unknown) {
 
 type Services = {
   open: () => Registry
+  paper?: () => PaperStore
   evidence?: () => Pick<EvidenceStore, 'recordBoard' | 'trail' | 'fixed'>
   getBoard: typeof getBoard
   getDetail: typeof getDetail
@@ -183,8 +188,10 @@ type Services = {
 
 let registry: Registry | undefined
 let evidence: EvidenceStore | undefined
+let books: PaperStore | undefined
 const local: Services = {
   open: () => (registry ??= createRegistry()),
+  paper: () => (books ??= openBooks()),
   evidence: () => (evidence ??= openEvidence()),
   getBoard,
   getDetail,
@@ -204,12 +211,40 @@ async function boardReply(services: Services, data: RegistrySnapshot, period: Pe
   return reply({ snapshot })
 }
 
+function paperRead(services: Services, query: URLSearchParams) {
+  const viewer = query.get('viewer')
+  const id = query.get('paper')
+  requireRegistry(isViewer(viewer) && (id === 'books' || validBookId(id)))
+  const open = services.paper
+  requireRegistry(open, 'READ_FAILED', 503)
+  if (id === 'books') {
+    requireRegistry(query.size === 2)
+    return reply({ paper: open().read(viewer) })
+  }
+  if (query.has('export')) {
+    const revision = query.get('revision')
+    requireRegistry(
+      query.size === 4 &&
+        query.get('export') === '1' &&
+        revision !== null &&
+        /^(0|[1-9][0-9]{0,8})$/.test(revision),
+    )
+    return reply({ archive: open().download(viewer, id, Number(revision)) })
+  }
+  const before = query.get('before')
+  requireRegistry(
+    before === null ? query.size === 2 : query.size === 3 && /^[1-9][0-9]{0,8}$/.test(before),
+  )
+  return reply({ paper: open().read(viewer, id, before === null ? undefined : Number(before)) })
+}
+
 // Dependencies can be replaced in Node tests. The Next route supplies only
 // the Request. Validate before database access or public data retrieval.
 export async function handleLab(request: Request, services: Services = local) {
   try {
     const query = admit(request)
     if (request.method === 'GET') {
+      if (query.has('paper')) return paperRead(services, query)
       const viewer = query.get('viewer')
       const period = periodOf(query.get('period'))
       if (query.has('weekly')) {
@@ -251,11 +286,17 @@ export async function handleLab(request: Request, services: Services = local) {
       return await boardReply(services, data, period, pin)
     }
     const { viewer, requestId, command, period: periodInput, pin: pinInput } = await readBody(request)
-    const period = periodOf(periodInput)
-    const pin = pinOf(pinInput)
     requireRegistry(
       isViewer(viewer) && typeof requestId === 'string' && /^[a-zA-Z0-9_-]{8,80}$/.test(requestId),
     )
+    if (object(command) && typeof command.kind === 'string' && command.kind.startsWith('paper.')) {
+      requireRegistry(periodInput === undefined && pinInput === undefined)
+      const valid = parseBookCommand(command)
+      requireRegistry(services.paper, 'READ_FAILED', 503)
+      return reply({ paper: await services.paper().execute(viewer, requestId, valid) })
+    }
+    const period = periodOf(periodInput)
+    const pin = pinOf(pinInput)
     const validated = parseRegistryCommand(command)
     // The registry transaction has committed before any asynchronous read.
     const data = services.open().execute(viewer, requestId, validated)

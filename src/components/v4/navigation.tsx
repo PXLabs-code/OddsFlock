@@ -2,8 +2,9 @@ import { createContext, useContext, useSyncExternalStore, type ComponentProps } 
 import type { Command, Snapshot, Period } from '@/v4/types'
 import { language, periods, type Metric } from './format'
 
-const tabs = ['board', 'portfolio', 'studio'] as const
+const tabs = ['board', 'portfolio', 'paper', 'studio'] as const
 type Route = {
+  ready: boolean
   tab: (typeof tabs)[number]
   agent: string
   creator: string
@@ -21,11 +22,14 @@ const subscribe = (notify: () => void) => {
   }
 }
 const query = () => window.location.search
-const server = () => ''
+// A server snapshot has no URL. Wait for the actual client route before any read.
+const server = () => null
 export function useRoute(): Route {
-  const q = new URLSearchParams(useSyncExternalStore(subscribe, query, server))
+  const search = useSyncExternalStore<string | null>(subscribe, query, server)
+  const q = new URLSearchParams(search ?? '')
   const scope = q.get('scope')
   return {
+    ready: search !== null,
     tab: tabs.find((v) => v === q.get('tab')) ?? 'board',
     agent: q.get('agent') || '',
     creator: q.get('creator') || '',

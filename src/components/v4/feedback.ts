@@ -16,6 +16,34 @@ export function message(code: string, t: Translate) {
       '请求编号已被使用。请刷新后核对记录。',
       'Request ID reused. Refresh and review history.',
     ),
+    BOOK_NOT_FOUND: t('本机没有这份模拟记录，请刷新。', 'Paper record not found. Please refresh.'),
+    BOOK_CHANGED: t('模拟记录已变化，请刷新后再操作。', 'This book changed. Refresh before continuing.'),
+    STOP_FIRST: t('删除前请先停止模拟。', 'Stop the simulation before deleting.'),
+    BOOK_CLOSED: t('这份模拟已经停止。', 'This simulation is closed.'),
+    BOOK_LIMIT: t(
+      '本机已保存 32 份记录。可先导出并删除旧记录。',
+      'This profile has 32 books. Export and remove old records first.',
+    ),
+    ACTIVE_LIMIT: t(
+      '最多同时运行 8 份模拟，请先停止一份。',
+      'Up to eight active books. Stop one before continuing.',
+    ),
+    NOT_READY: t(
+      '尚未到达下一个可读取时点，请稍后再试。',
+      'No new interval is ready. Try again shortly.',
+    ),
+    SIGNAL_LIMIT: t(
+      '成交过密，无法完整读取。本轮未写入。',
+      'Trade volume exceeds the read budget. No changes saved.',
+    ),
+    SIGNAL_UNAVAILABLE: t(
+      '公开成交暂时不可用或无法核对。本轮未写入。',
+      'Could not verify public trades. No changes saved.',
+    ),
+    PAPER_CALCULATION: t(
+      '模拟对账未通过，本轮未写入。',
+      'Paper reconciliation failed. No changes saved.',
+    ),
     NAME_TAKEN: t('这个名称已被登记。', 'Name already taken.'),
     ADDRESS_TAKEN: t('这个 Polymarket 地址已登记。', 'Polymarket address already registered.'),
     CREATOR_LIMIT: t('当前身份已用完登记名额。', 'Registration limit reached.'),

@@ -30,6 +30,7 @@ if (mode === 'test') {
   const dir = mkdtempSync(join(tmpdir(), 'oddsflock-v4-'))
   process.env.ODDSFLOCK_LAB_DB = join(dir, 'registry.sqlite')
   process.env.ODDSFLOCK_EVIDENCE_DB = join(dir, 'evidence.sqlite')
+  process.env.ODDSFLOCK_PAPER_DB = join(dir, 'paper.sqlite')
   process.on('exit', () => rmSync(dir, { recursive: true, force: true }))
   await import('../tests/v4/e2e-source.mjs')
 }

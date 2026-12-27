@@ -95,7 +95,7 @@ export function parseRegistryCommand(value: unknown): RegistryCommand {
   }
 }
 
-function transaction<T>(db: DatabaseSync, write: boolean, work: () => T): T {
+export function transaction<T>(db: DatabaseSync, write: boolean, work: () => T): T {
   try {
     db.exec(write ? 'BEGIN IMMEDIATE' : 'BEGIN')
     try {

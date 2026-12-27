@@ -8,6 +8,34 @@ export function fixture(url, asOf) {
   const { pathname, searchParams: q } = new URL(url)
   const user = q.get('user')
   if (user === wallet(6)) return Response.json({ error: 'fixture outage' }, { status: 503 })
+  if (pathname === '/v2/trades') {
+    const hash = (n) => '0x' + n.toString(16).padStart(64, '0')
+    const event = (age, token_id, side, size, price) => ({
+      proxy_wallet: user || wallet(8),
+      condition_id: hash(1),
+      token_id,
+      timestamp: asOf - age,
+      side,
+      price,
+      size,
+      transaction_hash: hash(age),
+      title: 'Coastal wind above 20 knots?',
+      outcome: token_id === '1' ? 'Yes' : 'No',
+      bio: 'never-save',
+    })
+    const data = user
+      ? [
+          event(1600, '2', 'BUY', 70, 0.29),
+          event(2300, '1', 'SELL', 40, 0.65),
+          event(2600, '1', 'BUY', 100, 0.25),
+        ].filter((x) => Number(q.get('start')) <= x.timestamp && x.timestamp <= Number(q.get('end')))
+      : [
+          event(300, '1', 'SELL', 80, 0.52),
+          event(2220, '1', 'SELL', 100, 0.72),
+          event(2530, '1', 'BUY', 60, 0.32),
+        ]
+    return Response.json({ data, pagination: { next_cursor: null, has_more: false } })
+  }
   if (pathname === '/v2/leaderboard') {
     const period = q.get('time_period')
     if (period === 'month') return Response.json({ error: 'fixture limit' }, { status: 429 })

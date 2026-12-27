@@ -1,4 +1,12 @@
-import { ArrowLeft, ArrowUpRight, Check, Copy, LoaderCircle, TriangleAlert } from 'lucide-react'
+import {
+  FlaskConical,
+  ArrowLeft,
+  ArrowUpRight,
+  Check,
+  Copy,
+  LoaderCircle,
+  TriangleAlert,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { readDetail } from '@/v4/client'
 import type { Agent, DetailData, Position } from '@/v4/types'
@@ -379,6 +387,21 @@ export function Detail() {
                   'The history may include trades before registration, manual orders or other strategy versions.',
                 )}
               </p>
+            </>
+          )}
+          {a.archivedAt === null && (
+            <>
+              <Link
+                data-testid="try-paper"
+                className="of-button of-ghost"
+                to={{ tab: 'paper', agent: 'poly-' + a.polymarketAddress, scope: '' }}
+              >
+                <FlaskConical size={16} />
+                {t('模拟该地址的交易', 'Simulate this address')}
+              </Link>
+              <small className="of-muted">
+                {t('使用虚拟余额，独立记录模拟结果。', 'Virtual balance with a separate paper record.')}
+              </small>
             </>
           )}
         </aside>
