@@ -9,6 +9,7 @@ import { defaults } from '../../src/v5/paper/model'
 import { bookLimits, bounds, type BookCommand } from '../../src/v5/paper/books'
 import { openBooks } from '../../src/v5/paper/storage'
 import { parseBookCommand } from '../../src/v5/paper/commands'
+import { reviewArchive } from '../../src/v5/paper/verify'
 
 const start = 1_790_000_000
 const source = '0x' + 'a'.repeat(40)
@@ -115,6 +116,13 @@ test('beginning a forward run never imports earlier positions; duplicate command
   assert.equal(a.ledger.cursor, start)
   assert.equal(a.revision, 0)
   assert.equal(a.ledger.fills, 0)
+  assert.deepEqual(reviewArchive(current().download('demo-a', a.id, 0)), {
+    ok: true,
+    simulated: true,
+    entries: 0,
+    checkpoints: 0,
+    unpriced: 0,
+  })
   assert.equal(state.requests, 0)
   assert.deepEqual(await send(create, 'idempotent-one'), created)
   await assert.rejects(send(replay, 'idempotent-one'), /IDEMPOTENCY_CONFLICT/)
@@ -131,6 +139,13 @@ test('beginning a forward run never imports earlier positions; duplicate command
   assert.equal(next.selected?.revision, 1)
   assert.equal(next.selected?.ledger.positions.length, 1)
   assert.equal(next.selected?.ledger.equityMicro, null)
+  assert.deepEqual(reviewArchive(current().download('demo-a', a.id, 1)), {
+    ok: true,
+    simulated: true,
+    entries: 1,
+    checkpoints: 1,
+    unpriced: 1,
+  })
   const limits = bounds(next.selected!.ledger)!
   assert.equal(limits.count, 1)
   assert.equal(limits.upperMicro - limits.lowerMicro, 10_000000)
@@ -143,6 +158,13 @@ test('beginning a forward run never imports earlier positions; duplicate command
   assert.equal(closed.selected?.status, 'stopped')
   assert.equal(closed.selected?.ledger.cashMicro, next.selected?.ledger.cashMicro)
   assert.equal(closed.selected?.ledger.positions.length, 1)
+  assert.deepEqual(reviewArchive(current().download('demo-a', a.id, 2)), {
+    ok: true,
+    simulated: true,
+    entries: 1,
+    checkpoints: 2,
+    unpriced: 1,
+  })
   assert.equal(state.requests, reads)
   await assert.rejects(send(progress(a.id, 2)), /BOOK_CLOSED/)
   const removed = await send(remove(a.id, 2))
@@ -188,6 +210,13 @@ test('export includes every virtual entry in chronological order and pagination 
   assert.equal(last.before, null)
   const file = current().download('demo-a', first.id, first.revision)
   assert(file.simulated)
+  assert.deepEqual(reviewArchive(file), {
+    ok: true,
+    simulated: true,
+    entries: 120,
+    checkpoints: 1,
+    unpriced: 1,
+  })
   assert.deepEqual(file.journal, [...first.recent, ...mid.recent, ...last.recent].reverse())
   assert.doesNotMatch(
     JSON.stringify(file),
@@ -229,6 +258,7 @@ test('stopping from another connection wins a race with an in-flight market read
   assert.equal(final.status, 'stopped')
   assert.equal(final.history.length, 1)
   assert.equal(final.recent.length, 0)
+  assert.equal(reviewArchive(current().download('demo-a', item.id, 1)).ok, true)
 })
 
 test('two concurrent advances of one revision apply only once, identical retries return the committed state', async (t) => {

@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Download,
   FlaskConical,
+  FileSearch,
   HelpCircle,
   History,
   LoaderCircle,
@@ -23,6 +24,7 @@ import { go, Link, useDesk } from '../v4/navigation'
 import { Avatar, Flight } from '../v4/art'
 import { Modal } from '../v4/bits'
 import { money, percent, shortAddress, utc, type Translate } from '../v4/format'
+import { ReviewFile } from './review'
 import { CloseBook, NewBook, type PaperTask } from './paper-form'
 import { PaperJournal, PaperReport } from './paper-report'
 import './paper.css'
@@ -258,7 +260,7 @@ function Overview({
 
 export function PaperDesk({ shelf, task }: { shelf: Bookshelf; task: PaperTask }) {
   const { route, busy, blocked, t } = useDesk()
-  const [action, manage] = useState<'new' | 'close' | 'guide' | 'again'>()
+  const [action, manage] = useState<'new' | 'close' | 'guide' | 'again' | 'review'>()
   const starter = /^poly-0x[0-9a-f]{40}$/.test(route.agent) ? route.agent.slice(5) : ''
   const item = shelf.selected
   function close() {
@@ -270,6 +272,10 @@ export function PaperDesk({ shelf, task }: { shelf: Bookshelf; task: PaperTask }
       <div className="of-heading of-paper-heading">
         <div>
           <h1>{t('模拟跟投', 'Paper trading')}</h1>
+          <button className="of-text" data-testid="review-paper" onClick={() => manage('review')}>
+            <FileSearch size={16} />
+            {t('复核 JSON', 'Check JSON')}
+          </button>
           <button className="of-text" onClick={() => manage('guide')}>
             <HelpCircle size={16} />
             {t('规则', 'Rules')}
@@ -373,6 +379,7 @@ export function PaperDesk({ shelf, task }: { shelf: Bookshelf; task: PaperTask }
           previous={action === 'again' && item ? item : undefined}
         />
       )}
+      {action === 'review' && <ReviewFile close={close} />}
       {action === 'guide' && <Guide close={close} />}
       {action === 'close' && item && <CloseBook close={close} task={task} item={item} />}
     </>

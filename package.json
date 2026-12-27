@@ -21,6 +21,7 @@
     "compare:v4": "node --import tsx scripts/v4-compare.ts",
     "observe:v4": "node --import tsx scripts/v4-observe.ts",
     "observe:v5": "node --import tsx scripts/v5-observe.ts",
+    "review:v5": "node --import tsx scripts/v5-review.ts",
     "build": "next build --webpack",
     "start": "next start",
     "typecheck": "tsc --noEmit",

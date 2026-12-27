@@ -82,6 +82,27 @@ test('from a public address replay delayed prints and inspect virtual charges, l
   expect(archive.journal).toHaveLength(3)
   expect(archive.book.id).toBe(result.selected.id)
   expect(raw).not.toMatch(/viewer|demo-|myIntent|never-save|transaction_hash|proxy_wallet/)
+  let calls = 0
+  page.on('request', () => {
+    calls++
+  })
+  await page.getByTestId('review-paper').click()
+  const file = page.getByTestId('paper-file')
+  await file.setInputFiles({
+    name: 'report.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(raw),
+  })
+  await expect(page.getByTestId('review-result')).toContainText('账目计算一致')
+  archive.journal[0].grossMicro++
+  await file.setInputFiles({
+    name: 'report.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(archive)),
+  })
+  await expect(page.getByTestId('review-result')).toContainText('流水 #1')
+  await page.keyboard.press('Escape')
+  expect(calls).toBe(0)
   await page.getByTestId('paper-again').click()
   await expect(page.getByTestId('paper-capital')).toHaveValue('250.5')
   await expect(page.getByTestId('paper-risk')).not.toBeChecked()
