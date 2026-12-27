@@ -44,6 +44,22 @@
   outline: 2.5px solid var(--blue);
   outline-offset: 3px;
 }
+.ax .ax-search-clear {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  border-radius: 8px;
+  color: var(--secondary);
+  outline-offset: -3px;
+}
+.ax .ax-search-clear:is(:hover, :focus-visible) {
+  color: var(--blue);
+  background: var(--blue-pale);
+}
+.ax :is(.vx-search, .hx-search) input::-webkit-search-cancel-button {
+  display: none;
+}
 .ax-skip {
   position: fixed;
   inset: 8px auto auto 8px;

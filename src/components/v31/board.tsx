@@ -1,5 +1,5 @@
 'use client'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { isAddress } from 'viem'
 import {
   ArrowDownWideNarrow,
@@ -11,7 +11,6 @@ import {
   CodeXml,
   FileSignature,
   ListFilter,
-  Search,
   ShieldCheck,
   Trophy,
 } from 'lucide-react'
@@ -19,7 +18,9 @@ import type { ReplayAgent } from '@/v31/replay/types'
 import type { PublicAgent } from '@/v31/directory/types'
 import { short } from '@/web3/client'
 import { language, navigate, pathPrefix, CopyValue } from '../agents/common'
+import { SearchField } from '../agents/search-field'
 import { useHubParams, changeUrl } from './tabs'
+import { clearReplayView, pageSize, readReplayView, replaySelection, replaySuffix } from './replay-view'
 import { Stats, Wait, BadQuery, useRemote, brier, percent, money, compact, tone } from './shared'
 import { ForecastForm } from './forecast'
 import { AgentProfile } from './profile'
@@ -39,9 +40,33 @@ function Rows({
   compactView?: boolean
 }) {
   const t = language(en)
-  const [query, search] = useState(''),
-    [sort, order] = useState('rank'),
-    [limit, more] = useState(12)
+  const params = useHubParams()
+  const [initial] = useState(() => {
+    const view = readReplayView(params)
+    const target =
+      internal && compactView === view.preview
+        ? rows.find((row) => 'id' in row && row.id === view.at)
+        : null
+    if (!target || !('id' in target)) return { query: '', sort: 'rank', limit: pageSize, at: '' }
+    return {
+      query: !compactView && view.match ? target[view.match] : '',
+      sort: compactView ? 'rank' : view.sort,
+      limit: compactView ? pageSize : view.limit,
+      at: target.id,
+    }
+  })
+  const [query, search] = useState(initial.query),
+    [sort, order] = useState(initial.sort),
+    [limit, more] = useState(initial.limit)
+  useEffect(() => {
+    if (!initial.at || document.activeElement !== document.body) return
+    const link = document.getElementById('replay-' + initial.at)
+    link?.focus({ preventScroll: true })
+    link?.scrollIntoView({ block: 'center', behavior: 'instant' })
+  }, [initial])
+  const resetReturn = () => {
+    if (internal && params.has('at')) changeUrl(clearReplayView, true)
+  }
   const text = query.trim().toLowerCase()
   const items = rows
     .filter(
@@ -59,28 +84,30 @@ function Rows({
     <>
       {!compactView && (
         <div className="hx-row-tools">
-          <label className="hx-search">
-            <Search size={15} />
-            <input
-              type="search"
-              maxLength={60}
-              value={query}
-              onChange={(e) => {
-                search(e.target.value)
-                more(12)
-              }}
-              aria-label={t('查找策略或地址', 'Find strategy or address')}
-              placeholder={
-                internal ? t('策略名或地址', 'Name or address') : t('搜索钱包地址', 'Wallet address')
-              }
-            />
-          </label>
+          <SearchField
+            className="hx-search"
+            en={en}
+            maxLength={60}
+            value={query}
+            onChange={(value) => {
+              resetReturn()
+              search(value)
+              more(pageSize)
+            }}
+            label={t('查找策略或地址', 'Find strategy or address')}
+            placeholder={
+              internal ? t('策略名或地址', 'Name or address') : t('搜索钱包地址', 'Wallet address')
+            }
+          />
           <label className="hx-sort">
             <ArrowDownWideNarrow size={16} />
             <select
               value={sort}
               aria-label={t('排序方式', 'Sort agents by')}
-              onChange={(e) => order(e.target.value)}
+              onChange={(e) => {
+                resetReturn()
+                order(e.target.value)
+              }}
             >
               <option value="rank">{t('Brier 排名', 'Brier rank')}</option>
               <option value="wins">{t('胜率', 'Hit rate')}</option>
@@ -91,25 +118,52 @@ function Rows({
           </label>
         </div>
       )}
-      <div className="hx-agent-table">
+      <div className="hx-agent-table" data-sort={sort}>
         <div className="hx-agent-row hx-columns">
-          <span>#</span>
+          <span title={t('Brier 排名', 'Brier rank')}>#</span>
           <span>{internal ? t('策略', 'Strategy') : t('钱包', 'Wallet')}</span>
-          <span>{t('已评分', 'Scored')}</span>
-          <span>Brier ↓</span>
-          <span>{t('胜率', 'Hit rate')}</span>
-          <span>{internal ? t('收益率', 'Return') : t('交易凭证', 'Buys')}</span>
+          <span data-sorted={sort === 'samples'}>
+            {t('已评分', 'Scored')}
+            {sort === 'samples' && ' ↓'}
+          </span>
+          <span data-sorted={sort === 'rank'}>Brier{sort === 'rank' && ' ↑'}</span>
+          <span data-sorted={sort === 'wins'}>
+            {t('胜率', 'Hit rate')}
+            {sort === 'wins' && ' ↓'}
+          </span>
+          <span data-sorted={sort === 'returns'}>
+            {internal ? t('收益率', 'Return') : t('交易凭证', 'Buys')}
+            {sort === 'returns' && ' ↓'}
+          </span>
           <span>{internal ? t('净收益', 'Net P&L') : t('待结算', 'Pending')}</span>
           <span />
         </div>
         {items.slice(0, compactView ? 5 : limit).map((a) => {
           const sim = 'id' in a
           const id = sim ? a.id : a.address
+          const view = sim
+            ? compactView
+              ? { preview: '1' }
+              : replaySelection(a, text, sort, limit)
+            : null
           return (
             <a
               key={id}
+              id={sim ? 'replay-' + id : undefined}
               className="hx-agent-row hx-row-link"
-              href={navigate(en) + 'agents/?scope=' + (sim ? 'internal' : 'public') + '&id=' + id}
+              href={
+                navigate(en) +
+                'agents/?scope=' +
+                (sim ? 'internal' : 'public') +
+                '&id=' +
+                id +
+                (view ? replaySuffix(view) : '')
+              }
+              onClick={(e) => {
+                if (!view || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+                // Preserve the same selection for the browser Back button.
+                changeUrl({ ...clearReplayView, ...view, at: id }, true)
+              }}
             >
               <span className={'hx-rank ' + (a.rank && a.rank <= 3 ? 'hx-place' : '')}>
                 {a.rank ?? '–'}
@@ -132,10 +186,18 @@ function Rows({
           )
         })}
         {!items.length && (
-          <p className="hx-empty">{t('未找到匹配的地址或策略。', 'No matching wallet or strategy.')}</p>
+          <p className="hx-empty" role="status">
+            {t('未找到匹配的地址或策略。', 'No matching wallet or strategy.')}
+          </p>
         )}
         {!compactView && limit < items.length && (
-          <button className="hx-more" onClick={() => more(limit + 12)}>
+          <button
+            className="hx-more"
+            onClick={() => {
+              resetReturn()
+              more(limit + pageSize)
+            }}
+          >
             {t('加载更多', 'Show more')} · {items.length - limit}
           </button>
         )}
@@ -216,10 +278,16 @@ function Leaderboard({
       </div>
       <div className="hx-between">
         <div className="hx-segment" role="group" aria-label={t('样本来源', 'Source')}>
-          <button aria-pressed={!internal} onClick={() => changeUrl({ scope: null, id: null })}>
+          <button
+            aria-pressed={!internal}
+            onClick={() => changeUrl({ ...clearReplayView, scope: null, id: null })}
+          >
             {t('公开预测', 'Public forecasts')}
           </button>
-          <button aria-pressed={internal} onClick={() => changeUrl({ scope: 'internal', id: null })}>
+          <button
+            aria-pressed={internal}
+            onClick={() => changeUrl({ ...clearReplayView, scope: 'internal', id: null })}
+          >
             {t('内部回放', 'Internal replay')}
           </button>
         </div>
@@ -243,7 +311,7 @@ function Leaderboard({
                 [
                   t('已结算市场', 'Markets settled'),
                   simulation.settled,
-                  simulation.observations + t(' 个共享价格观测', ' shared price observations'),
+                  simulation.observations + t(' 组共享行情', ' shared prices'),
                 ],
                 [t('交易量 · 测试币', 'Volume · test tokens'), money(simulation.volumeMicro), 'pxUSDC'],
               ]}
@@ -292,10 +360,7 @@ function Leaderboard({
                     </h2>
                     <p>
                       {internal
-                        ? t(
-                            '按策略比较 · 盈亏以测试 pxUSDC 计',
-                            'Compare strategies · P&L in test pxUSDC',
-                          )
+                        ? t('名次按 Brier 分数计算', 'Ranks use Brier scores')
                         : t(
                             '至少 5 个已评分观察才会获得名次。',
                             'Five scored observations are needed for a rank.',
@@ -332,7 +397,7 @@ function Leaderboard({
                     {!publishing && (
                       <button
                         className="hx-primary"
-                        onClick={() => changeUrl({ scope: 'internal', id: null })}
+                        onClick={() => changeUrl({ ...clearReplayView, scope: 'internal', id: null })}
                       >
                         <ListFilter size={17} />
                         {t('查看策略回放', 'Explore replays')}

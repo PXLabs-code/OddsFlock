@@ -1,7 +1,8 @@
 'use client'
-import { WalletButton } from '../wallet'
+import { useWallet, WalletButton } from '../wallet'
 import { useEffect, useState } from 'react'
 import {
+  Activity,
   Radar,
   BookOpen,
   CandlestickChart,
@@ -74,6 +75,7 @@ export function AgentNav({
   view?: 'trade' | 'receipts' | 'portfolio'
 }) {
   const t = language(en)
+  const { blocked } = useWallet()
   const [dark, theme] = useState(false)
   usePageTools()
   useEffect(() => {
@@ -144,14 +146,21 @@ export function AgentNav({
             url: navigate(en) + 'agents/',
             title: t('Agent 榜', 'Agents'),
             Icon: Radar,
-            current: page === 'agents' || page === 'delegate' || page === 'status',
+            current: page === 'agents' || page === 'delegate' || (!blocked && page === 'status'),
           },
-          {
-            url: navigate(en) + 'positions/',
-            title: t('我的持仓', 'Portfolio'),
-            Icon: WalletCards,
-            current: page === 'positions',
-          },
+          blocked
+            ? {
+                url: navigate(en) + 'status/',
+                title: t('结算状态', 'Status'),
+                Icon: Activity,
+                current: page === 'status',
+              }
+            : {
+                url: navigate(en) + 'positions/',
+                title: t('我的持仓', 'Portfolio'),
+                Icon: WalletCards,
+                current: page === 'positions',
+              },
           {
             url: navigate(en) + 'verify/',
             title: t('交易核验', 'Verify'),

@@ -39,7 +39,7 @@ export function SeriesSwitch({ en, page }: { en: boolean; page: string }) {
   const base = navigate(en) + (page === 'markets' ? '' : page + '/')
   const count = seriesBook.reduce((n, s) => n + s.catalogue.length, 0)
   return (
-    <section className="vx-switch" aria-label={t('合约系列', 'Market series')}>
+    <section className="vx-switch" data-readonly={blocked} aria-label={t('合约系列', 'Market series')}>
       <label className="vx-series-select">
         <Layers3 size={16} />
         <select
@@ -69,19 +69,21 @@ export function SeriesSwitch({ en, page }: { en: boolean; page: string }) {
       <span className="vx-switch-note">
         {t('每个系列独立计账', 'Each series has a separate balance')}
       </span>
-      <div className="vx-switch-links">
-        {ready && !blocked && (
-          <a href={navigate(en) + 'delegate/' + query}>
-            <WalletCards size={15} />
-            {t('授权钱包', 'Agent wallet')}
+      {!blocked && (
+        <div className="vx-switch-links">
+          {ready && (
+            <a href={navigate(en) + 'delegate/' + query}>
+              <WalletCards size={15} />
+              {t('授权钱包', 'Agent wallet')}
+            </a>
+          )}
+          <a href={navigate(en) + 'status/' + query}>
+            <Shuffle size={15} />
+            {t('结算状态', 'Settlements')}
+            <ArrowUpRight size={13} />
           </a>
-        )}
-        <a href={navigate(en) + 'status/' + query}>
-          <Shuffle size={15} />
-          {t('结算状态', 'Settlements')}
-          <ArrowUpRight size={13} />
-        </a>
-      </div>
+        </div>
+      )}
     </section>
   )
 }

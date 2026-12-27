@@ -1,8 +1,9 @@
 'use client'
 import { useState } from 'react'
-import { ArrowDownWideNarrow, Search, Star, X } from 'lucide-react'
+import { ArrowDownWideNarrow, Star } from 'lucide-react'
 import type { V3Market, V3Side } from '@/v3/types'
 import { language } from '../agents/common'
+import { SearchField } from '../agents/search-field'
 import { Coin, assetName, odds, px, state, usd, utc } from './format'
 
 type Props = {
@@ -64,24 +65,20 @@ export function MarketList({ en, markets, current, display, favorites, toggle }:
       <div className="vx-between vx-list-head">
         <h2 id="vx-list-title">
           {t('本系列市场', 'Series markets')}
-          <span>{markets.length}</span>
+          <span aria-live="polite">{text ? found.length : markets.length}</span>
         </h2>
-        <div className="vx-search">
-          <Search size={16} />
-          <input
-            type="search"
-            aria-label={t('搜索市场', 'Search markets')}
-            placeholder={t('搜索币种或价格', 'Asset or strike')}
-            maxLength={45}
-            value={filter}
-            onChange={(e) => search(e.target.value)}
-          />
-          {filter && (
-            <button type="button" onClick={() => search('')} aria-label={t('清空搜索', 'Clear search')}>
-              <X size={14} />
-            </button>
-          )}
-        </div>
+        <SearchField
+          className="vx-search"
+          en={en}
+          label={t('搜索市场', 'Search markets')}
+          placeholder={t('币种或价格', 'Asset or strike')}
+          maxLength={45}
+          value={filter}
+          onChange={(value) => {
+            search(value)
+            more(10)
+          }}
+        />
       </div>
       <div className="vx-between vx-list-controls">
         <div className="vx-tabs" role="group" aria-label={t('市场状态', 'Market status')}>
@@ -190,7 +187,7 @@ export function MarketList({ en, markets, current, display, favorites, toggle }:
         </div>
       ))}
       {!found.length && (
-        <div className="vx-empty">
+        <div className="vx-empty" role="status">
           {text
             ? t('未找到匹配的市场。', 'No matching markets.')
             : tab === 'star'

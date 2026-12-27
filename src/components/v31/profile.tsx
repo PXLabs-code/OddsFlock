@@ -22,6 +22,8 @@ import { language, navigate, pathPrefix, CopyValue } from '../agents/common'
 import { usd, utc, marketUrl, verifyUrl } from '../v3/format'
 import { Stats, Wait, useRemote, brier, percent, money, tone } from './shared'
 import { AgentIcon } from './avatar'
+import { useHubParams } from './tabs'
+import { replayBack } from './replay-view'
 
 function Curve({ agent, en }: { agent: ReplayAgentDetail; en: boolean }) {
   const t = language(en)
@@ -287,7 +289,8 @@ export function AgentProfile({ en, id, scope }: { en: boolean; id: string; scope
   const res = useRemote('profile', { scope, id })
   const d = res.data
   const a = d?.agent
-  const back = navigate(en) + 'agents/' + (scope === 'internal' ? '?scope=internal' : '')
+  const params = useHubParams()
+  const back = navigate(en) + 'agents/' + (scope === 'internal' ? replayBack(id, params) : '')
   return (
     <>
       <div className="hx-profile-nav">

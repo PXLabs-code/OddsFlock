@@ -404,8 +404,8 @@ function SelectedTerminal({ en, origin, page }: PageProps & { page: MarketPage }
             <strong>{t('比较 50 个模拟策略', 'Compare 50 simulated strategies')}</strong>
             <span>
               {t(
-                '查看预测准确度和累计盈亏。104 个市场共用 8 组行情。',
-                'Review accuracy and P&L across 104 markets with 8 shared price observations.',
+                '对比准确度与盈亏。104 个市场共享 8 组行情。',
+                'Compare accuracy and P&L across 104 markets sharing 8 historical prices.',
               )}
             </span>
           </span>
