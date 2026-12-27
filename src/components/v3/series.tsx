@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react'
 import { ChevronDown, Layers3, Shuffle, ArrowUpRight, WalletCards } from 'lucide-react'
 import { seriesBook, seriesPath, type MarketSeries } from '@/v31/series/registry'
 import { useWallet } from '../wallet'
-import { language, navigate, pathPrefix } from '../agents/common'
+import { language, navigate, pathPrefix, useHydrated } from '../agents/common'
 
 export const SeriesContext = createContext<MarketSeries>(seriesBook[0])
 export function useSeries() {
@@ -34,6 +34,7 @@ export function seriesName(s: MarketSeries, en: boolean) {
 }
 export function SeriesSwitch({ en, page }: { en: boolean; page: string }) {
   const t = language(en)
+  const hydrated = useHydrated()
   const { slug, catalogue, query } = useSeries()
   const { blocked, ready } = useWallet()
   const base = navigate(en) + (page === 'markets' ? '' : page + '/')
@@ -44,6 +45,7 @@ export function SeriesSwitch({ en, page }: { en: boolean; page: string }) {
         <Layers3 size={16} />
         <select
           value={slug}
+          disabled={!hydrated}
           aria-label={t('切换市场系列', 'Choose market series')}
           onChange={(e) => {
             if (e.target.value === 'eth-v2') {

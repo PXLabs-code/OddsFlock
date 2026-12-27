@@ -8,7 +8,7 @@ import {
   type DirectoryKey,
 } from '../../../packages/agent-client/v3'
 import { seriesBook } from '@/v31/series/registry'
-import { language, navigate } from '../agents/common'
+import { language, navigate, useHydrated } from '../agents/common'
 import { seriesName } from '../v3/series'
 import { odds } from '../v3/format'
 import { changeUrl } from './tabs'
@@ -189,11 +189,12 @@ export function ChooseSeries({
   onChange?: (value: string) => void
   disabled?: boolean
 }) {
+  const hydrated = useHydrated()
   return (
     <label className="hx-picker">
       <select
         value={slug}
-        disabled={disabled}
+        disabled={!hydrated || disabled}
         aria-label={en ? 'Choose market series' : '切换市场系列'}
         onChange={(e) => (onChange ? onChange(e.target.value) : changeUrl({ series: e.target.value }))}
       >

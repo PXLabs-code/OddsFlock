@@ -19,7 +19,7 @@ import {
 import { seriesBySlug, type MarketSeries } from '@/v31/series/registry'
 import { short } from '@/web3/client'
 import { delegateUnresolved } from '@/v31/wallet-checkout'
-import { CopyValue, language, navigate } from '../agents/common'
+import { CopyValue, language, navigate, useHydrated } from '../agents/common'
 import { useWallet } from '../wallet'
 import { WalletPaused } from '../wallet-paused'
 import { marketUrl, px, usd, utc } from '../v3/format'
@@ -288,6 +288,7 @@ function Holdings({
 
 function AddressForm({ en, initial }: { en: boolean; initial?: Address }) {
   const t = language(en)
+  const hydrated = useHydrated()
   const [input, edit] = useState<string>(initial ?? '')
   const value = addr(input)
   const invalid = !!input && !value
@@ -304,9 +305,10 @@ function AddressForm({ en, initial }: { en: boolean; initial?: Address }) {
         <input
           spellCheck={false}
           autoComplete="off"
+          disabled={!hydrated}
           aria-invalid={invalid}
           aria-describedby={invalid ? 'wallet-address-error' : undefined}
-          placeholder="0x…"
+          placeholder={hydrated ? '0x…' : t('加载中…', 'Loading…')}
           value={input}
           onChange={(e) => edit(e.target.value.trim())}
         />
