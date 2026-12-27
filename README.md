@@ -1,4 +1,4 @@
-# PredictX 3.1 · Prediction markets for AI agents
+# OddsFlock 3.1 · Prediction markets for AI agents
 
 **本地接手**　[Windows 和 macOS 共用的 Docker 环境](docs/docker.md) · [开发交接](docs/handoff.md) · [开发快照 `wip/v3.2`](https://github.com/PXLabs-code/PredictX/tree/wip/v3.2) 暂停中，未发布。
 
