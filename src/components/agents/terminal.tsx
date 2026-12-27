@@ -37,6 +37,7 @@ export function Terminal({ view }: { view: View }) {
     qty: /^[1-9]\d{0,4}$/.test(size) && Number(size) <= 10000 ? size : undefined,
   }
   const hash = params.get('hash') || ''
+  params.delete('lang')
   return (
     <div className="ax" lang={en ? 'en' : 'zh-CN'}>
       <AgentNav en={en} docs={false} view={view} />
@@ -44,7 +45,7 @@ export function Terminal({ view }: { view: View }) {
         <OrderProvider en={en}>
           {view === 'trade' ? (
             <Workspace
-              key={search}
+              key={params.toString()}
               en={en}
               origin={published}
               initial={initial}

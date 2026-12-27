@@ -19,6 +19,7 @@ import { SeriesContext, SeriesSwitch, useSeries } from './series'
 import type { V3Book, V3Evidence, V3Portfolio, V3Side, V3Market } from '@/v3/types'
 import { language, navigate, pathPrefix, type PageProps } from '../agents/common'
 import { Channel } from '../agents/channel'
+import { useQuoteFromLink } from '../agents/quote-language'
 import { MarketChart } from './chart'
 import { MarketList } from './list'
 import { AgentIcon } from '../v31/avatar'
@@ -316,7 +317,8 @@ function SelectedTerminal({ en, origin, page }: PageProps & { page: MarketPage }
     en,
   )
   const { stars, toggle, local } = useFavorites()
-  const id = Number(params.get('market'))
+  const preview = useQuoteFromLink(slug, blocked && page === 'markets')
+  const id = Number(params.get('market') ?? preview?.market ?? 0)
   const m =
     book?.markets.find((item) => item.marketId === id) ??
     book?.markets.find(
@@ -326,16 +328,18 @@ function SelectedTerminal({ en, origin, page }: PageProps & { page: MarketPage }
     ) ??
     book?.markets.find((item) => item.status === 'open') ??
     book?.markets[0]
+  const restored = preview && preview.market === m?.marketId ? preview : undefined
   const selection: Selection = {
     market: m?.marketId ?? 0,
-    side: params.get('side') === 'NO' ? 'NO' : 'YES',
-    sell: params.get('action') === 'sell',
+    side: (restored?.no ?? params.get('side') === 'NO') ? 'NO' : 'YES',
+    sell: restored?.sell ?? params.get('action') === 'sell',
+    qty: restored?.qty,
   }
   const evidence = useEvidence(page === 'markets' ? m : undefined, iteration)
   const [revision, select] = useReducer((n) => n + 1, 0)
   const display = (item: V3Market, side?: V3Side) => {
     const url = marketUrl(item.marketId, en, slug) + (side ? '&side=' + side : '')
-    if (location.pathname + location.search !== url) window.history.pushState({}, '', url)
+    if (location.pathname + location.search + location.hash !== url) window.history.pushState({}, '', url)
     window.dispatchEvent(new Event('px:v3:selection'))
     select()
     requestAnimationFrame(() => goto(side && window.innerWidth <= 850 ? 'order' : 'price'))
@@ -484,7 +488,9 @@ function SelectedTerminal({ en, origin, page }: PageProps & { page: MarketPage }
             <div className="vx-right">
               {book && m && (
                 <TicketPanel
-                  key={[selection.market, selection.side, selection.sell, revision].join('-')}
+                  key={[selection.market, selection.side, selection.sell, selection.qty, revision].join(
+                    '-',
+                  )}
                   en={en}
                   m={m}
                   selection={selection}

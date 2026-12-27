@@ -169,8 +169,18 @@ async function main() {
         const open = page.locator('.ax-fine .ax-go-trade')
         const quoting = await page.locator('.ax-ticket .ax-actions .ax-primary').isEnabled()
         const qty = page.locator('#ax-qty')
-        const shares = await qty.inputValue()
+        const shares = '1000'
         if (quoting) {
+          await qty.fill(shares)
+          await page.locator('.ax-selector .ax-no').click()
+          const original = new URL(page.url())
+          await page.locator('.ax-language').click()
+          await expect(page.locator('.ax-height')).toContainText('#', { timeout: 20000 })
+          await expect(qty).toHaveValue(shares)
+          if (mobile) await expect(qty).toBeInViewport()
+          await expect(page.locator('.ax-selector .ax-no')).toHaveAttribute('aria-pressed', 'true')
+          assert.equal(new URL(page.url()).search, original.search)
+          assert.equal(new URL(page.url()).pathname, en ? '/eth/' : '/en/eth/')
           await expect(open).toHaveText(/查看滑点试算|Preview slippage/)
           await open.click()
         } else {
@@ -202,6 +212,18 @@ async function main() {
           await expect(limit).toHaveText('—')
           await qty.fill(shares)
           await expect(limit).toHaveText(/ ETH$/)
+          const before = await limit.innerText()
+          await page.locator('.ax-language').click()
+          await expect(page.locator('html')).toHaveAttribute('lang', en ? 'en' : 'zh-CN')
+          await expect(qty).toHaveValue(shares)
+          await expect(page.locator('.ax-selector .ax-no')).toHaveAttribute('aria-pressed', 'true')
+          await expect(page.getByRole('button', { name: '1%', exact: true })).toHaveAttribute(
+            'aria-pressed',
+            'true',
+          )
+          await expect(limit).toHaveText(before)
+          assert.equal(new URL(page.url()).searchParams.get('market'), market)
+          assert.equal(new URL(page.url()).searchParams.get('lang'), lang)
         } else {
           await expect(page.locator('.ax-ticket .ax-warn')).toContainText(/已截止|round is closed/i)
           await expect(limit).toHaveText('—')
@@ -223,6 +245,21 @@ async function main() {
         await expect(page.locator('.et-found')).toBeVisible({ timeout: 25000 })
         assert(seen.has('eth_getTransactionReceipt'))
         await verify('public receipt')
+        rpc = 'off'
+        await page.locator('.ax-language').click()
+        await expect(page.locator('html')).toHaveAttribute('lang', en ? 'zh-CN' : 'en')
+        await expect(page.locator('.et-found')).toBeVisible({ timeout: 25000 })
+        assert.equal(new URL(page.url()).searchParams.get('hash'), vibenet.rounds[0])
+        await verify('same receipt in the other language')
+        const invalid = page.locator('#et-hash-input')
+        await invalid.fill('invalid')
+        await page.locator('.et-receipts form button').click()
+        await expect(page.locator('.et-receipts [role=alert]')).toContainText('64')
+        await page.locator('.ax-language').click()
+        await expect(page.locator('html')).toHaveAttribute('lang', en ? 'en' : 'zh-CN')
+        await expect(invalid).toHaveValue('invalid')
+        await expect(page.locator('.et-receipts [role=alert]')).toContainText(en ? '64-digit' : '64 位')
+        await verify('invalid receipt stays local')
       } finally {
         await context.close()
       }

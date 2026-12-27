@@ -22,11 +22,17 @@ import { closeLabel, compact, Glyph, percent, price, products } from './products
 import { Ticket, type Payment } from './ticket'
 import { simulate } from '@/agents/simulate'
 import { useWallet } from '../wallet'
+import { useQuoteFromLink, useQuoteLink } from './quote-language'
 
 type WorkspaceProps = PageProps & {
   pay?: Payment
   below?: (m: ReturnType<typeof useFeed>['feed'], offline: boolean) => ReactNode
   initial?: { market?: number; no?: boolean; sell?: boolean; qty?: string }
+}
+export function EthMarkets(props: PageProps) {
+  const { blocked } = useWallet()
+  const initial = useQuoteFromLink('eth-v2', blocked)
+  return <Workspace {...props} key={JSON.stringify(initial)} initial={initial} />
 }
 export function Workspace({ en, origin, pay, below, initial }: WorkspaceProps) {
   const t = language(en)
@@ -43,6 +49,12 @@ export function Workspace({ en, origin, pay, below, initial }: WorkspaceProps) {
     feed?.markets.find((m) => m.marketId === selection) ??
     (selection ? undefined : (feed?.markets.find((m) => m.status === 'open') ?? feed?.markets[0]))
   const selectedId = market?.marketId
+  useQuoteLink(
+    blocked && !pay && !paper && market?.status === 'open'
+      ? { series: 'eth-v2', market: market.marketId, side, buy, qty }
+      : undefined,
+    blocked && !pay && initial?.market && initial.market === selectedId ? 'agent-order' : undefined,
+  )
   useEffect(() => {
     let active = true
     if (selectedId && selection === undefined)

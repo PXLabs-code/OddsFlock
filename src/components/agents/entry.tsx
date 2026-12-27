@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import { published, serviceDescription, version } from '@/agents/protocol'
 import { AgentNav } from './navigation'
-import { Workspace } from './workspace'
+import { EthMarkets } from './workspace'
+import { QuoteLanguage } from './quote-language'
 import { Reference } from './reference'
 import './agents.css'
 import { MarketTerminal, type MarketPage } from '../v3/terminal'
@@ -116,16 +117,18 @@ export function AgentEntry({ en = false, docs = false, page = 'markets' }: Props
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }}
       />
-      <AgentNav en={en} docs={docs} page={page} />
-      <main id="agent-main" className="ax-bound">
-        {docs ? (
-          <Reference en={en} origin={origin} />
-        ) : page === 'eth' ? (
-          <Workspace en={en} origin={origin} />
-        ) : (
-          <MarketTerminal en={en} origin={origin} page={page} />
-        )}
-      </main>
+      <QuoteLanguage>
+        <AgentNav en={en} docs={docs} page={page} />
+        <main id="agent-main" className="ax-bound">
+          {docs ? (
+            <Reference en={en} origin={origin} />
+          ) : page === 'eth' ? (
+            <EthMarkets en={en} origin={origin} />
+          ) : (
+            <MarketTerminal en={en} origin={origin} page={page} />
+          )}
+        </main>
+      </QuoteLanguage>
       <footer className="ax-foot">
         <div className="ax-bound">
           <span>

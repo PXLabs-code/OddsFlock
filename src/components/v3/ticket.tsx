@@ -17,13 +17,14 @@ import type { V3Market, V3Portfolio, V3Evidence, V3Side, V3Intent } from '@/v3/t
 import { useWallet } from '@/components/wallet'
 import { WalletPaused } from '../wallet-paused'
 import { language, navigate } from '../agents/common'
+import { useQuoteLink } from '../agents/quote-language'
 import { cents, px, odds, usd, utc, actionName, state } from './format'
 import { Revision } from './observation'
 import { reporterDelay } from '@/v3/oracle'
 import { useReview } from './review'
 import { settlementReady } from '@/v3/settlement'
 
-export type Selection = { market: number; side: V3Side; sell: boolean }
+export type Selection = { market: number; side: V3Side; sell: boolean; qty?: string }
 type Props = {
   m: V3Market
   en: boolean
@@ -90,7 +91,7 @@ export function TicketPanel({ m, en, selection, portfolio, evidence, now, stale,
   const t = language(en)
   const [buy, change] = useState(!selection.sell)
   const [side, choose] = useState<V3Side>(selection.side)
-  const [size, edit] = useState('100')
+  const [size, edit] = useState(selection.qty ?? '100')
   const { session, wallet, show, ready, stage, blocked } = useWallet()
   const active =
     session &&
@@ -107,6 +108,13 @@ export function TicketPanel({ m, en, selection, portfolio, evidence, now, stale,
   const quote = curveQuote(reserves, yes, buy, qty, dollar)
   const after = quote && Number(afterTradeBps(reserves, yes, buy, qty, quote, dollar))
   const open = m.status === 'open' && m.closesAt > now + 5
+  const changed = size !== '100' || side !== selection.side || buy === selection.sell
+  useQuoteLink(
+    blocked && open && (changed || selection.qty)
+      ? { series: slug, market: m.marketId, side, buy, qty: size }
+      : undefined,
+    blocked && open && selection.qty ? 'order' : undefined,
+  )
   const needGas = active && portfolio?.gasBalanceWei === '0'
   const held = !!position && (BigInt(position.yes) > 0n || BigInt(position.no) > 0n)
   const payout =

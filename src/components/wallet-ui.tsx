@@ -34,10 +34,12 @@ function subscribe(refresh: () => void) {
   window.addEventListener('storage', sync)
   window.addEventListener('pageshow', refresh)
   window.addEventListener('popstate', refresh)
+  window.addEventListener('px:language', refresh)
   return () => {
     window.removeEventListener('storage', sync)
     window.removeEventListener('pageshow', refresh)
     window.removeEventListener('popstate', refresh)
+    window.removeEventListener('px:language', refresh)
   }
 }
 

@@ -113,30 +113,28 @@ export function Receipts({ en, initial }: { en: boolean; initial: string }) {
   const [data, fill] = useState<Receipt>()
   const [busy, loading] = useState(Boolean(initial))
   const [interactive, enable] = useState(false)
-  const [error, warn] = useState('')
+  const [error, warn] = useState<[string, string]>()
   const seq = useRef(0)
   const invalidate = useCallback(() => {
     seq.current += 1
   }, [])
-  const lookup = useCallback(
-    async (value: string) => {
-      const ticket = ++seq.current
-      edit(value)
-      fill(undefined)
-      loading(true)
-      warn('')
-      try {
-        if (!isHash(value)) throw Error('INVALID_HASH')
-        const result = await inspectReceipt(value)
-        if (ticket === seq.current) fill(result)
-      } catch (e) {
-        if (ticket === seq.current) warn(problem(e, en))
-      } finally {
-        if (ticket === seq.current) loading(false)
-      }
-    },
-    [en],
-  )
+  const lookup = useCallback(async (value: string) => {
+    const ticket = ++seq.current
+    edit(value)
+    fill(undefined)
+    loading(true)
+    warn(undefined)
+    try {
+      if (!isHash(value)) throw Error('INVALID_HASH')
+      const result = await inspectReceipt(value)
+      if (ticket === seq.current) fill(result)
+    } catch (e) {
+      // Switching languages must not fetch a receipt twice or overwrite an edit.
+      if (ticket === seq.current) warn([problem(e, false), problem(e, true)])
+    } finally {
+      if (ticket === seq.current) loading(false)
+    }
+  }, [])
   useEffect(() => {
     let active = true
     queueMicrotask(() => {
@@ -198,7 +196,7 @@ export function Receipts({ en, initial }: { en: boolean; initial: string }) {
                   edit(e.target.value)
                   fill(undefined)
                   loading(false)
-                  warn('')
+                  warn(undefined)
                 }}
               />
               <button className="ax-primary" disabled={!interactive || busy || !hash.trim()}>
@@ -222,7 +220,7 @@ export function Receipts({ en, initial }: { en: boolean; initial: string }) {
           {error && (
             <div role="alert" className="et-message ax-bad">
               <CircleAlert size={17} />
-              {error}
+              {t(...error)}
             </div>
           )}
           {data && <Result data={data} en={en} />}
