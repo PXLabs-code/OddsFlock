@@ -5,8 +5,14 @@ import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { parseSiweMessage, validateSiweMessage, createSiweMessage } from 'viem/siwe'
 import { published } from '../src/agents/protocol'
 import { vibenet } from '../src/eth/deployment'
+import { walletReadOnly } from '../src/web3/wallet-policy'
 
 async function main() {
+  if (walletReadOnly(published)) {
+    console.error('AUTH-01 BLOCKED: public wallet smoke test disabled. No network request made.')
+    process.exitCode = 1
+    return
+  }
   assert.deepEqual(process.argv.slice(2), ['--verify-production-login'])
   const test = privateKeyToAccount(generatePrivateKey())
   const domain = new URL(published).host
@@ -83,16 +89,7 @@ async function main() {
     'Public wallet-only SIWE challenge, session rotation, authenticated read and guarded logout verified. No chain calls.',
   )
 }
-main().catch((e) => {
-  console.error(
-    'Wallet verification did not complete',
-    e.name,
-    e.code || '',
-    String(e.stack)
-      .split('\n')
-      .find((s) => s.includes('verify-site-wallet.ts'))
-      ?.trim()
-      .slice(-112),
-  )
+main().catch(() => {
+  console.error('Wallet verification did not complete. Check the isolated test stages.')
   process.exitCode = 1
 })

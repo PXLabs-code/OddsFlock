@@ -1,7 +1,7 @@
 // Offline EIP-6963 fixture. Ephemeral keys remain in Playwright and may
 // sign only the local PredictX login message. An optional isolated EVM fixture
 // handles the order path entirely on loopback, without the login signing key.
-import type { Page } from '@playwright/test'
+import type { BrowserContext, Page } from '@playwright/test'
 import { hexToString, isHex, numberToHex } from 'viem'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { parseSiweMessage, validateSiweMessage } from 'viem/siwe'
@@ -10,6 +10,7 @@ import { defaultChain } from '../src/web3/networks'
 type Options = {
   chainId?: number
   rejectSign?: boolean
+  delayedAnnouncement?: true | 'manual'
   name?: string
   signatureGate?: Promise<void>
   localOrder?: (tx: unknown) => Promise<Result>
@@ -24,6 +25,17 @@ export function loopback(url: string) {
   return (
     ['http:', 'https:'].includes(u.protocol) && ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname)
   )
+}
+
+export async function isolateLogin(context: BrowserContext, baseURL?: string) {
+  if (!baseURL || !loopback(baseURL)) throw Error('Wallet login tests require a loopback server')
+  const origin = new URL(baseURL).origin
+  await context.route('**/*', (route) => {
+    const url = new URL(route.request().url())
+    return url.origin === origin && (!url.pathname.startsWith('/api/') || url.pathname === '/api/wallet/')
+      ? route.fallback()
+      : route.abort()
+  })
 }
 
 export async function setupWallet(page: Page, options: Options = {}) {
@@ -113,7 +125,7 @@ export async function setupWallet(page: Page, options: Options = {}) {
     }
   })
   await page.addInitScript(
-    ({ name }) => {
+    ({ name, delayedAnnouncement }) => {
       if (window.top !== window || !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname))
         return
       type Listener = (payload: unknown) => void
@@ -149,10 +161,16 @@ export async function setupWallet(page: Page, options: Options = {}) {
         window.dispatchEvent(
           new CustomEvent('eip6963:announceProvider', { detail: Object.freeze({ info, provider }) }),
         )
-      window.addEventListener('eip6963:requestProvider', announce)
-      announce()
+      if (delayedAnnouncement) {
+        Object.defineProperty(window, 'ethereum', { value: provider })
+        if (delayedAnnouncement === 'manual') window.addEventListener('predictx:test-announce', announce)
+        else window.addEventListener('eip6963:requestProvider', () => setTimeout(announce, 0))
+      } else {
+        window.addEventListener('eip6963:requestProvider', announce)
+        announce()
+      }
     },
-    { name },
+    { name, delayedAnnouncement: options.delayedAnnouncement },
   )
 
   return {

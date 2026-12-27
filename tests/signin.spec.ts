@@ -1,11 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
-import { loopback, openWallet, setupWallet, signInWallet } from './wallet-fixture'
+import { isolateLogin, loopback, openWallet, setupWallet, signInWallet } from './wallet-fixture'
 
 // Playwright traces include HTTP payloads, which must never retain a SIWE proof.
-test.use({ trace: 'off' })
-test.beforeEach(async ({ baseURL }) => {
-  test.skip(!baseURL || !loopback(baseURL), 'Ephemeral EOA fixture is local only')
-})
+test.use({ trace: 'off', screenshot: 'off', video: 'off', serviceWorkers: 'block' })
+test.beforeEach(async ({ context, baseURL }) => isolateLogin(context, baseURL))
 
 async function session(page: Page, baseURL: string | undefined) {
   if (!baseURL || !loopback(baseURL)) throw Error('Local app required')
@@ -311,7 +309,9 @@ test('invalid challenge is refused before any wallet prompt to sign', async ({ p
   const dialog = await openWallet(page)
   await dialog.locator('.wallet-choice').click()
   await dialog.locator('.wallet-continue').click()
-  await expect(dialog.locator('.wallet-error')).toContainText('签名未通过验证')
+  const failure = dialog.locator('[data-stage="siwe_validation"][data-code="SIWE_INVALID"]')
+  await expect(failure).toBeVisible()
+  await expect(dialog.locator('.wallet-error')).toContainText('未向钱包请求签名')
   expect(wallet.calls).not.toContain('personal_sign')
   expect(wallet.calls).not.toContain('eth_sendTransaction')
 })

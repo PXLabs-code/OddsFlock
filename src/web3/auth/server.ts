@@ -117,7 +117,14 @@ function matches(session: WalletSession, expected: unknown) {
   )
 }
 
-async function handle(request: Request, url: URL, store: WalletStore, peer: string, clock: () => number) {
+async function handle(
+  request: Request,
+  url: URL,
+  store: WalletStore,
+  peer: string,
+  clock: () => number,
+  readOnly: boolean,
+) {
   if (request.method !== 'POST') return invalid(405)
   const headers = request.headers
   const site = headers.get('sec-fetch-site')
@@ -128,8 +135,14 @@ async function handle(request: Request, url: URL, store: WalletStore, peer: stri
     (host && host !== url.host)
   )
     return forbidden()
+  // Never accept login material or action names in URLs, including on Next.
+  if (new URL(request.url).search) return invalid()
   const body = await readBody(request)
   if (body instanceof Response) return body
+  // Old pages may continue to send requests after a safety stop. Fail closed
+  // before taking a rate slot, consuming a challenge or rotating any cookie.
+  if (readOnly && body.action !== 'session' && body.action !== 'logout')
+    return respond({ error: 'readOnly' }, 403)
   const keys = Object.keys(body).length
   const current = await cookieDigest(headers, url)
   const now = clock()
@@ -142,7 +155,12 @@ async function handle(request: Request, url: URL, store: WalletStore, peer: stri
   }
   if (body.action === 'session' && keys === 1) {
     const session = current ? await store.read(current, now) : null
-    return respond({ session: session && allowedChain(session.chainId, url.origin) ? session : null })
+    const active = session && allowedChain(session.chainId, url.origin) ? session : null
+    // Old clients check only "session" before signing. Keep it null during
+    // a safety stop; a new client can still revoke the exact prior session.
+    return readOnly
+      ? respond({ session: null, readOnly: true, logoutSession: active })
+      : respond({ session: active })
   }
 
   const quota = async (kind: 'challenge' | 'verify' | 'bookmarks') => {
@@ -219,7 +237,7 @@ async function handle(request: Request, url: URL, store: WalletStore, peer: stri
     return respond({ message }, 200, cookie(url, bearer, CHALLENGE_SECONDS))
   }
   if (body.action === 'verify' && keys === 3) {
-    if (!current) return expired()
+    if (!current) return respond({ error: 'cookie' }, 401)
     const { message, signature } = body
     if (
       typeof message !== 'string' ||
@@ -258,9 +276,10 @@ export async function serveWallet(
   db: WalletDatabase,
   peer: string,
   clock: () => number = Date.now,
+  readOnly = false,
 ) {
   try {
-    return await handle(request, origin, new WalletStore(db, origin.origin), peer, clock)
+    return await handle(request, origin, new WalletStore(db, origin.origin), peer, clock, readOnly)
   } catch {
     // Do not expose signed messages, schema details, database errors or tokens.
     return unavailable()

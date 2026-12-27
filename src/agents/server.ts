@@ -75,7 +75,7 @@ export async function handleAgentRequest(
   origin = new URL(request.url).origin,
   network?: V3Network,
   options?: V3ServerOptions,
-  transport?: { peer?: string; defer?: (task: Promise<void>) => void },
+  transport?: { peer?: string; defer?: (task: Promise<void>) => void; readOnly?: boolean },
 ): Promise<Response> {
   const start = Date.now()
   const url = new URL(request.url)
@@ -107,6 +107,8 @@ export async function handleAgentRequest(
     if (request.method === 'POST' && url.search)
       return reject('INVALID_ARGUMENT', 'Use a JSON body only.', 400)
     if (signing) {
+      if (transport?.readOnly)
+        return reject('WALLET_READ_ONLY', 'Wallet operations and publication are paused.', 403)
       if (
         network ||
         (url.origin !== origin && !/^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(origin))
@@ -136,6 +138,7 @@ export async function handleAgentRequest(
         evidence: origin + '/evidence/v31.json',
         delegate: origin + '/sdk/delegate.mjs',
         publicForecast: {
+          readOnly: !!transport?.readOnly,
           url: origin + forecastPath,
           guide: origin + forecastGuidePath,
           openapi: origin + forecastSchemaPath,

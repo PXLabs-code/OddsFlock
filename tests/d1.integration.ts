@@ -17,7 +17,7 @@ import { test } from 'node:test'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { parseSiweMessage } from 'viem/siwe'
 import { getAddress, hashTypedData } from 'viem/utils'
-import { published } from '../src/agents/protocol'
+import { localWorkerSource } from './wallet-worker-lab'
 import { createForecast, forecastData, forecastPath } from '../src/v31/directory/sign'
 import { seriesBook } from '../src/v31/series/registry'
 import type { WalletDatabase, WalletSession } from '../src/web3/auth/store'
@@ -32,7 +32,7 @@ type Runtime = {
   getD1Database(name: string): Promise<WalletDatabase>
   dispose(): Promise<void>
 }
-async function startWorker() {
+async function startWorker(localOrigin = origin, readOnly = false) {
   const dir = process.env.PX_D1_TOOLS
   assert(dir, 'Set PX_D1_TOOLS to the temporary directory documented above')
   const load = createRequire(resolve(dir, 'package.json'))
@@ -42,10 +42,7 @@ async function startWorker() {
     Miniflare: new (options: unknown) => Runtime
     convertV4MiniflareOptions(options: object): object
   }
-  const source = await readFile('dist/server/index.js', 'utf8')
-  const pins = source.match(/WALLET_ORIGIN:"https:\/\/[^"]+"/g)
-  assert(pins?.length === 1, 'Expected one fixed HTTPS origin in the compiled Worker')
-  const script = source.replace(pins[0], `WALLET_ORIGIN:"${origin}"`)
+  const script = await localWorkerSource(localOrigin)
   return new Miniflare(
     convertV4MiniflareOptions({
       script,
@@ -55,6 +52,7 @@ async function startWorker() {
       cf: {},
       compatibilityDate: '2026-01-01',
       d1Databases: ['DB'],
+      bindings: { WALLET_READ_ONLY: readOnly ? '1' : '0' },
       outboundService: () => new Response(null, { status: 403 }),
     }),
   )
@@ -184,11 +182,49 @@ test('packaged Worker and fresh D1 enforce SIWE, the bookmark limit and guarded 
   assert.equal((await current('saved')).status, 409)
   assert.equal((await post({ action: 'session' }, later.cookie)).data.session, null)
   assert.deepEqual((await post({ action: 'session' }, cookie)).data.session, expected)
+
+  // The same previously logged-in browser must never get two replacement
+  // Set-Cookie responses. Race a second time with the abandoned challenge.
+  let previous = cookie
+  for (const snapshot of [expected, null]) {
+    const round = await Promise.all(
+      Array.from({ length: 3 }, () => post({ ...challenge, expected: snapshot }, previous)),
+    )
+    const winners = round.filter((r) => r.status === 200 && r.cookie)
+    assert.equal(winners.length, 1)
+    assert.equal(round.filter((r) => r.status === 409 && !r.cookie).length, 2)
+    assert(winners[0].cookie)
+    previous = winners[0].cookie
+  }
 })
-// dispatchFetch is entirely in the local emulator. The PUBLIC_ORIGIN literal
-// binds the public opinion to a canonical domain. External fetches are denied.
+test('the Worker stop rejects proofs and forecasts before D1 consumption', async (t) => {
+  const worker = await startWorker(origin, true)
+  t.after(() => worker.dispose())
+  const db = await worker.getD1Database('DB')
+  await migrate(db)
+  const post = (path: string, action: string) =>
+    worker.dispatchFetch(origin + path, {
+      method: 'POST',
+      headers: { Origin: origin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action }),
+    })
+  for (const action of ['challenge', 'verify', 'save', 'remove']) {
+    const response = await post('/api/wallet/', action)
+    assert.equal(response.status, 403)
+    assert(!response.headers.has('set-cookie'))
+    assert.equal((await response.json()).error, 'readOnly')
+  }
+  assert.equal((await post(forecastPath, 'publish')).status, 403)
+  assert.equal((await post('/api/wallet/', 'logout')).status, 200)
+  const rows = await db.prepare('SELECT COUNT(*) AS n FROM wallet_logins').first<{ n: number }>()
+  assert.equal(rows?.n, 0)
+})
+
+// Only the local HTTP forecast fixture accepts a development origin.
+// Keep these requests in the emulator and disallow all outbound fetches.
 test('packaged forecast publication is atomic, immutable and isolated from sign-in and request counts', async (t) => {
-  const worker = await startWorker()
+  const published = `http://${host}:${port}`
+  const worker = await startWorker(published)
   t.after(() => worker.dispose())
   const db = await worker.getD1Database('DB')
   await migrate(db)

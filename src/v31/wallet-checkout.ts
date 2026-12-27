@@ -11,6 +11,8 @@ import {
 } from 'viem'
 import { ServiceError, isRecord } from '../agents/protocol'
 import { assertSigner, type Provider, type Session } from '../web3/client'
+import { requestWalletAction } from '../web3/wallet-action'
+import { walletBlocked } from '../web3/wallet-policy'
 import { requireV3 as check, type V3Network } from '../v3/config'
 import { amount } from '../v3/intent'
 import { address, fields, resolve } from './delegate/guards'
@@ -238,7 +240,7 @@ export async function requestDelegate(
   const verify = () => verifyPlan(s.net, slug, p, review)
   function live() {
     if (signer.chainId !== s.net.chainId || !isAddressEqual(p.from, signer.address)) fail('WRONG_NETWORK')
-    if (valid() !== true || signer.expiresAt <= Date.now()) fail('SESSION_CHANGED')
+    if (walletBlocked() || valid() !== true || signer.expiresAt <= Date.now()) fail('SESSION_CHANGED')
     if (review.expiresAt * 1000 <= Date.now()) fail('STALE_QUOTE')
   }
   verify()
@@ -280,7 +282,7 @@ export async function requestDelegate(
     const reply = (async () => {
       try {
         return {
-          value: await provider.request({
+          value: await requestWalletAction(provider, {
             method: 'eth_sendTransaction',
             params: [
               {

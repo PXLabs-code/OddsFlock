@@ -21,6 +21,7 @@ import { short } from '@/web3/client'
 import { delegateUnresolved } from '@/v31/wallet-checkout'
 import { CopyValue, language, navigate } from '../agents/common'
 import { useWallet } from '../wallet'
+import { WalletPaused } from '../wallet-paused'
 import { marketUrl, px, usd, utc } from '../v3/format'
 import { GasLink } from '../v3/ticket'
 import { BadQuery, ChooseSeries, Stats, Wait } from './shared'
@@ -348,7 +349,7 @@ function useStateRead(slug: string, wallet?: Address) {
 }
 
 function Workspace({ series, en, initial }: Props & { initial?: Address }) {
-  const { session, wallet, show, ready, stage } = useWallet()
+  const { session, wallet, show, ready, stage, blocked } = useWallet()
   const t = language(en)
   const { slug } = series
   const signer = wallet && session?.chainId === series.net.chainId ? session.address : undefined
@@ -383,7 +384,9 @@ function Workspace({ series, en, initial }: Props & { initial?: Address }) {
     now < state.policy.expiresAt &&
     signer === state.policy.agent
   const from = owner || agent ? signer : undefined
-  const fallback = !signer ? (
+  const fallback = blocked ? (
+    <WalletPaused en={en} />
+  ) : !signer ? (
     <button className="hx-primary" disabled={!ready || !!stage} onClick={() => show(84538453, !!session)}>
       <WalletCards size={16} />
       {session ? t('重新连接钱包', 'Reconnect wallet') : t('钱包登录', 'Connect wallet')}

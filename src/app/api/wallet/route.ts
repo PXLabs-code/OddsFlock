@@ -1,6 +1,7 @@
 import { localDatabase } from '@/web3/auth/local'
 import { forbidden, serveWallet, unavailable } from '@/web3/auth/server'
 import type { WalletDatabase } from '@/web3/auth/store'
+import { walletReadOnly } from '@/web3/wallet-policy'
 
 // Next dev recompiles routes as users navigate. Keep the same in-memory
 // database until the dev process exits, without sharing it in production.
@@ -12,19 +13,25 @@ const local = process.env.NODE_ENV === 'development' ? (globalThis as LocalScope
 export async function POST(request: Request) {
   try {
     const origin = request.headers.get('origin')
-    if (!origin) return forbidden()
+    if (!origin || walletReadOnly(origin)) return forbidden()
     const url = new URL(origin)
     const target = new URL(request.url)
     if (
-      !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
-      !['http:', 'https:'].includes(url.protocol) ||
+      walletReadOnly(target.origin) ||
       url.protocol !== target.protocol ||
       url.port !== target.port ||
       url.host !== request.headers.get('host')
     )
       return forbidden()
     local.__predictxWalletLocalV1 ??= localDatabase()
-    return serveWallet(request, url, local.__predictxWalletLocalV1, 'loopback')
+    return serveWallet(
+      request,
+      url,
+      local.__predictxWalletLocalV1,
+      'loopback',
+      Date.now,
+      walletReadOnly(url.origin, process.env.WALLET_READ_ONLY),
+    )
   } catch {
     return unavailable()
   }

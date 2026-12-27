@@ -17,6 +17,8 @@ import { UNIT } from './pricing'
 import { readClient as rpc } from './rpc'
 import { readSnapshot } from './retry'
 import { assertSigner, type Provider, type Session } from '../web3/client'
+import { requestWalletAction } from '../web3/wallet-action'
+import { walletBlocked } from '../web3/wallet-policy'
 
 const { chain, address } = vibenet
 const api = browserClient
@@ -249,7 +251,7 @@ export async function sendReviewed(
     }
     // Persist before crossing the wallet boundary. A lost provider response must never trigger a retry.
     write(from, pending)
-    if (!permitted()) {
+    if (!permitted() || walletBlocked()) {
       write(from, pending, pending, true)
       return fault('changedSession')
     }
@@ -258,7 +260,7 @@ export async function sendReviewed(
     const reply = (async () => {
       try {
         return {
-          value: await provider.request({
+          value: await requestWalletAction(provider, {
             method: 'eth_sendTransaction',
             params: [
               {

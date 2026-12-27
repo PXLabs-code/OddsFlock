@@ -2,7 +2,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rmdir, unlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
 import { privateKeyToAccount, generatePrivateKey } from 'viem/accounts'
@@ -12,6 +13,8 @@ import { catalogue } from '../src/v3/catalogue'
 import { vibenet } from '../src/eth/deployment'
 import { localDatabase } from '../src/web3/auth/local'
 import type worker from '../worker/index'
+import { localWorkerSource } from './wallet-worker-lab'
+import { walletReadOnly } from '../src/web3/wallet-policy'
 
 const origin = process.env.WALLET_ORIGIN || 'https://predictx.invalid'
 const bindings = { DB: localDatabase() }
@@ -124,7 +127,13 @@ test('Worker serves Next route data and redirects only to known local routes', a
     assert.equal((await get(path, { method: 'HEAD' })).headers.get('location'), '/')
     assert.equal((await get(path, { method: 'POST' })).status, 405)
   }
-  for (const path of ['/index.txt', '/web3/index.txt', '/web3/__next._tree.txt']) {
+  for (const path of [
+    '/index.txt',
+    '/web3/index.txt',
+    '/web3/__next._tree.txt',
+    '/agents/__next.agents.__PAGE__.txt',
+    '/en/agents/__next.en.agents.__PAGE__.txt',
+  ]) {
     const response = await get(path)
     assert.equal(response.status, 200)
     assert.match(response.headers.get('cache-control')!, /no-cache/)
@@ -246,7 +255,47 @@ test('Wallet routes never share public agent CORS, redirects, or caches', async 
   check(await get('/api/w%61llet/', post), 404)
   check(await get('/api/wallet/index.html'), 404)
 })
-test('Wallet API keeps a secure cookie through a real test signature and revokes it on logout', async () => {
+test('public artifact fails closed for wallet writes and publication, even with an enable flag', async () => {
+  const app = await compiled
+  const stop = walletReadOnly(origin) ? '0' : '1'
+  const request = (path: string, action: string) =>
+    app.fetch(
+      new Request(origin + path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: origin },
+        body: JSON.stringify({ action }),
+      }),
+      { ...bindings, WALLET_READ_ONLY: stop },
+    )
+  for (const action of ['challenge', 'verify', 'save', 'remove', 'saved']) {
+    const r = await request('/api/wallet/', action)
+    assert.equal(r.status, 403)
+    assert.equal((await r.json()).error, 'readOnly')
+    assert(!r.headers.has('set-cookie'))
+    assert.match(r.headers.get('cache-control')!, /no-store/)
+  }
+  assert.deepEqual(await (await request('/api/wallet/', 'session')).json(), {
+    session: null,
+    readOnly: true,
+    logoutSession: null,
+  })
+  assert.equal((await request('/api/wallet/', 'logout')).status, 200)
+  const forecast = await request('/api/v31/forecasts/', 'publish')
+  assert.equal(forecast.status, 403)
+  assert.equal((await forecast.json()).error.code, 'WALLET_READ_ONLY')
+})
+
+test('loopback Worker keeps a secure cookie through a test signature and guarded logout', async (t) => {
+  const origin = 'https://127.0.0.1:3528'
+  const folder = await mkdtemp(resolve(tmpdir(), 'px-worker-'))
+  const file = resolve(folder, 'wallet.mjs')
+  await writeFile(file, await localWorkerSource(origin), { flag: 'wx' })
+  t.after(async () => {
+    await unlink(file)
+    await rmdir(folder)
+  })
+  const { default: app } = (await import(pathToFileURL(file).href)) as { default: typeof worker }
+  const get = (path: string, init?: RequestInit) => app.fetch(new Request(origin + path, init), bindings)
   const account = privateKeyToAccount(generatePrivateKey())
   let cookie = ''
   const post = async (data: object, status = 200) => {
@@ -258,8 +307,8 @@ test('Wallet API keeps a secure cookie through a real test signature and revokes
     const issued = response.headers.get('set-cookie')
     if (status !== 200) assert(!issued)
     if (issued) {
-      assert.match(issued, /^__Host-px-wallet=/)
-      assert.match(issued, /Path=\/; Max-Age=\d+; HttpOnly; SameSite=Strict; Secure/)
+      assert(/^__Host-px-wallet=/.test(issued))
+      assert(/Path=\/; Max-Age=\d+; HttpOnly; SameSite=Strict; Secure/.test(issued))
       cookie = issued.split(';')[0]
     }
     assert.match(response.headers.get('cache-control')!, /no-store/)
@@ -275,7 +324,7 @@ test('Wallet API keeps a secure cookie through a real test signature and revokes
     assert.equal(error.error, 'chain')
   }
   const { message } = await post(challenge)
-  assert.match(message, /^Chain ID: 84538453$/m)
+  assert(/^Chain ID: 84538453$/m.test(message))
   const signature = await account.signMessage({ message })
   const { session } = await post({ action: 'verify', message, signature })
   assert.equal(session.address, account.address)
