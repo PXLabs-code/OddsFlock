@@ -2,6 +2,7 @@
 import { createContext, useContext } from 'react'
 import { ChevronDown, Layers3, Shuffle, ArrowUpRight, WalletCards } from 'lucide-react'
 import { seriesBook, seriesPath, type MarketSeries } from '@/v31/series/registry'
+import { useWallet } from '../wallet'
 import { language, navigate, pathPrefix } from '../agents/common'
 
 export const SeriesContext = createContext<MarketSeries>(seriesBook[0])
@@ -34,6 +35,7 @@ export function seriesName(s: MarketSeries, en: boolean) {
 export function SeriesSwitch({ en, page }: { en: boolean; page: string }) {
   const t = language(en)
   const { slug, catalogue, query } = useSeries()
+  const { blocked, ready } = useWallet()
   const base = navigate(en) + (page === 'markets' ? '' : page + '/')
   const count = seriesBook.reduce((n, s) => n + s.catalogue.length, 0)
   return (
@@ -68,10 +70,12 @@ export function SeriesSwitch({ en, page }: { en: boolean; page: string }) {
         {t('每个系列独立计账', 'Each series has a separate balance')}
       </span>
       <div className="vx-switch-links">
-        <a href={navigate(en) + 'delegate/' + query}>
-          <WalletCards size={15} />
-          {t('授权钱包', 'Agent wallet')}
-        </a>
+        {ready && !blocked && (
+          <a href={navigate(en) + 'delegate/' + query}>
+            <WalletCards size={15} />
+            {t('授权钱包', 'Agent wallet')}
+          </a>
+        )}
         <a href={navigate(en) + 'status/' + query}>
           <Shuffle size={15} />
           {t('结算状态', 'Settlements')}

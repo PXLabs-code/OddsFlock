@@ -14,7 +14,11 @@ const cases = [
   ['leaderboard', '/agents/?scope=internal', '.hx-agent-row.hx-row-link'],
   ['profile', '/en/agents/?scope=internal&id=s01', '.hx-curve'],
   ['public', '/agents/', '.hx-table-head'],
-  ['forecast', '/en/agents/?publish=1&series=weekly', '.hx-form'],
+  [
+    'forecast',
+    '/en/agents/?publish=1&series=weekly',
+    base.origin === published ? '[data-wallet-paused]' : '.hx-form',
+  ],
   ['wallet', '/delegate/', '.hx-address'],
   [
     'drill',
@@ -61,13 +65,19 @@ async function main() {
           assert.equal(r?.status(), 200)
           assert.equal(page.url(), base.origin + path)
           await expect(page.locator(ready).first()).toBeVisible({ timeout: 24000 })
+          if (base.origin === published) {
+            await expect(page.locator('.ax-head .top-wallet')).toHaveAttribute('data-blocked', 'true')
+            if (id === 'forecast') await expect(page.locator('.hx-form')).toHaveCount(0)
+          }
           if (id === 'terminal')
             await expect(page.locator('#vx-list-title span')).toHaveText(
               String(seriesBySlug('weekly')?.catalogue.length),
             )
           if (id === 'pilot') {
             const section = page.locator('#wallet-sdk')
-            await expect(section.locator('pre').first()).toHaveText('python3 -I -B oddsflock.py check BTC')
+            await expect(section.locator('pre').first()).toHaveText(
+              'python3 -I -B oddsflock.py check BTC',
+            )
             await section.locator('summary').first().click()
             await section.locator('summary').last().click()
             await expect(section.locator('pre').last()).toContainText('inspectSettlement')

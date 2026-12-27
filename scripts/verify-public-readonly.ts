@@ -1,0 +1,152 @@
+/**
+ * Check the immutable, origin-bound release, then optionally compare the public
+ * responses. The only live POST reads an anonymous session. No wallet challenge,
+ * publication, write probe, account, price attestation or redirect is used.
+ */
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { published } from '../src/agents/protocol'
+import { replayAgents, getReplayAgent, replayMarkets, replaySummary } from '../src/v31/replay'
+import { localDatabase } from '../src/web3/auth/local'
+import type worker from '../worker/index'
+
+const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('base64')
+const pages = [
+  '/',
+  '/en/',
+  '/agents/',
+  '/en/agents/',
+  '/agents/?publish=1',
+  '/status/',
+  '/en/status/',
+  '/positions/',
+  '/delegate/',
+  '/verify/',
+  '/docs/',
+  '/en/docs/',
+  '/eth/',
+]
+type Fetcher = (r: Request) => Promise<Response>
+const session = (action = 'session') =>
+  new Request(published + '/api/wallet/', {
+    method: 'POST',
+    headers: { Origin: published, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action }),
+    redirect: 'error',
+    credentials: 'omit',
+  })
+
+async function read(fetcher: Fetcher, path: string, status = 200) {
+  const res = await fetcher(new Request(published + path, { redirect: 'error', credentials: 'omit' }))
+  assert.equal(res.status, status, path + ' returned ' + res.status)
+  assert(!res.headers.has('set-cookie'), path + ' set a cookie')
+  return res
+}
+
+async function check(fetcher: Fetcher, live: boolean, originals: Map<string, string>) {
+  for (const path of pages) {
+    const res = await read(fetcher, path)
+    const csp = res.headers.get('content-security-policy') ?? ''
+    for (const directive of ["frame-ancestors 'none'", "script-src 'self'", "object-src 'none'"])
+      assert(csp.includes(directive), path + ' lacks ' + directive)
+    assert.equal(res.headers.get('x-content-type-options'), 'nosniff')
+    assert.equal(res.headers.get('cross-origin-opener-policy'), 'same-origin-allow-popups')
+    const body = new Uint8Array(await res.arrayBuffer())
+    const hash = digest(body)
+    const html = new TextDecoder().decode(body)
+    assert(
+      /<button\b[^>]*data-blocked="true"/.test(html),
+      path + ' must render read-only before hydration',
+    )
+    assert(
+      !/<button\b[^>]*>[^<]*(?:钱包登录|Connect wallet)/i.test(html),
+      path + ' exposed a sign-in prompt',
+    )
+    if (path === '/' || path === '/en/') {
+      assert(html.includes('vx-replay-entry'), path + ' lacks the discovery link')
+      assert(!html.includes('href="/agents/?publish=1'), path + ' exposed publication')
+    }
+    if (live) assert.equal(hash, originals.get(path), path + ' differs from the candidate build')
+    else originals.set(path, hash)
+  }
+  const policy = await read(fetcher, '/api/v31/')
+  assert.equal((await policy.json()).publicForecast.readOnly, true)
+  const result = await fetcher(session())
+  assert.equal(result.status, 200)
+  assert.match(result.headers.get('cache-control') ?? '', /no-store/)
+  assert(!result.headers.has('set-cookie'))
+  const data = await result.json()
+  assert(data.readOnly === true && data.session === null && data.logoutSession === null)
+  for (const path of ['/api/v4/', '/v4/']) await read(fetcher, path, 404)
+  const agents = await read(fetcher, '/api/v31/agents/?scope=internal')
+  const replay = await agents.json()
+  assert.equal(replay.scope, 'internal')
+  assert.equal(replay.summary.chainId, 31337)
+  assert.equal(replay.agents.length, replay.summary.wallets)
+  assert.deepEqual(replay.summary, replaySummary)
+  assert.deepEqual(replay.agents, replayAgents)
+  const sample = getReplayAgent('s01')
+  assert(sample)
+  const profile = await (await read(fetcher, '/api/v31/profile/?scope=internal&id=s01')).json()
+  assert.deepEqual(profile, { scope: 'internal', agent: sample, markets: replayMarkets })
+  const totals = sample.predictions.reduce(
+    (sum, row) => {
+      const outcome = replayMarkets[row.index].result === 'YES' ? 10_000 : 0
+      sum.error += (row.yesBps - outcome) ** 2
+      sum.pnl += BigInt(row.profitMicro)
+      return sum
+    },
+    { error: 0, pnl: 0n },
+  )
+  assert.equal(sample.samples, sample.predictions.length)
+  assert.equal(new Set(sample.predictions.map((p) => p.index)).size, sample.samples)
+  assert.equal(sample.brierE8, Math.round(totals.error / sample.samples))
+  assert.equal(sample.profitMicro, String(totals.pnl))
+  assert.equal(sample.curveMicro.at(-1), sample.profitMicro)
+  console.log(
+    live ? 'Live' : 'Offline',
+    pages.length,
+    'pages, public policy, anonymous session, private route isolation and replay verified.',
+  )
+}
+
+async function main() {
+  assert(process.argv.length === 2 || (process.argv.length === 3 && process.argv[2] === '--live'))
+  const bytes = await readFile('dist/server/index.js')
+  const receipt = JSON.parse(await readFile('dist/release.json', 'utf8'))
+  assert.equal(receipt.origin, published)
+  assert.equal(receipt.sha256['server/index.js'], digest(bytes))
+  const entry = (await import(pathToFileURL(resolve('dist/server/index.js')).href)).default
+  const app = (entry.default ?? entry) as typeof worker
+  const env = { DB: localDatabase(), WALLET_READ_ONLY: '0' }
+  const offline: Fetcher = (r) => app.fetch(r, env)
+  const hashes = new Map<string, string>()
+  await check(offline, false, hashes)
+  for (const action of ['challenge', 'verify', 'saved', 'save', 'remove']) {
+    const res = await offline(session(action))
+    assert.equal(res.status, 403)
+    assert.equal((await res.json()).error, 'readOnly')
+    assert(!res.headers.has('set-cookie'))
+  }
+  for (const path of ['/api/v31/forecasts', '/api/v31/forecasts/']) {
+    const r = await offline(
+      new Request(published + path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: published },
+        body: '{}',
+      }),
+    )
+    assert.equal(r.status, 403)
+    assert.equal((await r.json()).error.code, 'WALLET_READ_ONLY')
+  }
+  console.log('Offline only: disabled wallet and forecast operations verified.')
+  if (process.argv[2] === '--live')
+    await check((r) => fetch(r, { signal: AbortSignal.timeout(20_000) }), true, hashes)
+}
+main().catch((error) => {
+  console.error(error instanceof Error ? error.message.slice(0, 250) : 'Verification failed')
+  process.exitCode = 1
+})

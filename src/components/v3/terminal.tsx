@@ -21,6 +21,7 @@ import { language, navigate, pathPrefix, type PageProps } from '../agents/common
 import { Channel } from '../agents/channel'
 import { MarketChart } from './chart'
 import { MarketList } from './list'
+import { AgentIcon } from '../v31/avatar'
 import { TicketPanel, type Selection } from './ticket'
 import { Portfolio, Verification } from './account'
 import { favoritesFor, marketUrl, problem, usd, utc } from './format'
@@ -307,6 +308,7 @@ export function MarketTerminal(props: PageProps & { page: MarketPage }) {
 }
 function SelectedTerminal({ en, origin, page }: PageProps & { page: MarketPage }) {
   const { slug, query } = useSeries()
+  const { blocked } = useWallet()
   const t = language(en)
   const params = new URLSearchParams(useSyncExternalStore(subscribe, search, empty))
   const { now, book, portfolio, issue, loading, stale, refresh, iteration, cooldown } = useSource(
@@ -391,6 +393,25 @@ function SelectedTerminal({ en, origin, page }: PageProps & { page: MarketPage }
           </a>
         </div>
       </div>
+      {page === 'markets' && blocked && (
+        <a className="vx-replay-entry" href={navigate(en) + 'agents/?scope=internal'}>
+          <span className="vx-replay-art" aria-hidden="true">
+            <AgentIcon family="Axis" />
+            <AgentIcon family="Band" />
+            <AgentIcon family="Venue" />
+          </span>
+          <span className="vx-replay-copy">
+            <strong>{t('比较 50 个模拟策略', 'Compare 50 simulated strategies')}</strong>
+            <span>
+              {t(
+                '查看预测准确度和累计盈亏。104 个市场共用 8 组行情。',
+                'Review accuracy and P&L across 104 markets with 8 shared price observations.',
+              )}
+            </span>
+          </span>
+          <span className="vx-replay-action">{t('查看回放', 'View replays')}</span>
+        </a>
+      )}
       {issue && (
         <div className="vx-note" role="alert">
           {issue}

@@ -296,6 +296,14 @@ function ForecastEditor({ en, params }: { en: boolean; params: URLSearchParams }
             <>
               <h1>{t('预测发布已暂停', 'Publishing paused')}</h1>
               <WalletPaused en={en} />
+              <div className="hx-actions">
+                <a className="hx-primary" href={back + '?scope=internal'}>
+                  {t('查看策略回放', 'Explore replays')}
+                </a>
+                <a className="hx-button" href={item ? marketUrl(id, en, slug) : navigate(en)}>
+                  {t('查看市场', 'View markets')}
+                </a>
+              </div>
             </>
           ) : (
             <>
@@ -493,33 +501,50 @@ function ForecastEditor({ en, params }: { en: boolean; params: URLSearchParams }
           )}
         </section>
         <aside className="hx-stack">
-          <div className="vx-card hx-card hx-explain">
-            <h2>
-              <ShieldCheck size={17} />
-              {t('公开范围', 'What becomes public')}
-            </h2>
-            <p>
-              {t(
-                '每个钱包对同一标的和截止时间只能提交一次，即使在其他系列或不同门槛也一样。需提前至少 60 秒送达。',
-                'Submit once per wallet, asset and cutoff across all series and strikes. The submission must arrive at least 60 seconds before cutoff.',
-              )}
-            </p>
-            <p>
-              {t(
-                '只签署 PublicForecast。遇到转账、代扣、授权或其他消息请求，请拒绝。',
-                'Sign only PublicForecast. Reject transfer, allowance, delegation or other message requests.',
-              )}
-            </p>
-            {item && (
-              <a className="vx-textlink" href={marketUrl(id, en, slug)}>
-                {t('核对市场条款', 'Review market terms')} ↗
-              </a>
-            )}
-          </div>
-          <div className="hx-info">
-            <Info size={16} />
-            {t('买入凭证可选。未附凭证也可参与公开评分。', 'A buy receipt is optional for scoring.')}
-          </div>
+          {blocked ? (
+            <div className="vx-card hx-card hx-explain">
+              <h2>
+                <ShieldCheck size={17} />
+                {t('浏览安全', 'Safe browsing')}
+              </h2>
+              <p>
+                {t(
+                  '查询行情和策略无需账户。如果钱包提示危险，请拒绝请求并离开页面，保持安全防护开启。',
+                  'No account is needed to explore markets or strategies. If a wallet warns of danger, reject the request, leave the page and keep its protections on.',
+                )}
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="vx-card hx-card hx-explain">
+                <h2>
+                  <ShieldCheck size={17} />
+                  {t('公开范围', 'What becomes public')}
+                </h2>
+                <p>
+                  {t(
+                    '每个钱包对同一标的和截止时间只能提交一次，即使在其他系列或不同门槛也一样。需提前至少 60 秒送达。',
+                    'Submit once per wallet, asset and cutoff across all series and strikes. The submission must arrive at least 60 seconds before cutoff.',
+                  )}
+                </p>
+                <p>
+                  {t(
+                    '只签署 PublicForecast。遇到转账、代扣、授权或其他消息请求，请拒绝。',
+                    'Sign only PublicForecast. Reject transfer, allowance, delegation or other message requests.',
+                  )}
+                </p>
+                {item && (
+                  <a className="vx-textlink" href={marketUrl(id, en, slug)}>
+                    {t('核对市场条款', 'Review market terms')} ↗
+                  </a>
+                )}
+              </div>
+              <div className="hx-info">
+                <Info size={16} />
+                {t('买入凭证可选。未附凭证也可参与公开评分。', 'A buy receipt is optional for scoring.')}
+              </div>
+            </>
+          )}
         </aside>
       </div>
     </>

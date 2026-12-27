@@ -167,7 +167,13 @@ export function TicketPanel({ m, en, selection, portfolio, evidence, now, stale,
     <section id="order" aria-labelledby="vx-order-label" className="vx-card vx-order">
       <div className="vx-order-body">
         <div className="vx-between">
-          <h2 id="vx-order-label">{open ? t('交易', 'Trade') : t('市场结算', 'Settlement')}</h2>
+          <h2 id="vx-order-label">
+            {open
+              ? blocked
+                ? t('报价试算', 'Quote preview')
+                : t('交易', 'Trade')
+              : t('市场结算', 'Settlement')}
+          </h2>
           <span className="vx-asset">
             <i />
             pxUSDC · {t('测试币', 'Test')}
@@ -192,10 +198,12 @@ export function TicketPanel({ m, en, selection, portfolio, evidence, now, stale,
             </div>
             <div className="vx-between vx-qtylabel">
               <label htmlFor="vx-shares">{t('份额', 'Shares')}</label>
-              <span>
-                {buy ? t('可用', 'Available') : t('可卖', 'Owned')}{' '}
-                {buy ? (active ? px(portfolio.balanceMicro) : '—') + ' pxUSDC' : (available ?? '—')}
-              </span>
+              {!blocked && (
+                <span>
+                  {buy ? t('可用', 'Available') : t('可卖', 'Owned')}{' '}
+                  {buy ? (active ? px(portfolio.balanceMicro) : '—') + ' pxUSDC' : (available ?? '—')}
+                </span>
+              )}
             </div>
             <div className="vx-input">
               <input
@@ -244,7 +252,7 @@ export function TicketPanel({ m, en, selection, portfolio, evidence, now, stale,
                     <dd className="vx-win">{quote ? '+' + px(qty * dollar - quote) + ' pxUSDC' : '—'}</dd>
                   </div>
                 </>
-              ) : (
+              ) : blocked ? null : (
                 <div>
                   <dt>{t('卖出后剩余', 'Remaining')}</dt>
                   <dd>
@@ -364,7 +372,7 @@ export function TicketPanel({ m, en, selection, portfolio, evidence, now, stale,
             {t('更新结算状态', 'Refresh settlement')}
           </button>
         )}
-        {open && m.closesAt - now > 60 && (
+        {!blocked && ready && open && m.closesAt - now > 60 && (
           <a
             className="vx-textlink vx-forecast-link"
             href={navigate(en) + 'agents/?publish=1&series=' + slug + '&market=' + m.marketId}
@@ -374,7 +382,9 @@ export function TicketPanel({ m, en, selection, portfolio, evidence, now, stale,
         )}
         <div className="vx-caption vx-disclaimer">
           <CircleHelp size={13} />
-          {t('无现金价值 · 另付测试 Gas', 'No cash value · gas extra')}
+          {blocked
+            ? t('仅供模拟估算 · 测试币无现金价值', 'Estimates only · Test tokens have no cash value')
+            : t('无现金价值 · 另付测试 Gas', 'No cash value · gas extra')}
           {!!session && <GasLink en={en} />}
         </div>
       </div>
