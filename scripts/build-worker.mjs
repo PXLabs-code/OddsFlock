@@ -1,10 +1,10 @@
-// Build a single Worker module. Only the explicit Next public export and its
-// wallet API handler are bundled. Never copy the project tree or .env files.
+// Only the public Next export and the wallet and agent handlers are bundled.
+// Never copy the project tree or .env files.
 import { build } from 'esbuild'
-import { createHash } from 'node:crypto'
-import { mkdir, readFile, writeFile, readdir, copyFile, lstat } from 'node:fs/promises'
+import { createHash, randomUUID } from 'node:crypto'
+import { mkdir, readFile, writeFile, readdir, rename, lstat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { join, extname } from 'node:path'
+import { basename, dirname, join, extname } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import assert from 'node:assert/strict'
 
@@ -22,7 +22,7 @@ assert(!origin.username && !origin.password)
 assert(!process.env.NEXT_PUBLIC_BASE_PATH, 'Worker requires a root deployment')
 assert(
   !process.env.NEXT_PUBLIC_SUPABASE_URL && !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-  'The standalone Worker uses local demo storage. Remove Supabase settings or configure its connect-src first.',
+  'The wallet-only Worker does not use Supabase. Remove Supabase settings before building.',
 )
 if (!process.env.WALLET_ORIGIN)
   console.warn('Local build only: public sign-in disabled. Set WALLET_ORIGIN for deployment.')
@@ -34,22 +34,68 @@ const types = {
   '.js': 'text/javascript; charset=utf-8',
   '.woff2': 'font/woff2',
   '.svg': 'image/svg+xml',
-  '.jpg': 'image/jpeg',
-  '.png': 'image/png',
-  '.ico': 'image/x-icon',
-  '.webp': 'image/webp',
-  '.avif': 'image/avif',
 }
+
+// The CSP permits self-hosted scripts. Only ship Next's generated assets,
+// the ETH pages and their RSC payloads, the brand mark and local fonts.
+const routes = ['.', 'en', 'docs', 'en/docs', 'portfolio', 'web3', 'web3/receipts']
+const pages = new Set([...routes, '404', '_not-found'])
+function isPublicAsset(path) {
+  if (path.split('/').some((p) => p.startsWith('.'))) return false
+  if (path === '404.html' || path === 'mark.svg') return true
+  const file = basename(path)
+  const dir = dirname(path)
+  if (pages.has(dir))
+    return file === 'index.html' || file === 'index.txt' || /^__next\.[\w.-]+\.txt$/.test(file)
+  if (dir === 'fonts' || dir === '_next/static/media') return /^[\w-][\w.-]*\.woff2$/.test(file)
+  if (dir === '_next/static/css') return /^[0-9a-f]{8,}\.css$/.test(file)
+  const app = '_next/static/chunks/app/'
+  if (dir.startsWith(app) && !pages.has(dir.slice(app.length)) && dir !== app + '_global-error')
+    return false
+  if (path.startsWith('_next/static/chunks/')) return /^(?:[\w-][\w.-]*[.-])?[0-9a-f]{8,}\.js$/.test(file)
+  return /^_next\/static\/[\w-]+\/_(?:build|ssg)Manifest\.js$/.test(path)
+}
+
+// A hash authenticates bytes after export. Before granting it, accept only
+// Next's static Flight bootstrap and JSON data, never arbitrary inline code.
+function checkInline(attributes, text, path) {
+  if (text === '(self.__next_f=self.__next_f||[]).push([0])') return
+  const error = 'Unexpected inline script in ' + path
+  const data = /\btype="application\/(?:ld\+)?json"/i.test(attributes)
+  const prefix = 'self.__next_f.push('
+  if (!data) assert(text.startsWith(prefix) && text.endsWith(')'), error)
+  let value
+  try {
+    value = JSON.parse(data ? text : text.slice(prefix.length, -1))
+  } catch {
+    assert.fail(error)
+  }
+  if (!data)
+    assert(
+      Array.isArray(value) &&
+        value.length === 2 &&
+        [1, 3].includes(value[0]) &&
+        typeof value[1] === 'string',
+      error,
+    )
+}
+
 const assets = Object.create(null)
+assert((await lstat(input)).isDirectory(), 'Expected a real Next export directory')
 const paths = (await readdir(input, { recursive: true })).sort()
 for (const path of paths) {
   const file = join(input, path)
   const info = await lstat(file)
   if (info.isDirectory()) continue
-  assert(info.isFile() && !path.split('/').some((p) => p.startsWith('.')), 'Unexpected file: ' + path)
+  assert(info.isFile() && isPublicAsset(path), 'Unexpected public file: ' + path)
   const type = types[extname(path)]
   assert(type, 'Unknown public file type: ' + path)
-  const raw = await readFile(file)
+  // English entry points must have the right document language before hydration too.
+  const source = await readFile(file)
+  const raw =
+    path.startsWith('en/') && path.endsWith('.html')
+      ? Buffer.from(source.toString('utf8').replace('<html lang="zh-CN"', '<html lang="en"'))
+      : source
   const binary = !type.startsWith('text/') && type !== 'image/svg+xml'
   const data = raw.toString(binary ? 'base64' : 'utf8')
   const entry = { binary, type, data, etag: '"' + hash(raw) + '"' }
@@ -57,21 +103,33 @@ for (const path of paths) {
     // Authorize exactly the bootstrap scripts in this exported document.
     const scripts = new Set()
     for (const match of data.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
-      if (!match[2] || /\bsrc\s*=/i.test(match[1])) continue
+      if (/\bsrc\s*=/i.test(match[1])) {
+        const src = match[1].match(/\bsrc="([^"]+)"/i)?.[1]
+        assert(
+          src?.startsWith('/_next/static/chunks/') && paths.includes(src.slice(1)),
+          'Missing or external script in ' + path,
+        )
+        continue
+      }
+      if (!match[2]) continue
+      checkInline(match[1], match[2], path)
       scripts.add("'sha256-" + hash(match[2].replaceAll('\r\n', '\n')) + "'")
     }
     entry.scripts = [...scripts].join(' ')
   }
   assets['/' + path] = entry
 }
-for (const route of [
-  '/index.html',
-  '/web3/index.html',
-  '/web3/receipts/index.html',
-  '/market/index.html',
-  '/404.html',
-])
+for (const route of ['/404.html', '/mark.svg', ...routes.map((dir) => join('/', dir, 'index.html'))])
   assert(assets[route], route + ' missing')
+// Contracts and networks may change between a local build and packaging.
+// Freeze these inputs before esbuild reads them so an older release cannot
+// be packaged using new deployment coordinates.
+const sha256 = {}
+for (const path of ['src/eth/contract.ts', 'src/eth/deployment.ts', 'src/web3/networks.ts']) {
+  const source = join(root, path)
+  assert((await lstat(source)).isFile(), 'Expected a regular release input: ' + path)
+  sha256[path] = hash(await readFile(source))
+}
 const code = await build({
   entryPoints: [join(root, 'worker/index.ts')],
   write: false,
@@ -92,16 +150,20 @@ assert.equal(Object.values(code.metafile.outputs)[0].imports.length, 0)
 const bundle = code.outputFiles[0].contents
 const gzip = gzipSync(bundle).length
 assert(gzip < 3 * 1024 * 1024, 'Worker exceeds 3 MiB compressed')
-await mkdir(join(output, 'server'), { recursive: true })
-await mkdir(join(output, 'drizzle/meta'), { recursive: true })
-await writeFile(join(output, 'server/index.js'), bundle)
-const journal = JSON.parse(await readFile(join(root, 'drizzle/meta/_journal.json'), 'utf8'))
+const files = new Map([['server/index.js', bundle]])
+for (const dir of ['drizzle', 'drizzle/meta'])
+  assert((await lstat(join(root, dir))).isDirectory(), 'Unexpected migration directory: ' + dir)
+const journalPath = 'drizzle/meta/_journal.json'
+assert((await lstat(join(root, journalPath))).isFile(), 'Expected a regular migration journal')
+const journalBytes = await readFile(join(root, journalPath))
+const journal = JSON.parse(journalBytes.toString('utf8'))
 assert.equal(journal.dialect, 'sqlite')
 assert.equal(journal.entries[0]?.tag, '0000_wallet')
 for (const [index, entry] of journal.entries.entries()) {
   assert.equal(entry.idx, index)
   assert(/^\d{4}_[\w-]+$/.test(entry.tag))
   const path = 'drizzle/' + entry.tag + '.sql'
+  assert(!files.has(path) && (await lstat(join(root, path))).isFile(), 'Unexpected migration: ' + path)
   const sql = await readFile(join(root, path))
   if (!index)
     assert.equal(
@@ -109,9 +171,24 @@ for (const [index, entry] of journal.entries.entries()) {
       '58d6ecbea62ff78d94d40e5cd99cd0ae2d9b217aa210535c074cb2a5dfa878ad',
       'Never change the applied wallet migration',
     )
-  await copyFile(join(root, path), join(output, path))
+  files.set(path, sql)
 }
-await copyFile(join(root, 'drizzle/meta/_journal.json'), join(output, 'drizzle/meta/_journal.json'))
+files.set(journalPath, journalBytes)
+// Local receipt only. Packaging checks for stale or mixed builds and never
+// includes this receipt, the source tree or the rest of dist/ in site.tar.
+for (const [path, bytes] of files) sha256[path] = hash(bytes)
+files.set('release.json', JSON.stringify({ origin: origin.origin, chainId: 84538453, sha256 }) + '\n')
+for (const dir of ['', 'server', 'drizzle', 'drizzle/meta']) {
+  const path = join(output, dir)
+  await mkdir(path, { recursive: true })
+  assert((await lstat(path)).isDirectory(), 'Expected a real output directory: ' + path)
+}
+for (const [path, bytes] of files) {
+  // Replace files atomically instead of writing through an existing link.
+  const temp = join(output, '.build-' + randomUUID())
+  await writeFile(temp, bytes, { flag: 'wx' })
+  await rename(temp, join(output, path))
+}
 console.log(
   JSON.stringify({
     origin: origin.origin,

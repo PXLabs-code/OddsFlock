@@ -1,7 +1,8 @@
 import { getAddress, isAddress, isAddressEqual, numberToHex, stringToHex } from 'viem/utils'
 import type { Address, Hex } from 'viem'
 import { allowedChain, networks, type NetworkId } from './networks'
-import { base } from '@/lib/utils'
+
+const base = process.env.NEXT_PUBLIC_BASE_PATH || ''
 
 export type Session = { address: Address; chainId: NetworkId; expiresAt: number }
 export type Provider = {
@@ -16,46 +17,80 @@ export function short(value: string) {
   return value.slice(0, 6) + '…' + value.slice(-4)
 }
 
+// Extensions can expose getters that throw. A broken wallet must not prevent
+// discovery of another wallet or interrupt the rest of the application.
+function optional<T>(read: () => T) {
+  try {
+    return read()
+  } catch {
+    return undefined
+  }
+}
+
 // Wallet announcements are untrusted. Don't embed remote images, SVG or provider HTML.
 export function discover(announce: (wallet: Wallet) => void) {
   const found = new Set<Provider>()
+  const limit = 12
   function add(provider: Provider, id: string, name: string) {
-    if (!provider || typeof provider.request !== 'function' || found.has(provider) || found.size >= 12)
+    if (
+      !provider ||
+      found.size >= limit ||
+      found.has(provider) ||
+      typeof optional(() => provider.request) !== 'function'
+    )
       return
     found.add(provider)
     announce({ provider, id, name })
   }
   function receive(e: Event) {
-    const detail = (e as CustomEvent).detail
-    const info = detail?.info
+    if (found.size >= limit) return
+    const metadata = optional(() => {
+      const { info, provider } = (e as CustomEvent).detail
+      return { name: info.name, id: info.rdns, provider }
+    })
     if (
-      !info ||
-      typeof info.name !== 'string' ||
-      typeof info.rdns !== 'string' ||
-      !/^[a-z0-9.-]{1,100}$/i.test(info.rdns)
+      !metadata ||
+      typeof metadata.name !== 'string' ||
+      metadata.name.length > 128 ||
+      typeof metadata.id !== 'string' ||
+      metadata.id.length > 100 ||
+      !metadata.id
+        .split('.')
+        .every((label: string) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label))
     )
       return
-    const name = info.name
+    const name = metadata.name
       .replace(/[\p{C}]/gu, '')
+      .replace(/\s+/gu, ' ')
       .trim()
-      .slice(0, 36)
-    add(detail.provider, info.rdns, name || 'EVM Wallet')
+    add(
+      metadata.provider,
+      metadata.id.toLowerCase(),
+      Array.from(name).slice(0, 36).join('') || 'EVM Wallet',
+    )
   }
   window.addEventListener('eip6963:announceProvider', receive)
   window.dispatchEvent(new Event('eip6963:requestProvider'))
   const legacy = () => {
-    const { ethereum: injected, okxwallet } = window as Window & {
+    const browser = window as Window & {
       ethereum?: Provider & { providers?: Provider[] }
       okxwallet?: Provider
     }
     const announced = found.size > 0
+    const okxwallet = optional(() => browser.okxwallet)
     if (okxwallet) add(okxwallet, 'com.okx.wallet', 'OKX Wallet')
-    if (!injected || (announced && !Array.isArray(injected.providers))) return
-    const wallets =
-      Array.isArray(injected.providers) && injected.providers.length ? injected.providers : [injected]
-    wallets.forEach((provider, i) =>
-      add(provider, 'injected-' + i, 'Browser Wallet' + (i ? ' ' + (i + 1) : '')),
-    )
+    const injected = optional(() => browser.ethereum)
+    if (!injected) return
+    const wallets = optional(() => injected.providers)
+    const length = optional(() => Array.isArray(wallets) && wallets.length)
+    if (!length || !Number.isSafeInteger(length)) {
+      if (!announced) add(injected, 'injected-0', 'Browser Wallet')
+      return
+    }
+    for (let i = 0; i < Math.min(length, limit); i++) {
+      const provider = optional(() => wallets?.[i])
+      if (provider) add(provider, 'injected-' + i, 'Browser Wallet' + (i ? ' ' + (i + 1) : ''))
+    }
   }
   legacy()
   window.addEventListener('ethereum#initialized', legacy)
@@ -64,6 +99,18 @@ export function discover(announce: (wallet: Wallet) => void) {
     window.removeEventListener('eip6963:announceProvider', receive)
     window.removeEventListener('ethereum#initialized', legacy)
     window.removeEventListener('okxwallet#initialized', legacy)
+  }
+}
+
+export function watchWallet(provider: Provider, changed: () => void, disconnected: () => void) {
+  const events = [
+    ['accountsChanged', changed],
+    ['chainChanged', changed],
+    ['disconnect', disconnected],
+  ] as const
+  for (const [event, callback] of events) optional(() => provider.on?.(event, callback))
+  return () => {
+    for (const [event, callback] of events) optional(() => provider.removeListener?.(event, callback))
   }
 }
 
@@ -77,19 +124,31 @@ async function api(body: Record<string, unknown>) {
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(15000),
   })
-  if (!response.headers.get('content-type')?.includes('application/json')) throw Error('unavailable')
-  const payload = await response.json()
-  if (!response.ok) throw Error(payload.error || 'unavailable')
+  if (!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') || ''))
+    throw Error('unavailable')
+  const payload = await response.json().catch(() => null)
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw Error('unavailable')
+  if (!response.ok) throw Error(typeof payload.error === 'string' ? payload.error : 'unavailable')
   return payload
+}
+
+function canonical(value: unknown): value is Address {
+  return (
+    typeof value === 'string' &&
+    isAddress(value) &&
+    !/^0x0{40}$/i.test(value) &&
+    getAddress(value) === value
+  )
 }
 
 function validateSession(s: Session): Session {
   if (
     !s ||
     !allowedChain(s.chainId, location.origin) ||
-    !isAddress(s.address) ||
+    !canonical(s.address) ||
     !Number.isSafeInteger(s.expiresAt) ||
-    s.expiresAt <= Date.now()
+    s.expiresAt <= Date.now() ||
+    s.expiresAt > Date.now() + 8 * 3600000 + 300000
   )
     throw Error('expired')
   return { address: getAddress(s.address), chainId: s.chainId, expiresAt: s.expiresAt }
@@ -101,12 +160,13 @@ export async function sessionInfo() {
 }
 
 export async function revokeSession(expected: Session) {
-  await api({ action: 'logout', expected })
+  const result = await api({ action: 'logout', expected })
+  if (result.session !== null) throw Error('unavailable')
 }
 
 function account(accounts: unknown) {
-  const raw = Array.isArray(accounts) && accounts[0]
-  if (typeof raw !== 'string' || !isAddress(raw)) throw Error('account')
+  const raw = optional(() => Array.isArray(accounts) && accounts[0])
+  if (typeof raw !== 'string' || !isAddress(raw) || /^0x0{40}$/i.test(raw)) throw Error('account')
   return getAddress(raw)
 }
 
@@ -115,10 +175,57 @@ function providerNetwork(value: unknown) {
   return Number(value)
 }
 
-export async function inspectWallet(provider: Provider, expected: Pick<Session, 'chainId' | 'address'>) {
+// Only read-only checks and sign-in prompts can time out locally. A submitted
+// transaction may still settle and must never be retried by this helper.
+type WalletRequest = {
+  method:
+    | 'eth_chainId'
+    | 'eth_accounts'
+    | 'eth_requestAccounts'
+    | 'wallet_switchEthereumChain'
+    | 'wallet_addEthereumChain'
+    | 'personal_sign'
+  params?: unknown[]
+}
+async function requestWallet(
+  provider: Provider,
+  input: WalletRequest,
+  signal?: AbortSignal,
+  waitMs?: number,
+) {
+  if (signal?.aborted) throw Error('loginCancelled')
+  const read = input.method === 'eth_chainId' || input.method === 'eth_accounts'
+  const limit = waitMs ?? (read ? 10000 : 90000)
+  if (limit <= 0) throw Error('expired')
+  let stop = () => {}
+  const timeout = new Promise<never>((_, reject) => {
+    const cancel = () => reject(Error('loginCancelled'))
+    const timer = setTimeout(() => reject(Error('walletTimeout')), limit)
+    signal?.addEventListener('abort', cancel, { once: true })
+    stop = () => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', cancel)
+    }
+  })
+  try {
+    // Some injected providers throw synchronously instead of rejecting.
+    const request = new Promise<unknown>((resolve) => resolve(provider.request(input)))
+    const result = await Promise.race([request, timeout])
+    if (signal?.aborted) throw Error('loginCancelled')
+    return result
+  } finally {
+    stop()
+  }
+}
+
+export async function inspectWallet(
+  provider: Provider,
+  expected: Pick<Session, 'chainId' | 'address'>,
+  signal?: AbortSignal,
+) {
   const [id, accounts] = await Promise.all([
-    provider.request({ method: 'eth_chainId' }),
-    provider.request({ method: 'eth_accounts' }),
+    requestWallet(provider, { method: 'eth_chainId' }, signal),
+    requestWallet(provider, { method: 'eth_accounts' }, signal),
   ])
   if (!allowedChain(expected.chainId, location.origin) || providerNetwork(id) !== expected.chainId)
     throw Error('chain')
@@ -126,6 +233,7 @@ export async function inspectWallet(provider: Provider, expected: Pick<Session, 
 }
 
 export async function assertSigner(provider: Provider, expected: Session) {
+  validateSession(expected)
   const current = await sessionInfo()
   if (
     !current ||
@@ -135,52 +243,55 @@ export async function assertSigner(provider: Provider, expected: Session) {
   )
     throw Error('expired')
   await inspectWallet(provider, current)
+  if (current.expiresAt <= Date.now()) throw Error('expired')
 }
 
-export async function switchTestnet(provider: Provider, id: NetworkId) {
+export async function switchTestnet(provider: Provider, id: NetworkId, signal?: AbortSignal) {
   if (!allowedChain(id, location.origin)) throw Error('chain')
-  if (providerNetwork(await provider.request({ method: 'eth_chainId' })) === id) return
+  const request = (input: WalletRequest) => requestWallet(provider, input, signal)
+  if (providerNetwork(await request({ method: 'eth_chainId' })) === id) return
   const chainId = numberToHex(id)
-  const change = () => provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId }] })
+  const change = () => request({ method: 'wallet_switchEthereumChain', params: [{ chainId }] })
   try {
     await change()
   } catch (e) {
     const err = e as { code?: number; data?: { originalError?: { code: number } } }
-    if (err?.code !== 4902 && err?.data?.originalError?.code !== 4902) throw e
+    if (!optional(() => err?.code === 4902 || err?.data?.originalError?.code === 4902)) throw e
+    // Vibenet has a web explorer without a generic transaction URL prefix.
     const net = networks[id]
-    await provider.request({
+    await request({
       method: 'wallet_addEthereumChain',
       params: [
         {
           chainId,
           chainName: net.name,
           rpcUrls: [net.rpc],
-          // EIP-3085 wallet metadata follows chainlist (18). Tempo's TIP-20 gas tokens use 6.
-          nativeCurrency:
-            id === 42431
-              ? { name: 'USD', symbol: 'USD', decimals: 18 }
-              : { name: 'Test Ether', symbol: 'ETH', decimals: 18 },
-          ...(net.explorer ? { blockExplorerUrls: [net.explorer] } : {}),
+          nativeCurrency: { name: 'Test Ether', symbol: 'ETH', decimals: 18 },
         },
       ],
     })
-    if (providerNetwork(await provider.request({ method: 'eth_chainId' })) !== id) await change()
+    if (providerNetwork(await request({ method: 'eth_chainId' })) !== id) await change()
   }
-  if (providerNetwork(await provider.request({ method: 'eth_chainId' })) !== id) throw Error('chain')
+  if (providerNetwork(await request({ method: 'eth_chainId' })) !== id) throw Error('chain')
 }
 
 export async function login(
   wallet: Wallet,
   chainId: NetworkId,
   stage: (value: 'switch' | 'sign' | 'verify') => void,
+  options: { signal?: AbortSignal; expected?: Session | null; issued?: (address: Address) => void } = {},
 ) {
   if (!window.isSecureContext || !allowedChain(chainId, location.origin)) throw Error('origin')
   const p = wallet.provider
-  const address = account(await p.request({ method: 'eth_requestAccounts' }))
+  const { signal, expected } = options
+  const address = account(await requestWallet(p, { method: 'eth_requestAccounts' }, signal))
   stage('switch')
-  await switchTestnet(p, chainId)
-  await inspectWallet(p, { address, chainId })
-  const { message } = await api({ action: 'challenge', address, chainId })
+  await switchTestnet(p, chainId, signal)
+  await inspectWallet(p, { address, chainId }, signal)
+  if (signal?.aborted) throw Error('loginCancelled')
+  const { message } = await api({ action: 'challenge', address, chainId, expected })
+  options.issued?.(address)
+  if (signal?.aborted) throw Error('loginCancelled')
   const { parseSiweMessage, createSiweMessage } = await import('viem/siwe')
   if (typeof message !== 'string' || message.length > 1024) throw Error('invalid')
   const parsed = parseSiweMessage(message)
@@ -207,17 +318,28 @@ export async function login(
     }) !== message
   )
     throw Error('invalid')
+  // The user can switch accounts while the challenge or SIWE module loads.
+  await inspectWallet(p, { address, chainId }, signal)
+  const deadline = parsed.expirationTime.getTime()
   stage('sign')
-  const signature = await p.request({ method: 'personal_sign', params: [stringToHex(message), address] })
+  const signature = await requestWallet(
+    p,
+    { method: 'personal_sign', params: [stringToHex(message), address] },
+    signal,
+    Math.min(300000, deadline - Date.now()),
+  )
   if (typeof signature !== 'string' || !/^0x[0-9a-f]{130}$/i.test(signature)) throw Error('signature')
   stage('verify')
-  await inspectWallet(p, { address, chainId })
+  await inspectWallet(p, { address, chainId }, signal)
+  if (signal?.aborted) throw Error('loginCancelled')
+  if (Date.now() >= deadline) throw Error('expired')
   const verified = validateSession(
     (await api({ action: 'verify', message, signature: signature as Hex })).session,
   )
   try {
     if (!isAddressEqual(verified.address, address) || verified.chainId !== chainId) throw Error('invalid')
     await assertSigner(p, verified)
+    if (signal?.aborted) throw Error('loginCancelled')
     return verified
   } catch (err) {
     await revokeSession(verified).catch(() => {})
@@ -227,13 +349,30 @@ export async function login(
 
 export function friendlyError(error: unknown, t: Translate) {
   const e = error as { code?: number; message?: string; cause?: { code?: number } }
-  const msg = e?.message || ''
-  if (e?.code === 4001 || e?.cause?.code === 4001 || /user rejected|user denied/i.test(msg))
+  const code = optional(() => e?.code)
+  const message = optional(() => e?.message)
+  const msg = typeof message === 'string' ? message.slice(0, 512) : ''
+  if (msg === 'loginBusy')
+    return t(
+      '另一个标签页正在登录，请先在那里完成或停止登录。',
+      'Finish or stop the sign-in already open in another tab.',
+    )
+  if (msg === 'loginCancelled')
+    return t(
+      '已停止本次登录，请在钱包中关闭未完成的请求。',
+      'Sign-in stopped. Dismiss the pending request in your wallet.',
+    )
+  if (msg === 'walletTimeout')
+    return t(
+      '等待钱包超时，请关闭钱包中未完成的请求后重试。',
+      'Wallet timed out. Dismiss any pending request before retrying.',
+    )
+  if (code === 4001 || optional(() => e?.cause?.code) === 4001 || /user rejected|user denied/i.test(msg))
     return t('已取消钱包请求。', 'Wallet request cancelled.')
-  if (e?.code === -32002)
+  if (code === -32002)
     return t('钱包有待处理的请求，请先打开钱包。', 'Open your wallet to review a pending request.')
   if (
-    e?.code === 4902 ||
+    code === 4902 ||
     msg === 'chain' ||
     /chain is not supported|unrecognized chain|unsupported chain|unsupported network/i.test(msg)
   )
@@ -262,8 +401,8 @@ export function friendlyError(error: unknown, t: Translate) {
       '合约字节码与 PredictX 版本不符，已停止交互。',
       'This contract does not match the PredictX bytecode. Interaction blocked.',
     )
-  if (/insufficient funds|fee token|insufficient balance for|gas required exceeds|fee payment/i.test(msg))
-    return t('测试网手续费余额不足，请先领取测试币。', 'Get test gas from a faucet first.')
+  if (/insufficient funds|insufficient balance for|gas required exceeds|fee payment/i.test(msg))
+    return t('测试 ETH 不足以支付订单或手续费。', 'Insufficient test ETH for the order or network fee.')
   if (/revert|simulation|call exception/i.test(msg))
     return t(
       '合约预检未通过，请刷新余额、价格和市场状态。',
@@ -276,6 +415,16 @@ export function friendlyError(error: unknown, t: Translate) {
     )
   if (msg === 'receipt')
     return t('交易已在链上回滚，持仓未变。', 'Transaction reverted. Your positions are unchanged.')
+  if (msg === 'staleBlock')
+    return t(
+      '链上区块过旧或发生变化，请刷新并检查设备时间。',
+      'Chain data is stale or changed. Refresh and check your device clock.',
+    )
+  if (msg === 'changedReceipt')
+    return t(
+      '交易回执与请求不一致，请在区块浏览器中核对，切勿重复提交。',
+      'Receipt differs from your request. Verify in the explorer before retrying.',
+    )
   if (msg === 'changed')
     return t(
       '报价或持仓已变化，请检查后重新确认。',
@@ -292,10 +441,15 @@ export async function savedContracts(
   expected: Session,
   contract?: Address,
 ) {
+  validateSession(expected)
+  if (action !== 'saved' && !canonical(contract)) throw Error('invalid')
   const result = await api({ action, expected, ...(contract ? { contract } : {}) })
+  if (Date.now() >= expected.expiresAt) throw Error('expired')
   if (
     !Array.isArray(result.contracts) ||
-    !result.contracts.every((value: unknown) => typeof value === 'string' && isAddress(value))
+    result.contracts.length > 12 ||
+    !result.contracts.every(canonical) ||
+    new Set(result.contracts).size !== result.contracts.length
   )
     throw Error('unavailable')
   return result.contracts as Address[]

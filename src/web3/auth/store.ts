@@ -92,12 +92,59 @@ export class WalletStore {
     return row?.expiresAt
   }
 
-  async issue(digest: string, previous: string | null, challenge: Challenge) {
+  async issue(
+    digest: string,
+    previous: string | null,
+    challenge: Challenge,
+    expected?: WalletSession | null,
+  ) {
     const { address, chainId, nonce, issuedAt, expiresAt } = challenge
-    await this.db.batch([
+    const cleanup = [
       this.sql('DELETE FROM wallet_logins WHERE expires_at<=?', issuedAt),
       this.sql('DELETE FROM wallet_limits WHERE expires_at<=?', issuedAt),
-      ...(previous ? [this.revoke(previous)] : []),
+    ]
+    if (previous && expected) {
+      // Exchange this exact session for a pending challenge in one write.
+      // If two tabs both read the session, only the first may replace it.
+      await this.db.batch(cleanup)
+      const changed = await this.sql(
+        `UPDATE wallet_logins
+         SET challenge_digest=?,session_digest=NULL,consumed=0,address=?,chain_id=?,
+             nonce=?,issued_at=?,expires_at=?
+         WHERE session_digest=? AND origin=? AND issued_at<=? AND expires_at>?
+           AND address=? AND chain_id=? AND expires_at=?
+         RETURNING 1 AS issued`,
+        digest,
+        address,
+        chainId,
+        nonce,
+        issuedAt,
+        expiresAt,
+        previous,
+        this.origin,
+        issuedAt,
+        issuedAt,
+        expected.address,
+        expected.chainId,
+        expected.expiresAt,
+      ).first()
+      return changed !== null
+    }
+    if (previous) {
+      // A guarded guest request may retire an abandoned challenge, never
+      // revoke an active session through its old challenge digest.
+      cleanup.push(
+        expected === null
+          ? this.sql(
+              'DELETE FROM wallet_logins WHERE origin=? AND challenge_digest=? AND session_digest IS NULL',
+              this.origin,
+              previous,
+            )
+          : this.revoke(previous),
+      )
+    }
+    await this.db.batch([
+      ...cleanup,
       this.sql(
         `INSERT INTO wallet_logins
           (challenge_digest,origin,address,chain_id,nonce,issued_at,expires_at)
@@ -111,6 +158,7 @@ export class WalletStore {
         expiresAt,
       ),
     ])
+    return true
   }
 
   // Reserve once, before verifying a signature. Even an incorrect signature
@@ -132,13 +180,14 @@ export class WalletStore {
     return this.sql(
       `UPDATE wallet_logins SET session_digest=?,expires_at=?,nonce=NULL,issued_at=?
        WHERE challenge_digest=? AND origin=? AND consumed=1
-           AND session_digest IS NULL AND expires_at>?
+           AND session_digest IS NULL AND issued_at<=? AND expires_at>?
        RETURNING address,chain_id AS chainId,expires_at AS expiresAt`,
       session,
       expires,
       now,
       digest,
       this.origin,
+      now,
       now,
     ).first<WalletSession>()
   }

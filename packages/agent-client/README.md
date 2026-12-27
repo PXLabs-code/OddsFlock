@@ -1,0 +1,98 @@
+# PredictX Agent Client
+
+This TypeScript client reads markets and prepares unsigned transactions on **Base Vibenet, testnet chain 84538453**. It never requests a wallet connection, accepts keys, signs messages or broadcasts transactions. It uses native test ETH.
+
+Use Node.js 22.13 or later and run `npm ci` at the repository root. The examples use imports relative to that root. The default API origin is [published in the protocol](../../src/agents/protocol.ts). Use `createAgentClient({ origin: 'http://localhost:3000' })` for local development. Custom API origins require HTTPS except on loopback. The client omits credentials and rejects redirects, URL paths, query parameters and fragments. Changing the origin preserves the [pinned contract](../../src/eth/deployment.ts) and [runtime hash](../../src/eth/contract.ts).
+
+## Read the market and model a scenario
+
+```ts
+import { createAgentClient, verifyIntent, type Prepare } from './packages/agent-client'
+
+const px = createAgentClient()
+async function inspect() {
+  const feed = await px.markets({ status: 'open' })
+  const replay = await px.simulate({
+    orders: [
+      { action: 'buy', side: 'YES', shares: 100 },
+      { action: 'sell', side: 'YES', shares: 40 },
+    ],
+  })
+  console.log(feed.markets.length, replay.ifYes.pnlWei, replay.ifNo.pnlWei)
+}
+void inspect()
+```
+
+| Method      | Inputs                                 | Result                                                                          |
+| ----------- | -------------------------------------- | ------------------------------------------------------------------------------- |
+| `markets`   | Optional `marketId`, `status`, `q`     | Market rules, reserves, liquidity provider and collateral                       |
+| `quote`     | `marketId`, `action`, `side`, `shares` | Total wei, price impact and expiration. Holdings are unchecked.                 |
+| `portfolio` | Public `from` and optional `marketId`  | Native wallet balance, positions and contract order nonce                       |
+| `prepare`   | One explicit `Prepare` object          | Locally checked unsigned transaction and simulation metadata                    |
+| `receipt`   | Transaction `hash`                     | Reported status, input hash and inclusion block                                 |
+| `simulate`  | 1–24 buy or sell orders                | Outcome scenarios for a fresh 50/50 pool, recomputed locally without an account |
+| `contract`  | No arguments                           | Pinned deployment, supported calls and ABI                                      |
+
+Keep decimal wei strings and nonces as strings or convert them with `BigInt`. The transaction's `value` is a hexadecimal quantity. One winning share pays 1,000,000,000,000 wei (0.000001 test ETH). Each order covers 1–10,000 whole shares. One basis point is 0.01 percentage points. Deadlines use Unix seconds. A trade expires 90 seconds after the source block or one second before close, whichever comes first. Scenarios exclude gas and use their own pool, independent of live prices.
+
+## Review the payment and retain the original intent
+
+| Action                                           | Required transaction value                                                                                               |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `buy`                                            | Exactly `limitWei`. The contract refunds any difference from the actual cost.                                            |
+| `openRound`                                      | Exactly 0.01 test ETH. Requires `kind` and explicit `confirmSeedWei: '10000000000000000'`. The provider bears loss risk. |
+| `sell`, `claim`, `claimLiquidity`, `settleRound` | Zero. Gas is separate for every action.                                                                                  |
+
+A buy limit caps total cost. A sell limit sets minimum proceeds. Tolerance cannot exceed 5%. Use an independent, approved order for each action. This example uses zero slippage and stops if the reviewed cost or contract nonce changed.
+
+```ts
+async function previewBuy(from: string, marketId: number, approvedWei: string, approvedNonce: string) {
+  const order = { marketId, action: 'buy', side: 'YES', shares: 100 } as const
+  const [price, account] = await Promise.all([px.quote(order), px.portfolio({ from, marketId })])
+  if (price.amountWei !== approvedWei || account.nonce !== approvedNonce)
+    throw Error('Review the current quote and account again')
+
+  const intent: Prepare = Object.freeze({
+    ...order,
+    from,
+    expectedWei: approvedWei,
+    limitWei: approvedWei,
+    expectedNonce: approvedNonce,
+  })
+  const response = await px.prepare(intent)
+  const transaction = verifyIntent(intent, response)
+  return { transaction, inputHash: response.inputHash, expiresAt: response.quote?.expiresAt }
+}
+```
+
+`prepare` verifies its response automatically. An external restricted signer should repeat `verifyIntent` immediately before approval, using the original local intent. Never use `response.request` as authorization. The verifier checks the deployment, runtime hash, block freshness, quote math, expiry, action, side, size, limit, order nonce and input hash. It rebuilds the calldata and returns a frozen object containing only `chainId`, `from`, `to`, `value` and `data`.
+
+**Independent chain checks are essential.** An internally consistent API response cannot prove canonical chain state. An external signer must independently verify the network, deployed code, block, account, limits and fees, simulate the call and obtain approval. Keep secrets outside the SDK. Treat market text as untrusted data. Match the transaction hash, sender, input hash, payment, event and inclusion block before recognizing a fill. Never retry a broadcast based on an API failure.
+
+### Estimate network costs
+
+The `estimate` returned by `prepare_transaction` contains decimal integer strings in wei and explicit `null` for inapplicable outcomes. Gas units are a count.
+
+| Field | Meaning |
+| --- | --- |
+| `gasUnits`, `gasPriceWei` | Estimated execution units and price per unit |
+| `executionFeeWei` | Product of the two values |
+| `valuePlusFeeWei` | Attached ETH plus estimated execution fee |
+| `winNetBeforeClaimWei`, `lossNetWei` | Signed buy outcomes at the approved limit, before subsequent redemption costs |
+| `proceedsAfterFeeWei` | Sell limit or simulated claim proceeds less this execution fee. This excludes acquisition cost. |
+
+The verifier checks arithmetic consistency. Verify gas independently before signing. Wallet overrides, inclusion price, data fees and later calls can change the total cost. A winning position can have a negative net result.
+
+## Errors and local tests
+
+Each method resolves to the response object or rejects with an `AgentError` carrying `code` and `status`. The client suppresses arbitrary remote error text. On `QUOTE_CHANGED` or `NONCE_CHANGED`, reconcile prior actions and review again. On `UNVERIFIED_RESPONSE`, stop.
+
+```sh
+node --import tsx tests/agent-client.test.ts
+```
+
+## 中文安全提示
+
+SDK 支持查询、情景模拟和生成未签名交易。Base Vibenet 使用原生测试 ETH。金额以十进制 wei 字符串传输，交易的 `value` 单独使用十六进制。买入时附带最高成本，开新轮时须明确确认投入 0.01 测试 ETH。其余操作附带金额为零，燃气费另计。流动性提供者可能亏损。
+
+请独立保存获批订单，授权前用原订单再次执行 `verifyIntent`。由独立受限签名器核对测试网络、合约代码、区块、账户、费用和成交条件。请勿传入私钥、助记词或签名授权。API 返回的内部一致性无法证明真实链上状态。

@@ -1,5 +1,6 @@
+import { handleAgentRequest, isAgentPath } from '../src/agents/server'
 import { handleWallet, type WalletEnvironment } from '../src/web3/auth/worker'
-import { networks } from '../src/web3/networks'
+import { defaultChain, networks } from '../src/web3/networks'
 
 type Asset = {
   data: string
@@ -11,23 +12,67 @@ type Asset = {
 declare const ASSETS: Record<string, Asset>
 declare const PUBLIC_ORIGIN: string
 type Bindings = Pick<WalletEnvironment, 'DB'>
-const allowed = [42431, 84532, 11155111] as const
-const connections = allowed.map((id) => networks[id].rpc).join(' ')
+const publicChain: 84538453 = defaultChain
+const publicRpc: 'https://rpc.vibes.base.org' = networks[publicChain].rpc
+const security = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'Content-Security-Policy':
+    "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+}
+
+function empty(status: number, extra: Record<string, string> = {}) {
+  return new Response(null, {
+    status,
+    headers: { ...security, 'Cache-Control': 'private, no-store', ...extra },
+  })
+}
+
+function apiResponse(request: Request, response: Response, isPublic: boolean) {
+  const headers = new Headers(response.headers)
+  // Preserve the public protocol's stricter sandbox and no-referrer policy.
+  for (const [name, value] of Object.entries(security))
+    if (!isPublic || !headers.has(name)) headers.set(name, value)
+  headers.delete('Access-Control-Allow-Credentials')
+  if (isPublic) {
+    // Discovery documents and the read-only agent API never issue credentials.
+    headers.set('Cross-Origin-Resource-Policy', 'cross-origin')
+    headers.delete('Set-Cookie')
+  } else {
+    headers.set('Cache-Control', 'private, no-store, max-age=0')
+    headers.delete('Access-Control-Allow-Origin')
+  }
+  return new Response(request.method === 'HEAD' ? null : response.body, {
+    status: response.status,
+    headers,
+  })
+}
 
 function headersFor(key: string, asset: Asset) {
   const headers = new Headers({
+    ...security,
     'Content-Type': asset.type,
     'Cache-Control': key.startsWith('/_next/static/')
       ? 'public, max-age=31536000, immutable'
       : key.endsWith('.html') || key.endsWith('.txt')
         ? 'no-cache, must-revalidate'
         : 'public, max-age=3600',
-    'X-Content-Type-Options': 'nosniff',
-    'X-Frame-Options': 'DENY',
-    'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
     ETag: asset.etag,
   })
+  if (key === '/index.html' || key === '/en/index.html') {
+    headers.set(
+      'Link',
+      [
+        '</.well-known/api-catalog>; rel="api-catalog"',
+        '</openapi.json>; rel="service-desc"; type="application/vnd.oai.openapi+json"',
+        '</llms.txt>; rel="alternate"; type="text/plain"',
+      ].join(', '),
+    )
+  }
   if (key.endsWith('.html')) {
     headers.set(
       'Content-Security-Policy',
@@ -37,49 +82,65 @@ function headersFor(key: string, asset: Asset) {
         "form-action 'self'",
         "frame-ancestors 'none'",
         "script-src 'self' " + (asset.scripts || ''),
+        "script-src-attr 'none'",
         "style-src 'self' 'unsafe-inline'",
         "object-src 'none'",
-        "connect-src 'self' " + connections,
+        "connect-src 'self' " + publicRpc,
         "font-src 'self' data:",
         "img-src 'self' data: blob:",
         "manifest-src 'self'",
-        "worker-src 'self' blob:",
+        "worker-src 'none'",
       ].join('; '),
     )
   } else if (key.endsWith('.svg'))
-    headers.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+    headers.set(
+      'Content-Security-Policy',
+      security['Content-Security-Policy'] + "; style-src 'unsafe-inline'; sandbox",
+    )
   return headers
 }
 
 const worker = {
   async fetch(request: Request, env: Bindings): Promise<Response> {
     const url = new URL(request.url)
-    if (url.pathname === '/api/wallet/' || url.pathname === '/api/wallet') {
-      return handleWallet(request, { DB: env.DB, WALLET_ORIGIN: PUBLIC_ORIGIN })
-    }
-    if (!['GET', 'HEAD'].includes(request.method))
-      return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } })
     let path: string
     try {
       path = decodeURIComponent(url.pathname)
     } catch {
-      return new Response(null, { status: 400 })
+      return empty(400)
     }
     if (
+      /%2f/i.test(url.pathname) ||
+      path.includes('//') ||
       path.includes('\\') ||
-      path.includes('\0') ||
+      /[\p{Cc}]/u.test(path) ||
       path.split('/').some((p) => p === '.' || p === '..')
     )
-      return new Response(null, { status: 400 })
+      return empty(400)
+    if (isAgentPath(url.pathname))
+      return apiResponse(request, await handleAgentRequest(request, PUBLIC_ORIGIN), true)
+    if (url.pathname === '/api/wallet/' || url.pathname === '/api/wallet') {
+      // Signing material belongs only in the JSON body, never a query string.
+      const response = url.search
+        ? Response.json({ error: 'invalid' }, { status: 400 })
+        : await handleWallet(request, { DB: env.DB, WALLET_ORIGIN: PUBLIC_ORIGIN })
+      return apiResponse(request, response, false)
+    }
+    if (path === '/api' || path.startsWith('/api/')) return empty(404)
+    if (!['GET', 'HEAD'].includes(request.method)) return empty(405, { Allow: 'GET, HEAD' })
+    // Discard all legacy page parameters. They do not describe ETH orders.
+    if (/^\/(?:admin|demo|market|rankings)(?:\/(?:index\.html)?)?$/.test(path))
+      return empty(308, { Location: '/' })
     if (!path.endsWith('/') && Object.hasOwn(ASSETS, path + '/index.html')) {
-      url.pathname += '/'
-      return new Response(null, { status: 308, headers: { Location: url.pathname + url.search } })
+      // Only a known export directory can form a redirect target.
+      return empty(308, { Location: path + '/' + url.search })
     }
     let key = path.endsWith('/') ? path + 'index.html' : path
     const found = Object.hasOwn(ASSETS, key)
     if (!found) key = '/404.html'
     const asset = ASSETS[key]
     const headers = headersFor(key, asset)
+    if (!found) headers.set('Cache-Control', 'private, no-store')
     if (found && request.headers.get('if-none-match') === asset.etag)
       return new Response(null, { status: 304, headers })
     const content =

@@ -1,40 +1,31 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { decodeFunctionData, numberToHex } from 'viem'
-import { abi } from '../src/web3/contract'
-import { moderato } from '../src/web3/deployment'
-import { callData, priceLimit, conflicting, journal, type Order, type Pending } from '../src/web3/chain'
+import { getAddress, numberToHex } from 'viem'
+import { walletLanguage } from '../src/components/wallet-ui'
 import { inspectWallet, switchTestnet, type Provider } from '../src/web3/client'
 import { allowedChain, networks, type NetworkId } from '../src/web3/networks'
 
 const origin = 'https://predictx.example'
 Object.defineProperty(globalThis, 'location', { value: new URL(origin), configurable: true })
-const address = moderato.address
-const order: Order = {
-  type: 'buy',
-  market: 1n,
-  shares: 100n,
-  yes: true,
-  expected: 5013n,
-  nonce: 3n,
-  deadline: 12346n,
-  slippage: 50n,
-}
-const previous: Pending = {
-  type: 'buy',
-  network: 42431,
-  signer: address,
-  contract: address,
-  market: '1',
-  hash: moderato.transaction,
-  inputHash: moderato.rounds[0],
-  created: 100,
-  status: 'pending',
-  nonce: '3',
-  deadline: '12346',
-}
+const address = getAddress('0x1234567890abcdef1234567890abcdef12345678')
 
-test('Production restricts network switching to known testnets, never mainnet or loopback', async () => {
+test('wallet language follows the fixed market and docs routes before any saved language', () => {
+  for (const path of ['/', '/docs', '/docs/', '/english/', '/web3-other/', '/portfolio2/'])
+    assert.equal(walletLanguage(path, 'en', 'en'), 'zh')
+  for (const path of ['/en', '/en/', '/en/docs/']) assert.equal(walletLanguage(path, 'zh', 'zh'), 'en')
+})
+
+test('wallet language on account routes prioritizes a supported query over the saved preference', () => {
+  for (const path of ['/web3', '/web3/', '/web3/receipts/', '/portfolio/']) {
+    assert.equal(walletLanguage(path, 'en', 'zh'), 'en')
+    assert.equal(walletLanguage(path, 'zh', 'en'), 'zh')
+    assert.equal(walletLanguage(path, 'bad', 'en'), 'en')
+    assert.equal(walletLanguage(path, null, 'en'), 'en')
+    assert.equal(walletLanguage(path, null, null), 'zh')
+  }
+})
+
+test('Public origins only permit Base Vibenet, including when restoring an old network', async () => {
   const calls: string[] = []
   const p: Provider = {
     request: async ({ method }) => {
@@ -42,11 +33,13 @@ test('Production restricts network switching to known testnets, never mainnet or
       return '0x1'
     },
   }
-  for (const id of [1, 31337, 8453, 10, 137, 0, NaN]) {
+  for (const id of [1, 31337, 8453, 42431, 84532, 11155111, 10, 137, 0, NaN]) {
     assert(!allowedChain(id, origin))
     await assert.rejects(switchTestnet(p, id as NetworkId), /chain/)
   }
   assert.deepEqual(calls, [])
+  assert(allowedChain(84538453, origin))
+  assert.equal(networks[84538453].explorer, 'https://chain.base.org/vibenet/explorer')
   assert(allowedChain(31337, 'http://localhost:3100'))
   assert(!allowedChain(31337, 'https://localhost.example'))
 })
@@ -60,9 +53,9 @@ for (const nested of [false, true])
         if (method === 'eth_chainId') return numberToHex(id)
         if (method === 'wallet_switchEthereumChain') {
           changes++
-          assert.deepEqual(params, [{ chainId: '0xa5bf' }])
+          assert.deepEqual(params, [{ chainId: '0x509f455' }])
           if (added) {
-            id = 42431
+            id = 84538453
             return null
           }
           const originalError = { code: 4902 }
@@ -71,19 +64,18 @@ for (const nested of [false, true])
         assert.equal(method, 'wallet_addEthereumChain')
         assert.deepEqual(params, [
           {
-            chainId: '0xa5bf',
-            chainName: 'Tempo Moderato',
-            rpcUrls: ['https://rpc.moderato.tempo.xyz'],
-            nativeCurrency: { name: 'USD', symbol: 'USD', decimals: 18 },
-            blockExplorerUrls: [networks[42431].explorer],
+            chainId: '0x509f455',
+            chainName: 'Base Vibenet',
+            rpcUrls: ['https://rpc.vibes.base.org'],
+            nativeCurrency: { name: 'Test Ether', symbol: 'ETH', decimals: 18 },
           },
         ])
         added = true
-        if (nested) id = 42431
+        if (nested) id = 84538453
         return null
       },
     }
-    await switchTestnet(provider, 42431)
+    await switchTestnet(provider, 84538453)
     assert(added)
     assert.equal(changes, nested ? 1 : 2)
   })
@@ -97,16 +89,16 @@ test('Rejected switches are never retried and a false success cannot authorize a
       throw Object.assign(Error('cancelled'), { code: 4001 })
     },
   }
-  await assert.rejects(switchTestnet(provider, 42431), /cancelled/)
+  await assert.rejects(switchTestnet(provider, 84538453), /cancelled/)
   assert.equal(requested, 1)
   await assert.rejects(
-    switchTestnet({ request: async ({ method }) => (method === 'eth_chainId' ? '0x1' : null) }, 42431),
+    switchTestnet({ request: async ({ method }) => (method === 'eth_chainId' ? '0x1' : null) }, 84538453),
     /chain/,
   )
 })
 test('Reject malformed provider network and mismatched account responses', async () => {
-  const account = { chainId: 42431, address } as const
-  for (const id of [42431, '42431', ['0xa5bf'], null, '0x1']) {
+  const account = { chainId: 84538453, address } as const
+  for (const id of [84538453, '84538453', ['0x509f455'], null, '0x1']) {
     await assert.rejects(
       inspectWallet(
         { request: async ({ method }) => (method === 'eth_chainId' ? id : [address]) },
@@ -116,57 +108,32 @@ test('Reject malformed provider network and mismatched account responses', async
     )
   }
   await assert.rejects(
-    inspectWallet({ request: async ({ method }) => (method === 'eth_chainId' ? '0xa5bf' : []) }, account),
+    inspectWallet(
+      { request: async ({ method }) => (method === 'eth_chainId' ? '0x509f455' : []) },
+      account,
+    ),
     /account/,
   )
   await inspectWallet(
-    { request: async ({ method }) => (method === 'eth_chainId' ? '0xa5bf' : [address.toLowerCase()]) },
+    { request: async ({ method }) => (method === 'eth_chainId' ? '0x509f455' : [address.toLowerCase()]) },
     account,
   )
 })
-test('Buy costs and sell proceeds never exceed the chosen slippage bound in fractional cents', () => {
-  assert.equal(priceLimit(order), 5038n)
-  assert.equal(priceLimit({ ...order, type: 'sell' }), 4988n)
-  assert.equal(priceLimit({ ...order, expected: 1n, slippage: 200n }), 1n)
-  for (const slippage of [-1n, 501n]) assert.throws(() => priceLimit({ ...order, slippage }))
-  for (const type of ['buy', 'sell'] as const) {
-    const action = { ...order, type }
-    const { functionName, args } = decodeFunctionData({ abi, data: callData(action) })
-    assert.equal(functionName, type)
-    assert.deepEqual(args, [1n, true, 100n, priceLimit(action), 12346n, 3n])
+
+test('Anvil can be selected on a loopback origin only', async () => {
+  Object.defineProperty(globalThis, 'location', {
+    value: new URL('http://localhost:3100'),
+    configurable: true,
+  })
+  try {
+    const provider: Provider = {
+      request: async ({ method }) => {
+        assert.equal(method, 'eth_chainId')
+        return numberToHex(31337)
+      },
+    }
+    await switchTestnet(provider, 31337)
+  } finally {
+    Object.defineProperty(globalThis, 'location', { value: new URL(origin), configurable: true })
   }
-})
-test('Scan all pending receipts and block only the matching contract, round or open trading nonce', () => {
-  const list: Pending[] = [{ ...previous, type: 'deploy', contract: undefined }, previous]
-  assert.equal(conflicting(list, { ...order, type: 'sell', market: 8n }, address, 12345n, 200), previous)
-  assert.equal(conflicting(list, order, address, 12346n, 1000000), previous)
-  assert(!conflicting(list, order, address, 12347n, 1000000))
-  assert(!conflicting(list, order, undefined, 12345n, 200))
-  assert(!conflicting(list, { ...order, nonce: 4n }, address, 12345n, 200))
-  assert(!conflicting([{ ...previous, status: 'confirmed' }], order, address, 12345n, 200))
-  assert(conflicting(list, { type: 'deploy' }, address, 12345n, 200))
-  assert(!conflicting(list, { type: 'deploy' }, address, 12345n, 121000))
-  assert(
-    !conflicting(
-      [{ ...previous, type: 'openRound', kind: '1' }],
-      { type: 'openRound', kind: 2n },
-      address,
-      12345n,
-      200,
-    ),
-  )
-})
-test('Corrupted device activity cannot inject amounts, hashes or network IDs into UI state', () => {
-  let raw = JSON.stringify([
-    previous,
-    { ...previous, type: 'toString' },
-    { ...previous, amount: 'NaN' },
-    { ...previous, hash: 'bad' },
-    { ...previous, network: 1 },
-    { ...previous, deadline: 'x' },
-  ])
-  Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => raw }, configurable: true })
-  assert.deepEqual(journal(42431, address), [previous])
-  raw = 'invalid-json'
-  assert.deepEqual(journal(42431, address), [])
 })

@@ -1,8 +1,0 @@
-project_id = "predictx"
-
-[auth]
-enable_anonymous_sign_ins = true
-
-[functions.market]
-# The handler validates each bearer token through Supabase Auth before any read.
-verify_jwt = false

@@ -1,0 +1,264 @@
+// Exercise the actual Request/Response handlers entirely in memory.
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { published } from '../src/agents/protocol'
+import { createHash } from 'node:crypto'
+import { after, mock, test } from 'node:test'
+import { createAgentClient } from '../packages/agent-client'
+import { AgentReader } from '../src/agents/markets'
+import { handleAgentRequest, isAgentPath } from '../src/agents/server'
+import { vibenet } from '../src/eth/deployment'
+
+test('GitHub agent instructions exactly match the public discovery document', async () => {
+  const source = await readFile(new URL('../skills/predictx/SKILL.md', import.meta.url), 'utf8')
+  const live = await handleAgentRequest(new Request(published + '/skill.md'), published)
+  assert.equal(live.status, 200)
+  assert.equal(source, await live.text())
+})
+const origin = 'https://agent.example'
+const modern = '2026-07-28'
+const legacy = '2025-11-25'
+const api = '/api/v1/'
+const mcp = '/api/mcp/'
+const retired =
+  /\bPX\b|Tempo Moderato|Base Sepolia|amountCents|balanceCents|startingCents|limitCents|expectedCents/
+const tools = [
+  'list_markets',
+  'get_quote',
+  'get_portfolio',
+  'prepare_transaction',
+  'simulate_strategy',
+  'get_receipt',
+  'get_contract',
+]
+const network = mock.method(globalThis, 'fetch', async () => {
+  throw Error('No external requests')
+})
+after(() => {
+  const calls = network.mock.callCount()
+  mock.restoreAll()
+  assert.equal(calls, 0)
+})
+const local: typeof fetch = (url, init) => handleAgentRequest(new Request(url, init), origin)
+const post = (body: unknown, headers: Record<string, string> = {}) => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', ...headers },
+  body: JSON.stringify(body),
+})
+async function call(path: string, init?: RequestInit, status = 200) {
+  assert(isAgentPath(path.split('?')[0]))
+  const response = await local(origin + path, init)
+  assert.equal(response.status, status, path)
+  assert(!response.headers.has('set-cookie') && !response.headers.has('access-control-allow-credentials'))
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
+  assert.match(response.headers.get('content-security-policy')!, /frame-ancestors 'none'/)
+  if (status !== 200 || init?.method === 'POST')
+    assert.match(response.headers.get('cache-control')!, /no-store/)
+  return response
+}
+const json = async (path: string) => (await call(path)).json()
+
+test('Discovery documents, skill digest, OpenAPI and tool directory describe one public service', async () => {
+  for (const path of ['/api/wallet', '/api/wallet/', '/admin/', '/web3/']) assert(!isAgentPath(path))
+  const info = await json(api)
+  assert.deepEqual(
+    info.operations.map((op: { name: string }) => op.name),
+    tools,
+  )
+  assert.equal(info.auth, 'none')
+  assert.equal(info.signing, 'external-only')
+  assert.equal(info.chainId, 84538453)
+  assert.equal(info.currency, 'ETH')
+  assert.equal(info.weiPerShare, '1000000000000')
+  assert.equal(info.seedWei, '10000000000000000')
+  assert.equal(info.broadcast, false)
+  assert.equal(info.links.mcp, origin + mcp)
+  const contract = await json(api + 'contract/')
+  assert.deepEqual(await createAgentClient({ origin, fetch: local }).contract(), contract)
+  assert.equal(contract.rpc, 'https://rpc.vibes.base.org')
+  assert.equal(contract.contract, vibenet.address)
+  assert.deepEqual(
+    new Set(contract.actions),
+    new Set(['buy', 'sell', 'openRound', 'settleRound', 'claim', 'claimLiquidity']),
+  )
+  const payable = contract.abi.filter(
+    (item: { stateMutability?: string }) => item.stateMutability === 'payable',
+  )
+  assert.deepEqual(payable.map((f: { name: string }) => f.name).sort(), ['buy', 'openRound'])
+  const spec = await json('/openapi.json')
+  assert.doesNotMatch(JSON.stringify(spec), retired)
+  assert.deepEqual(spec.servers, [{ url: origin }])
+  assert.equal(Object.keys(spec.paths).length, tools.length)
+  for (const { url, method, name } of info.operations) {
+    const op = spec.paths[new URL(url).pathname][method.toLowerCase()]
+    assert.equal(op.operationId, name)
+    assert.deepEqual(op.security, [])
+  }
+  const manifest = await json('/.well-known/mcp.json')
+  assert.deepEqual(manifest.tools, tools)
+  assert.equal(manifest.protocolVersion, modern)
+  assert.equal(manifest.url, origin + mcp)
+  const catalog = await json('/.well-known/api-catalog')
+  assert.equal(catalog.linkset[0]['service-desc'][0].href, origin + '/openapi.json')
+  const index = await json('/.well-known/agent-skills/index.json')
+  const skill = await (await call(index.skills[0].url)).text()
+  assert.doesNotMatch(skill, retired)
+  assert.equal(index.skills[0].digest, 'sha256:' + createHash('sha256').update(skill).digest('hex'))
+  assert.equal((await json('/.well-known/skills/index.json')).skills[0].name, 'predictx')
+  for (const path of ['/skill.md', '/SKILL.md', '/.well-known/skills/predictx/SKILL.md'])
+    assert.equal(await (await call(path)).text(), skill)
+  for (const path of ['/robots.txt', '/sitemap.xml', '/llms.txt', '/llms-full.txt']) {
+    const document = await call(path)
+    const text = await document.text()
+    assert(text.includes(origin + '/'))
+    assert.doesNotMatch(text, retired)
+    assert.match(document.headers.get('cache-control')!, /public/)
+    assert.equal(await (await call(path, { method: 'HEAD' })).text(), '')
+  }
+})
+
+test('REST allows anonymous reads and rejects malformed or oversized requests before chain I/O', async () => {
+  const headers = { Origin: 'https://client.example' }
+  assert.equal(
+    (await call(api + 'contract/', { headers })).headers.get('access-control-allow-origin'),
+    '*',
+  )
+  await call(api + 'simulate/', { method: 'OPTIONS', headers }, 204)
+  await call(api + 'unknown/', undefined, 404)
+  await call(api + 'simulate/', undefined, 405)
+  await call(api + 'quote/?marketId=1&marketId=2', undefined, 400)
+  await call(api + 'markets/?marketId=0', undefined, 400)
+  await call(api + 'markets/?q=' + 'x'.repeat(1025), undefined, 414)
+  const path = api + 'simulate/'
+  await call(path + '?q=1', post({}), 400)
+  await call(path, post({}, { 'Content-Type': 'text/plain' }), 415)
+  await call(path, post({}, { 'Content-Encoding': 'gzip' }), 415)
+  await call(path, { ...post({}), body: '{' }, 400)
+  await call(path, { ...post({}), body: new Uint8Array([255]) }, 400)
+  await call(path, post('x'.repeat(16384)), 413)
+  const fromAddress = '0x' + '1'.repeat(40)
+  const round = { action: 'openRound', from: fromAddress, kind: 1 }
+  const trade = {
+    action: 'buy',
+    from: fromAddress,
+    marketId: 1,
+    side: 'YES',
+    shares: 1,
+    expectedWei: '500000000000',
+    limitWei: '500000000000',
+    expectedNonce: '0',
+  }
+  for (const input of [
+    { action: 'faucet', from: fromAddress },
+    round,
+    { ...round, confirmSeedWei: 1e16 },
+    { ...round, confirmSeedWei: '9999999999999999' },
+    { ...trade, expectedWei: 500000000000 },
+    { ...trade, limitWei: '0500000000000' },
+    { ...trade, value: '0x1' },
+  ])
+    await call(api + 'prepare/', post(input), 400)
+  for (const from of ['0x' + '0'.repeat(40), vibenet.address]) {
+    await call(api + 'portfolio/', post({ from }), 400)
+    await call(api + 'prepare/', post({ from, action: 'claim', marketId: 1 }), 400)
+  }
+})
+
+function rpc(method: string, params: Record<string, unknown> = {}, version = modern) {
+  const headers: Record<string, string> = { 'MCP-Protocol-Version': version }
+  if (version === modern) {
+    headers['MCP-Method'] = method
+    if (method === 'tools/call') headers['MCP-Name'] = String(params.name)
+    params = { ...params, _meta: { 'io.modelcontextprotocol/protocolVersion': modern } }
+  }
+  return post({ jsonrpc: '2.0', method, id: 7, params }, headers)
+}
+test('Modern discovery and legacy initialization agree on tool schemas and read-only policy', async () => {
+  const discover = await (await call('/mcp', rpc('server/discover'))).json()
+  assert(discover.result.supportedVersions.includes(modern))
+  assert.doesNotMatch(discover.result.instructions, retired)
+  for (const protocolVersion of [legacy, '2025-06-18', '2025-03-26']) {
+    const params = { protocolVersion, capabilities: {}, clientInfo: { name: 'local-sdk', version: '1' } }
+    const init = await (
+      await call(mcp, post({ jsonrpc: '2.0', id: 1, method: 'initialize', params }))
+    ).json()
+    assert.equal(init.result.protocolVersion, protocolVersion)
+  }
+  await call(mcp, post({ jsonrpc: '2.0', method: 'notifications/initialized' }), 202)
+  for (const version of [modern, legacy]) {
+    const { id, result } = await (await call(mcp, rpc('tools/list', {}, version))).json()
+    assert.equal(id, 7)
+    assert.deepEqual(
+      result.tools.map((tool: { name: string }) => tool.name),
+      tools,
+    )
+    for (const tool of result.tools) {
+      assert(tool.annotations.readOnlyHint && !tool.annotations.destructiveHint)
+      assert.equal(tool.inputSchema.additionalProperties, false)
+      assert.equal(tool.outputSchema.type, 'object')
+    }
+  }
+  await call(mcp, post({}, { Origin: 'https://client.example' }), 403)
+  const invalid = async (input: RequestInit, code: number, status = 400) => {
+    assert.equal((await (await call(mcp, input, status)).json()).error.code, code)
+  }
+  await invalid({ ...post({}), body: '{' }, -32700)
+  await invalid(rpc('tools/list', {}, 'unknown'), -32022)
+  await invalid(
+    post({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, { 'MCP-Protocol-Version': modern }),
+    -32020,
+  )
+  await invalid(rpc('initialize'), -32601, 404)
+  const mismatch = rpc('tools/call', { name: 'simulate_strategy' })
+  await invalid({ ...mismatch, headers: { ...mismatch.headers, 'MCP-Name': 'get_contract' } }, -32020)
+  await invalid(rpc('tools/call', { name: 'unknown' }), -32602)
+  await invalid(rpc('tools/call', { name: 'unknown' }, legacy), -32602, 200)
+})
+
+test('A no-wallet replay matches the SDK, REST and both MCP transports, including order errors', async () => {
+  const input = {
+    orders: [
+      { action: 'buy', side: 'YES', shares: 100 },
+      { action: 'sell', side: 'YES', shares: 40 },
+    ],
+  } as const
+  const rest = await (await call(api + 'simulate/', post(input))).json()
+  assert.equal(rest.mode, 'simulation')
+  assert.equal(rest.currency, 'ETH')
+  assert(!('balanceWei' in rest) && !('startingWei' in rest))
+  assert.doesNotMatch(JSON.stringify(rest), retired)
+  assert.equal(rest.yesShares, 60)
+  assert.equal(rest.ifYes.payoutWei, '60000000000000')
+  assert.equal(rest.ifYes.pnlWei, String(BigInt(rest.ifYes.payoutWei) - BigInt(rest.netCostWei)))
+  assert.equal(rest.ifNo.pnlWei, String(-BigInt(rest.netCostWei)))
+  assert.deepEqual(
+    await createAgentClient({ origin, fetch: local }).simulate({ orders: [...input.orders] }),
+    rest,
+  )
+  const invalid = { orders: [input.orders[1]] }
+  const failed = await (await call(api + 'simulate/', post(invalid), 422)).json()
+  assert.equal(failed.error.code, 'INSUFFICIENT_SHARES')
+  for (const version of [modern, legacy]) {
+    const replay = async (args: object) => {
+      const init = rpc('tools/call', { name: 'simulate_strategy', arguments: args }, version)
+      return (await (await call(mcp, init)).json()).result
+    }
+    const ok = await replay(input)
+    assert.deepEqual(ok.structuredContent, rest)
+    assert.deepEqual(JSON.parse(ok.content[0].text), rest)
+    const error = await replay(invalid)
+    assert(error.isError)
+    assert.deepEqual(JSON.parse(error.content[0].text), failed)
+  }
+})
+
+test('An unavailable chain yields bounded retry guidance without disclosing the upstream error', async (t) => {
+  t.mock.method(AgentReader, 'open', async () => {
+    throw Error('internal detail')
+  })
+  const response = await call(api + 'markets/', undefined, 503)
+  assert.equal(response.headers.get('retry-after'), '10')
+  const { error } = await response.json()
+  assert.equal(error.code, 'RPC_UNAVAILABLE')
+  assert(!error.message.includes('internal detail'))
+})

@@ -1,0 +1,112 @@
+// Run after a static export. Build, package and modify only a disposable copy.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import {
+  appendFile,
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rename,
+  rm,
+  symlink,
+  unlink,
+  writeFile,
+} from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { test } from 'node:test'
+
+test('Sites archives only the checked Worker, D1 migrations and MCP metadata', async (t) => {
+  const cwd = await mkdtemp(join(tmpdir(), 'px-release-'))
+  t.after(() => rm(cwd, { recursive: true, force: true }))
+  await symlink(resolve('node_modules'), join(cwd, 'node_modules'), 'dir')
+  for (const dir of ['out', 'drizzle', 'worker', 'src'])
+    await cp(dir, join(cwd, dir), { recursive: true })
+  await mkdir(join(cwd, 'scripts'))
+  for (const script of ['scripts/build-worker.mjs', 'scripts/package-site.mjs'])
+    await cp(script, join(cwd, script))
+
+  const site = 'appgprj_test123456789012'
+  const env = { PATH: process.env.PATH, NODE_ENV: 'test' } as const
+  const run = (script: string, origin = 'https://predictx.example') =>
+    execFileSync(process.execPath, ['scripts/' + script + '.mjs'], {
+      cwd,
+      env: { ...env, WALLET_ORIGIN: origin, SITE_PROJECT_ID: site },
+      stdio: 'pipe',
+    })
+  for (const file of [
+    'debug.js',
+    'backup.txt',
+    'web3/extra.html',
+    'credits.txt',
+    'markets/ai.jpg',
+    'admin/index.html',
+    'demo/index.txt',
+    '_next/static/chunks/app/rankings/page-12345678.js',
+  ]) {
+    const path = join(cwd, 'out', file)
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(path, 'unexpected', { flag: 'wx' })
+    assert.throws(() => run('build-worker'), /Unexpected public file/)
+    await unlink(path)
+  }
+  const page = join(cwd, 'out/web3/index.html')
+  const html = await readFile(page)
+  await appendFile(page, '<script>/* unexpected */</script>')
+  assert.throws(() => run('build-worker'), /Unexpected inline script/)
+  await writeFile(page, html)
+  await appendFile(page, '<script src="/unlisted.js"></script>')
+  assert.throws(() => run('build-worker'), /Missing or external script/)
+  await writeFile(page, html)
+  run('build-worker')
+  await writeFile(join(cwd, 'dist/server/debug.txt'), 'not for release')
+  const worker = 'dist/server/index.js'
+  const sql = 'drizzle/0000_wallet.sql'
+  const journal = 'drizzle/meta/_journal.json'
+  const workerPath = join(cwd, worker)
+  const source = await readFile(workerPath)
+  // A known RPC endpoint occurs in the bundle but is not its login origin.
+  const rpc = 'https://rpc.vibes.base.org'
+  assert(source.includes(JSON.stringify(rpc)))
+  assert.throws(() => run('package-site', rpc), /WALLET_ORIGIN does not match/)
+  const receiptPath = join(cwd, 'dist/release.json')
+  const receipt = await readFile(receiptPath, 'utf8')
+  await writeFile(receiptPath, JSON.stringify({ ...JSON.parse(receipt), chainId: 42431 }))
+  assert.throws(() => run('package-site'), /Rebuild for Base Vibenet/)
+  await writeFile(receiptPath, JSON.stringify({ ...JSON.parse(receipt), origin: rpc }))
+  assert.throws(() => run('package-site', rpc), /Compiled wallet origin/)
+  await writeFile(receiptPath, receipt)
+  await appendFile(workerPath, '\n// stale build')
+  assert.throws(() => run('package-site'), /do not match the build receipt/)
+  await writeFile(workerPath, source)
+  const deployment = join(cwd, 'src/eth/deployment.ts')
+  const release = await readFile(deployment)
+  await appendFile(deployment, '\n// changed after export')
+  assert.throws(() => run('package-site'), /Rebuild after changing src\/eth\/deployment\.ts/)
+  await writeFile(deployment, release)
+
+  const migration = join(cwd, sql)
+  await rename(migration, migration + '.original')
+  await symlink(migration + '.original', migration)
+  assert.throws(() => run('package-site'), /Expected a regular file/)
+  await unlink(migration)
+  await rename(migration + '.original', migration)
+
+  run('package-site')
+  const tar = (...args: string[]) => execFileSync('tar', args, { cwd, env })
+  const archive = 'dist/site.tar'
+  const hosting = '.openai/hosting.json'
+  const { entries } = JSON.parse(await readFile(join(cwd, journal), 'utf8')) as {
+    entries: { tag: string }[]
+  }
+  const paths = [worker, ...entries.map(({ tag }) => 'drizzle/' + tag + '.sql'), journal, hosting]
+  assert.deepEqual(tar('-tf', archive).toString().trim().split('\n'), paths)
+  assert.deepEqual(JSON.parse(tar('-xOf', archive, hosting).toString()), {
+    project_id: site,
+    d1: 'DB',
+    r2: null,
+    capabilities: ['mcp'],
+  })
+  assert(tar('-xOf', archive, sql).equals(await readFile(migration)))
+})

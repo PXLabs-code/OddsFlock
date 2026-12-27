@@ -1,0 +1,156 @@
+/**
+ * Live, read-only PredictX protocol check. No private key, signer or direct RPC client.
+ * Run from a checkout after npm ci. Keep the official test tools outside the app bundle.
+ *
+ *   npm install --prefix scripts/protocol-check --no-save --no-package-lock --ignore-scripts \
+ *     @modelcontextprotocol/sdk@1.32.3 @apidevtools/swagger-parser@12.1.0 ajv@8.21.0 ajv-formats@3.0.1
+ *   node scripts/check-protocol.mjs
+ *
+ * TARGET defaults to http://127.0.0.1:3517. Set it to your own HTTPS site origin to test a release.
+ * PX_PROTOCOL_TOOLS can point at a different isolated npm prefix.
+ */
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
+import { require as load } from 'tsx/cjs/api'
+
+const tools = createRequire(
+  resolve(process.env.PX_PROTOCOL_TOOLS || 'scripts/protocol-check', 'package.json'),
+)
+const { Client } = tools('@modelcontextprotocol/sdk/client/index.js')
+const { StreamableHTTPClientTransport } = tools('@modelcontextprotocol/sdk/client/streamableHttp.js')
+const Swagger = tools('@apidevtools/swagger-parser')
+const Ajv = tools('ajv/dist/2020.js')
+const addFormats = tools('ajv-formats')
+const { createAgentClient, verifyIntent } = load('../packages/agent-client/index.ts', import.meta.url)
+const { operations, mcpPath, version } = load('../src/agents/protocol.ts', import.meta.url)
+const { vibenet } = load('../src/eth/deployment.ts', import.meta.url)
+const from = '0xfd729F7c81C21Ad7D7CbC6FEEa968Be8dFDc3CA8' // Public liquidity provider.
+const target = process.env.TARGET || 'http://127.0.0.1:3517'
+const { origin } = new URL(target)
+const request = (input, init = {}) => {
+  const url = new URL(input instanceof Request ? input.url : input)
+  assert.equal(url.origin, origin)
+  const timeout = AbortSignal.timeout(30000)
+  return fetch(input, {
+    ...init,
+    credentials: 'omit',
+    redirect: 'error',
+    cache: 'no-store',
+    signal: init.signal ? AbortSignal.any([timeout, init.signal]) : timeout,
+  })
+}
+
+// Validate the origin using the SDK before any network requests.
+const rest = createAgentClient({ origin: target, fetch: request })
+const mcp = new Client({ name: 'predictx-protocol-check', version })
+const ajv = new Ajv({ strict: false })
+addFormats(ajv)
+
+async function checkSchemas() {
+  const response = await request(origin + '/openapi.json')
+  assert.equal(response.status, 200, 'Expected a public /openapi.json')
+  const spec = await response.json()
+  assert.equal(spec.openapi, '3.1.0')
+  assert.deepEqual(spec.servers, [{ url: origin }])
+  await Swagger.validate(structuredClone(spec), { resolve: { external: false } })
+  console.log('Swagger validated OpenAPI', spec.openapi)
+  const transport = new StreamableHTTPClientTransport(new URL(mcpPath, origin), { fetch: request })
+  await mcp.connect(transport)
+  assert.equal(mcp.getServerVersion()?.version, version)
+  const { tools } = await mcp.listTools()
+  assert.equal(operations.length, 7)
+  assert.equal(tools.length, operations.length)
+  assert.equal(Object.keys(spec.paths).length, operations.length)
+  const schemas = new Map()
+  for (const { key, name, path, method, inputSchema } of operations) {
+    const entry = spec.paths[path][method.toLowerCase()]
+    const tool = tools.find((item) => item.name === name)
+    assert.equal(entry.operationId, name)
+    assert.deepEqual(entry.security, [])
+    assert.equal(tool?.annotations?.readOnlyHint, true, name)
+    assert.equal(tool.annotations.destructiveHint, false)
+    assert.deepEqual(tool.inputSchema, inputSchema)
+    if (method === 'POST')
+      assert.deepEqual(entry.requestBody.content['application/json'].schema, inputSchema)
+    else
+      assert.deepEqual(
+        entry.parameters,
+        Object.entries(inputSchema.properties).map(([name, schema]) => ({
+          name,
+          in: 'query',
+          required: inputSchema.required.includes(name),
+          schema,
+        })),
+      )
+    const schema = entry.responses['200'].content['application/json'].schema
+    assert.deepEqual(tool.outputSchema, schema)
+    schemas.set(key, { name, validate: ajv.compile(schema) })
+  }
+  console.log('MCP', transport.protocolVersion, 'and REST agree on all seven tool schemas')
+  return schemas
+}
+
+async function exercise(channel, schemas) {
+  const call = async (key, args = {}) => {
+    const { name, validate } = schemas.get(key)
+    let data
+    if (channel === 'REST') data = await rest[key](args)
+    else {
+      const result = await mcp.callTool({ name, arguments: args })
+      const text = JSON.parse(result.content[0].text)
+      if (result.isError) throw Error(name + ' failed: ' + text.error.code)
+      data = result.structuredContent
+      assert.deepEqual(data, text)
+      // Reuse the SDK's local verification without a second RPC or comparing different blocks.
+      const checker = createAgentClient({ origin, fetch: async () => Response.json(data) })
+      assert.deepEqual(await checker[key](args), data)
+    }
+    assert(validate(data), channel + ' ' + name + ' ' + ajv.errorsText(validate.errors))
+    console.log(channel, name, 'OK')
+    return data
+  }
+  const contract = await call('contract')
+  assert.equal(contract.chainId, 84538453)
+  assert.equal(contract.contract, vibenet.address)
+  const simulation = await call('simulate', { orders: [{ action: 'buy', side: 'YES', shares: 100 }] })
+  assert.equal(simulation.mode, 'simulation')
+  assert.equal(simulation.currency, 'ETH')
+  assert.equal(simulation.ifYes.payoutWei, '100000000000000')
+  assert.equal(BigInt(simulation.ifYes.pnlWei), 100000000000000n - BigInt(simulation.netCostWei))
+  assert.equal(BigInt(simulation.ifNo.pnlWei), -BigInt(simulation.netCostWei))
+  const receipt = await call('receipt', { hash: vibenet.rounds[0] })
+  assert.equal(receipt.status, 'confirmed')
+  assert.equal(receipt.action, 'openRound')
+  assert.equal(receipt.marketId, 1)
+  assert.equal(receipt.from, from)
+  assert.equal(receipt.valueWei, contract.seedWei)
+  const { markets } = await call('markets')
+  const active = markets.find((m) => m.status === 'open' && Date.parse(m.closesAt) > Date.now() + 30000)
+  assert(active, 'No active round with at least 30 seconds left. Quote and prepare were not verified.')
+  const { marketId } = active
+  const order = { action: 'buy', side: 'NO', shares: 100, marketId }
+  const wallet = await call('portfolio', { from, marketId })
+  const { amountWei } = await call('quote', order)
+  const intent = {
+    ...order,
+    from,
+    expectedWei: amountWei,
+    limitWei: amountWei,
+    expectedNonce: wallet.nonce,
+  }
+  const result = await call('prepare', intent)
+  assert.equal(result.mode, 'unsigned')
+  assert.equal(result.broadcast, false)
+  assert.equal(BigInt(result.transaction.value), BigInt(amountWei))
+  assert.deepEqual(verifyIntent(intent, result), result.transaction)
+  console.log(channel, 'unsigned buy verified', { marketId, amountWei, broadcast: result.broadcast })
+}
+
+try {
+  const schemas = await checkSchemas()
+  await exercise('REST', schemas)
+  await exercise('MCP', schemas)
+} finally {
+  await mcp.close()
+}

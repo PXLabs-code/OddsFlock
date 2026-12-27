@@ -87,7 +87,7 @@ test('packaged Worker and fresh D1 enforce SIWE, the bookmark limit and guarded 
   t.after(() => worker.dispose())
   const db = await worker.getD1Database('DB')
   const signer = privateKeyToAccount(generatePrivateKey())
-  const challenge = { action: 'challenge', chainId: 42431, address: signer.address }
+  const challenge = { action: 'challenge', chainId: 84538453, address: signer.address, expected: null }
   async function post(body: object, cookie = '', from = origin) {
     const response = await worker.dispatchFetch(origin + '/api/wallet/', {
       method: 'POST',
@@ -109,10 +109,20 @@ test('packaged Worker and fresh D1 enforce SIWE, the bookmark limit and guarded 
   }
   const page = await worker.dispatchFetch(origin + '/web3/')
   assert.equal(page.status, 200)
+  assert.equal(
+    page.headers.get('content-security-policy')?.match(/connect-src ([^;]+)/)?.[1],
+    "'self' https://rpc.vibes.base.org",
+  )
   assert((await page.text()).includes('PredictX'))
   assert.equal((await post(challenge)).status, 503)
   await migrate(db)
   assert.equal((await post(challenge, '', 'https://localhost:3528')).status, 403)
+  for (const chainId of [1, 8453, 42431, 84532, 11155111]) {
+    const denied = await post({ ...challenge, chainId })
+    assert.equal(denied.status, 400)
+    assert.equal(denied.data.error, 'chain')
+    assert(!denied.cookie)
+  }
 
   async function login(attempts: number) {
     const issued = await post(challenge)

@@ -1,0 +1,50 @@
+{
+  "mode": "read-only",
+  "chain": 84538453,
+  "address": "0xAc03F526CbDD5AC79E4A51a339A1d365C23a7Dd4",
+  "runtimeHash": "0x256fc150428a5fe4b357658d2efaab28949b70eb0457a54ae8f505943ba1f95b",
+  "block": "3671958",
+  "transaction": "0xe935b1815175e08ac282f5fcacf453bdfa5e7512174d9af6f98baf5cebc05a65",
+  "blockHash": "0xb13df584dd061b2e8a05a7d78a6c2c4fe55ae627dfba354e5934e33ecaf0019f",
+  "provider": "0xfd729f7c81c21ad7d7cbc6feea968be8dfdc3ca8",
+  "openings": [
+    {
+      "id": 1,
+      "wei": "10000000000000000",
+      "hash": "0x95f4a6c5844795b202536a0111d4450b260efd8f625b5a8246228cca13882264",
+      "block": "3671972",
+      "blockHash": "0xcbf9a136e05613ed88d2ba2ecb07e18af04cda57e5fa8ce02d45424906833be7",
+      "time": "2026-12-27T02:13:53.000Z",
+      "closesAt": "2026-12-28T02:13:53.000Z"
+    },
+    {
+      "id": 2,
+      "wei": "10000000000000000",
+      "hash": "0xcd598b6009fdaba9f275b7ad8ac83fd3a7c80458665b859f76c1872c95a0e59b",
+      "block": "3671985",
+      "blockHash": "0xaa4d71ddbb10e79efd471a8f4f1f72cdf803d6dc8d2be21c16f8726ea19a76a5",
+      "time": "2026-12-27T02:13:56.000Z",
+      "closesAt": "2026-12-30T02:13:56.000Z"
+    },
+    {
+      "id": 3,
+      "wei": "10000000000000000",
+      "hash": "0xfc193bdf82a3291a57f1aed60ee094ed6874c14ed75d65bc9bf3647d6c629c71",
+      "block": "3671999",
+      "blockHash": "0xc79c9644ac89ac88f2b6ca4f9a1c4f12ded9f46b752ab5eedaf15d97f2b1f1c4",
+      "time": "2026-12-27T02:13:58.000Z",
+      "closesAt": "2027-01-03T02:13:58.000Z"
+    }
+  ],
+  "verifiedAt": "3688600",
+  "collateralWei": "30000000000000000",
+  "balanceWei": "30000000000000000",
+  "sample": {
+    "mode": "eth_call only",
+    "shares": 100,
+    "side": "YES",
+    "marketId": 1,
+    "amountWei": "50124999218760",
+    "broadcast": false
+  }
+}

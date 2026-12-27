@@ -8,9 +8,11 @@
 | --- | --- | --- |
 | Next.js 本地开发及本机生产构建 | `localhost`、`127.0.0.1` 或 `[::1]`，进程内 SQLite | 只适用于单实例。开发进程内共享会话和收藏，重启进程或重新部署后清空。需要 Node.js 22.13 及以上版本。 |
 | 公网 Worker | 精确 HTTPS 来源和独立 D1 数据库 | 同一钱包可以在其他设备登录后查看同链收藏。会话和收藏保存在服务端。 |
-| 纯静态导出 | 只有浏览器资源 | 模拟交易可使用。要启用钱包登录，必须为同源接口部署 Worker 和 D1。 |
+| 纯静态导出 | 仅 HTML 与静态资源 | 可读公开文档，登录和链上接口需要同源 Worker。 |
 
-本地从项目根目录执行 `npm ci` 和 `npm run dev`，打开 <http://localhost:3000/>。本机生产模式使用 `npm run build` 和 `npm start`。服务端按 `src/web3/networks.ts` 的集中规则检查链 ID。允许 Tempo Moderato（42431）、Base Sepolia（84532）、Ethereum Sepolia（11155111），Anvil（31337）只用于本机。当前签名验证支持 EOA 外部账户，未实现 ERC-1271 合约钱包和 ERC-6492 预部署账户。
+本地从项目根目录执行 `npm ci` 和 `npm run dev`，打开 <http://localhost:3000/>。本机生产模式使用 `npm run build` 和 `npm start`。服务端按 `src/web3/networks.ts` 校验链 ID。公网只接受 Base Vibenet（84538453）。本机另允许 Anvil（31337）登录供测试，交易页面始终绑定发布的 Vibenet 合约。当前签名验证支持 EOA 外部账户，未实现 ERC-1271 合约钱包和 ERC-6492 预部署账户。
+
+新界面只允许签名登录。公开 Agent 查询与链上预演均无需会话，签名或广播必须由客户端钱包单独批准。保留的合约收藏接口只保存公开地址，对新交易界面的固定合约没有控制权。
 
 公网使用以下流程。
 

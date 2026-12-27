@@ -1,214 +1,426 @@
-import { readFile } from 'node:fs/promises'
 import { test, expect, type Page } from '@playwright/test'
-import { createTestClient, http, publicActions, encodeFunctionData, numberToHex } from 'viem'
-import { foundry } from 'viem/chains'
+import {
+  decodeFunctionData,
+  http,
+  isAddressEqual,
+  isHex,
+  keccak256,
+  numberToHex,
+  parseEther,
+  type Address,
+  type Hash,
+  type Hex,
+} from 'viem'
+import { startLocalEVM } from './local-evm'
 import { loopback, setupWallet, signInWallet } from './wallet-fixture'
-import { abi } from '../src/web3/contract'
+import { abi, bytecode, runtimeHash } from '../src/eth/contract'
+import { SEED, UNIT } from '../src/eth/pricing'
+import { vibenet } from '../src/eth/deployment'
+import { networks } from '../src/web3/networks'
+import { AgentReader } from '../src/agents/markets'
+import { execute, safeError, errorPayload } from '../src/agents/execute'
+import { operations, queryInput, type Action } from '../src/agents/protocol'
 
-test.use({ trace: 'off' })
-const node = createTestClient({
-  chain: foundry,
-  mode: 'anvil',
-  cacheTime: 0,
-  transport: http('http://127.0.0.1:8545', { retryCount: 0, fetchOptions: { redirect: 'error' } }),
-}).extend(publicActions)
-
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
-async function screenshot(page: Page, name: string) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-  expect(overflow).toBeLessThanOrEqual(0)
-  if (process.env.PX_SHOTS)
-    await page.screenshot({
-      path: process.env.PX_SHOTS + '/' + name + '-' + page.viewportSize()?.width + '.png',
-      animations: 'disabled',
-    })
+const { address, chain } = vibenet
+type Local = Awaited<ReturnType<typeof startLocalEVM>>
+async function mined(node: Local, hash: Promise<Hash>) {
+  const receipt = await node.waitForTransactionReceipt({ hash: await hash, timeout: 4000 })
+  expect(receipt.status).toBe('success')
+  return receipt
 }
-test('EOA → deploy → create → quote → buy/sell → close → resolve → claim using an isolated Anvil', async ({
-  page,
-  baseURL,
-}, info) => {
-  test.skip(
-    !baseURL || !loopback(baseURL) || process.env.PX_ANVIL !== '1',
-    'Requires an explicitly started disposable Anvil and loopback app',
+async function attach(page: Page, node: Local) {
+  const url = node.chain.rpcUrls.default.http[0]
+  expect(loopback(url)).toBe(true)
+  const allowed = new Set([
+    'eth_chainId',
+    'eth_getBlockByNumber',
+    'eth_getBalance',
+    'eth_getCode',
+    'eth_call',
+    'eth_getTransactionByHash',
+    'eth_getTransactionReceipt',
+    'eth_estimateGas',
+    'eth_gasPrice',
+  ])
+  const sent: { hash: Hash; action: Action; value: bigint }[] = []
+  const controls: {
+    gate?: Promise<void>
+    action?: Action
+    fault?: 'reject' | 'missingHash' | 'calldata' | 'network'
+    calls: number
+  } = { calls: 0 }
+  const failures: string[] = []
+  page.on('pageerror', (e) => failures.push(e.message))
+  const wallet = await setupWallet(page, {
+    localOrder: async (raw) => {
+      controls.calls++
+      try {
+        await controls.gate
+        if (controls.fault === 'reject') return { error: { code: 4001, message: 'Rejected' } }
+        const tx = raw as { from: Address; to: Address; chainId: Hex; value: Hex; data: Hex }
+        expect(Object.keys(tx).sort()).toEqual(['chainId', 'data', 'from', 'to', 'value'])
+        expect(tx.chainId).toBe(numberToHex(chain))
+        expect(isAddressEqual(tx.from, owner) && isAddressEqual(tx.to, address)).toBe(true)
+        expect(isHex(tx.data) && isHex(tx.value)).toBe(true)
+        const decoded = decodeFunctionData({ abi, data: tx.data })
+        expect(decoded.functionName).toEqual(controls.action)
+        const value = BigInt(tx.value)
+        expect(value).toEqual(
+          decoded.functionName === 'buy'
+            ? decoded.args[3]
+            : decoded.functionName === 'openRound'
+              ? SEED
+              : 0n,
+        )
+        expect(value <= SEED).toBe(true)
+        const receipt = await mined(
+          node,
+          node.sendTransaction({ account: owner, to: address, data: tx.data, value }),
+        )
+        sent.push({ hash: receipt.transactionHash, action: controls.action!, value })
+        return { value: controls.fault === 'missingHash' ? null : receipt.transactionHash }
+      } catch (e) {
+        failures.push(String(e))
+        return { error: { code: -32000, message: 'Local fixture failed' } }
+      }
+    },
+  })
+  const owner: Address = wallet.address
+  await node.setBalance({ address: owner, value: parseEther('1') })
+  await node.impersonateAccount({ address: owner })
+  const deployed = await mined(node, node.deployContract({ abi, bytecode }))
+  const runtime = await node.getCode({ address: deployed.contractAddress! })
+  expect(keccak256(runtime!)).toBe(runtimeHash)
+  await node.setCode({ address, bytecode: runtime! })
+  // Round 1 began in the past. Hold both the winning shares and LP position to
+  // test settlement in the UI without altering any browser clock or production deadline.
+  const firstRound = await mined(
+    node,
+    node.writeContract({
+      account: owner,
+      abi,
+      address,
+      functionName: 'openRound',
+      args: [1n],
+      value: SEED,
+    }),
   )
-  test.setTimeout(160000)
-  page.setDefaultTimeout(18000)
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  const wallet = await setupWallet(page)
-  await wallet.fund()
-  await page.goto('./')
-  await signInWallet(page)
-  const dlg = page.getByRole('dialog')
-  const confirmed = page.locator('.chain-status.confirmed')
-  async function approve(expected: number) {
-    const confirm = dlg.getByRole('button', { name: '在钱包中确认', exact: true })
-    await expect(confirm).toBeEnabled()
-    await confirm.click()
-    await expect(dlg).toBeHidden({ timeout: 17000 })
-    await expect.poll(() => wallet.transactions.length).toBe(expected)
-    if (expected > 1) {
-      await expect(confirmed).toContainText(wallet.transactions[expected - 1].slice(-4), {
-        timeout: 16000,
-      })
-    }
-  }
-  await expect(page.locator('.chain-heading select')).toHaveValue('31337')
-  await page.locator('.chain-contract button').click()
-  await dlg.getByPlaceholder('0x…').fill(wallet.address)
-  await button(page, '检查合约代码').click()
-  await expect(dlg.getByRole('alert')).toContainText('不符')
-  await button(page, '部署新合约').click()
-  await approve(1)
-  await expect(page.locator('.chain-contract')).toContainText('已核验合约')
-  const { contractAddress: address } = await node.getTransactionReceipt({ hash: wallet.transactions[0] })
-  if (!address) throw Error('Missing deployment')
-  await page.locator('.chain-contract button').click()
-  await dlg.getByRole('button', { name: '收藏', exact: true }).click()
-  await expect(dlg.getByText('我的合约收藏')).toBeVisible()
-  await button(page, '关闭').click()
-  await page.locator('.credit-get').click()
-  await approve(2)
-  await expect(page.locator('.chain-credits strong')).toContainText('10,000.00')
-  await button(page, '创建自定义市场').click()
-  await dlg.getByLabel('预测问题').fill('QA 合约结算 · 测试')
-  await dlg.getByLabel('结算规则和依据').fill('验证链上支付。仅作本机集成测试。')
-  await dlg.getByLabel('初始 YES 概率 (%)').fill('62')
-  await button(page, '核对市场').click()
-  await approve(3)
-  const card = page.locator('.chain-market').first()
-  await expect(card).toContainText('QA 合约结算')
-  await card.click()
-  await expect(page.locator('.chain-ticket .ticket-math')).toContainText('¢')
-  // Use a keyboard to check price impact, then transfer the direction and size.
-  const slider = page.getByRole('slider')
-  await slider.focus()
-  await slider.press('Home')
-  await expect(page.locator('.depth-output')).toContainText('10,000 NO')
-  await page.locator('.depth-output button').click()
-  await expect(page.locator('#chain-shares')).toHaveValue('10000')
-  await expect(page.locator('.w3-sides .no')).toHaveAttribute('aria-pressed', 'true')
-  await card.click()
-  await page.locator('#chain-shares').fill('360')
-  await expect(page.locator('.chain-ticket .ticket-math')).toContainText('62.43¢')
-  await expect(page.locator('.chain-impact')).toContainText('62.84%')
-  // A quote from the wrong reserve snapshot may look plausible. The ticket must block it.
-  const input = encodeFunctionData({ abi, functionName: 'quote', args: [1n, true, true, 361n] })
-  const endpoint = 'http://127.0.0.1:8545/**'
-  await page.route(endpoint, async (route) => {
-    const req = route.request()
-    if (req.method() !== 'POST') return route.continue()
-    const batch = req.postDataJSON()
-    const call = (Array.isArray(batch) ? batch : [batch]).find(
-      (c) => c.method === 'eth_call' && c.params?.[0]?.data === input,
+  const amount = await node.readContract({
+    abi,
+    address,
+    functionName: 'quote',
+    args: [1n, true, true, 2500n],
+  })
+  const deadline = (await node.getBlock()).timestamp + 90n
+  await mined(
+    node,
+    node.writeContract({
+      account: owner,
+      abi,
+      address,
+      functionName: 'buy',
+      args: [1n, true, 2500n, amount, deadline, 0n],
+      value: amount,
+    }),
+  )
+  await node.setNextBlockTimestamp({ timestamp: BigInt(Math.floor(Date.now() / 1000)) - 2n })
+  for (const kind of [2n, 3n])
+    await mined(
+      node,
+      node.writeContract({ abi, address, functionName: 'openRound', args: [kind], value: SEED }),
     )
-    if (!call) return route.continue()
-    const response = await route.fetch({ maxRedirects: 0 })
-    const json = await response.json()
-    const quote = (Array.isArray(json) ? json : [json]).find((c) => c.id === call.id)
-    quote.result = numberToHex(22473n, { size: 32 })
-    await route.fulfill({ response, json })
+
+  // Read-only browser RPC requests are routed to this local node. No external fetch.
+  await page.route(networks[chain].rpc + '/**', async (route) => {
+    const request = route.request()
+    const headers = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-headers': 'content-type',
+      'access-control-allow-methods': 'POST, OPTIONS',
+    }
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+    const payload = request.postDataJSON()
+    const batch = Array.isArray(payload) ? payload : [payload]
+    if (!batch.length || batch.length > 5 || batch.some(({ method }) => !allowed.has(method))) {
+      failures.push('Blocked unsupported RPC')
+      return route.abort()
+    }
+    // Reverse responses to ensure the transport matches IDs and never relies on array order.
+    const responses = await Promise.all(
+      batch.map(async ({ method, id, params }) => {
+        try {
+          const result =
+            method === 'eth_chainId' && controls.fault === 'network'
+              ? '0x1'
+              : await node.transport.request({ method, params })
+          return { jsonrpc: '2.0', id, result }
+        } catch (e) {
+          return { jsonrpc: '2.0', id, error: { code: -32000, message: String(e) } }
+        }
+      }),
+    )
+    await route.fulfill({ headers, json: Array.isArray(payload) ? responses.reverse() : responses[0] })
   })
-  await page.locator('#chain-shares').fill('361')
-  await expect(page.locator('.chain-ticket [role=alert]')).toContainText('已阻止下单')
-  await expect(page.locator('.chain-submit')).toBeDisabled()
-  await page.unroute(endpoint)
-  await button(page, '重新报价').click()
-  await expect(page.locator('.chain-submit')).toBeEnabled()
-  expect(wallet.transactions).toHaveLength(3)
-  await page.locator('#chain-shares').fill('10001')
-  await expect(page.locator('.chain-ticket [role=alert]')).toContainText('10,000')
-  await page.locator('#chain-shares').fill('100')
-  await page.locator('.chain-submit').click()
-  await expect(dlg).toContainText('最高支付')
-  await screenshot(page, 'order-review')
-  wallet.rejectTransaction()
-  await button(page, '在钱包中确认').click()
-  await expect(dlg.getByRole('alert')).toContainText('已取消钱包请求')
-  expect(wallet.transactions).toHaveLength(3)
-  wallet.rejectTransaction(false)
-  await approve(4)
-  const position = () =>
-    node.readContract({ address, abi, functionName: 'position', args: [1n, wallet.address] })
-  await expect.poll(async () => String((await position()).yes)).toEqual('100')
-  await page.reload()
-  await expect(page.locator('.chain-contract')).toContainText('已核验合约')
-  await button(page, '我的持仓').click()
-  await expect(page.locator('.chain-positions')).toContainText('100')
-  await button(page, '卖出').click()
-  await page.locator('#chain-shares').fill('101')
-  await expect(page.locator('.chain-ticket [role=alert]')).toContainText('可卖份额不足')
-  await page.locator('#chain-shares').fill('35')
-  await page.locator('.chain-submit').click()
-  await approve(5)
-  expect((await position()).yes).toBe(65n)
-  await button(page, '暂停交易').click()
-  await approve(6)
-  await expect(page.locator('#chain-shares')).toHaveCount(0)
-  await button(page, '恢复交易').click()
-  await approve(7)
-  await expect(page.locator('#chain-shares')).toBeVisible()
-  // Anvil only. Set the next block to the contract's deadline, never change the host clock.
-  const market = await node.readContract({ address, abi, functionName: 'market', args: [1n] })
-  if ((await node.getChainId()) !== 31337) throw Error('Local Anvil only')
-  await node.setNextBlockTimestamp({ timestamp: market.closesAt + 1n })
-  await node.mine({ blocks: 1 })
-  await button(page, '刷新区块').click()
-  await button(page, '公布 YES').click()
-  await approve(8)
-  await button(page, '领取结算').click()
-  await expect(dlg).toContainText('65.00 PX')
-  await approve(9)
-  expect(await position()).toMatchObject({ claimed: true, payout: 6500n })
-  await expect(page.locator('.chain-ticket')).toContainText('已完成结算')
-  await expect(page.locator('.chain-ticket button').filter({ hasText: '领取' })).toHaveCount(0)
-  await page.locator('.round-choice').first().click()
-  await approve(10)
-  await expect(page.locator('.chain-market')).toHaveCount(2)
-  await button(page, '交易记录').click()
-  await expect(page.locator('.chain-receipt')).toHaveCount(10)
-  await expect(page.locator('.chain-receipt').filter({ hasText: '领取结算' })).toContainText('+65.00 PX')
-  await expect(page.locator('.chain-receipt').filter({ hasText: '买入' })).toContainText('100 YES · −')
-  await expect(page.locator('.chain-receipt').filter({ hasText: '卖出' })).toContainText('35 YES · +')
-  await expect(page.locator('.chain-receipt').filter({ hasText: '开启新一轮' })).toContainText('#2')
-  await screenshot(page, 'receipts')
-  await page.reload()
-  await button(page, '交易记录').click()
-  await expect(page.locator('.chain-receipt')).toHaveCount(10)
-  // A separate read-only source can reconstruct events even without the device journal.
-  await button(page, '链上记录').click()
-  await expect(page.locator('.chain-log .chain-receipt')).toHaveCount(4)
-  await expect(page.locator('.chain-log')).toContainText('−62.12 PX')
-  await expect(page.locator('.chain-log')).toContainText('+65.00 PX')
-  await screenshot(page, 'chain-history')
-  const downloaded = page.waitForEvent('download', { timeout: 10000 })
-  await button(page, '导出 CSV').click()
-  const file = await downloaded
-  const csv = await readFile(await file.path(), 'utf8')
-  expect(csv.trim().split('\n')).toHaveLength(5)
-  expect(csv).toContain(',buy,1,YES,100,-62.12,')
-  expect(csv).toContain(',sell,1,YES,35,21.76,')
-  expect(csv).toContain(',claim,1,,,65.00,')
-  await button(page, '切换余额可见性').click({ timeout: 10000 })
-  await expect(page.locator('.chain-log')).not.toContainText('65.00 PX')
-  await expect(button(page, '导出 CSV')).toHaveCount(0)
-  await button(page, '切换余额可见性').click({ timeout: 10000 })
-  await button(page, '本机提交').click({ timeout: 10000 })
-  await expect(page.locator('.chain-receipt')).toHaveCount(10)
-  await page.evaluate(() => {
-    for (const k of Object.keys(localStorage))
-      if (k.startsWith('predictx.tx.')) localStorage.removeItem(k)
+  const transport = http(url, { retryCount: 0, timeout: 4000, fetchOptions: { redirect: 'error' } })
+  await page.route('**/api/v1/**', async (route) => {
+    const req = route.request()
+    const path = new URL(req.url())
+    const key = operations.find((op) => op.path === path.pathname)?.key
+    if (!key) return route.fallback()
+    const raw = req.method() === 'GET' ? queryInput(key, path.searchParams) : req.postDataJSON()
+    try {
+      const response = await execute(key, raw, () => AgentReader.open(transport))
+      if (controls.fault === 'calldata' && 'transaction' in response) response.transaction.data = '0x00'
+      await route.fulfill({ json: response })
+    } catch (e) {
+      const error = safeError(e)
+      await route.fulfill({ status: error.status, json: errorPayload(error) })
+    }
   })
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const res = await page.reload({ waitUntil: 'domcontentloaded' })
-    expect(res?.status()).toBe(200)
-    await expect(page.locator('.chain-contract')).toContainText('已核验合约', { timeout: 15000 })
-    await button(page, '交易记录').click()
-    await expect(page.locator('.chain-log .chain-receipt')).toHaveCount(4)
-    await expect(page.locator('.chain-log')).toContainText('−62.12 PX')
-    await expect(page.locator('.chain-credits')).toContainText('10,024.64 PX')
+  return { controls, wallet, sent, owner, failures, firstRound: firstRound.transactionHash }
+}
+test.beforeEach(async ({ baseURL }) =>
+  test.skip(!baseURL || !loopback(baseURL), 'Local wallet and EVM only'),
+)
+async function fixture(
+  page: Page,
+  run: (scope: Awaited<ReturnType<typeof attach>> & { node: Local }) => Promise<void>,
+) {
+  let stop: () => void = () => {}
+  try {
+    const node = await startLocalEVM(
+      (close) => {
+        stop = close
+      },
+      undefined,
+      Math.floor(Date.now() / 1000) - 90_000,
+    )
+    const scope = await attach(page, node)
+    await page.goto('./web3/?lang=zh')
+    await expect(page.locator('.ax-status.ready')).toBeVisible()
+    expect(scope.wallet.calls).toEqual([])
+    await signInWallet(page)
+    await expect(page.locator('.et-actions button')).toContainText('核对订单')
+    try {
+      await run({ ...scope, node })
+    } finally {
+      expect(scope.failures).toEqual([])
+    }
+  } finally {
+    stop()
   }
-  expect(wallet.transactions).toHaveLength(10)
-  expect(errors).toEqual([])
-  console.log(info.project.name, 'ten wallet transactions confirmed, 65 PX redeemed')
+}
+const review = (page: Page) => page.locator('.et-dialog')
+async function confirm(page: Page) {
+  const dialog = review(page)
+  await expect(dialog.locator('code').nth(1)).toHaveText(address)
+  await expect(dialog.locator('.et-send')).toBeDisabled()
+  await dialog.getByRole('checkbox').check()
+  await expect(dialog.locator('.et-send')).toBeEnabled()
+  await dialog.locator('.et-send').click()
+}
+const close = async (page: Page) => {
+  await review(page).getByRole('button', { name: '关闭', exact: true }).click()
+  await expect(review(page)).toBeHidden()
+}
+const fits = async (page: Page) =>
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth <= innerWidth &&
+        [...document.querySelectorAll('.et-dialog')].every((el) => el.scrollWidth <= el.clientWidth + 1),
+    ),
+  ).toBe(true)
+const verified = async (page: Page) => {
+  await expect(review(page).getByRole('heading')).toHaveText('交易已核验', { timeout: 18000 })
+  await fits(page)
+  await close(page)
+}
+test('wallet signs local ETH orders, reloads receipts, sells, settles, claims and funds the next round', async ({
+  page,
+}, info) => {
+  test.setTimeout(110000)
+  await fixture(page, async ({ controls, sent, node, owner }) => {
+    const button = page.locator('.et-actions button')
+    await expect(page.locator('.ax-entry.is-active')).toContainText('5 个地址')
+    await page.locator('.et-slippage button').nth(1).click()
+    await button.click()
+    await expect(review(page)).toContainText('最高支出')
+    await expect(review(page)).toContainText('100 YES')
+    await fits(page)
+    await expect(page.locator('[data-sonner-toaster]:visible')).toHaveCount(0)
+    await page.screenshot({ path: info.outputPath('review.png') })
+    controls.action = 'buy'
+    await confirm(page)
+    await verified(page)
+    expect(sent).toHaveLength(1)
+    expect(sent[0].value).toBeGreaterThan(50124999218760n)
+    const position = () =>
+      node.readContract({ address, abi, functionName: 'position', args: [2n, owner] })
+    expect((await position()).yes).toBe(100n)
+    await page.reload()
+    await expect(page.locator('.et-small-positions')).toContainText('100')
+    await page.locator('.ax-selector').getByText('卖出', { exact: true }).click()
+    await page.locator('#ax-qty').fill('60')
+    await button.click()
+    await expect(review(page)).toContainText('最低收回')
+    controls.action = 'sell'
+    await confirm(page)
+    await verified(page)
+    expect((await position()).yes).toBe(40n)
+    expect(sent[1].value).toBe(0n)
+    await page.locator('.ax-menu a').last().click()
+    await expect(page.locator('.et-record')).toHaveCount(2)
+    const row = page.locator('.et-position').filter({ hasText: '24 小时成交额' })
+    await expect(row).toContainText('等待结算')
+    await page.screenshot({ path: info.outputPath('portfolio.png'), fullPage: true })
+    await fits(page)
+    for (const [action, label] of [
+      ['settleRound', '结算本轮'],
+      ['claim', '领取结算款'],
+      ['claimLiquidity', '取回流动性'],
+    ] as const) {
+      controls.action = action
+      await row.getByRole('button', { name: new RegExp(label) }).click()
+      await confirm(page)
+      await verified(page)
+    }
+    expect(
+      (await node.readContract({ address, abi, functionName: 'position', args: [1n, owner] })).payout,
+    ).toBe(2500n * UNIT)
+    await row.locator('summary').click()
+    await row.getByRole('button', { name: /0.01 ETH/ }).click()
+    controls.action = 'openRound'
+    await expect(review(page)).toContainText('0.01 ETH')
+    await confirm(page)
+    await verified(page)
+    await expect(row).toContainText('#4')
+    await page.locator('.et-filter input').fill('1')
+    await page.locator('.et-filter button').first().click()
+    await expect(row).toContainText('已领取')
+    expect(sent.map((x) => x.action)).toEqual([
+      'buy',
+      'sell',
+      'settleRound',
+      'claim',
+      'claimLiquidity',
+      'openRound',
+    ])
+    expect(controls.calls).toBe(6)
+    await page.locator('.et-record').last().getByRole('link').click()
+    await expect(page.locator('.et-found')).toContainText(sent[0].hash)
+    await expect(page.locator('.et-found')).toContainText('差额退回')
+    await fits(page)
+  })
+})
+test('wrong chain or calldata, insufficient shares, rejection and an uncertain response never lead to blind retries', async ({
+  page,
+}) => {
+  test.setTimeout(80000)
+  await fixture(page, async ({ controls, sent }) => {
+    const button = page.locator('.et-actions button')
+    const dialog = review(page)
+    for (const mode of ['network', 'calldata'] as const) {
+      controls.fault = mode
+      await button.click()
+      await expect(dialog.getByRole('alert')).toBeVisible()
+      await expect(dialog.locator('.et-send')).toHaveCount(0)
+      await close(page)
+    }
+    controls.fault = undefined
+    await page.locator('.ax-selector').getByText('卖出', { exact: true }).click()
+    await button.click()
+    await expect(dialog.getByRole('alert')).toContainText('可售份额不足')
+    await close(page)
+    expect(controls.calls).toBe(0)
+    await page.locator('.ax-selector').getByText('买入', { exact: true }).click()
+    controls.action = 'buy'
+    controls.fault = 'reject'
+    await button.click()
+    await confirm(page)
+    await expect(dialog.getByRole('alert')).toContainText('取消交易')
+    await close(page)
+    controls.fault = 'missingHash'
+    await button.click()
+    await confirm(page)
+    await expect(dialog.getByRole('alert')).toContainText('尚未核实')
+    await close(page)
+    expect(sent).toHaveLength(1)
+    await page.reload()
+    await expect(button).toContainText('核对订单')
+    await button.click()
+    await expect(dialog.getByRole('alert')).toContainText('尚未核实')
+    expect(controls.calls).toBe(2)
+    await dialog.locator('a[href*="portfolio"]').click()
+    await page.locator('.et-pending input[type=text]').fill(sent[0].hash)
+    await page.locator('.et-pending').getByText('核验此笔', { exact: true }).click()
+    await expect(page.locator('.et-record').first()).toContainText('已核验')
+    expect(sent).toHaveLength(1)
+  })
+})
+test('a hidden wallet prompt remains interlocked, and an account change invalidates the review', async ({
+  page,
+}) => {
+  await fixture(page, async ({ controls, wallet, sent }) => {
+    let release: () => void = () => {}
+    controls.action = 'buy'
+    controls.gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const button = page.locator('.et-actions button')
+    await button.click()
+    await confirm(page)
+    await review(page).getByText('隐藏窗口').click()
+    await button.click()
+    await expect(review(page).getByRole('alert')).toContainText('尚未核实')
+    await close(page)
+    expect(controls.calls).toBe(1)
+    release()
+    await expect.poll(() => sent.length).toBe(1)
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Object.keys(localStorage).some(
+            (key) =>
+              key.startsWith('predictx:eth:') &&
+              JSON.parse(localStorage.getItem(key)!)[0]?.status === 'pending',
+          ),
+        ),
+      )
+      .toBe(true)
+    await page.locator('.ax-menu a').last().click()
+    await page.locator('.et-pending').getByText('核验此笔').click()
+    await expect(page.locator('.et-record').first()).toContainText('已核验')
+    await page.locator('.ax-menu a').nth(2).click()
+    await expect(button).toContainText('核对订单')
+    await button.click()
+    await expect(review(page).locator('.et-send')).toBeVisible()
+    await wallet.setAccount(1)
+    await expect(review(page).locator('.et-send')).toHaveCount(0)
+    expect(controls.calls).toBe(1)
+  })
+})
+test('manual reconciliation rejects an older opening with the same sender, calldata and ETH value', async ({
+  page,
+}) => {
+  await fixture(page, async ({ node, controls, firstRound, sent }) => {
+    await mined(node, node.writeContract({ abi, address, functionName: 'settleRound', args: [1n] }))
+    await page.locator('.ax-menu a').last().click()
+    const row = page.locator('.et-position').filter({ hasText: '24 小时成交额' })
+    await row.locator('summary').click()
+    controls.action = 'openRound'
+    controls.fault = 'missingHash'
+    await row.getByRole('button', { name: /0.01 ETH/ }).click()
+    await confirm(page)
+    await expect(review(page).getByRole('alert')).toContainText('尚未核实')
+    await close(page)
+    const input = page.locator('.et-pending input[type=text]')
+    await input.fill(firstRound)
+    await page.locator('.et-pending').getByText('核验此笔').click()
+    await expect(page.locator('.et-record').first()).toContainText('指令不符')
+    await input.fill(sent[0].hash)
+    await page.locator('.et-pending').getByText('核验此笔').click()
+    await expect(page.locator('.et-record').first()).toContainText('已核验')
+    expect(controls.calls).toBe(1)
+  })
 })

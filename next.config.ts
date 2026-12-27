@@ -1,10 +1,36 @@
 import type { NextConfig } from 'next'
+const exporting = process.env.PX_EXPORT === '1'
 const config: NextConfig = {
-  output: process.env.PX_EXPORT === '1' ? 'export' : undefined,
+  output: exporting ? 'export' : undefined,
+  // The static build is served by worker/index.ts. It must not prerender a live API response.
+  pageExtensions: exporting ? ['tsx', 'jsx', 'js'] : ['tsx', 'ts', 'jsx', 'js'],
   basePath: process.env.NEXT_PUBLIC_BASE_PATH || '',
   trailingSlash: true,
+  skipTrailingSlashRedirect: !exporting,
   devIndicators: false,
   images: { unoptimized: true },
   poweredByHeader: false,
+  ...(!exporting && {
+    async headers() {
+      return [
+        {
+          source: '/:path*',
+          headers: [
+            { key: 'X-Content-Type-Options', value: 'nosniff' },
+            { key: 'X-Frame-Options', value: 'DENY' },
+            { key: 'Referrer-Policy', value: 'no-referrer' },
+            {
+              key: 'Permissions-Policy',
+              value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+            },
+            {
+              key: 'Content-Security-Policy',
+              value: "base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'",
+            },
+          ],
+        },
+      ]
+    },
+  }),
 }
 export default config

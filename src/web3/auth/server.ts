@@ -188,22 +188,34 @@ async function handle(request: Request, url: URL, store: WalletStore, peer: stri
     if (checkCap && !contracts.some((item) => item === contract)) return respond({ error: 'limit' }, 409)
     return respond({ contracts })
   }
-  if (body.action === 'challenge' && keys === 3) {
+  if (body.action === 'challenge' && keys === 3 + Number(guarded)) {
     const { address, chainId } = body
     if (typeof address !== 'string' || !isAddress(address) || /^0x0{40}$/i.test(address)) return invalid()
     if (typeof chainId !== 'number' || !allowedChain(chainId, url.origin))
       return respond({ error: 'chain' }, 400)
     if (!(await quota('challenge'))) return rateLimited()
+    // A connection prompt may stay open while another tab signs in. Issuing
+    // this challenge revokes the old cookie, so check its owner first.
+    let previous: WalletSession | null | undefined
+    if (guarded) {
+      previous = current ? await store.read(current, clock()) : null
+      // Retired networks are invisible to session reads. Replace a stale
+      // credential atomically instead of making the user wait for expiry.
+      const active = previous && allowedChain(previous.chainId, url.origin) ? previous : null
+      if (active ? !matches(active, body.expected) : body.expected !== null) return changedSession()
+    }
+    const bearer = token()
+    const hash = await digest(bearer)
+    const issuedAt = clock()
     const challenge: Challenge = {
       address: getAddress(address),
       chainId,
       nonce: generateSiweNonce(),
-      issuedAt: now,
-      expiresAt: now + CHALLENGE_SECONDS * 1000,
+      issuedAt,
+      expiresAt: issuedAt + CHALLENGE_SECONDS * 1000,
     }
     const message = siwe(url, challenge)
-    const bearer = token()
-    await store.issue(await digest(bearer), current, challenge)
+    if (!(await store.issue(hash, current, challenge, previous))) return changedSession()
     return respond({ message }, 200, cookie(url, bearer, CHALLENGE_SECONDS))
   }
   if (body.action === 'verify' && keys === 3) {
@@ -211,6 +223,7 @@ async function handle(request: Request, url: URL, store: WalletStore, peer: stri
     const { message, signature } = body
     if (
       typeof message !== 'string' ||
+      message.length > 1024 ||
       typeof signature !== 'string' ||
       !/^0x[0-9a-f]{130}$/i.test(signature)
     )

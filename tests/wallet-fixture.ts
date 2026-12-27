@@ -1,29 +1,21 @@
-// Browser-side discovery is EIP-6963 only. Keys and all Anvil operations stay
-// in the Playwright process. Neither RPC URLs nor private keys are configurable.
+// Offline EIP-6963 fixture. Ephemeral keys remain in Playwright and may
+// sign only the local PredictX login message. An optional isolated EVM fixture
+// handles the order path entirely on loopback, without the login signing key.
 import type { Page } from '@playwright/test'
-import {
-  createTestClient,
-  decodeFunctionData,
-  getAddress,
-  hexToString,
-  http,
-  isHex,
-  keccak256,
-  numberToHex,
-  parseEther,
-  publicActions,
-  walletActions,
-  type Hex,
-} from 'viem'
+import { hexToString, isHex, numberToHex } from 'viem'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
-import { foundry } from 'viem/chains'
 import { parseSiweMessage, validateSiweMessage } from 'viem/siwe'
-import { abi, bytecode, runtimeHash } from '../src/web3/contract'
+import { defaultChain } from '../src/web3/networks'
 
-type Options = { chainId?: number; rejectSign?: boolean; rejectTransaction?: boolean; name?: string }
+type Options = {
+  chainId?: number
+  rejectSign?: boolean
+  name?: string
+  signatureGate?: Promise<void>
+  localOrder?: (tx: unknown) => Promise<Result>
+}
 type RequestData = { method: string; params?: unknown[] }
 type Result = { value: unknown } | { error: { code: number; message: string } }
-type Tx = { from?: string; to?: string; data?: string; value?: string; chainId?: string }
 const denied = { error: { code: 4001, message: 'User rejected the request' } }
 const blocked = { error: { code: 4100, message: 'Outside the local test wallet policy' } }
 
@@ -36,40 +28,13 @@ export function loopback(url: string) {
 
 export async function setupWallet(page: Page, options: Options = {}) {
   const accounts = [0, 1].map(() => privateKeyToAccount(generatePrivateKey()))
-  const wallet = createTestClient({
-    mode: 'anvil',
-    chain: foundry,
-    cacheTime: 0,
-    transport: http('http://127.0.0.1:8545', {
-      retryCount: 0,
-      timeout: 5000,
-      fetchOptions: { redirect: 'error' },
-    }),
-  })
-    .extend(publicActions)
-    .extend(walletActions)
-  let chain = options.chainId ?? foundry.id
+  let chain = options.chainId ?? defaultChain
   let index = 0,
     connected = false
-  let rejectSign = !!options.rejectSign,
-    rejectTx = !!options.rejectTransaction
+  let rejectSign = !!options.rejectSign
   let origin = ''
   const calls: string[] = []
-  const transactions: Hex[] = []
   const name = options.name || 'PredictX Test Wallet'
-
-  async function ensureAnvil() {
-    if ((await wallet.getChainId()) !== foundry.id) throw Error('Expected Anvil chain 31337')
-    const version = await wallet.request<{
-      Method: 'web3_clientVersion'
-      Parameters: []
-      ReturnType: string
-    }>({
-      method: 'web3_clientVersion',
-      params: [],
-    })
-    if (!/^anvil\b/i.test(version)) throw Error('Expected Anvil at 127.0.0.1:8545')
-  }
 
   async function emit(event: string, value: unknown) {
     await page.evaluate(
@@ -88,14 +53,24 @@ export async function setupWallet(page: Page, options: Options = {}) {
     if (method === 'eth_accounts' || method === 'eth_requestAccounts')
       return { value: connected ? [account.address] : [] }
     if (method === 'wallet_switchEthereumChain') {
-      if (Number((params[0] as { chainId?: string })?.chainId) !== foundry.id) return blocked
-      chain = foundry.id
+      if (Number((params[0] as { chainId?: string })?.chainId) !== defaultChain) return blocked
+      chain = defaultChain
       await emit('chainChanged', numberToHex(chain))
       return { value: null }
     }
-    if (!connected || chain !== foundry.id) return blocked
+    if (!connected || chain !== defaultChain) return blocked
+    if (
+      method === 'eth_sendTransaction' &&
+      options.localOrder &&
+      loopback(origin) &&
+      params.length === 1 &&
+      account === accounts[0]
+    )
+      return options.localOrder(params[0])
     if (method === 'personal_sign') {
+      if (options.signatureGate) await options.signatureGate
       if (rejectSign) return denied
+      if (!connected || account !== accounts[index] || chain !== defaultChain) return blocked
       const [hex, address] = params
       if (!isHex(hex) || hex.length > 2050 || address !== account.address) return blocked
       const message = hexToString(hex)
@@ -112,37 +87,12 @@ export async function setupWallet(page: Page, options: Options = {}) {
           message: fields,
           address: account.address,
           domain: url.host,
-          chainId: foundry.id,
+          chainId: defaultChain,
           scheme: url.protocol.slice(0, -1),
         })
       )
         return blocked
       return { value: await account.signMessage({ message }) }
-    }
-    if (method === 'eth_sendTransaction') {
-      if (rejectTx) return denied
-      const tx = params[0] as Tx
-      if (
-        !tx ||
-        tx.from !== account.address ||
-        Number(tx.chainId) !== foundry.id ||
-        BigInt(tx.value ?? '0') !== 0n ||
-        !isHex(tx.data) ||
-        params.length !== 1 ||
-        Object.keys(tx).some((key) => !['from', 'chainId', 'value', 'data', 'to'].includes(key))
-      )
-        return blocked
-      await ensureAnvil()
-      const to = tx.to ? getAddress(tx.to) : undefined
-      if (to) {
-        const code = await wallet.getCode({ address: to })
-        if (!code || keccak256(code) !== runtimeHash) return blocked
-        decodeFunctionData({ abi, data: tx.data })
-      } else if (tx.data !== bytecode) return blocked
-      if (!connected || chain !== foundry.id || account !== accounts[index]) return blocked
-      const hash = await wallet.sendTransaction({ account, to, data: tx.data, value: 0n })
-      transactions.push(hash)
-      return { value: hash }
     }
     return blocked
   }
@@ -209,12 +159,6 @@ export async function setupWallet(page: Page, options: Options = {}) {
     address: accounts[0].address,
     secondAddress: accounts[1].address,
     calls,
-    transactions,
-    async fund() {
-      await ensureAnvil()
-      for (const account of accounts)
-        await wallet.setBalance({ address: account.address, value: parseEther('10') })
-    },
     async setAccount(next: 0 | 1) {
       index = next
       await emit('accountsChanged', [accounts[index].address])
@@ -230,22 +174,20 @@ export async function setupWallet(page: Page, options: Options = {}) {
     rejectSign(flag = true) {
       rejectSign = flag
     },
-    rejectTransaction(flag = true) {
-      rejectTx = flag
-    },
   }
 }
 
 export async function openWallet(page: Page) {
-  await page.locator('.account-btn').click()
-  await page.getByRole('menuitem', { name: '钱包登录', exact: true }).click()
+  await page.locator('.ax-head .top-wallet').click()
   const dialog = page.getByRole('dialog')
-  await dialog.locator('select.net-picker').selectOption('31337')
+  await dialog.locator('select.net-picker').selectOption(String(defaultChain))
   return dialog
 }
 
 export async function signInWallet(page: Page) {
+  const url = page.url()
   const dialog = await openWallet(page)
   await dialog.locator('.wallet-choice').click()
-  await page.waitForURL(/\/web3\/(?:[?#].*)?$/)
+  await dialog.waitFor({ state: 'hidden' })
+  if (page.url() !== url) throw Error('Unexpected navigation after wallet sign-in')
 }

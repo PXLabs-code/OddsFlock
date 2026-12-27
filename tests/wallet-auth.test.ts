@@ -12,7 +12,7 @@ const signer = privateKeyToAccount(generatePrivateKey())
 const other = privateKeyToAccount(generatePrivateKey())
 const site = 'https://predictx.example'
 const address = signer.address
-const chainId = 84532
+const chainId = 84538453
 const login = { action: 'challenge', address, chainId }
 const session = { action: 'session' }
 const logout = { action: 'logout' }
@@ -244,13 +244,13 @@ test('replacement challenges, in-flight logout and old cookie revocation invalid
   } else assert.equal(loginResponse.status, 401)
 })
 
-test('allowlisted public chains, loopback-only Anvil and strict payload boundaries', async () => {
+test('Base Vibenet only on public origins, loopback-only Anvil and strict payload boundaries', async () => {
   const { call, challenge } = fixture()
-  for (const id of [84532, 11155111, 42431]) {
+  for (const id of [84538453]) {
     const { message } = await challenge('', id)
     assert.equal(parseSiweMessage(message).chainId, id)
   }
-  for (const id of [31337, 1, 8453, 0, '84532', null, -1, 84532.2]) {
+  for (const id of [31337, 1, 8453, 84532, 11155111, 42431, 0, '84538453', null, -1, 84538453.2]) {
     const response = await call({ ...login, chainId: id })
     assert.deepEqual(await response.json(), { error: 'chain' })
   }
@@ -378,7 +378,9 @@ test('bookmarks synchronize across sessions without crossing addresses, chains o
   const first = await signIn(call)
   const second = await signIn(call)
   const differentAccount = await signIn(call, other)
-  const differentChain = await signIn(call, signer, 42431)
+  const local = 'http://localhost:3100'
+  const publicAtLocal = await signIn(call, signer, chainId, local)
+  const anvil = await signIn(call, signer, 31337, local)
   const differentOrigin = 'https://other.example'
   const elsewhere = await signIn(call, signer, chainId, differentOrigin)
   const [a, b] = addresses
@@ -388,10 +390,12 @@ test('bookmarks synchronize across sessions without crossing addresses, chains o
   assert.deepEqual(await (await call(saved, elsewhere, 'client', differentOrigin)).json(), {
     contracts: [],
   })
-  for (const token of [differentAccount, differentChain]) {
-    assert.deepEqual(await (await call(remove(b), token)).json(), { contracts: [] })
-    assert.deepEqual(await (await call(save(a), token)).json(), { contracts: [a] })
-  }
+  assert.deepEqual(await (await call(remove(b), differentAccount)).json(), { contracts: [] })
+  assert.deepEqual(await (await call(save(a), differentAccount)).json(), { contracts: [a] })
+  assert.deepEqual(await (await call(save(b), publicAtLocal, 'local', local)).json(), { contracts: [b] })
+  assert.deepEqual(await (await call(saved, anvil, 'local', local)).json(), { contracts: [] })
+  assert.deepEqual(await (await call(save(a), anvil, 'local', local)).json(), { contracts: [a] })
+  assert.deepEqual(await (await call(saved, publicAtLocal, 'local', local)).json(), { contracts: [b] })
   assert.deepEqual(await (await call(saved, first)).json(), { contracts: [b, a] })
   assert.deepEqual(await (await call(remove(b), second)).json(), { contracts: [a] })
   assert.deepEqual(await (await call(remove(b), second)).json(), { contracts: [a] })
@@ -423,6 +427,98 @@ async function changed(response: Response) {
   assert.deepEqual(await response.json(), { error: 'changedSession' })
   assert.ok(!response.headers.has('set-cookie'))
 }
+
+test('a pending wallet prompt cannot replace a session established in another tab', async () => {
+  const { call } = fixture()
+  const first = await call({ ...login, expected: null })
+  assert.equal(first.status, 200)
+  const active = await call(await verify((await first.json()).message), cookieOf(first))
+  const cookie = cookieOf(active)
+  const current = (await active.json()).session
+  for (const expected of [
+    null,
+    { ...current, address: other.address },
+    { ...current, chainId: 42431 },
+    { ...current, expiresAt: current.expiresAt - 1 },
+    { ...current, extra: true },
+  ]) {
+    await changed(await call({ ...login, expected }, cookie))
+    assert.deepEqual(await (await call(session, cookie)).json(), { session: current })
+  }
+  await changed(await call({ ...login, expected: current }))
+  const replacement = await call({ ...login, address: other.address, expected: current }, cookie)
+  assert.equal(replacement.status, 200)
+  assert.deepEqual(await (await call(session, cookie)).json(), { session: null })
+  const proof = await verify((await replacement.json()).message, other)
+  const result = await call(proof, cookieOf(replacement))
+  assert.equal((await result.json()).session.address, other.address)
+})
+
+test('the final SQL update rechecks the complete challenge time window', async () => {
+  for (const boundary of [start - 1, start + fiveMinutes]) {
+    const { db, challenge } = fixture()
+    const issued = await challenge()
+    let clocks = 0
+    const result = await serveWallet(
+      request(await verify(issued.message), issued.cookie),
+      new URL(site),
+      db,
+      'local',
+      () => (++clocks < 4 ? start : boundary),
+    )
+    assert.equal(result.status, 401)
+    assert.equal(result.headers.has('set-cookie'), false)
+  }
+})
+
+test('concurrent wallet replacements allow exactly one challenge and preserve the winner', async () => {
+  const { call } = fixture()
+  const cookie = await signIn(call)
+  const expected = (await (await call(session, cookie)).json()).session
+  const replies = await Promise.all(
+    Array.from({ length: 6 }, () => call({ ...login, address: other.address, expected }, cookie)),
+  )
+  const winners = replies.filter((r) => r.status === 200)
+  assert.equal(winners.length, 1)
+  for (const rejected of replies.filter((r) => r.status !== 200)) await changed(rejected)
+  const [winner] = winners
+  const pending = cookieOf(winner)
+  const proof = await verify((await winner.json()).message, other)
+  const active = cookieOf(await call(proof, pending))
+  const stale = await call({ ...login, expected: null }, pending)
+  assert.equal(stale.status, 200)
+  assert.equal((await (await call(session, active)).json()).session.address, other.address)
+})
+
+test('a retired testnet cookie cannot read bookmarks or block a fresh Vibenet login', async () => {
+  const { call, db } = fixture()
+  const previous = await signIn(call)
+  await db.prepare('UPDATE wallet_logins SET chain_id=84532 WHERE session_digest IS NOT NULL').first()
+  assert.deepEqual(await (await call(session, previous)).json(), { session: null })
+  assert.equal((await call(saved, previous)).status, 401)
+  const issued = await call({ ...login, expected: null }, previous)
+  assert.equal(issued.status, 200)
+  const proof = await verify((await issued.json()).message)
+  const replacement = await call(proof, cookieOf(issued))
+  assert.equal((await replacement.json()).session.chainId, 84538453)
+  const old = await db.prepare('SELECT count(*) AS n FROM wallet_logins WHERE chain_id=84532').first()
+  assert.equal((old as { n: number }).n, 0)
+})
+
+test('expiration after checking the prior account blocks challenge replacement', async () => {
+  const { call, db } = fixture()
+  const cookie = await signIn(call)
+  const expected = (await (await call(session, cookie)).json()).session
+  let reads = 0
+  const result = await serveWallet(
+    request({ ...login, expected }, cookie),
+    new URL(site),
+    db,
+    'local',
+    () => (++reads <= 2 ? start : expected.expiresAt),
+  )
+  await changed(result)
+})
 
 test('an old tab cannot read, mutate or log out a replacement wallet session', async () => {
   const { call } = fixture()

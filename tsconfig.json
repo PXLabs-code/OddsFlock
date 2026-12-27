@@ -15,7 +15,7 @@
     "jsx": "react-jsx",
     "incremental": true,
     "plugins": [{ "name": "next" }],
-    "paths": { "@/*": ["./src/*"], "@domain/*": ["./supabase/functions/_shared/*"] }
+    "paths": { "@/*": ["./src/*"] }
   },
   "include": [
     "next-env.d.ts",
@@ -26,7 +26,7 @@
     "tests/**/*.ts",
     "worker/**/*.ts",
     "scripts/**/*.ts",
-    "supabase/functions/_shared/**/*.ts"
+    "packages/**/*.ts"
   ],
-  "exclude": ["node_modules", "supabase/functions/market"]
+  "exclude": ["node_modules"]
 }

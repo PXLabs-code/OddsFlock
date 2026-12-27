@@ -42,7 +42,8 @@ async function guardedLogout(page: Page, current: Awaited<ReturnType<typeof sess
 test('no injected provider offers a safe in-wallet browser fallback without requesting secrets', async ({
   page,
 }) => {
-  await page.goto('./')
+  await page.addInitScript(() => localStorage.setItem('px-lang', 'en'))
+  await page.goto('./?lang=en')
   const dialog = await openWallet(page)
   await expect(dialog.locator('.w3-callout')).toContainText('钱包浏览器')
   await expect(dialog.locator('.wallet-safety')).toContainText('请勿输入助记词或私钥')
@@ -52,24 +53,143 @@ test('no injected provider offers a safe in-wallet browser fallback without requ
   await expect(dialog).not.toBeVisible()
 })
 
+test('account routes honor explicit wallet language regardless of stored preferences', async ({
+  page,
+}) => {
+  const wallet = await setupWallet(page)
+  await page.addInitScript(() => localStorage.setItem('px-lang', 'en'))
+  for (const [url, lang] of [
+    ['./docs/?lang=en', 'zh-CN'],
+    ['./web3/?lang=zh', 'zh-CN'],
+    ['./portfolio/?lang=en', 'en'],
+  ] as const) {
+    await page.goto(url)
+    const trigger = page.locator('.ax-head .top-wallet')
+    await expect(trigger).toBeEnabled()
+    await expect(trigger).toHaveText(lang === 'en' ? 'Connect wallet' : '钱包登录')
+    const dialog = await openWallet(page)
+    await expect(dialog).toHaveAttribute('lang', lang)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    expect(wallet.calls).toEqual([])
+  }
+})
+
+test('English routes preserve their language and keyboard focus through the wallet dialog', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('px-lang', 'zh'))
+  await page.goto('./en/docs/')
+  const trigger = page.locator('.ax-head .top-wallet')
+  await expect(trigger).toHaveText('Connect wallet')
+  await expect(trigger).toBeEnabled()
+  await trigger.focus()
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Wallet sign-in' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.locator('select.net-picker')).toHaveValue('84538453')
+  await expect(dialog.locator('.wallet-safety')).toContainText('Never enter a seed phrase')
+  await assertFits(page)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(trigger).toBeFocused()
+})
+
+test('an unresponsive provider can be stopped without prompting twice or verifying late', async ({
+  page,
+}) => {
+  const actions: string[] = []
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/wallet/') && r.method() === 'POST') actions.push(r.postDataJSON()?.action)
+  })
+  await page.addInitScript(() => {
+    const provider = {
+      request() {
+        const key = 'predictx.test.request'
+        sessionStorage.setItem(key, String(Number(sessionStorage.getItem(key)) + 1))
+        return new Promise((resolve) => {
+          window.addEventListener('predictx:answer', () => resolve(['0x' + '1'.repeat(40)]), {
+            once: true,
+          })
+        })
+      },
+    }
+    const detail = { provider, info: { name: 'Pending wallet', rdns: 'test.pending' } }
+    window.addEventListener('eip6963:requestProvider', () => {
+      window.dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail }))
+    })
+  })
+  await page.goto('./')
+  const dialog = await openWallet(page)
+  const choice = dialog.locator('.wallet-choice')
+  await choice.click()
+  await expect(dialog.getByRole('status')).toContainText('请在钱包中允许连接')
+  await expect(choice).toBeDisabled()
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('predictx.test.request'))).toBe('1')
+  await dialog.getByRole('button', { name: '关闭', exact: true }).click()
+  await page.locator('.ax-head .top-wallet').click()
+  await expect(choice).toBeDisabled()
+  await assertFits(page)
+  await dialog.getByRole('button', { name: '停止本次登录', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toContainText('已停止本次登录')
+  await expect(choice).toBeEnabled()
+  await page.evaluate(() => window.dispatchEvent(new Event('predictx:answer')))
+  expect(await page.evaluate(() => sessionStorage.getItem('predictx.test.request'))).toBe('1')
+  expect(actions).not.toContain('challenge')
+  expect(actions).not.toContain('verify')
+})
+
+test('duplicate extension IDs are blocked without trusting names or taking down discovery', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.addEventListener('eip6963:requestProvider', () => {
+      const emit = (detail: unknown) =>
+        window.dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail }))
+      emit(
+        Object.defineProperty({}, 'info', {
+          get() {
+            throw Error('broken extension')
+          },
+        }),
+      )
+      for (const rdns of ['test.wallet', 'Test.Wallet', 'test.other']) {
+        emit({ info: { name: 'Test\u202e wallet', rdns }, provider: { request: async () => [] } })
+      }
+    })
+  })
+  await page.goto('./')
+  const dialog = await openWallet(page)
+  await expect(dialog.getByRole('alert')).toContainText('相同的钱包标识')
+  const choices = dialog.locator('.wallet-choice')
+  await expect(choices).toHaveCount(3)
+  await expect(choices.nth(0)).toBeDisabled()
+  await expect(choices.nth(1)).toBeDisabled()
+  await expect(choices.nth(2)).toBeEnabled()
+  await assertFits(page)
+})
+
 test('EIP-6963 sign-in, chain switch, refresh, HTTP-only session, explicit logout', async ({
   page,
   baseURL,
 }) => {
   const wallet = await setupWallet(page, { chainId: 1 })
   await page.goto('./')
+  await expect(page.locator('.ax-head .top-wallet')).toBeEnabled()
+  expect(wallet.calls).toEqual([])
   const dialog = await openWallet(page)
   await expect(dialog.locator('.wallet-choice')).toHaveCount(1)
   await expect(dialog.locator('.wallet-choice')).toContainText('PredictX Test Wallet')
   expect(wallet.calls).not.toContain('eth_requestAccounts')
   await assertFits(page)
   await dialog.locator('.wallet-choice').click()
-  await expect(page).toHaveURL(/\/web3\/(?:[?#].*)?$/)
+  await expect(dialog).toBeHidden()
+  await expect(page).toHaveURL(new URL('./', baseURL).toString())
   expect(wallet.calls).toContain('wallet_switchEthereumChain')
   const current = await session(page, baseURL)
-  expect(current).toMatchObject({ address: wallet.address, chainId: 31337 })
+  expect(current).toMatchObject({ address: wallet.address, chainId: 84538453 })
   expect(await page.evaluate(() => document.cookie.includes('px-wallet'))).toBe(false)
-  const trigger = page.locator('.topbar .top-wallet')
+  const trigger = page.locator('.ax-head .top-wallet')
   await expect(trigger).toContainText(wallet.address.slice(-4))
   await page.reload()
   await expect(trigger).toContainText(wallet.address.slice(-4))
@@ -108,14 +228,14 @@ test('two tabs with the same wallet RDNS cannot revoke the newer account from th
   const before = await session(page, baseURL)
   expect(before?.address).toBe(first.address)
 
-  await next.goto('./web3/')
-  const newTrigger = next.locator('.topbar .top-wallet')
+  await next.goto('./')
+  const newTrigger = next.locator('.ax-head .top-wallet')
   await expect(newTrigger).toContainText(first.address.slice(-4))
   await newTrigger.click()
   const dialog = next.getByRole('dialog')
   await expect(dialog.locator('.wallet-addr')).toContainText(first.address)
   await dialog.getByRole('button', { name: '更换钱包或网络', exact: true }).click()
-  await dialog.locator('select.net-picker').selectOption('31337')
+  await dialog.locator('select.net-picker').selectOption('84538453')
   await dialog.locator('.wallet-choice').click()
   await expect(dialog).toBeHidden()
   await expect(newTrigger).toContainText(second.address.slice(-4))
@@ -137,7 +257,7 @@ test('two tabs with the same wallet RDNS cannot revoke the newer account from th
   )
   expect(conflict).toEqual({ status: 409, error: 'changedSession' })
   await page.bringToFront()
-  const oldTrigger = page.locator('.topbar .top-wallet')
+  const oldTrigger = page.locator('.ax-head .top-wallet')
   await expect(oldTrigger).toContainText(second.address.slice(-4))
   await first.setChain(1)
   await page.reload()
@@ -148,15 +268,25 @@ test('two tabs with the same wallet RDNS cannot revoke the newer account from th
   expect(await session(next, baseURL)).toEqual(after)
   expect(first.calls.filter((method) => method === 'personal_sign')).toHaveLength(1)
   expect(second.calls.filter((method) => method === 'personal_sign')).toHaveLength(1)
-  expect(first.transactions).toHaveLength(0)
-  expect(second.transactions).toHaveLength(0)
+  expect(first.calls).not.toContain('eth_sendTransaction')
+  expect(second.calls).not.toContain('eth_sendTransaction')
 })
 
 test('cancelled signatures leave no authenticated state or transaction', async ({ page, baseURL }) => {
-  const wallet = await setupWallet(page, { rejectSign: true })
+  const gate = Promise.withResolvers<void>()
+  const wallet = await setupWallet(page, { rejectSign: true, signatureGate: gate.promise })
   await page.goto('./')
   const dialog = await openWallet(page)
   await dialog.locator('.wallet-choice').click()
+  try {
+    const review = dialog.getByRole('status')
+    await expect(review).toContainText(wallet.address)
+    await expect(review).toContainText(new URL(page.url()).host)
+    await expect(dialog.locator('select.net-picker')).toBeDisabled()
+    await assertFits(page)
+  } finally {
+    gate.resolve()
+  }
   await expect(dialog.locator('.wallet-error')).toContainText('已取消钱包请求')
   await expect(dialog.locator('.wallet-choice')).toBeEnabled()
   expect(await session(page, baseURL)).toBeNull()
@@ -185,7 +315,7 @@ for (const event of ['account', 'chain', 'disconnect'] as const) {
     const wallet = await setupWallet(page)
     await page.goto('./')
     await signInWallet(page)
-    const trigger = page.locator('.topbar .top-wallet')
+    const trigger = page.locator('.ax-head .top-wallet')
     await expect(trigger).toContainText(wallet.address.slice(-4))
     const current = await session(page, baseURL)
     expect(current?.address).toBe(wallet.address)
