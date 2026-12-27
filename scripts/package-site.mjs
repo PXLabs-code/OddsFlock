@@ -88,7 +88,7 @@ try {
   const paths = [...files.keys()]
   // Migration discovery is relative to the archive root, not dist/server.
   execFileSync('tar', ['--format=ustar', '-cf', 'site.tar', ...paths], options)
-  const entries = execFileSync('tar', ['-tf', 'site.tar'], options).toString().trim().split('\n')
+  const entries = execFileSync('tar', ['-tf', 'site.tar'], options).toString().trim().split(/\r?\n/)
   assert.deepEqual(entries, paths)
   const metadata = join(root, 'dist/.openai')
   await mkdir(metadata, { recursive: true })

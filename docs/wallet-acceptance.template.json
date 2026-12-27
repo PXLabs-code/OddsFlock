@@ -1,0 +1,146 @@
+{
+  "origin": null,
+  "workerSha256": null,
+  "checkedAt": null,
+  "incidentClearance": null,
+  "release": null,
+  "tester": null,
+  "reviewer": null,
+  "privacyChecked": null,
+  "checks": {
+    "identity": {
+      "evidence": null,
+      "passed": null,
+      "failed": null,
+      "skipped": null
+    },
+    "desktop": {
+      "evidence": null,
+      "passed": null,
+      "failed": null,
+      "skipped": null
+    },
+    "mobile": {
+      "evidence": null,
+      "passed": null,
+      "failed": null,
+      "skipped": null
+    },
+    "iPhone": {
+      "evidence": null,
+      "passed": null,
+      "failed": null,
+      "skipped": null
+    },
+    "iPad": {
+      "evidence": null,
+      "passed": null,
+      "failed": null,
+      "skipped": null
+    },
+    "firefox": {
+      "evidence": null,
+      "passed": null,
+      "failed": null,
+      "skipped": null
+    },
+    "workerGuard": {
+      "evidence": null,
+      "passed": null,
+      "failed": null,
+      "skipped": null
+    },
+    "workerBrowser": {
+      "evidence": null,
+      "passed": null,
+      "failed": null,
+      "skipped": null
+    },
+    "worker": {
+      "evidence": null,
+      "passed": null,
+      "failed": null,
+      "skipped": null
+    },
+    "d1": {
+      "evidence": null,
+      "passed": null,
+      "failed": null,
+      "skipped": null
+    },
+    "publicApi": {
+      "evidence": null,
+      "passed": null,
+      "failed": null,
+      "skipped": null
+    },
+    "publicBrowser": {
+      "evidence": null,
+      "passed": null,
+      "failed": null,
+      "skipped": null
+    }
+  },
+  "devices": {
+    "chromeExtension": {
+      "evidence": null,
+      "osVersion": null,
+      "browserVersion": null,
+      "walletVersion": null,
+      "walletLocale": null,
+      "pageLocale": null,
+      "officialInstall": null,
+      "protectionEnabled": null,
+      "isolatedEmptyWallet": null,
+      "cleanHome": null,
+      "cleanForecast": null,
+      "refreshAndResume": null,
+      "logoutAndReopen": null,
+      "correctSiwe": null,
+      "warnings": null,
+      "unexpectedRequests": null,
+      "approvals": null,
+      "transactions": null
+    },
+    "iosMobile": {
+      "evidence": null,
+      "osVersion": null,
+      "browserVersion": null,
+      "walletVersion": null,
+      "walletLocale": null,
+      "pageLocale": null,
+      "officialInstall": null,
+      "protectionEnabled": null,
+      "isolatedEmptyWallet": null,
+      "cleanHome": null,
+      "cleanForecast": null,
+      "refreshAndResume": null,
+      "logoutAndReopen": null,
+      "correctSiwe": null,
+      "warnings": null,
+      "unexpectedRequests": null,
+      "approvals": null,
+      "transactions": null
+    },
+    "androidMobile": {
+      "evidence": null,
+      "osVersion": null,
+      "browserVersion": null,
+      "walletVersion": null,
+      "walletLocale": null,
+      "pageLocale": null,
+      "officialInstall": null,
+      "protectionEnabled": null,
+      "isolatedEmptyWallet": null,
+      "cleanHome": null,
+      "cleanForecast": null,
+      "refreshAndResume": null,
+      "logoutAndReopen": null,
+      "correctSiwe": null,
+      "warnings": null,
+      "unexpectedRequests": null,
+      "approvals": null,
+      "transactions": null
+    }
+  }
+}

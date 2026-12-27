@@ -12,6 +12,7 @@ export async function releaseInputs(root) {
     'next.config.ts',
     'postcss.config.mjs',
     'scripts/build-worker.mjs',
+    'scripts/build-static.mjs',
     'scripts/build-sdk.mjs',
     'packages/python/predictx.py',
     'packages/agent-client/replay-pins.json',
