@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import '@fontsource-variable/inter'
 import './globals.css'
-import { WalletProvider } from '@/components/wallet'
+import { Providers } from './providers'
 export const metadata: Metadata = {
   title: 'OddsFlock · 预测市场',
   description:
@@ -14,7 +14,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="zh-CN" suppressHydrationWarning>
       <body>
-        <WalletProvider>{children}</WalletProvider>
+        <Providers>{children}</Providers>
       </body>
     </html>
   )

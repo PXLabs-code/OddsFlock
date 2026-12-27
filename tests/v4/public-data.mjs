@@ -1,0 +1,97 @@
+// Entirely synthetic Data API v2 responses for deterministic tests. The rows
+// match docs/v4-data-contract.md. Production never imports this module.
+export function wallet(index) {
+  return '0x' + String(index).repeat(40)
+}
+
+export function fixture(url, asOf) {
+  const { pathname, searchParams: q } = new URL(url)
+  const user = q.get('user')
+  if (user === wallet(6)) return Response.json({ error: 'fixture outage' }, { status: 503 })
+  if (pathname === '/v2/leaderboard') {
+    const period = q.get('time_period')
+    if (period === 'month') return Response.json({ error: 'fixture limit' }, { status: 429 })
+    const sample = [
+      { user_id: wallet(2), user_name: 'Birch', rank: 1, pnl: 20 },
+      { user_id: wallet(1), user_name: 'Atlas', rank: 2, pnl: 15 },
+      { user_id: wallet(3), user_name: 'Cedar', rank: 3, pnl: 0 },
+      { user_id: wallet(4), user_name: 'Delta', rank: 4, pnl: -5 },
+    ]
+    if (period === 'day') sample.splice(0, 1)
+    if (!user) return Response.json({ data: sample })
+    const x = sample.find((s) => s.user_id === user)
+    return Response.json({ data: x ? { ...x, rank_pnl: x.rank } : null })
+  }
+  if (pathname === '/v2/positions' && q.get('status') === 'CLOSED') {
+    const closed = (id, cost, pnl) => ({
+      token_id: String(id),
+      status: 'CLOSED',
+      proxy_wallet: user,
+      last_event_at: asOf - id * 60,
+      avg_price: cost > 0 ? 0.5 : 0,
+      total_size: cost * 2,
+      realized_pnl: pnl,
+      total_cost_usdc: 1, // remaining cost on CLOSED is not the historic basis
+    })
+    let data = [],
+      next_cursor = null
+    if (user === wallet(1) || user === wallet(5)) {
+      if (!q.get('cursor')) {
+        data = [closed(1, 40, 20)]
+        next_cursor = 'next+/='
+      } else if (q.get('cursor') === 'next+/=') data = [closed(2, 60, -5)]
+      else throw Error('Invalid cursor')
+    } else if (user === wallet(2)) data = [closed(3, 200, 20)]
+    else if (user === wallet(3)) data = [closed(4, 0, 1)]
+    else if (user === wallet(4)) {
+      if (q.has('cursor')) return Response.json({ error: 'interrupted' }, { status: 503 })
+      data = [closed(5, 10, 1)]
+      next_cursor = 'broken'
+    }
+    return Response.json({ data, pagination: { has_more: !!next_cursor, next_cursor } })
+  }
+  if (pathname === '/v2/positions' && q.get('status') === 'OPEN') {
+    return Response.json({
+      data: [
+        {
+          proxy_wallet: user,
+          status: 'OPEN',
+          title: 'Demo weather market',
+          outcome: 'Over 20 degrees',
+          event_slug: 'demo-weather',
+          current_size: 100,
+          current_value: 48.25,
+          unrealized_pnl: -15.5,
+        },
+        ...(user === wallet(2)
+          ? [
+              {
+                proxy_wallet: user,
+                status: 'REDEEMABLE',
+                title: 'Settled sample',
+                outcome: 'Below 10 degrees',
+                event_slug: 'settled-sample',
+                current_size: 50,
+                current_value: 0,
+                unrealized_pnl: -21,
+              },
+            ]
+          : []),
+      ],
+    })
+  }
+  if (pathname === '/v2/user-pnl') {
+    return Response.json({
+      data: {
+        proxy_wallet: user,
+        interval: q.get('interval'),
+        fidelity: q.get('fidelity'),
+        points: [20, 18, 29, 21, 25, 35].map((n, i) => ({
+          timestamp: asOf - (6 - i) * 3600,
+          realized_pnl: n,
+        })),
+      },
+    })
+  }
+  throw Error('Unexpected public API route')
+}

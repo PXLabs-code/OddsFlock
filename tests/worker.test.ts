@@ -25,6 +25,21 @@ const compiled = import(modulePath).then(
 async function get(path: string, init?: RequestInit) {
   return (await compiled).fetch(new Request(origin + path, init), bindings)
 }
+test('Polymarket directory and local interest mutations are absent from the public Worker', async () => {
+  for (const path of ['/v4/', '/v4/index.html', '/api/v4/', '/api/v4/?viewer=demo-a&period=week']) {
+    assert.equal((await get(path)).status, 404)
+  }
+  for (const path of ['/api/v4', '/api/v4/', '/api/v4/agent/']) {
+    const r = await get(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-OddsFlock-Lab': '1' },
+      body: '{}',
+    })
+    assert.equal(r.status, 404)
+    assert.equal(r.headers.get('set-cookie'), null)
+  }
+})
+
 test('Packaged migration matches the tested schema and static routes serve their own CSP hashes', async () => {
   assert.equal(
     await readFile('dist/drizzle/0000_wallet.sql', 'utf8'),

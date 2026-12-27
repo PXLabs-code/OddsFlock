@@ -1,0 +1,377 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { test, type TestContext } from 'node:test'
+import { createPolymarket } from '../../src/v4/polymarket'
+import { handleLab } from '../../src/v4/http'
+import { createRegistry } from '../../src/v4/registry'
+import type { DetailData, Period, Snapshot } from '../../src/v4/types'
+
+const host = '127.0.0.1:3100'
+const origin = 'http://' + host
+const endpoint = origin + '/api/v4/'
+const headers = {
+  host,
+  origin,
+  'x-oddsflock-lab': '1',
+  'sec-fetch-site': 'same-origin',
+  'content-type': 'application/json',
+}
+const query = '?viewer=demo-a&period=week'
+const address = '0x' + 'a'.repeat(40)
+const pin = 'poly-' + address
+const zero = '0x' + '0'.repeat(40)
+const profile = {
+  kind: 'register',
+  name: 'Alpha',
+  description: 'A description with "text": 关注',
+  polymarketAddress: address,
+}
+const body = (command: unknown = profile, viewer = 'demo-a', requestId: string = randomUUID()) => ({
+  viewer,
+  requestId,
+  period: 'week',
+  command,
+})
+
+function setup(t: TestContext) {
+  const previous = process.env.ODDSFLOCK_LAB
+  process.env.ODDSFLOCK_LAB = '1'
+  const db = createRegistry({ path: ':memory:', clock: () => 1_800_000_000 })
+  t.after(() => {
+    db.close()
+    if (previous === undefined) delete process.env.ODDSFLOCK_LAB
+    else process.env.ODDSFLOCK_LAB = previous
+  })
+  const observed = {
+    opened: 0,
+    boards: [] as [Period, string | undefined][],
+    details: [] as [string, Period][],
+  }
+  const services: NonNullable<Parameters<typeof handleLab>[1]> = {
+    open() {
+      observed.opened++
+      return db
+    },
+    async getBoard(data, period, pin) {
+      observed.boards.push([period, pin])
+      // Simulate unavailable public data. A completed write remains readable
+      // during aggregation; this query would fail inside a nested transaction.
+      assert.deepEqual(db.snapshot(data.viewer.id), data)
+      return {
+        ...data,
+        period,
+        references: [],
+        referencesError: true,
+        agents: data.agents.map((a) => ({
+          ...a,
+          reference: false,
+          pnlMicro: null,
+          platformRank: null,
+          pnlRank: null,
+          roiRank: null,
+          fetchedAt: null,
+          source: 'unavailable',
+          closed: {
+            roiBps: null,
+            costMicro: null,
+            realizedMicro: null,
+            events: null,
+            reason: 'incomplete',
+          },
+        })),
+      }
+    },
+    async getDetail(polymarketAddress, period) {
+      observed.details.push([polymarketAddress, period])
+      return { polymarketAddress, period, points: null, positions: null, asOf: 1_800_000_000 }
+    },
+  }
+  async function call(req: Request) {
+    const response = await handleLab(req, services)
+    assert.match(response.headers.get('cache-control')!, /private, no-store/)
+    assert.equal(response.headers.get('cross-origin-resource-policy'), 'same-origin')
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
+    assert(!response.headers.has('access-control-allow-origin'))
+    assert(!response.headers.has('set-cookie'))
+    const data = (await response.json()) as {
+      snapshot?: Snapshot
+      detail?: DetailData
+      error?: { code: string }
+    }
+    return { status: response.status, ...data }
+  }
+  const get = (q = query, custom: HeadersInit = headers) =>
+    call(new Request(endpoint + q, { headers: custom }))
+  const post = (data: unknown, custom: HeadersInit = headers) =>
+    call(new Request(endpoint, { headers: custom, method: 'POST', body: JSON.stringify(data) }))
+  function untouched() {
+    assert.deepEqual(observed, { opened: 0, boards: [], details: [] })
+    assert.equal(db.snapshot('demo-a').agents.length, 0)
+  }
+  return { call, get, post, observed, services, db, untouched }
+}
+
+test('only explicit loopback opt-in, matching local headers and same-origin requests reach the registry', async (t) => {
+  const { call, get, post, untouched } = setup(t)
+  delete process.env.ODDSFLOCK_LAB
+  assert.equal((await get()).error?.code, 'LAB_DISABLED')
+  assert.equal((await post(body())).status, 403)
+  process.env.ODDSFLOCK_LAB = '1'
+  const denied: Record<string, string>[] = [
+    { host: 'public.invalid:3100' },
+    { host: '127.0.0.1.invalid:3100' },
+    { host: 'localhost:3101' },
+    { origin: 'null' },
+    { origin: 'https://127.0.0.1:3100' },
+    { origin: 'http://localhost:3100' },
+    { 'sec-fetch-site': 'cross-site' },
+    { 'sec-fetch-site': 'same-site' },
+    { 'x-oddsflock-lab': '0' },
+    { authorization: 'Bearer abc' },
+    { 'proxy-authorization': 'credentials' },
+    { 'x-forwarded-host': 'public.invalid' },
+    { 'x-forwarded-proto': 'https' },
+    { 'x-forwarded-port': '1234' },
+    { 'x-forwarded-for': '203.0.113.1' },
+    { forwarded: 'for=203.0.113.2' },
+  ]
+  for (const invalid of denied) {
+    assert.equal((await get(query, { ...headers, ...invalid })).status, 403)
+    assert.equal((await post(body(), { ...headers, ...invalid })).status, 403)
+  }
+  const absent = new Headers(headers)
+  absent.delete('origin')
+  assert.equal((await post(body(), absent)).status, 403)
+  absent.delete('x-oddsflock-lab')
+  assert.equal((await get(query, absent)).status, 403)
+  for (const url of ['https://127.0.0.1:3100/', 'http://public.invalid:3100/', 'http://localhost:3101/'])
+    assert.equal((await call(new Request(url + query, { headers }))).status, 403)
+  assert.equal((await call(new Request(endpoint, { headers, method: 'DELETE' }))).status, 405)
+  untouched()
+})
+
+test('board and detail reads use disjoint input shapes and valid canonical addresses', async (t) => {
+  const { call, get, observed, untouched } = setup(t)
+  for (const q of [
+    '',
+    '?viewer=demo-a',
+    '?period=day',
+    '?viewer=other&period=week',
+    '?viewer=demo-a&period=7d',
+    query + '&period=day',
+    query + '&viewer=demo-b',
+    query + '&other=1',
+    query + '&pin=',
+    query + '&pin=' + address,
+    query + '&detail=' + pin,
+    query + '&pin=' + pin + '&detail=' + address,
+    query + '&detail=' + address + '&detail=' + address,
+    query + '&pin=' + pin + '&pin=' + pin,
+    ...[zero, '0x' + 'A'.repeat(40), address + 'a', address.slice(1), 'https://public.invalid'].flatMap(
+      (value) => [query + '&pin=poly-' + value, query + '&detail=' + value],
+    ),
+  ])
+    assert.equal((await get(q)).status, 400, q)
+  untouched()
+  const detail = await get(query + '&detail=' + address)
+  assert.equal(detail.detail?.polymarketAddress, address)
+  assert(!detail.snapshot)
+  assert.equal(observed.opened, 0)
+  assert.deepEqual(observed.details, [[address, 'week']])
+  for (const period of ['day', 'week', 'month', 'all']) {
+    const data = await get('?period=' + period + '&viewer=demo-b&pin=' + pin, {
+      host,
+      'x-oddsflock-lab': '1',
+    })
+    assert.equal(data.snapshot?.viewer.id, 'demo-b')
+    assert.equal(data.snapshot?.period, period)
+    assert(!data.detail)
+    assert.deepEqual(observed.boards.at(-1), [period, pin])
+  }
+  const proxied = {
+    ...headers,
+    'x-forwarded-host': host,
+    'x-forwarded-port': '3100',
+    'x-forwarded-proto': 'http',
+    'x-forwarded-for': '::ffff:127.0.0.1',
+  }
+  const normalized = new Request('http://localhost:3100/api/v4/' + query, { headers: proxied })
+  assert.equal((await call(normalized)).status, 200)
+  const ipv6 = '[::1]:3100'
+  assert.equal(
+    (
+      await call(
+        new Request('http://' + ipv6 + '/api/v4/' + query, {
+          headers: { host: ipv6, 'x-oddsflock-lab': '1' },
+        }),
+      )
+    ).status,
+    200,
+  )
+})
+
+test('invalid JSON, duplicate keys, extra fields, malformed commands and overlong bodies cannot trigger I/O', async (t) => {
+  const { post, call, untouched } = setup(t)
+  const raw = (bytes: BodyInit, custom: HeadersInit = headers, url = endpoint) =>
+    call(new Request(url, { method: 'POST', headers: custom, body: bytes }))
+  const valid = body()
+  const encoded = JSON.stringify(valid)
+  for (const data of [
+    null,
+    [],
+    {},
+    { ...valid, period: 'last_week' },
+    { ...valid, period: undefined },
+    { ...valid, viewer: 'unknown' },
+    { ...valid, requestId: 'x' },
+    { ...valid, requestId: 'x'.repeat(81) },
+    { ...valid, pin: null },
+    { ...valid, pin: 'poly-' + zero },
+    { ...valid, pin: address },
+    { ...valid, detail: address },
+    { ...valid, unexpected: true },
+    body([]),
+    body({ kind: 'unknown' }),
+    body({ ...profile, privateKey: 'extra' }),
+    body({ ...profile, polymarketAddress: zero }),
+    body({ ...profile, name: 'No\u202Eway' }),
+    body({ ...profile, creatorId: 'demo-b' }),
+    body({ kind: 'archive', agentId: 'x', owner: 'demo-b' }),
+    body({ kind: 'watch', agentId: 'x', watching: 1 }),
+    body({ kind: 'intent', agentId: 'x', amountMicro: -1 }),
+    body({ kind: 'intent', agentId: 'x', amountMicro: 1.1 }),
+    body({ kind: 'intent', agentId: 'x', amountMicro: 2 ** 53, riskAccepted: true }),
+  ])
+    assert.equal((await post(data)).status, 400)
+  assert.equal(
+    (await post(body({ kind: 'intent', agentId: 'x', amountMicro: 1 }))).error?.code,
+    'RISK_REQUIRED',
+  )
+  assert.equal((await raw(encoded, headers, endpoint + query)).status, 400)
+  assert.equal((await raw(encoded, { ...headers, 'content-type': 'text/plain' })).status, 415)
+  assert.equal((await raw(encoded, { ...headers, 'content-encoding': 'gzip' })).status, 415)
+  assert.equal((await raw(encoded, { ...headers, 'content-length': '4097' })).status, 413)
+  assert.equal((await raw(encoded, { ...headers, 'content-length': '1' })).status, 400)
+  assert.equal((await raw(encoded + ' '.repeat(4096))).status, 413)
+  assert.equal((await raw(new Uint8Array([255, 254]))).status, 400)
+  assert.equal((await raw('{')).status, 400)
+  assert.equal((await raw('{"viewer":"demo-b",' + encoded.slice(1))).status, 400)
+  assert.equal((await raw(encoded.replace('"name":', '"name":"Beta","name":'))).status, 400)
+  untouched()
+})
+
+test('two viewers can register, watch, change and withdraw an intention even when public data is unavailable', async (t) => {
+  const { post, get, observed } = setup(t)
+  const register = { ...body(), pin }
+  const created = await post(register)
+  assert.equal(created.status, 200)
+  assert.deepEqual(observed.boards[0], ['week', pin])
+  assert(created.snapshot?.referencesError)
+  const agent = created.snapshot.agents[0]
+  assert.equal(agent.pnlMicro, null)
+  assert.equal(agent.description, profile.description)
+  assert.equal(agent.creatorId, 'demo-a')
+  const watch = { kind: 'watch', agentId: agent.id, watching: true }
+  const offer = { kind: 'intent', agentId: agent.id, amountMicro: 125_000_001, riskAccepted: true }
+  assert.equal((await post(body(watch))).error?.code, 'FORBIDDEN')
+  assert.equal((await post(body({ ...watch, agentId: pin }, 'demo-b'))).status, 404)
+  assert.equal((await post(body(watch, 'demo-b'))).snapshot?.agents[0].watchers, 1)
+  assert.equal(
+    (await post(body({ ...offer, riskAccepted: false }, 'demo-b'))).error?.code,
+    'RISK_REQUIRED',
+  )
+  const first = body(offer, 'demo-b')
+  const mine = (await post(first)).snapshot!.agents[0]
+  assert.equal(mine.myIntentMicro, offer.amountMicro)
+  assert(mine.watching)
+  const theirs = (await get()).snapshot!.agents[0]
+  assert.equal(theirs.intentCount, 1)
+  assert.equal(theirs.intentMicro, offer.amountMicro)
+  assert.equal(theirs.myIntentMicro, 0)
+  assert(!theirs.watching)
+  const updated = await post(body({ ...offer, amountMicro: 200_000_000 }, 'demo-b'))
+  assert.equal(updated.snapshot?.agents[0].intentMicro, 200_000_000)
+  assert.equal(updated.snapshot?.agents[0].intentCount, 1)
+  const withdrawn = await post(body({ kind: 'intent', agentId: agent.id, amountMicro: 0 }, 'demo-b'))
+  assert.equal(withdrawn.snapshot?.agents[0].intentMicro, 0)
+  assert.deepEqual(await post(first), withdrawn)
+  assert.equal((await post({ ...first, command: watch })).error?.code, 'IDEMPOTENCY_CONFLICT')
+  const archive = { kind: 'archive', agentId: agent.id }
+  assert.equal((await post(body(archive, 'demo-b'))).status, 403)
+  assert.equal((await post(body(archive))).snapshot?.agents[0].archivedAt, created.snapshot.asOf)
+  assert.equal((await post(body(offer, 'demo-b'))).error?.code, 'AGENT_CLOSED')
+  assert.equal(
+    (await post(body({ ...watch, watching: false }, 'demo-b'))).snapshot?.agents[0].watchers,
+    0,
+  )
+})
+
+test('an interruption after commit hides internal errors and safely replays the same request ID', async (t) => {
+  const { post, get, db, services } = setup(t)
+  const original = services.getBoard
+  const request = body()
+  services.getBoard = async () => {
+    throw Error('internal path')
+  }
+  assert.deepEqual(await post(request), { status: 500, error: { code: 'RESULT_UNKNOWN' } })
+  const committed = db.snapshot('demo-a')
+  assert.equal(committed.agents.length, 1)
+  assert.deepEqual(await get(), { status: 500, error: { code: 'READ_FAILED' } })
+  services.getBoard = original
+  const response = await post({ ...request, period: 'month' })
+  assert.equal(response.status, 200)
+  assert.equal(response.snapshot?.agents[0].id, committed.agents[0].id)
+  assert.equal(response.snapshot?.agents.length, 1)
+  assert.equal(response.snapshot?.period, 'month')
+})
+
+test('an offline Polymarket read cannot block withdrawal or transmit private preferences', async (t) => {
+  const { services, get, post, call, db } = setup(t)
+  const outgoing: Request[] = []
+  const offline = createPolymarket({
+    fetcher: async (input, init) => {
+      outgoing.push(new Request(input, init))
+      throw new Error('offline')
+    },
+  })
+  Object.assign(services, offline)
+  const registration = await post(
+    body({ ...profile, description: 'do-not-forward' }, 'demo-a', 'local-request'),
+    {
+      ...headers,
+      cookie: 'local-only=private',
+    },
+  )
+  const agent = registration.snapshot!.agents[0]
+  assert.equal(agent.source, 'unavailable')
+  assert.equal(agent.closed.roiBps, null)
+  assert.equal(agent.pnlMicro, null)
+  const operation = { kind: 'intent', agentId: agent.id, amountMicro: 981_234_567, riskAccepted: true }
+  const offered = await post(body(operation, 'demo-b'))
+  assert.equal(offered.snapshot?.agents[0].myIntentMicro, operation.amountMicro)
+
+  const tiny = JSON.stringify(body(operation, 'demo-b')).replace('981234567', '1e-999')
+  const malformed = await call(new Request(endpoint, { method: 'POST', headers, body: tiny }))
+  assert.equal(malformed.status, 400)
+  assert.equal(db.snapshot('demo-b').agents[0].myIntentMicro, operation.amountMicro)
+  const withdrawn = await post(body({ kind: 'intent', agentId: agent.id, amountMicro: 0 }, 'demo-b'))
+  assert.equal(withdrawn.snapshot?.agents[0].myIntentMicro, 0)
+  const result = await get(query + '&detail=' + address)
+  assert.equal(result.detail?.points, null)
+  assert.equal(result.detail?.positions, null)
+
+  assert(outgoing.length > 0)
+  for (const read of outgoing) {
+    assert.equal(read.method, 'GET')
+    assert.equal(read.credentials, 'omit')
+    assert.equal(read.redirect, 'error')
+    assert.equal(read.body, null)
+    assert.deepEqual([...read.headers], [['accept', 'application/json']])
+    const url = new URL(read.url)
+    assert.equal(url.origin, 'https://data-api.polymarket.com')
+    assert.match(url.pathname, /^\/v2\/(positions|leaderboard|user-pnl)$/)
+    if (url.searchParams.has('user')) assert.equal(url.searchParams.get('user'), address)
+    assert(!read.url.includes(agent.id))
+    assert.doesNotMatch(read.url, /981234567|do-not-forward|private|local-request|demo-[ab]/)
+  }
+})
