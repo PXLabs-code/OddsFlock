@@ -1,0 +1,434 @@
+{
+  "version": "4.1",
+  "source": "Polymarket Data API v2",
+  "limits": {
+    "parallel": 6,
+    "per10s": 160,
+    "cacheMs": 60000,
+    "cacheEntries": 128,
+    "requestMs": 4000,
+    "budgetMs": 8500,
+    "pages": 5
+  },
+  "started": 1798394837386,
+  "reports": [
+    {
+      "period": "day",
+      "cold": {
+        "asOf": 1798394837,
+        "listingFailed": false,
+        "elapsedMs": 1153,
+        "requests": 13,
+        "positions": 12,
+        "hits": 0,
+        "joined": 0,
+        "peak": 6,
+        "rejected": 0,
+        "failures": 0,
+        "http429": 0,
+        "hitRate": 0,
+        "oldestReadSeconds": 1,
+        "count": 10,
+        "pnl": 10,
+        "eligible": 10,
+        "roiCoverage": 1,
+        "observations": [
+          [
+            1,
+            null,
+            0,
+            1
+          ],
+          [
+            1,
+            null,
+            0,
+            1
+          ],
+          [
+            2,
+            null,
+            0,
+            1
+          ],
+          [
+            1,
+            null,
+            0,
+            1
+          ],
+          [
+            1,
+            null,
+            0,
+            1
+          ],
+          [
+            1,
+            null,
+            0,
+            1
+          ],
+          [
+            1,
+            null,
+            0,
+            1
+          ],
+          [
+            1,
+            null,
+            0,
+            1
+          ],
+          [
+            1,
+            null,
+            0,
+            1
+          ],
+          [
+            2,
+            null,
+            0,
+            1
+          ]
+        ]
+      },
+      "warm": {
+        "asOf": 1798394838,
+        "listingFailed": false,
+        "elapsedMs": 4,
+        "requests": 0,
+        "positions": 0,
+        "hits": 13,
+        "joined": 0,
+        "peak": 0,
+        "rejected": 0,
+        "failures": 0,
+        "http429": 0,
+        "hitRate": 1,
+        "oldestReadSeconds": 1,
+        "count": 10,
+        "pnl": 10,
+        "eligible": 10,
+        "roiCoverage": 1
+      }
+    },
+    {
+      "period": "week",
+      "cold": {
+        "asOf": 1798394848,
+        "listingFailed": false,
+        "elapsedMs": 2185,
+        "requests": 27,
+        "positions": 26,
+        "hits": 0,
+        "joined": 0,
+        "peak": 6,
+        "rejected": 0,
+        "failures": 0,
+        "http429": 0,
+        "hitRate": 0,
+        "oldestReadSeconds": 2,
+        "count": 10,
+        "pnl": 10,
+        "eligible": 6,
+        "roiCoverage": 0.6,
+        "observations": [
+          [
+            5,
+            "page_limit",
+            null,
+            null
+          ],
+          [
+            1,
+            null,
+            0,
+            1
+          ],
+          [
+            1,
+            null,
+            0,
+            1
+          ],
+          [
+            1,
+            null,
+            0,
+            1
+          ],
+          [
+            3,
+            null,
+            0,
+            1
+          ],
+          [
+            3,
+            null,
+            0,
+            1
+          ],
+          [
+            1,
+            null,
+            0,
+            1
+          ],
+          [
+            5,
+            "page_limit",
+            null,
+            null
+          ],
+          [
+            5,
+            "page_limit",
+            null,
+            null
+          ],
+          [
+            1,
+            "unknown_cost",
+            null,
+            null
+          ]
+        ]
+      },
+      "warm": {
+        "asOf": 1798394850,
+        "listingFailed": false,
+        "elapsedMs": 4,
+        "requests": 0,
+        "positions": 0,
+        "hits": 27,
+        "joined": 0,
+        "peak": 0,
+        "rejected": 0,
+        "failures": 0,
+        "http429": 0,
+        "hitRate": 1,
+        "oldestReadSeconds": 2,
+        "count": 10,
+        "pnl": 10,
+        "eligible": 6,
+        "roiCoverage": 0.6
+      }
+    },
+    {
+      "period": "month",
+      "cold": {
+        "asOf": 1798394860,
+        "listingFailed": false,
+        "elapsedMs": 2698,
+        "requests": 39,
+        "positions": 38,
+        "hits": 0,
+        "joined": 0,
+        "peak": 6,
+        "rejected": 0,
+        "failures": 0,
+        "http429": 0,
+        "hitRate": 0,
+        "oldestReadSeconds": 2,
+        "count": 10,
+        "pnl": 10,
+        "eligible": 3,
+        "roiCoverage": 0.3,
+        "observations": [
+          [
+            5,
+            "page_limit",
+            null,
+            null
+          ],
+          [
+            5,
+            "page_limit",
+            null,
+            null
+          ],
+          [
+            1,
+            null,
+            0,
+            1
+          ],
+          [
+            1,
+            null,
+            0,
+            1
+          ],
+          [
+            1,
+            null,
+            0,
+            1
+          ],
+          [
+            5,
+            "page_limit",
+            null,
+            null
+          ],
+          [
+            5,
+            "page_limit",
+            null,
+            null
+          ],
+          [
+            5,
+            "page_limit",
+            null,
+            null
+          ],
+          [
+            5,
+            "page_limit",
+            null,
+            null
+          ],
+          [
+            5,
+            "page_limit",
+            null,
+            null
+          ]
+        ]
+      },
+      "warm": {
+        "asOf": 1798394863,
+        "listingFailed": false,
+        "elapsedMs": 8,
+        "requests": 0,
+        "positions": 0,
+        "hits": 39,
+        "joined": 0,
+        "peak": 0,
+        "rejected": 0,
+        "failures": 0,
+        "http429": 0,
+        "hitRate": 1,
+        "oldestReadSeconds": 2,
+        "count": 10,
+        "pnl": 10,
+        "eligible": 3,
+        "roiCoverage": 0.3
+      }
+    },
+    {
+      "period": "all",
+      "cold": {
+        "asOf": 1798394873,
+        "listingFailed": false,
+        "elapsedMs": 1821,
+        "requests": 27,
+        "positions": 26,
+        "hits": 0,
+        "joined": 0,
+        "peak": 6,
+        "rejected": 0,
+        "failures": 0,
+        "http429": 0,
+        "hitRate": 0,
+        "oldestReadSeconds": 2,
+        "count": 10,
+        "pnl": 10,
+        "eligible": 6,
+        "roiCoverage": 0.6,
+        "observations": [
+          [
+            1,
+            null,
+            0,
+            1
+          ],
+          [
+            5,
+            "page_limit",
+            null,
+            null
+          ],
+          [
+            1,
+            null,
+            0,
+            1
+          ],
+          [
+            5,
+            "page_limit",
+            null,
+            null
+          ],
+          [
+            5,
+            "page_limit",
+            null,
+            null
+          ],
+          [
+            5,
+            "page_limit",
+            null,
+            null
+          ],
+          [
+            1,
+            null,
+            0,
+            1
+          ],
+          [
+            1,
+            null,
+            0,
+            4
+          ],
+          [
+            1,
+            null,
+            0,
+            1
+          ],
+          [
+            1,
+            null,
+            0,
+            1
+          ]
+        ]
+      },
+      "warm": {
+        "asOf": 1798394875,
+        "listingFailed": false,
+        "elapsedMs": 2,
+        "requests": 0,
+        "positions": 0,
+        "hits": 27,
+        "joined": 0,
+        "peak": 0,
+        "rejected": 0,
+        "failures": 0,
+        "http429": 0,
+        "hitRate": 1,
+        "oldestReadSeconds": 2,
+        "count": 10,
+        "pnl": 10,
+        "eligible": 6,
+        "roiCoverage": 0.6
+      }
+    }
+  ],
+  "columns": [
+    "closedPages",
+    "missingReason",
+    "differenceBps",
+    "halfTickMaxShiftBps"
+  ]
+}

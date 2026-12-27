@@ -1,0 +1,69 @@
+{
+  "id": "1798395479581",
+  "reports": [
+    {
+      "period": "day",
+      "asOf": 1798395479,
+      "elapsedMs": 693,
+      "priorRequests": 12,
+      "requests": 10,
+      "count": 10,
+      "prior": 10,
+      "after": 10,
+      "gained": 0,
+      "lost": 0,
+      "changed": 0,
+      "failed": 0,
+      "missingCost": 0,
+      "pageLimit": 0
+    },
+    {
+      "period": "week",
+      "asOf": 1798395490,
+      "elapsedMs": 2189,
+      "priorRequests": 26,
+      "requests": 16,
+      "count": 10,
+      "prior": 6,
+      "after": 7,
+      "gained": 1,
+      "lost": 0,
+      "changed": 0,
+      "failed": 0,
+      "missingCost": 3,
+      "pageLimit": 0
+    },
+    {
+      "period": "month",
+      "asOf": 1798395503,
+      "elapsedMs": 703,
+      "priorRequests": 38,
+      "requests": 10,
+      "count": 10,
+      "prior": 3,
+      "after": 3,
+      "gained": 0,
+      "lost": 0,
+      "changed": 0,
+      "failed": 0,
+      "missingCost": 7,
+      "pageLimit": 0
+    },
+    {
+      "period": "all",
+      "asOf": 1798395515,
+      "elapsedMs": 5371,
+      "priorRequests": 26,
+      "requests": 26,
+      "count": 10,
+      "prior": 6,
+      "after": 6,
+      "gained": 0,
+      "lost": 0,
+      "changed": 0,
+      "failed": 0,
+      "missingCost": 0,
+      "pageLimit": 4
+    }
+  ]
+}

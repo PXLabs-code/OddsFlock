@@ -8,6 +8,34 @@ export function fixture(url, asOf) {
   const { pathname, searchParams: q } = new URL(url)
   const user = q.get('user')
   if (user === wallet(6)) return Response.json({ error: 'fixture outage' }, { status: 503 })
+  if (pathname === '/v2/trades') {
+    const hash = (n) => '0x' + n.toString(16).padStart(64, '0')
+    const event = (age, token_id, side, size, price) => ({
+      proxy_wallet: user || wallet(8),
+      condition_id: hash(1),
+      token_id,
+      timestamp: asOf - age,
+      side,
+      price,
+      size,
+      transaction_hash: hash(age),
+      title: 'Coastal wind above 20 knots?',
+      outcome: token_id === '1' ? 'Yes' : 'No',
+      bio: 'never-save',
+    })
+    const data = user
+      ? [
+          event(1600, '2', 'BUY', 70, 0.29),
+          event(2300, '1', 'SELL', 40, 0.65),
+          event(2600, '1', 'BUY', 100, 0.25),
+        ].filter((x) => Number(q.get('start')) <= x.timestamp && x.timestamp <= Number(q.get('end')))
+      : [
+          event(300, '1', 'SELL', 80, 0.52),
+          event(2220, '1', 'SELL', 100, 0.72),
+          event(2530, '1', 'BUY', 60, 0.32),
+        ]
+    return Response.json({ data, pagination: { next_cursor: null, has_more: false } })
+  }
   if (pathname === '/v2/leaderboard') {
     const period = q.get('time_period')
     if (period === 'month') return Response.json({ error: 'fixture limit' }, { status: 429 })
@@ -18,6 +46,17 @@ export function fixture(url, asOf) {
       { user_id: wallet(4), user_name: 'Delta', rank: 4, pnl: -5 },
     ]
     if (period === 'day') sample.splice(0, 1)
+    if (period === 'week' && q.get('limit') === '500') {
+      return Response.json({
+        data: Array.from({ length: 45 }, (_, i) => ({
+          user_id: '0x' + (i + 1).toString(16).padStart(40, '0'),
+          user_name: 'Demo Pilot ' + String(i + 1).padStart(2, '0'),
+          rank: i + 1,
+          pnl: i ? 20 - i : 9012345.67,
+          profile_image: 'never-return-to-browser',
+        })),
+      })
+    }
     if (!user) return Response.json({ data: sample })
     const x = sample.find((s) => s.user_id === user)
     return Response.json({ data: x ? { ...x, rank_pnl: x.rank } : null })
@@ -43,7 +82,13 @@ export function fixture(url, asOf) {
       else throw Error('Invalid cursor')
     } else if (user === wallet(2)) data = [closed(3, 200, 20)]
     else if (user === wallet(3)) data = [closed(4, 0, 1)]
-    else if (user === wallet(4)) {
+    else if (user === wallet(7)) {
+      data =
+        q.get('limit') === '500'
+          ? [closed(1, 0, -2), closed(2, 40, 4), closed(3, 5, 0)]
+          : [closed(1, 0, -2)]
+      next_cursor = q.get('limit') === '500' ? null : 'pending'
+    } else if (user === wallet(4)) {
       if (q.has('cursor')) return Response.json({ error: 'interrupted' }, { status: 503 })
       data = [closed(5, 10, 1)]
       next_cursor = 'broken'

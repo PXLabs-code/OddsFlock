@@ -2,13 +2,14 @@ import { createContext, useContext, useSyncExternalStore, type ComponentProps } 
 import type { Command, Snapshot, Period } from '@/v4/types'
 import { language, periods, type Metric } from './format'
 
-const tabs = ['board', 'portfolio', 'studio'] as const
+const tabs = ['board', 'portfolio', 'paper', 'studio'] as const
 type Route = {
+  ready: boolean
   tab: (typeof tabs)[number]
   agent: string
   creator: string
   metric: Metric
-  scope: 'agents' | 'traders' | ''
+  scope: 'agents' | 'traders' | 'weekly' | 'fixed' | ''
   period: Period
   en: boolean
 }
@@ -21,16 +22,20 @@ const subscribe = (notify: () => void) => {
   }
 }
 const query = () => window.location.search
-const server = () => ''
+// A server snapshot has no URL. Wait for the actual client route before any read.
+const server = () => null
 export function useRoute(): Route {
-  const q = new URLSearchParams(useSyncExternalStore(subscribe, query, server))
+  const search = useSyncExternalStore<string | null>(subscribe, query, server)
+  const q = new URLSearchParams(search ?? '')
   const scope = q.get('scope')
   return {
+    ready: search !== null,
     tab: tabs.find((v) => v === q.get('tab')) ?? 'board',
     agent: q.get('agent') || '',
     creator: q.get('creator') || '',
     metric: q.get('metric') === 'roi' ? 'roi' : 'pnl',
-    scope: scope === 'agents' || scope === 'traders' ? scope : '',
+    scope:
+      scope === 'agents' || scope === 'traders' || scope === 'weekly' || scope === 'fixed' ? scope : '',
     period: periods.find((v) => v === q.get('period')) ?? 'week',
     en: q.get('lang') === 'en',
   }

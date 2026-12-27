@@ -4,7 +4,9 @@ import { test, type TestContext } from 'node:test'
 import { createPolymarket } from '../../src/v4/polymarket'
 import { handleLab } from '../../src/v4/http'
 import { createRegistry } from '../../src/v4/registry'
-import type { DetailData, Period, Snapshot } from '../../src/v4/types'
+import type { Reputation } from '../../src/v5/reputation/model'
+import type { WeeklyDirectory } from '../../src/v4/evidence/model'
+import type { DetailData, Inspection, Period, Snapshot } from '../../src/v4/types'
 
 const host = '127.0.0.1:3100'
 const origin = 'http://' + host
@@ -81,6 +83,12 @@ function setup(t: TestContext) {
         })),
       }
     },
+    async weekly() {
+      throw Error('Unexpected weekly list')
+    },
+    async inspectHistory() {
+      throw Error('Unexpected inspection')
+    },
     async getDetail(polymarketAddress, period) {
       observed.details.push([polymarketAddress, period])
       return { polymarketAddress, period, points: null, positions: null, asOf: 1_800_000_000 }
@@ -95,7 +103,11 @@ function setup(t: TestContext) {
     assert(!response.headers.has('set-cookie'))
     const data = (await response.json()) as {
       snapshot?: Snapshot
+      reputation?: Reputation
       detail?: DetailData
+      inspection?: Inspection
+      trail?: unknown
+      weekly?: WeeklyDirectory
       error?: { code: string }
     }
     return { status: response.status, ...data }
@@ -286,11 +298,11 @@ test('two viewers can register, watch, change and withdraw an intention even whe
   assert(mine.watching)
   const theirs = (await get()).snapshot!.agents[0]
   assert.equal(theirs.intentCount, 1)
-  assert.equal(theirs.intentMicro, offer.amountMicro)
+  assert.equal(theirs.intentMicro, null)
   assert.equal(theirs.myIntentMicro, 0)
   assert(!theirs.watching)
   const updated = await post(body({ ...offer, amountMicro: 200_000_000 }, 'demo-b'))
-  assert.equal(updated.snapshot?.agents[0].intentMicro, 200_000_000)
+  assert.equal(updated.snapshot?.agents[0].myIntentMicro, 200_000_000)
   assert.equal(updated.snapshot?.agents[0].intentCount, 1)
   const withdrawn = await post(body({ kind: 'intent', agentId: agent.id, amountMicro: 0 }, 'demo-b'))
   assert.equal(withdrawn.snapshot?.agents[0].intentMicro, 0)
@@ -374,4 +386,339 @@ test('an offline Polymarket read cannot block withdrawal or transmit private pre
     assert(!read.url.includes(agent.id))
     assert.doesNotMatch(read.url, /981234567|do-not-forward|private|local-request|demo-[ab]/)
   }
+})
+
+test('inspection accepts one public address, rejects supplied time windows and leaks no private fields', async (t) => {
+  const { services, get, untouched } = setup(t)
+  const calls: string[] = []
+  services.inspectHistory = async (value, period) => {
+    calls.push(value)
+    return {
+      address: value,
+      period,
+      asOf: 123,
+      fetchedAt: 123,
+      pages: 1,
+      cached: false,
+      coverage: null,
+      closed: { reason: 'empty', events: 0, realizedMicro: null, costMicro: null, roiBps: null },
+    }
+  }
+  for (const extra of [
+    '',
+    '0x' + 'A'.repeat(40),
+    zero,
+    pin,
+    address + '&period=month',
+    address + '&pin=' + pin,
+    address + '&detail=' + address,
+    address + '&asOf=42',
+    address + '&inspect=' + address,
+  ]) {
+    assert.equal((await get(query + '&inspect=' + extra)).status, 400)
+  }
+  assert.equal(calls.length, 0)
+  const ok = await get(query + '&inspect=' + address)
+  assert.equal(ok.status, 200)
+  assert.equal(ok.inspection?.address, address)
+  assert.deepEqual(calls, [address])
+  assert(!JSON.stringify(ok).includes('demo-a'))
+  untouched()
+})
+
+test('streamed review yields counts, suppresses raw failures and stops at cancellation without borrowing credentials', async (t) => {
+  const { services, call } = setup(t)
+  const stream = () =>
+    handleLab(
+      new Request(endpoint + query + '&inspect=' + address, {
+        headers: { ...headers, accept: 'application/x-ndjson' },
+      }),
+      services,
+    )
+  services.inspectHistory = async (value, period, _anchor, notify) => {
+    notify?.({ pages: 1, received: 1 })
+    throw Error('sensitive-provider-diagnostics')
+  }
+  const failed = await stream()
+  assert.equal(failed.headers.get('content-type'), 'application/x-ndjson')
+  assert.match(failed.headers.get('cache-control')!, /no-store/)
+  const lines = (await failed.text())
+    .trim()
+    .split('\n')
+    .map((s) => JSON.parse(s))
+  assert.deepEqual(lines, [{ progress: { pages: 1, received: 1 } }, { error: { code: 'READ_FAILED' } }])
+  const release = Promise.withResolvers<void>()
+  const ended = Promise.withResolvers<void>()
+  let passed = false
+  services.inspectHistory = async (value, period, _anchor, notify) => {
+    notify?.({ pages: 1, received: 1 })
+    await release.promise
+    try {
+      notify?.({ pages: 2, received: 2 })
+      passed = true
+    } finally {
+      ended.resolve()
+    }
+    throw Error()
+  }
+  const reader = (await stream()).body!.getReader()
+  assert.match(new TextDecoder().decode((await reader.read()).value), /received/)
+  await reader.cancel()
+  release.resolve()
+  await ended.promise
+  assert.equal(passed, false)
+  const blocked = await call(
+    new Request(endpoint + query + '&inspect=' + address, {
+      headers: { ...headers, accept: 'application/x-ndjson', authorization: 'no' },
+    }),
+  )
+  assert.equal(blocked.status, 403)
+})
+
+test('an unavailable observation file cannot undo a committed withdrawal or cause a write to repeat', async (t) => {
+  const { services, get, post, db } = setup(t)
+  let openAttempts = 0
+  services.evidence = () => {
+    openAttempts++
+    throw Error('unavailable-evidence.sqlite')
+  }
+  const registered = await post(body())
+  assert.equal(registered.status, 200)
+  assert.equal(registered.snapshot?.archiveUnavailable, true)
+  const agentId = registered.snapshot!.agents[0].id
+  const saved = await post(
+    body({ kind: 'intent', agentId, amountMicro: 66000001, riskAccepted: true }, 'demo-b'),
+  )
+  assert.equal(saved.snapshot?.agents[0].myIntentMicro, 66000001)
+  const request = body({ kind: 'intent', agentId, amountMicro: 0 }, 'demo-b')
+  const cancelled = await post(request)
+  assert.equal(cancelled.status, 200)
+  // Pure preference changes no longer attempt to record observations.
+  assert.equal(cancelled.snapshot?.archiveUnavailable, undefined)
+  assert.equal(db.snapshot('demo-b').agents[0].myIntentMicro, 0)
+  assert.deepEqual(await post(request), cancelled)
+  assert.equal(openAttempts, 1)
+  assert.equal((await get()).snapshot?.archiveUnavailable, true)
+  assert.equal(openAttempts, 2)
+  const result = await get(query + '&trail=' + address)
+  assert.equal(result.error?.code, 'READ_FAILED')
+  assert(!JSON.stringify(result).includes('sqlite'))
+})
+
+test('history reads are local, disjoint and allow only canonical public address lookups', async (t) => {
+  const { get, services, untouched } = setup(t)
+  const { openEvidence } = await import('../../src/v4/evidence/store')
+  const evidence = openEvidence(':memory:')
+  t.after(() => evidence.close())
+  let opens = 0
+  services.evidence = () => {
+    opens++
+    return evidence
+  }
+  for (const q of [
+    query + '&trail=' + zero,
+    query + '&trail=' + address + '&detail=' + address,
+    query + '&trail=' + address + '&inspect=' + address,
+    query + '&trail=' + address + '&viewer=demo-b',
+    query + '&trail=demo-b',
+    query + '&trail=' + pin,
+  ]) {
+    assert.equal((await get(q)).status, 400)
+  }
+  assert.equal(opens, 0)
+  const r = await get(query + '&trail=' + address)
+  assert.equal(r.status, 200)
+  assert.deepEqual(r.trail, { address, period: 'week', samples: [] })
+  assert.equal(opens, 1)
+  untouched()
+})
+
+test('weekly readers are separately available, strictly scoped, and do not touch registrations', async (t) => {
+  const { get, services, untouched } = setup(t)
+  let calls = 0
+  const live = { asOf: 120, rows: [] }
+  const fixed = { asOf: 90, rows: [] }
+  services.evidence = () => ({
+    fixed: () => {
+      calls++
+      return fixed
+    },
+    recordBoard: () => {
+      throw Error('unexpected write')
+    },
+    trail: () => {
+      throw Error('unexpected read')
+    },
+  })
+  services.weekly = async () => {
+    calls++
+    return live
+  }
+  const valid = query + '&weekly=1'
+  for (const q of [
+    query + '&weekly=',
+    query + '&weekly=0',
+    valid + '&weekly=1',
+    valid + '&pin=' + pin,
+    valid + '&detail=' + address,
+    valid + '&trail=' + address,
+    valid.replace('demo-a', 'guest'),
+    valid.replace('period=week', 'period=day'),
+    valid + '&limit=50',
+  ])
+    assert.equal((await get(q)).status, 400, q)
+  assert.equal(calls, 0)
+  assert.deepEqual((await get(valid)).weekly, { current: live, fixed, archiveUnavailable: false })
+  assert.equal(calls, 2)
+  services.weekly = async () => {
+    throw Error('provider-details')
+  }
+  assert.deepEqual((await get(valid)).weekly, { current: null, fixed, archiveUnavailable: false })
+  services.evidence = () => {
+    throw Error('local-path')
+  }
+  services.weekly = async () => live
+  assert.deepEqual((await get(valid)).weekly, { current: live, fixed: null, archiveUnavailable: true })
+  untouched()
+})
+
+test('version history and local appeals never use a board read and expose no other viewer preferences', async (t) => {
+  const { get, post, observed, untouched } = setup(t)
+  const endpoint = '?viewer=demo-a&reputation=sample'
+  for (const malformed of [
+    endpoint + '&viewer=demo-b',
+    endpoint + '&reputation=another',
+    endpoint + '&period=week',
+    endpoint + '&paper=books',
+    endpoint + '&weekly=1',
+    '?reputation=sample',
+    '?viewer=demo-a&reputation=..',
+  ]) {
+    assert.equal((await get(malformed)).status, 400)
+  }
+  assert.equal((await get(endpoint, { ...headers, origin: 'https://unrelated.invalid' })).status, 403)
+  untouched()
+  assert.equal((await get(endpoint)).status, 404)
+  const agentId = (await post(body())).snapshot!.agents[0].id
+  const release = {
+    kind: 'publish',
+    agentId,
+    expected: 1,
+    method: 'automated',
+    category: 'sports',
+    description: 'Example',
+    changes: 'Update',
+  }
+  assert.equal((await post(body({ ...release, verified: true }))).status, 400)
+  assert.equal(
+    (await post(body({ ...release, changes: 'private key: test' }))).error?.code,
+    'PRIVATE_INPUT',
+  )
+  assert.equal((await post(body(release, 'demo-b'))).status, 403)
+  assert.equal((await post(body(release))).snapshot?.agents[0].disclosure?.version, 2)
+  assert.equal((await post(body(release))).status, 409)
+  assert.equal(
+    (await post(body({ kind: 'intent', agentId, riskAccepted: true, amountMicro: 21459653 }, 'demo-b')))
+      .status,
+    200,
+  )
+  const question = {
+    kind: 'question',
+    agentId,
+    version: 1,
+    topic: 'operation',
+    reason: 'missing_run_log',
+  }
+  assert.equal((await post(body(question, 'demo-b'))).status, 200)
+  const before = observed.boards.length
+  const url = '?viewer=demo-a&reputation=' + agentId
+  const author = (await get(url)).reputation!
+  assert.equal(author.schema, 'oddsflock.reputation.v1')
+  assert.equal(author.releases[1].description, profile.description)
+  assert.equal(author.reviews[0].mine, false)
+  assert.equal(author.reviews[0].version, 1)
+  assert.equal((await get(url.replace('demo-a', 'demo-b'))).reputation?.reviews[0].mine, true)
+  assert.equal(observed.boards.length, before)
+  assert.doesNotMatch(
+    JSON.stringify(author),
+    /demo-a|demo-b|intentMicro|watchers|21459653|token|signature/,
+  )
+})
+test('local edits never reveal timing through an upstream read, even after cache expiry or failed data reads', async (t) => {
+  const { services, post, get } = setup(t)
+  let ms = 1_800_000_000_000,
+    attempts = 0,
+    observations = 0
+  const { fixture } = await import('./public-data.mjs')
+  const api = createPolymarket({
+    now: () => ms,
+    fetcher: async (url) => {
+      attempts++
+      return fixture(new URL(String(url)), Math.floor(ms / 1000))
+    },
+  })
+  Object.assign(services, api, {
+    evidence: () => ({
+      recordBoard: () => {
+        observations++
+      },
+    }),
+  })
+  const created = await post(body({ ...profile, polymarketAddress: '0x' + '1'.repeat(40) }))
+  const agentId = created.snapshot!.agents[0].id
+  assert.equal(created.snapshot!.agents[0].closed.roiBps, 1500)
+  assert.equal(observations, 1)
+  assert(attempts > 0)
+  const previous = attempts
+  const tick = await post(body({ kind: 'watch', agentId, watching: true }, 'demo-b'))
+  assert.equal(tick.snapshot!.agents[0].closed.roiBps, 1500)
+  assert(tick.snapshot?.cacheOnly)
+  assert.equal(tick.snapshot!.agents[0].source, 'cached')
+  assert.equal(attempts, previous)
+  assert.equal(observations, 1)
+  ms += 60_000
+  for (let i = 0; i < 180; i++) {
+    const result = await post(
+      body({ kind: 'intent', agentId, amountMicro: i % 2, riskAccepted: true }, 'demo-b'),
+    )
+    assert.equal(result.status, 200)
+    assert.equal(result.snapshot!.agents[0].myIntentMicro, i % 2)
+    assert.equal(result.snapshot!.agents[0].closed.roiBps, null)
+    assert(result.snapshot?.referencesError)
+  }
+  assert.equal(
+    (
+      await post(
+        body(
+          { kind: 'question', agentId, topic: 'control', reason: 'controller_conflict', version: 1 },
+          'demo-b',
+        ),
+      )
+    ).status,
+    200,
+  )
+  assert.equal(
+    (
+      await post(
+        body({
+          kind: 'publish',
+          agentId,
+          expected: 1,
+          method: 'manual',
+          category: 'events',
+          description: 'Revised',
+          changes: 'New version',
+        }),
+      )
+    ).status,
+    200,
+  )
+  assert.equal((await post(body({ kind: 'archive', agentId }))).snapshot?.agents[0].myIntentMicro, 0)
+  assert.equal(attempts, previous)
+  assert.equal(observations, 1)
+  const reloaded = await get()
+  assert.equal(reloaded.snapshot?.agents[0].closed.roiBps, 1500)
+  assert.equal(reloaded.snapshot?.cacheOnly, undefined)
+  assert(attempts > previous)
+  assert.equal(observations, 2)
 })

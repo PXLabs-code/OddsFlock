@@ -1,14 +1,11 @@
 import { ArrowUpRight, FolderArchive, Plus, Sprout, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import type { Agent } from '@/v4/types'
+import { validPublicText as validText } from '@/v4/public-text'
+import { PublishButton } from '../v5/statements'
 import { AgentLink, Modal, Profile, Row, Stat } from './bits'
 import { money, utc } from './format'
 import { Link, useDesk } from './navigation'
-
-function validText(s: string, min: number, max: number) {
-  const length = Array.from(s.normalize('NFC').trim()).length
-  return length >= min && length <= max && !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(s)
-}
 
 function Register({ close }: { close: () => void }) {
   const { busy, blocked, t, submit } = useDesk()
@@ -136,13 +133,21 @@ function Managed({ agent: a }: { agent: Agent }) {
   return (
     <article className="of-panel of-stack" data-testid="managed-agent" data-agent={a.id}>
       <AgentLink agent={a} />
+      {a.disclosure && (
+        <small className="of-muted">
+          v{a.disclosure.version} · {t('待核问题', 'Outstanding questions')} {a.disclosure.outstanding}
+        </small>
+      )}
+      <PublishButton agent={a} />
       <div className="of-box">
         <Row label="Polymarket">
           <Profile address={a.polymarketAddress} />
         </Row>
         <Row label={t('关注人数', 'Bookmarks')}>{a.watchers}</Row>
         <Row label={t('意向人数', 'Interested profiles')}>{a.intentCount}</Row>
-        <Row label={t('意向合计', 'Potential allocation')}>{money(a.intentMicro)} USD</Row>
+        <Row label={t('意向合计', 'Potential allocation')}>
+          {a.intentMicro === null ? t('已隐藏', 'Hidden') : money(a.intentMicro) + ' USD'}
+        </Row>
       </div>
       <div className="of-split">
         <Link className="of-text" to={{ agent: a.id }}>
@@ -174,7 +179,9 @@ function Managed({ agent: a }: { agent: Agent }) {
             'Archiving blocks new bookmarks and removes all registered interest. History and existing bookmarks remain. The name and address stay reserved. This cannot be undone.',
           )}
         >
-          <Row label={t('将清除的意向', 'Interest to remove')}>{money(a.intentMicro)} USD</Row>
+          <Row label={t('将清除的意向', 'Interest to remove')}>
+            {a.intentMicro === null ? t('已隐藏', 'Hidden') : money(a.intentMicro) + ' USD'}
+          </Row>
           <button
             className="of-button of-danger"
             data-testid="confirm-archive"
@@ -226,7 +233,9 @@ export function Studio() {
             {active.reduce((n, a) => n + a.intentCount, 0)}
           </Stat>
           <Stat label={t('意向合计 · USD', 'Potential allocation · USD')}>
-            {money(active.reduce((n, a) => n + a.intentMicro, 0))}
+            {active.some((a) => a.intentMicro === null)
+              ? t('已隐藏', 'Hidden')
+              : money(active.reduce((sum, a) => sum + (a.intentMicro ?? 0), 0))}
           </Stat>
         </div>
         <p className="of-help">

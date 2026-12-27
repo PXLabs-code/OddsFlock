@@ -57,7 +57,11 @@ export function explanation(a: Agent, t: Translate) {
   const reason = a.closed.reason
   if (!reason) return ''
   return {
-    incomplete: t('平仓数据不全', 'Incomplete history'),
+    incomplete: a.coverage?.missingCost
+      ? t('缺少成本，榜单已停止翻页', 'Missing cost, ranking scan paused')
+      : a.closedPages
+        ? t('已达分页上限，平仓数据不全', 'Page limit reached, incomplete history')
+        : t('平仓数据读取失败', 'History read failed'),
     unknown_cost: t('成本不明', 'Missing cost'),
     empty: t('无平仓记录', 'No closed positions'),
     invalid: t('无法核算', 'Invalid records'),

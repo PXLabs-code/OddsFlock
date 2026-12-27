@@ -35,7 +35,7 @@ function seconds(value: unknown) {
   return number
 }
 
-function label(raw: unknown) {
+export function label(raw: unknown) {
   if (typeof raw !== 'string') return ''
   return Array.from(raw.replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/gu, ' ').trim())
     .slice(0, 300)
@@ -56,9 +56,9 @@ function standing(raw: unknown, user?: string): Standing {
   }
 }
 
-export function publicList(raw: unknown) {
+export function publicList(raw: unknown, limit: 10 | 500 | 1000 = 10) {
   const { data } = object(raw)
-  check(Array.isArray(data) && data.length <= 10)
+  check(Array.isArray(data) && data.length <= limit)
   const rows = data.map((x) => standing(x))
   check(new Set(rows.map((x) => x.address)).size === rows.length)
   return rows
@@ -69,9 +69,9 @@ export function forAddress(raw: unknown, user: string) {
   return data === null ? null : standing(data, user)
 }
 
-export function closedPage(raw: unknown, user: string) {
+export function closedPage(raw: unknown, user: string, limit: number) {
   const { data, pagination } = object(raw)
-  check(Array.isArray(data) && data.length <= 100)
+  check(Array.isArray(data) && data.length <= limit)
   const page = object(pagination)
   const cursor = page.next_cursor
   check(cursor === null || (typeof cursor === 'string' && cursor.length > 0 && cursor.length <= 4096))

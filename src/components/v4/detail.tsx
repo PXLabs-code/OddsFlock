@@ -1,10 +1,20 @@
-import { ArrowLeft, ArrowUpRight, Check, Copy, LoaderCircle, TriangleAlert } from 'lucide-react'
+import {
+  FlaskConical,
+  ArrowLeft,
+  ArrowUpRight,
+  Check,
+  Copy,
+  LoaderCircle,
+  TriangleAlert,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { readDetail } from '@/v4/client'
 import type { Agent, DetailData, Position } from '@/v4/types'
 import { History, Periods, Profile, Row, Rules, Source, Stat } from './bits'
 import { Avatar } from './art'
 import { Chart } from './chart'
+import { AddressTrail } from './trail'
+import { Decline, HistoryEvidence } from './performance'
 import { Follow } from './follow'
 import { exact, explanation, money, percent, periodName, tone, utc } from './format'
 import { Link, useDesk } from './navigation'
@@ -125,6 +135,44 @@ function Identity({ agent: a }: { agent: Agent }) {
         {!a.reference && (
           <>
             <p>{a.description}</p>
+            {a.disclosure && (
+              <p className="of-help" data-testid="disclosure-summary">
+                v{a.disclosure.version}
+                {' · '}
+                {utc(a.disclosure.publishedAt, true)} ·{' '}
+                {t('全部版本待核问题', 'Questions pending across versions')} {a.disclosure.outstanding}
+                {a.listingActivity?.currentVersion !== undefined && (
+                  <>
+                    {' · '}
+                    {t(
+                      '本期当前版本时段内末次活动头寸',
+                      'Last active in this period during the latest version',
+                    )}{' '}
+                    {a.listingActivity.currentVersion}
+                  </>
+                )}
+              </p>
+            )}
+            <p className="of-help" data-testid="listing-history">
+              {t(
+                '榜单展示地址历史，无法确认由此策略产生。',
+                'Rankings show address history. Strategy attribution is unverified.',
+              )}
+              {a.listingActivity ? (
+                <>
+                  {t(
+                    ' 本期按平仓头寸末次活动统计，登记前（含当秒） ',
+                    ' Closed positions by last activity in this period, through listing time ',
+                  )}
+                  {a.listingActivity.before}
+                  {t(' 笔，登记后至归档或当前 ', ' · after listing until archive or now ')}
+                  {a.listingActivity.after}
+                  {t(' 笔。', '.')}
+                </>
+              ) : (
+                t(' 分段数据暂缺。', ' Breakdown unavailable.')
+              )}
+            </p>
             <small>
               {t('永久编号', 'Listing ID')} · {a.id}
             </small>
@@ -262,6 +310,7 @@ function DetailPanels({ agent: a }: { agent: Agent }) {
           <Rules />
         </div>
         {loading ? spinner : result?.points ? <Chart data={result.points} /> : unavailable('history')}
+        {!loading && result?.points && <Decline points={result.points} />}
         <p className="of-muted">
           {t(
             '曲线为累计已实现盈亏，与官方周期 PnL 的口径和时点可能不同。',
@@ -269,6 +318,7 @@ function DetailPanels({ agent: a }: { agent: Agent }) {
           )}
         </p>
       </section>
+      <HistoryEvidence key={[address, period, refresh, a.coverage?.asOf].join(':')} agent={a} />
       <section className="of-panel of-stack">
         <div className="of-split">
           <h2>{t('当前公开仓位', 'Current holdings')}</h2>
@@ -324,6 +374,7 @@ export function Detail() {
       <div className="of-split-screen">
         <div className="of-primary-column">
           <DetailPanels agent={a} />
+          <AddressTrail key={data.period} agent={a} />
           {!a.reference && <CreatorHistory id={a.creatorId} />}
         </div>
         <aside className="of-panel of-sticky of-stack">
@@ -354,6 +405,21 @@ export function Detail() {
                   'The history may include trades before registration, manual orders or other strategy versions.',
                 )}
               </p>
+            </>
+          )}
+          {a.archivedAt === null && (
+            <>
+              <Link
+                data-testid="try-paper"
+                className="of-button of-ghost"
+                to={{ tab: 'paper', agent: 'poly-' + a.polymarketAddress, scope: '' }}
+              >
+                <FlaskConical size={16} />
+                {t('模拟该地址的交易', 'Simulate this address')}
+              </Link>
+              <small className="of-muted">
+                {t('使用虚拟余额，独立记录模拟结果。', 'Virtual balance with a separate paper record.')}
+              </small>
             </>
           )}
         </aside>

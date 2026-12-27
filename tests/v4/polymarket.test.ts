@@ -270,6 +270,8 @@ test('pagination stops at the window boundary and refuses disorder, duplicate re
       assert.equal(agent.closed.roiBps, null, mode)
       assert(pages <= 5)
       if (mode === 'page-limit') assert.equal(pages, 5)
+      if (mode === 'page-limit') assert.equal(agent.closedPages, 5)
+      if (mode === 'wrong-user') assert.equal(agent.closedPages, null)
     }
   }
 })
@@ -372,4 +374,139 @@ test('mismatched standing, duplicate public identities and out-of-order history 
   const detail = await api.getDetail(wallet(1), 'week')
   assert.equal(detail.points, null)
   assert.equal(detail.positions?.length, 1)
+})
+
+test('listing activity uses last event, excludes post-archive rows and never attributes public history', async () => {
+  const api = createPolymarket({ now, fetcher: adapter((url) => fixture(url, asOf)) })
+  const input = registry(1, 4)
+  input.agents[0].createdAt = asOf - 120
+  const board = await api.getBoard(input, 'week')
+  assert.deepEqual(board.agents[0].listingActivity, { before: 1, after: 1 })
+  assert.equal(board.agents[1].listingActivity, null)
+  assert(board.references.every((a) => a.listingActivity === null))
+  input.agents[0].archivedAt = asOf - 61
+  assert.deepEqual((await api.getBoard(input, 'week')).agents[0].listingActivity, { before: 1, after: 0 })
+})
+
+test('sliding quota blocks new requests across routes, preserves cache and recovers after ten seconds', async () => {
+  let time = now()
+  const api = new PublicReads({ now: () => time, fetcher: adapter(() => Response.json({})) })
+  const get = (i: number) =>
+    api.read(i % 2 ? 'positions' : 'leaderboard', { user: String(i) }, api.deadline(), (v) => v)
+  for (let i = 0; i < 160; i++) await get(i)
+  time += 9999
+  await assert.rejects(get(160), /LOCAL_RATE_LIMIT/)
+  assert((await get(159)).cached)
+  const stats = api.takeStats()
+  assert.equal(stats.requests, 160)
+  assert.equal(stats.rejected, 1)
+  time++
+  await get(160)
+  assert.equal(api.takeStats().requests, 1)
+})
+
+test('queued and joined reads expire independently while the six original requests remain usable', async () => {
+  const release = Promise.withResolvers<void>()
+  let calls = 0
+  const api = new PublicReads({
+    now,
+    fetcher: adapter(async () => {
+      calls++
+      await release.promise
+      return Response.json({ ok: true })
+    }),
+  })
+  const read = (id: number, ms = 5000) =>
+    api.read('positions', { user: String(id) }, now() + ms, (v) => v)
+  const pending = Array.from({ length: 6 }, (_, i) => read(i))
+  try {
+    await Promise.all([
+      assert.rejects(read(0, 25), /READ_TIMEOUT/),
+      assert.rejects(read(8, 25), /READ_TIMEOUT/),
+    ])
+    assert.equal(calls, 6)
+  } finally {
+    release.resolve()
+  }
+  await Promise.all(pending)
+  assert.equal((await read(0)).cached, true)
+  assert.equal((await read(8)).cached, false)
+  assert.equal(calls, 7)
+})
+test('a server-specified rate limit pauses new upstream reads but keeps valid cached responses', async () => {
+  for (const header of ['12', new Date(now() + 12000).toUTCString()]) {
+    let time = now()
+    let calls = 0
+    const api = new PublicReads({
+      now: () => time,
+      fetcher: adapter(() => {
+        calls++
+        return calls === 2
+          ? Response.json({ error: 'limit' }, { status: 429, headers: { 'Retry-After': header } })
+          : Response.json({ ok: true })
+      }),
+    })
+    const read = (n: number) => api.read('leaderboard', { user: String(n) }, api.deadline(), (v) => v)
+    await read(1)
+    await assert.rejects(read(2))
+    time += 11999
+    await assert.rejects(read(3), /UPSTREAM_COOLDOWN/)
+    assert.equal((await read(1)).cached, true)
+    assert.equal(calls, 2)
+    time++
+    await read(2)
+    assert.equal(calls, 3)
+    assert.equal(api.takeStats().http429, 1)
+  }
+})
+
+test('only count last activities strictly after the selected declaration with no retroactive credit', async () => {
+  const api = createPolymarket({ now, fetcher: adapter((url) => fixture(url, asOf)) })
+  const input = registry(1)
+  const profile = input.agents[0]
+  profile.createdAt = asOf - 120
+  profile.disclosure = {
+    version: 2,
+    method: 'assisted',
+    category: 'sports',
+    outstanding: 0,
+    events: 0,
+    publishedAt: asOf - 60,
+  }
+  const latest = async () => (await api.getBoard(input, 'week')).agents[0].listingActivity
+  assert.deepEqual(await latest(), { before: 1, after: 1, currentVersion: 0 })
+  profile.disclosure.publishedAt--
+  assert.equal((await latest())?.currentVersion, 1)
+  profile.archivedAt = asOf - 61
+  assert.deepEqual(await latest(), { before: 1, after: 0, currentVersion: 0 })
+})
+test('a cache-only projection cannot wait for a pending public request or revive expired data', async () => {
+  let at = 1_790_000_000_500,
+    requests = 0
+  const gate = Promise.withResolvers<void>()
+  const reader = new PublicReads({
+    now: () => at,
+    fetcher: async () => {
+      requests++
+      await gate.promise
+      return Response.json({ score: 3 })
+    },
+  })
+  const isolated = reader.cacheOnly()
+  const params = { time_period: 'week', limit: '10' }
+  const project = (raw: unknown) => (raw as { score: number }).score
+  const cached = () => isolated.read('leaderboard', params, reader.deadline(), project)
+  await assert.rejects(cached(), /NO_CACHED_READ/)
+  assert.equal(requests, 0)
+  const first = reader.read('leaderboard', params, reader.deadline(), project)
+  await assert.rejects(cached(), /NO_CACHED_READ/)
+  assert.equal(requests, 1)
+  gate.resolve()
+  assert.equal((await first).value, 3)
+  at += 59999
+  assert.deepEqual(await cached(), { value: 3, cached: true, at: 1_790_000_000 })
+  at++
+  await assert.rejects(cached(), /NO_CACHED_READ/)
+  const stats = reader.takeStats()
+  assert.deepEqual([stats.hits, stats.joined, stats.requests, stats.failures], [1, 0, 1, 0])
 })
