@@ -33,7 +33,7 @@ export function isId(value: unknown): value is string {
   return typeof value === 'string' && /^[a-z0-9-]{1,64}$/.test(value)
 }
 
-export function revision(value: unknown, min=1): number {
+export function revision(value: unknown, min = 1): number {
   requireRegistry(typeof value === 'number' && Number.isSafeInteger(value) && value >= min)
   return value
 }
@@ -43,6 +43,6 @@ export function oneOf<const T extends readonly string[]>(value: unknown, allowed
   return value as T[number]
 }
 
-export function fieldsOf(cmd: Record<string,unknown>, ...keys:string[]){
-  requireRegistry(Object.keys(cmd).length===keys.length && keys.every(k=>Object.hasOwn(cmd,k)))
+export function fieldsOf(cmd: Record<string, unknown>, ...keys: string[]) {
+  requireRegistry(Object.keys(cmd).length === keys.length && keys.every((k) => Object.hasOwn(cmd, k)))
 }

@@ -141,8 +141,9 @@ export function createPolymarket(
                 before: closed.sample.filter((r) => r.last_event_at <= row.createdAt).length,
                 ...(row.disclosure && {
                   currentVersion: closed.sample.filter(
-                    (r) => r.last_event_at>row.disclosure!.publishedAt &&
-                      (row.archivedAt===null || r.last_event_at<=row.archivedAt),
+                    (r) =>
+                      r.last_event_at > row.disclosure!.publishedAt &&
+                      (row.archivedAt === null || r.last_event_at <= row.archivedAt),
                   ).length,
                 }),
                 after: closed.sample.filter(

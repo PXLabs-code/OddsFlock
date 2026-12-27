@@ -98,6 +98,8 @@ test('first visit, independent rankings, public source and four windows without 
 
 for (const mobile of [false, true]) {
   test.describe(mobile ? 'mobile' : 'desktop', () => {
+    // Read the actual declaration file from the isolated synthetic server.
+    test.use({ acceptDownloads: true })
     if (mobile)
       test.use({
         viewport: { width: 390, height: 844 },
@@ -140,8 +142,8 @@ for (const mobile of [false, true]) {
       await expect(page.getByTestId('release-save')).toBeDisabled()
       await page.getByTestId('release-changes').fill('Lower exposure per market')
       await layout(page)
-      const released=await commit(page,page.getByTestId('release-save'))
-      expect(released.agents.find(a=>a.id===agent.id)?.disclosure?.version).toBe(2)
+      const released = await commit(page, page.getByTestId('release-save'))
+      expect(released.agents.find((a) => a.id === agent.id)?.disclosure?.version).toBe(2)
       const agentUrl = '/v4/?agent=' + agent.id + query
       await page.goto(agentUrl)
       await expect(page.getByTestId('listing-history')).toContainText(
@@ -152,7 +154,9 @@ for (const mobile of [false, true]) {
       await expect(page.getByTestId('version-record')).toContainText('Lower exposure per market')
       await expect(page.getByTestId('new-question')).toHaveCount(0)
       await page.getByTestId('select-release').selectOption('1')
-      await expect(page.getByTestId('version-record')).toContainText('A sample strategy for isolated testing')
+      await expect(page.getByTestId('version-record')).toContainText(
+        'A sample strategy for isolated testing',
+      )
       await layout(page)
       if (!mobile) {
         // The monthly PnL request is rate limited. Closed ROI still works.
@@ -167,8 +171,8 @@ for (const mobile of [false, true]) {
       await page.getByTestId('new-question').click()
       await page.getByTestId('question-topic').selectOption('attribution')
       await page.getByTestId('question-ground').selectOption('mixed_versions')
-      await commit(page,page.getByTestId('submit-question'))
-      await expect(page.getByTestId('case-status')).toHaveText(mobile?'Awaiting reply':'待回应')
+      await commit(page, page.getByTestId('submit-question'))
+      await expect(page.getByTestId('case-status')).toHaveText(mobile ? 'Awaiting reply' : '待回应')
       await expect(page.getByTestId('question-answer')).toHaveCount(0)
       const watch = page.getByTestId('watch')
       const watched = await commit(page, watch)
@@ -198,12 +202,14 @@ for (const mobile of [false, true]) {
       await page.goto(agentUrl)
       await page.getByTestId('question-answer').click()
       await page.getByTestId('answer-reason').selectOption('contested')
-      await commit(page,page.getByTestId('confirm-answer'))
-      await expect(page.getByTestId('case-status')).toHaveText(mobile?'Reply recorded':'已回应')
+      await commit(page, page.getByTestId('confirm-answer'))
+      await expect(page.getByTestId('case-status')).toHaveText(mobile ? 'Reply recorded' : '已回应')
       await page.getByTestId('question-refer').click()
-      await commit(page,page.getByTestId('confirm-refer'))
-      await expect(page.getByTestId('case-status')).toHaveText(mobile?'Independent review pending':'待独立复核')
-      await page.goto('/v4/?tab=studio'+query)
+      await commit(page, page.getByTestId('confirm-refer'))
+      await expect(page.getByTestId('case-status')).toHaveText(
+        mobile ? 'Independent review pending' : '待独立复核',
+      )
+      await page.goto('/v4/?tab=studio' + query)
       await managed.getByTestId('archive').click()
       const archived = await commit(page, page.getByTestId('confirm-archive'))
       const after = archived.agents.find((r) => r.id === agent.id)!
@@ -222,17 +228,23 @@ for (const mobile of [false, true]) {
       await expect(page.getByTestId('follow')).toHaveCount(0)
       await expect(watch).toHaveAttribute('aria-pressed', 'true')
       await page.getByTestId('question-withdraw').click()
-      await commit(page,page.getByTestId('confirm-withdraw'))
+      await commit(page, page.getByTestId('confirm-withdraw'))
       await expect(page.getByTestId('review-case').getByRole('listitem')).toHaveCount(4)
       await expect(page.getByTestId('add-release')).toHaveCount(0)
       await expect(page.getByTestId('question-total')).toContainText('1')
-      const [file]=await Promise.all([page.waitForEvent('download'),page.getByTestId('export-declarations').click()])
-      const content=await (await file.createReadStream()).toArray()
-      const savedHistory=JSON.parse(Buffer.concat(content).toString('utf8'))
+      const [file] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByTestId('export-declarations').click(),
+      ])
+      const content = await (await file.createReadStream()).toArray()
+      await file.delete()
+      const savedHistory = JSON.parse(Buffer.concat(content).toString('utf8'))
       expect(savedHistory.verified).toBe(false)
       expect(savedHistory.declarations).toHaveLength(2)
       expect(savedHistory.questions[0].events).toHaveLength(4)
-      expect(JSON.stringify(savedHistory)).not.toMatch(/demo-a|demo-b|myIntent|intentMicro|watching|"mine"/)
+      expect(JSON.stringify(savedHistory)).not.toMatch(
+        /demo-a|demo-b|myIntent|intentMicro|watching|"mine"/,
+      )
       const removed = await commit(page, watch)
       expect(removed.agents.find((r) => r.id === agent.id)?.watchers).toBe(0)
       await layout(page)

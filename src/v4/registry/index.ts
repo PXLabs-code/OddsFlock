@@ -20,7 +20,7 @@ type Preference = { watching: number; intentMicro: number; acceptedAt: number | 
 export function parseRegistryCommand(value: unknown): RegistryCommand {
   requireRegistry(value && typeof value === 'object' && !Array.isArray(value))
   const cmd = value as Record<string, unknown>
-  const fields = (...keys: string[]) => fieldsOf(cmd,...keys)
+  const fields = (...keys: string[]) => fieldsOf(cmd, ...keys)
   const { kind } = cmd
   if (kind === 'register') {
     fields('kind', 'name', 'description', 'polymarketAddress')
@@ -90,7 +90,9 @@ function open(path: string) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
   const db = new DatabaseSync(path)
   try {
-    db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL; PRAGMA trusted_schema=OFF; PRAGMA secure_delete=ON')
+    db.exec(
+      'PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL; PRAGMA trusted_schema=OFF; PRAGMA secure_delete=ON',
+    )
     transaction(db, true, () => {
       const row = db
         .prepare(
@@ -100,14 +102,14 @@ function open(path: string) {
         count(*) AS objects FROM sqlite_schema`,
         )
         .get()!
-      const migrations=['0001.sql','0002.sql']
-      const version=Number(row.version)
-      const empty=row.application===0 && version===0 && row.objects===0
-      if (!empty && (row.application!==APPLICATION_ID || version<1 || version>migrations.length))
+      const migrations = ['0001.sql', '0002.sql']
+      const version = Number(row.version)
+      const empty = row.application === 0 && version === 0 && row.objects === 0
+      if (!empty && (row.application !== APPLICATION_ID || version < 1 || version > migrations.length))
         throw new Error('UNSUPPORTED_REGISTRY_SCHEMA')
       for (const file of migrations.slice(version))
-        db.exec(readFileSync(join(process.cwd(), 'src/v4/registry',file), 'utf8'))
-      if (version<migrations.length && db.prepare('PRAGMA foreign_key_check').get())
+        db.exec(readFileSync(join(process.cwd(), 'src/v4/registry', file), 'utf8'))
+      if (version < migrations.length && db.prepare('PRAGMA foreign_key_check').get())
         throw new Error('INVALID_REGISTRY_MIGRATION')
     })
     return db
@@ -149,8 +151,12 @@ function apply(db: DatabaseSync, viewer: Viewer, cmd: RegistryCommand, now: numb
     return
   }
   const { agentId } = cmd
-  const agent = db.prepare(`SELECT a.creatorId,a.createdAt,a.archivedAt,r.publishedAt
-    FROM agents a JOIN releases r ON r.agentId=a.id WHERE a.id=? ORDER BY r.version DESC LIMIT 1`).get(agentId)
+  const agent = db
+    .prepare(
+      `SELECT a.creatorId,a.createdAt,a.archivedAt,r.publishedAt
+    FROM agents a JOIN releases r ON r.agentId=a.id WHERE a.id=? ORDER BY r.version DESC LIMIT 1`,
+    )
+    .get(agentId)
   requireRegistry(agent, 'AGENT_NOT_FOUND', 404)
   if (cmd.kind === 'archive') {
     requireRegistry(agent.creatorId === viewer, 'FORBIDDEN', 403)
@@ -161,8 +167,8 @@ function apply(db: DatabaseSync, viewer: Viewer, cmd: RegistryCommand, now: numb
     )
     return
   }
-  if (cmd.kind!=='intent' && cmd.kind!=='watch')
-    return applyReputation(db, viewer,cmd,agent.creatorId===viewer,agent.archivedAt!==null,now)
+  if (cmd.kind !== 'intent' && cmd.kind !== 'watch')
+    return applyReputation(db, viewer, cmd, agent.creatorId === viewer, agent.archivedAt !== null, now)
   requireRegistry(agent.creatorId !== viewer, 'FORBIDDEN', 403)
   // Archiving has already cleared each viewer's amount. A stale withdrawal
   // can safely succeed and must not remove their existing watch.
@@ -203,8 +209,10 @@ function project(db: DatabaseSync, viewer: Viewer, asOf: number): RegistrySnapsh
     ORDER BY a.createdAt DESC,a.id`,
     )
     .all(viewer, viewer)
-  const agents = rows.map(({version,publishedAt,method,category,outstanding,events,...row}) => ({
-    ...row, watching: !!row.watching,disclosure:{version,publishedAt,method,category,outstanding,events}
+  const agents = rows.map(({ version, publishedAt, method, category, outstanding, events, ...row }) => ({
+    ...row,
+    watching: !!row.watching,
+    disclosure: { version, publishedAt, method, category, outstanding, events },
   })) as RegistryAgent[]
   return { asOf, viewer: { id: viewer, nextCreationAt }, agents }
 }
@@ -222,8 +230,8 @@ export function createRegistry(options: Options = {}) {
   }
   return {
     reputation(viewer: Viewer, agentId: string) {
-      requireRegistry(isViewer(viewer), 'FORBIDDEN',403)
-      return transaction(db,false,()=>reputation(db,viewer,agentId,now()))
+      requireRegistry(isViewer(viewer), 'FORBIDDEN', 403)
+      return transaction(db, false, () => reputation(db, viewer, agentId, now()))
     },
     snapshot(viewer: Viewer): RegistrySnapshot {
       requireRegistry(isViewer(viewer), 'FORBIDDEN', 403)

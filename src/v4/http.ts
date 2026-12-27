@@ -216,8 +216,10 @@ function paperRead(services: Services, query: URLSearchParams) {
   const viewer = query.get('viewer')
   const id = query.get('paper')
   requireRegistry(isViewer(viewer) && (id === 'books' || validBookId(id)))
-  const open = services.paper
-  requireRegistry(open, 'READ_FAILED', 503)
+  function open() {
+    requireRegistry(services.paper, 'READ_FAILED', 503)
+    return services.paper()
+  }
   if (id === 'books') {
     requireRegistry(query.size === 2)
     return reply({ paper: open().read(viewer) })
@@ -248,9 +250,9 @@ export async function handleLab(request: Request, services: Services = local) {
       if (query.has('paper')) return paperRead(services, query)
       const viewer = query.get('viewer')
       if (query.has('reputation')) {
-        const id=query.get('reputation')
-        requireRegistry(isViewer(viewer) && isId(id) && query.size===2)
-        return reply({reputation: services.open().reputation(viewer,id)})
+        const id = query.get('reputation')
+        requireRegistry(isViewer(viewer) && isId(id) && query.size === 2)
+        return reply({ reputation: services.open().reputation(viewer, id) })
       }
       const period = periodOf(query.get('period'))
       if (query.has('weekly')) {

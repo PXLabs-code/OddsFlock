@@ -133,7 +133,11 @@ function Managed({ agent: a }: { agent: Agent }) {
   return (
     <article className="of-panel of-stack" data-testid="managed-agent" data-agent={a.id}>
       <AgentLink agent={a} />
-      {a.disclosure&&<small className="of-muted">v{a.disclosure.version} · {t('待核问题','Outstanding questions')} {a.disclosure.outstanding}</small>}
+      {a.disclosure && (
+        <small className="of-muted">
+          v{a.disclosure.version} · {t('待核问题', 'Outstanding questions')} {a.disclosure.outstanding}
+        </small>
+      )}
       <PublishButton agent={a} />
       <div className="of-box">
         <Row label="Polymarket">

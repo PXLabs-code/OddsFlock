@@ -576,34 +576,65 @@ test('weekly readers are separately available, strictly scoped, and do not touch
   untouched()
 })
 
-test('version history and local appeals never use a board read and expose no other viewer preferences',async(t)=>{
-  const {get,post,observed,untouched}=setup(t)
-  const endpoint='?viewer=demo-a&reputation=sample'
-  for(const malformed of [endpoint+'&viewer=demo-b',endpoint+'&reputation=another',endpoint+'&period=week',
-    endpoint+'&paper=books',endpoint+'&weekly=1','?reputation=sample','?viewer=demo-a&reputation=..']){
-    assert.equal((await get(malformed)).status,400)
+test('version history and local appeals never use a board read and expose no other viewer preferences', async (t) => {
+  const { get, post, observed, untouched } = setup(t)
+  const endpoint = '?viewer=demo-a&reputation=sample'
+  for (const malformed of [
+    endpoint + '&viewer=demo-b',
+    endpoint + '&reputation=another',
+    endpoint + '&period=week',
+    endpoint + '&paper=books',
+    endpoint + '&weekly=1',
+    '?reputation=sample',
+    '?viewer=demo-a&reputation=..',
+  ]) {
+    assert.equal((await get(malformed)).status, 400)
   }
-  assert.equal((await get(endpoint,{...headers,origin:'https://unrelated.invalid'})).status,403)
+  assert.equal((await get(endpoint, { ...headers, origin: 'https://unrelated.invalid' })).status, 403)
   untouched()
-  assert.equal((await get(endpoint)).status,404)
-  const agentId=(await post(body())).snapshot!.agents[0].id
-  const release={kind:'publish',agentId,expected:1,method:'automated',category:'sports',description:'Example',changes:'Update'}
-  assert.equal((await post(body({...release,verified:true}))).status,400)
-  assert.equal((await post(body({...release,changes:'private key: test'}))).error?.code,'PRIVATE_INPUT')
-  assert.equal((await post(body(release,'demo-b'))).status,403)
-  assert.equal((await post(body(release))).snapshot?.agents[0].disclosure?.version,2)
-  assert.equal((await post(body(release))).status,409)
-  assert.equal((await post(body({kind:'intent',agentId,riskAccepted:true,amountMicro:21459653},'demo-b'))).status,200)
-  const question={kind:'question',agentId,version:1,topic:'operation',reason:'missing_run_log'}
-  assert.equal((await post(body(question,'demo-b'))).status,200)
-  const before=observed.boards.length
-  const url='?viewer=demo-a&reputation='+agentId
-  const author=(await get(url)).reputation!
-  assert.equal(author.schema,'oddsflock.reputation.v1')
-  assert.equal(author.releases[1].description,profile.description)
-  assert.equal(author.reviews[0].mine,false)
-  assert.equal(author.reviews[0].version,1)
-  assert.equal((await get(url.replace('demo-a','demo-b'))).reputation?.reviews[0].mine,true)
-  assert.equal(observed.boards.length,before)
-  assert.doesNotMatch(JSON.stringify(author),/demo-a|demo-b|intentMicro|watchers|21459653|token|signature/)
+  assert.equal((await get(endpoint)).status, 404)
+  const agentId = (await post(body())).snapshot!.agents[0].id
+  const release = {
+    kind: 'publish',
+    agentId,
+    expected: 1,
+    method: 'automated',
+    category: 'sports',
+    description: 'Example',
+    changes: 'Update',
+  }
+  assert.equal((await post(body({ ...release, verified: true }))).status, 400)
+  assert.equal(
+    (await post(body({ ...release, changes: 'private key: test' }))).error?.code,
+    'PRIVATE_INPUT',
+  )
+  assert.equal((await post(body(release, 'demo-b'))).status, 403)
+  assert.equal((await post(body(release))).snapshot?.agents[0].disclosure?.version, 2)
+  assert.equal((await post(body(release))).status, 409)
+  assert.equal(
+    (await post(body({ kind: 'intent', agentId, riskAccepted: true, amountMicro: 21459653 }, 'demo-b')))
+      .status,
+    200,
+  )
+  const question = {
+    kind: 'question',
+    agentId,
+    version: 1,
+    topic: 'operation',
+    reason: 'missing_run_log',
+  }
+  assert.equal((await post(body(question, 'demo-b'))).status, 200)
+  const before = observed.boards.length
+  const url = '?viewer=demo-a&reputation=' + agentId
+  const author = (await get(url)).reputation!
+  assert.equal(author.schema, 'oddsflock.reputation.v1')
+  assert.equal(author.releases[1].description, profile.description)
+  assert.equal(author.reviews[0].mine, false)
+  assert.equal(author.reviews[0].version, 1)
+  assert.equal((await get(url.replace('demo-a', 'demo-b'))).reputation?.reviews[0].mine, true)
+  assert.equal(observed.boards.length, before)
+  assert.doesNotMatch(
+    JSON.stringify(author),
+    /demo-a|demo-b|intentMicro|watchers|21459653|token|signature/,
+  )
 })

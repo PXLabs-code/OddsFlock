@@ -100,7 +100,14 @@ test('only declared public profile fields persist and case variants cannot claim
     intentMicro: 0,
     watching: false,
     myIntentMicro: 0,
-    disclosure: { version: 1,publishedAt:start,method:'undeclared',category:'unspecified',outstanding:0,events:0 },
+    disclosure: {
+      version: 1,
+      publishedAt: start,
+      method: 'undeclared',
+      category: 'unspecified',
+      outstanding: 0,
+      events: 0,
+    },
   })
   // Retrying a normalized body in a different property order reuses the original registration.
   assert.deepEqual(

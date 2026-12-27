@@ -62,8 +62,7 @@ export type OpenReview = {
   reason: Ground
 }
 export type UpdateReview = { agentId: string; caseId: string; expected: number } & (
-  | { kind: 'answer'; reason: Answer }
-  | { kind: 'refer' | 'withdraw' }
+  { kind: 'answer'; reason: Answer } | { kind: 'refer' | 'withdraw' }
 )
 export type ReputationCommand = Publish | OpenReview | UpdateReview
 

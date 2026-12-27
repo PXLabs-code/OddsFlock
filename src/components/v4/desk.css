@@ -2625,31 +2625,64 @@ body:has(.of-modal) .of-notice {
   }
 }
 
-.of-field select { min-width:0; max-width:100%; color: var(--ink); }
-.of-release-fields { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap:12px; }
-.of-release-picker { max-width:100%; }
-.of-version-summary, .of-case { display:grid; gap:10px; grid-template-columns:minmax(0, 1fr); }
+.of-field select {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--ink);
+}
+.of-release-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.of-release-picker {
+  max-width: 100%;
+}
+.of-version-summary,
+.of-case {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
 .of-version-evidence {
-  display:grid;
-  gap:6px;
-  font-variant-numeric:tabular-nums;
-  border-top:1px solid var(--line);
-  padding-top:10px;
-  font-size:13px;
+  display: grid;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  font-size: 13px;
 }
 .of-case {
-  border-top:1px solid var(--line);
-  padding-block:14px 0;
+  border-top: 1px solid var(--line);
+  padding-block: 14px 0;
 }
-.of-case ol { display:grid; list-style:none; padding:0; gap:6px; }
+.of-case ol {
+  display: grid;
+  list-style: none;
+  padding: 0;
+  gap: 6px;
+}
 .of-case li {
-  display:flex;
-  gap:4px 12px;
-  justify-content:space-between;
-  flex-wrap:wrap;
-  font-size:13px;
+  display: flex;
+  gap: 4px 12px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 13px;
 }
-.of-case time { font-size:12px; color:var(--muted); }
-.of-case-actions { display:flex; flex-wrap:wrap; gap:6px 16px; }
-.of-case-actions .of-text { min-height:40px; }
-@media(max-width:480px){ .of-release-fields { grid-template-columns:minmax(0,1fr); } }
+.of-case time {
+  font-size: 12px;
+  color: var(--muted);
+}
+.of-case-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.of-case-actions .of-text {
+  min-height: 40px;
+}
+@media (max-width: 480px) {
+  .of-release-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
