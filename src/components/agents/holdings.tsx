@@ -32,8 +32,8 @@ type Positions = Awaited<ReturnType<ReturnType<typeof api>['portfolio']>>
 type Position = Positions['positions'][number]
 type Snapshot = { account: Positions; markets: MarketView[]; key: string }
 function useHoldings(id?: number) {
-  const { session } = useWallet()
-  const from = session?.chainId === vibenet.chain ? session.address : undefined
+  const { session, blocked } = useWallet()
+  const from = !blocked && session?.chainId === vibenet.chain ? session.address : undefined
   const key = from + '-' + id
   const [data, save] = useState<Snapshot>()
   const [error, fail] = useState('')
@@ -110,6 +110,7 @@ function useHoldings(id?: number) {
 type PaymentOrder = Parameters<Payment>[0]
 export function Pay({ en, order, market }: { en: boolean; order: PaymentOrder; market?: MarketView }) {
   const t = language(en)
+  const { blocked } = useWallet()
   const [slippage, setLimit] = useState<0 | 50 | 100>(0)
   const payload = order ? { ...order, slippage } : undefined
   const limit = payload ? limitFor(payload) : undefined
@@ -134,7 +135,9 @@ export function Pay({ en, order, market }: { en: boolean; order: PaymentOrder; m
         </b>
       </div>
       <div className="et-actions">
-        {market && market.status !== 'open' ? (
+        {blocked ? (
+          <WalletPaused en={en} />
+        ) : market && market.status !== 'open' ? (
           <a className="ax-primary" href={terminalLink('/portfolio/', en, '#round-' + market.marketId)}>
             {t('查看本轮结算', 'View settlement')} <ArrowUpRight size={16} />
           </a>
@@ -147,7 +150,7 @@ export function Pay({ en, order, market }: { en: boolean; order: PaymentOrder; m
           </OrderButton>
         )}
       </div>
-      <AccountLine en={en} />
+      {!blocked && <AccountLine en={en} />}
     </>
   )
 }
@@ -164,6 +167,7 @@ export function WalletSummary({
   const t = language(en)
   const { snapshot, from, error } = useHoldings()
   const { show, blocked, ready } = useWallet()
+  if (blocked) return null
   return (
     <section className="ax-pane et-summary">
       <div className="ax-section-title">
@@ -176,9 +180,7 @@ export function WalletSummary({
           <ArrowUpRight size={15} />
         </a>
       </div>
-      {blocked ? (
-        <WalletPaused en={en} />
-      ) : !from ? (
+      {!from ? (
         <>
           <div className="et-ghost">
             <Wallet size={26} />
@@ -537,15 +539,19 @@ export function Portfolio({ en, initial }: { en: boolean; initial?: number }) {
       <div className="ax-banner">
         <div>
           <div className="ax-title">
-            <h1>{t('持仓与结算', 'Portfolio')}</h1>
+            <h1>
+              {blocked ? t('持仓查询已暂停', 'Portfolio access paused') : t('持仓与结算', 'Portfolio')}
+            </h1>
             <span>Base Vibenet</span>
           </div>
-          <p>
-            {t(
-              '余额、持仓和结算结果直接来自测试网合约。',
-              'Balances, shares and settlement data from the testnet.',
-            )}
-          </p>
+          {!blocked && (
+            <p>
+              {t(
+                '余额、持仓和结算结果直接来自测试网合约。',
+                'Balances, shares and settlement data from the testnet.',
+              )}
+            </p>
+          )}
         </div>
         {from && (
           <div className="ax-network">
@@ -565,7 +571,22 @@ export function Portfolio({ en, initial }: { en: boolean; initial?: number }) {
         )}
       </div>
       {blocked ? (
-        <WalletPaused en={en} />
+        <section className="et-join ax-pane">
+          <div className="et-symbol">
+            <ShieldCheck size={30} />
+          </div>
+          <h2>{t('浏览公开数据', 'Explore public data')}</h2>
+          <WalletPaused en={en} />
+          <div className="et-join-links">
+            <a href={navigate(en) + 'eth/'}>
+              {t('查看 ETH 市场', 'View ETH markets')} <ArrowUpRight size={15} />
+            </a>
+            <a href={terminalLink('/web3/receipts/', en)}>
+              <Files size={16} />
+              {t('核验公开回执', 'Check a public receipt')}
+            </a>
+          </div>
+        </section>
       ) : !from ? (
         <div className="et-join ax-pane">
           <div className="et-symbol">

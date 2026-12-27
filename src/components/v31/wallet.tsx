@@ -290,6 +290,7 @@ function AddressForm({ en, initial }: { en: boolean; initial?: Address }) {
   const t = language(en)
   const [input, edit] = useState<string>(initial ?? '')
   const value = addr(input)
+  const invalid = !!input && !value
   return (
     <form
       className="hx-address"
@@ -303,12 +304,21 @@ function AddressForm({ en, initial }: { en: boolean; initial?: Address }) {
         <input
           spellCheck={false}
           autoComplete="off"
-          aria-invalid={!!input && !value}
+          aria-invalid={invalid}
+          aria-describedby={invalid ? 'wallet-address-error' : undefined}
           placeholder="0x…"
           value={input}
           onChange={(e) => edit(e.target.value.trim())}
         />
       </label>
+      {invalid && (
+        <small id="wallet-address-error" role="status">
+          {t(
+            '请核对合约地址。以 0x 开头，后接 40 位十六进制字符，注意大小写，不能全为零。',
+            'Check the address and letter case. Use 0x followed by 40 hexadecimal characters, not all zeros.',
+          )}
+        </small>
+      )}
       <button className="hx-button" disabled={!value || value === initial} type="submit">
         <Eye size={15} />
         {t('查看钱包', 'Load wallet')}
@@ -352,7 +362,8 @@ function Workspace({ series, en, initial }: Props & { initial?: Address }) {
   const { session, wallet, show, ready, stage, blocked } = useWallet()
   const t = language(en)
   const { slug } = series
-  const signer = wallet && session?.chainId === series.net.chainId ? session.address : undefined
+  const signer =
+    !blocked && wallet && session?.chainId === series.net.chainId ? session.address : undefined
   const local = useLocalHistory(slug, signer)
   const [now, time] = useState(0)
   useEffect(() => {
@@ -384,25 +395,33 @@ function Workspace({ series, en, initial }: Props & { initial?: Address }) {
     now < state.policy.expiresAt &&
     signer === state.policy.agent
   const from = owner || agent ? signer : undefined
-  const fallback = blocked ? (
-    <WalletPaused en={en} />
-  ) : !signer ? (
-    <button className="hx-primary" disabled={!ready || !!stage} onClick={() => show(84538453, !!session)}>
-      <WalletCards size={16} />
-      {session ? t('重新连接钱包', 'Reconnect wallet') : t('钱包登录', 'Connect wallet')}
-    </button>
-  ) : null
+  const fallback =
+    !blocked && !signer ? (
+      <button
+        className="hx-primary"
+        disabled={!ready || !!stage}
+        onClick={() => show(84538453, !!session)}
+      >
+        <WalletCards size={16} />
+        {session ? t('重新连接钱包', 'Reconnect wallet') : t('钱包登录', 'Connect wallet')}
+      </button>
+    ) : null
   const controls = state && { en, series, state, owner, execute: start, now }
   return (
     <>
       <div className="hx-heading">
         <div>
-          <h1>{t('Agent 授权钱包', 'Agent wallet')}</h1>
+          <h1>{blocked ? t('钱包查询', 'Wallet lookup') : t('Agent 授权钱包', 'Agent wallet')}</h1>
           <p>
-            {t(
-              '所有者保留提款权，代理只能在授权范围内交易。',
-              'The owner controls withdrawals. Agents trade within on-chain limits.',
-            )}
+            {blocked
+              ? t(
+                  '查看测试网合约的余额、持仓和授权范围，无需连接钱包。',
+                  'Inspect testnet balances, positions and permissions without connecting a wallet.',
+                )
+              : t(
+                  '所有者保留提款权，代理只能在授权范围内交易。',
+                  'The owner controls withdrawals. Agents trade within on-chain limits.',
+                )}
           </p>
         </div>
         <ChooseSeries
@@ -440,7 +459,11 @@ function Workspace({ series, en, initial }: Props & { initial?: Address }) {
             <div className="hx-between">
               <h2>
                 <ShieldCheck size={18} />
-                {t('独立合约钱包', 'Dedicated contract wallet')}
+                {blocked
+                  ? address === example.wallet && slug === example.series
+                    ? t('示例钱包', 'Example wallet')
+                    : t('查询合约钱包', 'Look up a contract wallet')
+                  : t('独立合约钱包', 'Dedicated contract wallet')}
               </h2>
               {state && (
                 <button className="hx-button" onClick={refresh}>
@@ -449,6 +472,14 @@ function Workspace({ series, en, initial }: Props & { initial?: Address }) {
                 </button>
               )}
             </div>
+            {blocked && !address && (
+              <p>
+                {t(
+                  '选择市场系列，输入该系列的公开钱包合约地址。也可以直接查看 BTC 小时市场的示例。',
+                  'Choose a series and enter its public wallet contract address, or open the hourly BTC example.',
+                )}
+              </p>
+            )}
             <AddressForm key={address ?? ''} initial={address} en={en} />
             {found?.receipt?.wallet && found.receipt.wallet !== address && (
               <button
@@ -458,7 +489,7 @@ function Workspace({ series, en, initial }: Props & { initial?: Address }) {
                 {t('本机钱包', 'Local wallet')} · {short(found.receipt.wallet)}
               </button>
             )}
-            {!address && (
+            {!address && !blocked && (
               <>
                 <p>
                   {t(
@@ -582,10 +613,16 @@ function Workspace({ series, en, initial }: Props & { initial?: Address }) {
               </div>
             )}
             <div className="hx-row-links">
-              <GasLink en={en} />
-              {address !== example.wallet && (
-                <button className="vx-textlink" onClick={() => changeUrl(example)}>
-                  {t('查看演练钱包', 'Inspect test wallet')} <ChevronRight size={14} />
+              {!blocked && <GasLink en={en} />}
+              {(address !== example.wallet || slug !== example.series) && (
+                <button
+                  className={blocked && !address ? 'hx-primary' : 'vx-textlink'}
+                  onClick={() => changeUrl(example)}
+                >
+                  {blocked
+                    ? t('查看示例钱包', 'View example wallet')
+                    : t('查看演练钱包', 'Inspect test wallet')}{' '}
+                  <ChevronRight size={14} />
                 </button>
               )}
               {initial && !found && (
@@ -594,6 +631,7 @@ function Workspace({ series, en, initial }: Props & { initial?: Address }) {
                 </button>
               )}
             </div>
+            {blocked && <WalletPaused en={en} />}
           </section>
           {controls && (
             <>
@@ -618,13 +656,20 @@ function Workspace({ series, en, initial }: Props & { initial?: Address }) {
           <section className="vx-card hx-card hx-explain">
             <h2>
               <KeyRound size={17} />
-              {t('密钥与权限', 'Keys and permissions')}
+              {blocked
+                ? t('查询前须知', 'Before you look up a wallet')
+                : t('密钥与权限', 'Keys and permissions')}
             </h2>
             <p>
-              {t(
-                '使用两个独立的测试账户。保留所有者私钥，只向代理提供专用的签名环境。请勿在网站或对话中粘贴密钥。',
-                'Use separate test accounts. Keep the owner key offline and isolate the agent signer. Never paste keys into the site or chat.',
-              )}
+              {blocked
+                ? t(
+                    '查询地址会显示在网址中。请只填写公开合约地址，不要输入私钥、助记词或签名。',
+                    'The address appears in the URL. Use only public contract addresses. Never enter a private key, recovery phrase or signature.',
+                  )
+                : t(
+                    '使用两个独立的测试账户。保留所有者私钥，只向代理提供专用的签名环境。请勿在网站或对话中粘贴密钥。',
+                    'Use separate test accounts. Keep the owner key offline and isolate the agent signer. Never paste keys into the site or chat.',
+                  )}
             </p>
             <p>
               {t(
@@ -632,8 +677,16 @@ function Workspace({ series, en, initial }: Props & { initial?: Address }) {
                 'After revocation the owner can still sell or claim. Test tokens have no monetary value. The network can reset.',
               )}
             </p>
-            <a href={navigate(en, true) + '#wallet-sdk'} className="vx-textlink">
-              {t('接入授权钱包 SDK', 'Agent wallet SDK')} <ArrowUpRight size={14} />
+            <a
+              href={
+                blocked ? navigate(en) + 'status/?series=' + slug : navigate(en, true) + '#wallet-sdk'
+              }
+              className="vx-textlink"
+            >
+              {blocked
+                ? t('查看本系列结算状态', 'View series settlements')
+                : t('接入授权钱包 SDK', 'Agent wallet SDK')}{' '}
+              <ArrowUpRight size={14} />
             </a>
           </section>
         </aside>

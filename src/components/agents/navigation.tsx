@@ -118,7 +118,7 @@ export function AgentNav({
           },
           {
             url: pathPrefix + '/web3/?lang=' + (en ? 'en' : 'zh'),
-            title: t('链上交易', 'Trading'),
+            title: blocked ? t('滑点试算', 'Slippage') : t('链上交易', 'Trading'),
             Icon: Workflow,
             current: view === 'trade',
           },
@@ -128,12 +128,19 @@ export function AgentNav({
             Icon: Files,
             current: view === 'receipts',
           },
-          {
-            url: pathPrefix + '/portfolio/?lang=' + (en ? 'en' : 'zh'),
-            title: t('持仓', 'Portfolio'),
-            Icon: WalletCards,
-            current: view === 'portfolio',
-          },
+          blocked
+            ? {
+                url: navigate(en, true),
+                title: t('接入文档', 'API docs'),
+                Icon: BookOpen,
+                current: false,
+              }
+            : {
+                url: pathPrefix + '/portfolio/?lang=' + (en ? 'en' : 'zh'),
+                title: t('持仓', 'Portfolio'),
+                Icon: WalletCards,
+                current: view === 'portfolio',
+              },
         ]
       : [
           {
