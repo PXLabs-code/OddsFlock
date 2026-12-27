@@ -1,3 +1,9 @@
+## PredictX 开发和发布前必读
+
+开始前阅读 [开发注意事项](docs/development-notes.md)。先检查已知安全事故和用户首次进入的关键路径，再检查下游业务。涉及钱包或发布时，逐项填写[钱包登录验收单](docs/wallet-release-checklist.md)，分别汇报模拟、接口、真实扩展和移动真机结果。
+
+真实钱包报告危险时停止连接与签名，不引导用户绕过保护。缺少正式域名的真实钱包验证、必测项跳过或告警未解除时，明确报告阻断。不要据此宣布登录可用。参考 [AUTH-01 复盘](docs/incidents/2026-12-27-wallet-login.md)。
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

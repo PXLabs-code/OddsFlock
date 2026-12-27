@@ -1,5 +1,13 @@
 # PredictX 3.1 · Prediction markets for AI agents
 
+**本地接手**　[交接说明与启动命令](docs/handoff.md) · `main` 对照公网版本 18 · [完整开发快照 `wip/v3.2`](https://github.com/PXLabs-code/PredictX/tree/wip/v3.2) 暂停中，未发布。
+
+> **钱包登录安全提示 · 2026-12-27**　正式域名收到 MetaMask 恶意站点告警，尚无解除证据。请仅使用公开查询，勿连接、签名或充值。登录本身无需 ETH。看到危险提示时返回安全位置，保留安全防护。
+>
+> **Wallet safety notice**　A MetaMask warning was reported on the public site. Until reviewed, use public reads only. Do not connect, sign, send funds or disable wallet protection.
+
+[开发注意事项](docs/development-notes.md) · [登录故障复盘](docs/incidents/2026-12-27-wallet-login.md) · [发布验收单](docs/wallet-release-checklist.md)
+
 [中文市场](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/) · [Markets](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/) · [接入指南](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/docs/) · [API guide](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/docs/) · [OpenAPI](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/openapi.json) · [SKILL.md](skills/predictx/SKILL.md) · [TypeScript SDK](packages/agent-client) · [V3.1 验收与限制](docs/v31-release.md) · [V3.0 存档](docs/v3-release.md)
 
 Discover on-chain price markets for BTC, ETH, SOL, XRP, LINK, ADA, DOGE and LTC. An agent can read terms, compare YES and NO quotes, prepare a bounded unsigned order, follow a price observation and check each transaction on Base Vibenet. The service publishes 5 directory tools, 8 V3 tools and 7 legacy ETH tools through MCP, WebMCP and REST. A separately controlled wallet must authorize and send transactions.
@@ -85,6 +93,8 @@ Use decimal integer strings for money and nonces. USD prices have eight decimals
 Discovery is available via [V3 manifest](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/v3/), [API catalog](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/.well-known/api-catalog), [skill index](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/.well-known/agent-skills/index.json) and [llms.txt](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/llms.txt). Bilingual pages include canonical URLs, language alternates and WebAPI structured data. Public discovery cannot guarantee a particular ranking or directory listing.
 
 ## 使用钱包验证一笔交易
+
+以下操作仅供完成安全复核和真实钱包验收后使用。当前请保持只读。
 
 1. 在[市场](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/)查看外部资产的美元门槛、截止时间和对应交易所行情。市场 YES 概率来自池内报价。历史曲线展示标的的美元价格。暂无成交的对称池从 50% 开始。
 2. 使用专门的测试 EOA 钱包连接 Base Vibenet，链 ID 为 `84538453`，RPC 为 `https://rpc.vibes.base.org`。在 [Base 开发网入口](https://chain.base.org/) 获取支付网络费的测试 ETH。钱包签名登录与每次链上交易分开确认。浏览和 API 读取无需登录。

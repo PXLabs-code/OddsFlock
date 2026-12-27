@@ -4,6 +4,8 @@ import { createSiweMessage } from 'viem/siwe'
 import { getAddress, zeroAddress } from 'viem'
 import {
   assertSigner,
+  readSessionAfterLogin,
+  riskWarning,
   discover,
   friendlyError,
   inspectWallet,
@@ -154,6 +156,7 @@ function signInFixture(t: TestContext) {
   const start = (onIssue?: () => void) =>
     login(wallet, chainId, () => {}, {
       expected: null,
+      review: async () => {},
       signal: controller.signal,
       issued: () => {
         issued = true
@@ -221,4 +224,44 @@ test('expired or malformed API responses cannot confirm sessions, bookmarks or s
   await assert.rejects(revokeSession(session), /unavailable/)
   payload = { contracts: [address] }
   assert.deepEqual(await savedContracts('save', session, address), [address])
+})
+test('security blocks never look like ordinary cancelled prompts or invite retries', () => {
+  for (const error of [
+    { message: 'This domain has been flagged as malicious', code: 4001 },
+    { data: { originalError: { message: 'potential phishing site' } }, code: -32002 },
+    { cause: { message: '悪質 — 危険フラグ付き' } },
+    '网站有钓鱼风险',
+  ]) {
+    assert(riskWarning(error))
+    assert.match(
+      friendlyError(error, (zh) => zh),
+      /安全风险/,
+    )
+    assert.doesNotMatch(
+      friendlyError(error, (zh) => zh),
+      /重试/,
+    )
+  }
+})
+test('a network blip only repeats session reads and cannot retry a signature or logout', async (t) => {
+  browser(t)
+  const session = { ...account, expiresAt: Date.now() + 60000 }
+  const actions: string[] = []
+  t.mock.method(globalThis, 'fetch', async (_url: string, options: RequestInit) => {
+    actions.push(JSON.parse(String(options.body)).action)
+    if (actions.length === 1) throw new TypeError('Disconnected')
+    return Response.json({ session })
+  })
+  assert.deepEqual(await readSessionAfterLogin(), session)
+  assert.deepEqual(actions, ['session', 'session'])
+})
+test('a missing server session fails closed without asking to sign again', async (t) => {
+  browser(t)
+  let reads = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    reads++
+    return Response.json({ session: null })
+  })
+  await assert.rejects(readSessionAfterLogin(), /cookie/)
+  assert.equal(reads, 1)
 })

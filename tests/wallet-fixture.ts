@@ -188,6 +188,7 @@ export async function signInWallet(page: Page) {
   const url = page.url()
   const dialog = await openWallet(page)
   await dialog.locator('.wallet-choice').click()
+  await dialog.locator('.wallet-continue').click()
   await dialog.waitFor({ state: 'hidden' })
   if (page.url() !== url) throw Error('Unexpected navigation after wallet sign-in')
 }

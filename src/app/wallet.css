@@ -339,3 +339,28 @@
     animation: none;
   }
 }
+.wallet-risk {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--red) 20%, var(--line));
+  border-radius: 10px;
+  background: var(--red-bg);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.wallet-risk svg {
+  color: var(--red);
+  margin-top: 2px;
+}
+.wallet-risk a {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.wallet-continue {
+  min-height: 46px;
+}

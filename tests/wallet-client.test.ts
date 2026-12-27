@@ -137,3 +137,46 @@ test('Anvil can be selected on a loopback origin only', async () => {
     Object.defineProperty(globalThis, 'location', { value: new URL(origin), configurable: true })
   }
 })
+test('a delayed MetaMask chain update is checked with reads only', async () => {
+  for (const install of [false, true]) {
+    let switched = false,
+      added = false,
+      after = 0,
+      changes = 0
+    const provider: Provider = {
+      request: async ({ method }) => {
+        if (method === 'eth_chainId') return (switched || added) && ++after > 2 ? '0x509f455' : '0x1'
+        if (method === 'wallet_switchEthereumChain') {
+          changes++
+          assert.equal(changes, 1)
+          if (install) throw { code: 4902 }
+          switched = true
+          return null
+        }
+        assert.equal(method, 'wallet_addEthereumChain')
+        added = true
+        return null
+      },
+    }
+    await switchTestnet(provider, 84538453)
+    assert.equal(changes, 1)
+    assert.equal(added, install)
+  }
+})
+test('a wallet danger warning takes priority over an add-network error', async () => {
+  const calls: string[] = []
+  await assert.rejects(
+    switchTestnet(
+      {
+        request: async ({ method }) => {
+          calls.push(method)
+          if (method === 'eth_chainId') return '0x1'
+          throw Object.assign(new Error('Domain flagged as malicious'), { code: 4902 })
+        },
+      },
+      84538453,
+    ),
+    /malicious/,
+  )
+  assert.deepEqual(calls, ['eth_chainId', 'wallet_switchEthereumChain'])
+})

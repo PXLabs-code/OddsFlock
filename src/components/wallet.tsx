@@ -18,6 +18,7 @@ import {
   LoaderCircle,
   LogOut,
   ShieldCheck,
+  ShieldAlert,
   WalletCards,
 } from 'lucide-react'
 import { useWalletUI, WalletModal } from './wallet-ui'
@@ -27,6 +28,8 @@ import {
   discover,
   friendlyError,
   inspectWallet,
+  identityChanged,
+  riskWarning,
   login,
   revokeSession,
   sessionInfo,
@@ -131,7 +134,7 @@ export async function copy(text: string, t: (zh: string, en: string) => string) 
   }
 }
 const hintKey = 'predictx.wallet.provider.v1'
-type Phase = 'request' | 'switch' | 'sign' | 'verify' | 'recover' | 'logout'
+type Phase = 'request' | 'switch' | 'review' | 'sign' | 'verify' | 'recover' | 'logout'
 export function WalletProvider({ children }: { children: React.ReactNode }) {
   const { t, lang } = useWalletUI()
   const [session, setSession] = useState<Session | null>(null)
@@ -157,6 +160,8 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     lock = useRef(false)
   const pending = useRef<{ id: string; controller: AbortController } | null>(null)
   const dismissed = useRef(false)
+  const reviewAction = useRef<null | (() => void)>(null)
+  const [unsafe, setUnsafe] = useState(false)
   const invalidate = useCallback(() => {
     ++version.current
     pending.current?.controller.abort()
@@ -169,14 +174,15 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const refresh = useCallback(async () => {
     if (lock.current) return
     const id = ++version.current
-    let blocked = false
     try {
       hint.current = localStorage.getItem(hintKey)
     } catch {
-      blocked = true
+      hint.current = null
     }
     try {
-      const s = hint.current || blocked ? await sessionInfo() : null
+      // Only the HttpOnly cookie carries identity. Local storage may be
+      // missing after a privacy cleanup, even with a valid server session.
+      const s = await sessionInfo()
       if (version.current !== id) return
       setSession((old) =>
         s &&
@@ -283,7 +289,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   }, [session, refresh])
 
   useEffect(() => {
-    if (!session || stage) return
+    if (!session || stage || unsafe) return
     let active = true
     // Matching a saved provider is a local check. A different tab may own the
     // new HTTP-only session. Never sign it out on a failed initial match.
@@ -319,7 +325,19 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         .then(() => {
           if (again && active && !lock.current) return inspectWallet(wallet.provider, session)
         })
-        .catch(lost)
+        .catch((e: unknown) => {
+          if (!active || lock.current) return
+          if (identityChanged(e)) lost()
+          else {
+            // A transient provider read cannot authorize an action. Detach
+            // the signer locally, preserving the verified cookie on the server.
+            setConnected(null)
+            if (riskWarning(e)) {
+              setUnsafe(true)
+              setError(friendlyError(e, t))
+            }
+          }
+        })
         .finally(() => {
           checking = false
           again = false
@@ -337,7 +355,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('focus', handle)
       document.removeEventListener('visibilitychange', visible)
     }
-  }, [session, wallet, providers, logout, stage])
+  }, [session, wallet, providers, logout, stage, t, unsafe])
 
   const show = (network?: NetworkId, manage = false) => {
     dismissed.current = false
@@ -352,7 +370,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     setView(manage && session ? 'manage' : 'connect')
   }
   async function connect(target: Wallet) {
-    if (lock.current || duplicate(target)) return
+    if (lock.current || duplicate(target) || unsafe) return
     lock.current = true
     const id = ++version.current
     const controller = new AbortController()
@@ -365,6 +383,31 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         login(target, chain, setStage, {
           signal: controller.signal,
           expected: session,
+          review: (address) =>
+            new Promise<void>((resolve, reject) => {
+              const signal = controller.signal
+              const clear = () => {
+                clearTimeout(timer)
+                signal.removeEventListener('abort', cancel)
+                reviewAction.current = null
+              }
+              const cancel = () => {
+                clear()
+                reject(Error('loginCancelled'))
+              }
+              const timer = setTimeout(cancel, 180000)
+              if (signal.aborted || dismissed.current) {
+                cancel()
+                return
+              }
+              signal.addEventListener('abort', cancel, { once: true })
+              reviewAction.current = () => {
+                clear()
+                resolve()
+              }
+              setSigningAddress(address)
+              setStage('review')
+            }),
           issued: (address) => {
             // The challenge replaces the HTTP-only cookie. Invalidate the old
             // display in this window and any tabs that were using that session.
@@ -394,6 +437,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       toast.success(t('钱包签名已验证', 'Wallet signature verified'))
     } catch (e) {
       if (version.current !== id) return
+      if (riskWarning(e)) setUnsafe(true)
       const message = friendlyError(e, t)
       setError(message)
       if (dismissed.current) toast.error(message)
@@ -407,6 +451,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       setConnected(null)
     } finally {
       pending.current = null
+      reviewAction.current = null
       setSigningAddress('')
       setStage(null)
       lock.current = false
@@ -414,12 +459,10 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     }
   }
   const messages = {
-    request: t('请在钱包中允许连接', 'Allow the connection in your wallet'),
-    switch: t(
-      '正在核对测试网络，请按钱包提示操作',
-      'Checking the test network. Follow your wallet prompts.',
-    ),
-    sign: t('请核对域名并签署登录消息', 'Check the domain and sign the message'),
+    request: t('请在钱包中核对连接请求', 'Review the connection request in your wallet'),
+    switch: t('正在核对测试网络和钱包地址', 'Checking the test network and account'),
+    review: t('已连接，尚未登录', 'Connected, not signed in'),
+    sign: t('请核对钱包内的登录消息', 'Review the sign-in message in your wallet'),
     verify: t('正在验证签名', 'Verifying your signature'),
     recover: t('正在核对登录状态', 'Checking your session'),
     logout: t('正在退出', 'Signing out'),
@@ -431,14 +474,20 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const manage = view === 'manage' && !!session
   const progress = stage && (
     <div className="wallet-safety" role="status">
-      <LoaderCircle className="animate-spin shrink-0" size={17} />
+      {stage === 'review' ? (
+        <WalletCards size={18} />
+      ) : (
+        <LoaderCircle className="animate-spin shrink-0" size={17} />
+      )}
       <span className="min-w-0">
-        {messages[stage]}
-        {stage === 'sign' && isPage && signingAddress && (
+        <b>{messages[stage]}</b>
+        {(stage === 'review' || stage === 'sign') && isPage && signingAddress && (
           <span className="mt-1 block break-all font-mono text-xs">
             {location.host}
             <br />
             {signingAddress}
+            <br />
+            {networks[chain].name} · {chain}
           </span>
         )}
       </span>
@@ -448,7 +497,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     <Context.Provider
       value={{
         session: stage ? null : session,
-        wallet: stage ? null : wallet,
+        wallet: stage || unsafe ? null : wallet,
         stage,
         ready,
         show,
@@ -463,13 +512,48 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         open={view !== null}
         close={() => {
           dismissed.current = true
+          if (stage === 'review') pending.current?.controller.abort()
           setView(null)
         }}
       >
         {!manage ? (
           <div className="wallet-stack wallet-connect">
+            <div className="wallet-risk">
+              <ShieldAlert size={17} />
+              <span>
+                {unsafe ? t('已停止钱包操作。', 'Wallet actions stopped. ') : ''}
+                {t(
+                  '如果钱包提示网站危险，请拒绝连接，切勿签名、充值或关闭防护。',
+                  'If your wallet flags this site, reject the request. Do not sign, send funds or disable protection.',
+                )}{' '}
+                <a
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  href="https://support.metamask.com/stay-safe/safety-in-web3/deceptive-site-ahead-when-trying-to-connect-to-a-site/"
+                >
+                  {t('安全说明', 'Safety guide')}
+                </a>
+              </span>
+            </div>
             {progress}
-            {(stage === 'request' || stage === 'switch' || stage === 'sign') && (
+            {stage === 'review' && (
+              <>
+                <p className="wallet-help">
+                  {t(
+                    '下一步仅验证此地址的所有权。登录不发交易，不申请代币授权，也无需 ETH。',
+                    'The next step verifies ownership of this address. No transaction, token approval or ETH is needed.',
+                  )}
+                </p>
+                <button
+                  className="wallet-action wallet-primary wallet-continue"
+                  type="button"
+                  onClick={() => reviewAction.current?.()}
+                >
+                  {t('请求一次性登录签名', 'Request sign-in signature')}
+                </button>
+              </>
+            )}
+            {(stage === 'request' || stage === 'switch' || stage === 'review' || stage === 'sign') && (
               <button
                 type="button"
                 className="wallet-action"
@@ -481,80 +565,84 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
                 {t('停止本次登录', 'Stop sign-in')}
               </button>
             )}
-            {providers.some(duplicate) && (
-              <div className="wallet-error" role="alert">
-                {t(
-                  '多个扩展使用相同的钱包标识。请仅保留可信扩展后刷新。',
-                  'Duplicate wallet IDs detected. Disable untrusted extensions and reload.',
+            {stage !== 'review' && !unsafe && (
+              <>
+                {providers.some(duplicate) && (
+                  <div className="wallet-error" role="alert">
+                    {t(
+                      '多个扩展使用相同的钱包标识。请仅保留可信扩展后刷新。',
+                      'Duplicate wallet IDs detected. Disable untrusted extensions and reload.',
+                    )}
+                  </div>
                 )}
-              </div>
-            )}
-            <label>
-              {t('登录网络', 'Sign-in network')}
-              <NetworkPicker id={chain} change={setChain} disabled={!!stage} />
-            </label>
-            {providers.map((p, i) => (
-              <button
-                key={i}
-                className="wallet-choice"
-                disabled={!!stage || duplicate(p)}
-                onClick={() => connect(p)}
-              >
-                <span className="wallet-glyph">
-                  <WalletCards size={21} />
-                </span>
-                <span>
-                  <b>
-                    <bdi>{p.name}</bdi>
-                  </b>
-                  <small>
-                    {p.id} · {t('签名登录', 'Sign in')}
-                  </small>
-                </span>
-                <ChevronRight size={17} />
-              </button>
-            ))}
-            {!providers.length && (
-              <div className="w3-callout">
-                <b>{t('在钱包浏览器中打开', 'Open in a wallet browser')}</b>
-                <p>
-                  {t(
-                    '手机可使用 MetaMask、OKX 或其他 EVM 钱包内置浏览器。电脑请启用钱包扩展后刷新。',
-                    'Use MetaMask, OKX or another EVM wallet browser. On desktop, enable your wallet extension and reload.',
-                  )}
-                </p>
-                {isPage && location.protocol === 'https:' && (
-                  <a
-                    className="blue inline-flex items-center gap-1"
-                    rel="noopener noreferrer"
-                    href={'https://link.metamask.io/dapp/' + addr}
+                <label>
+                  {t('登录网络', 'Sign-in network')}
+                  <NetworkPicker id={chain} change={setChain} disabled={!!stage} />
+                </label>
+                {providers.map((p, i) => (
+                  <button
+                    key={i}
+                    className="wallet-choice"
+                    disabled={!!stage || duplicate(p)}
+                    onClick={() => connect(p)}
                   >
-                    {t('在 MetaMask 中打开', 'Open in MetaMask')} <ExternalLink size={14} />
-                  </a>
+                    <span className="wallet-glyph">
+                      <WalletCards size={21} />
+                    </span>
+                    <span>
+                      <b>
+                        <bdi>{p.name}</bdi>
+                      </b>
+                      <small>
+                        {p.id} · {t('连接账户', 'Connect account')}
+                      </small>
+                    </span>
+                    <ChevronRight size={17} />
+                  </button>
+                ))}
+                {!providers.length && (
+                  <div className="w3-callout">
+                    <b>{t('在钱包浏览器中打开', 'Open in a wallet browser')}</b>
+                    <p>
+                      {t(
+                        '手机可使用 MetaMask、OKX 或其他 EVM 钱包内置浏览器。电脑请启用钱包扩展后刷新。',
+                        'Use MetaMask, OKX or another EVM wallet browser. On desktop, enable your wallet extension and reload.',
+                      )}
+                    </p>
+                    {isPage && location.protocol === 'https:' && (
+                      <a
+                        className="blue inline-flex items-center gap-1"
+                        rel="noopener noreferrer"
+                        href={'https://link.metamask.io/dapp/' + addr}
+                      >
+                        {t('在 MetaMask 中打开', 'Open in MetaMask')} <ExternalLink size={14} />
+                      </a>
+                    )}
+                    <button type="button" className="wallet-action" onClick={() => copy(dest, t)}>
+                      <Copy size={16} />
+                      {t('复制网站地址', 'Copy site URL')}
+                    </button>
+                  </div>
                 )}
-                <button type="button" className="wallet-action" onClick={() => copy(dest, t)}>
-                  <Copy size={16} />
-                  {t('复制网站地址', 'Copy site URL')}
-                </button>
-              </div>
+                {isPage && location.protocol === 'https:' && <MobileTransfer url={dest} />}
+                <details className="wallet-network">
+                  <summary>{t('手动添加网络参数', 'Manual network settings')}</summary>
+                  <div>
+                    {networks[chain].name} · Chain ID {chain} · {t('测试 ETH', 'Test ETH')}
+                  </div>
+                  <button type="button" onClick={() => copy(networks[chain].rpc, t)}>
+                    {networks[chain].rpc}
+                    <Copy size={14} />
+                  </button>
+                  {networks[chain].explorer && (
+                    <button type="button" onClick={() => copy(networks[chain].explorer, t)}>
+                      {networks[chain].explorer}
+                      <Copy size={14} />
+                    </button>
+                  )}
+                </details>
+              </>
             )}
-            {isPage && location.protocol === 'https:' && <MobileTransfer url={dest} />}
-            <details className="wallet-network">
-              <summary>{t('手动添加网络参数', 'Manual network settings')}</summary>
-              <div>
-                {networks[chain].name} · Chain ID {chain} · {t('测试 ETH', 'Test ETH')}
-              </div>
-              <button type="button" onClick={() => copy(networks[chain].rpc, t)}>
-                {networks[chain].rpc}
-                <Copy size={14} />
-              </button>
-              {networks[chain].explorer && (
-                <button type="button" onClick={() => copy(networks[chain].explorer, t)}>
-                  {networks[chain].explorer}
-                  <Copy size={14} />
-                </button>
-              )}
-            </details>
             <div className="wallet-safety">
               <ShieldCheck size={18} />
               <span>

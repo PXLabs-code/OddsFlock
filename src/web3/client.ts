@@ -159,6 +159,68 @@ export async function sessionInfo() {
   return session === null ? null : validateSession(session)
 }
 
+// A provider may resolve switch/add before it updates eth_chainId. Read again
+// briefly without repeating any permission, switch, signature or transaction.
+async function networkReady(provider: Provider, target: NetworkId, signal?: AbortSignal) {
+  for (const ms of [0, 120, 280, 600, 900]) {
+    if (ms) await new Promise((resolve) => setTimeout(resolve, ms))
+    const id = providerNetwork(await requestWallet(provider, { method: 'eth_chainId' }, signal))
+    if (id === target) return true
+  }
+  return false
+}
+export function riskWarning(error: unknown) {
+  const value = error as {
+    message?: unknown
+    cause?: { message?: unknown }
+    data?: { message?: unknown; originalError?: { message?: unknown } }
+  }
+  return [
+    optional(() => value?.message),
+    optional(() => value?.cause?.message),
+    optional(() => value?.data?.message),
+    optional(() => value?.data?.originalError?.message),
+    error,
+  ].some(
+    (m) =>
+      typeof m === 'string' &&
+      /(?:\bphishing\b|\bmalicious\b|\bunsafe (?:domain|site|origin|request|url)\b|\bdeceptive site\b|\bsecurity (?:warning|alert|risk)\b|恶意|危险网站|风险网站|钓鱼|危険フラグ|悪質)/i.test(
+        m.slice(0, 512),
+      ),
+  )
+}
+export function identityChanged(e: unknown) {
+  return (
+    e instanceof Error &&
+    ['account', 'chain', 'expired', 'changedSession', 'invalid', 'origin'].includes(e.message)
+  )
+}
+// A network read failure is not proof of a changed identity. Never resubmit
+// challenge or verify, and never allow an order on a stale session.
+export async function readSessionAfterLogin(signal?: AbortSignal) {
+  for (const ms of [0, 240, 720]) {
+    if (ms) await new Promise((resolve) => setTimeout(resolve, ms))
+    if (signal?.aborted) throw Error('loginCancelled')
+    try {
+      const value = await sessionInfo()
+      if (value) return value
+      throw Error('cookie')
+    } catch (e) {
+      if (
+        ms === 720 ||
+        !(e instanceof Error) ||
+        !(
+          e instanceof TypeError ||
+          ['AbortError', 'TimeoutError'].includes(e.name) ||
+          e.message === 'unavailable'
+        )
+      )
+        throw e
+    }
+  }
+  throw Error('unavailable')
+}
+
 export async function revokeSession(expected: Session) {
   const result = await api({ action: 'logout', expected })
   if (result.session !== null) throw Error('unavailable')
@@ -256,7 +318,8 @@ export async function switchTestnet(provider: Provider, id: NetworkId, signal?: 
     await change()
   } catch (e) {
     const err = e as { code?: number; data?: { originalError?: { code: number } } }
-    if (!optional(() => err?.code === 4902 || err?.data?.originalError?.code === 4902)) throw e
+    if (riskWarning(e) || !optional(() => err?.code === 4902 || err?.data?.originalError?.code === 4902))
+      throw e
     // Vibenet has a web explorer without a generic transaction URL prefix.
     const net = networks[id]
     await request({
@@ -270,16 +333,22 @@ export async function switchTestnet(provider: Provider, id: NetworkId, signal?: 
         },
       ],
     })
-    if (providerNetwork(await request({ method: 'eth_chainId' })) !== id) await change()
+    if (await networkReady(provider, id, signal)) return
+    await change()
   }
-  if (providerNetwork(await request({ method: 'eth_chainId' })) !== id) throw Error('chain')
+  if (!(await networkReady(provider, id, signal))) throw Error('chain')
 }
 
 export async function login(
   wallet: Wallet,
   chainId: NetworkId,
   stage: (value: 'switch' | 'sign' | 'verify') => void,
-  options: { signal?: AbortSignal; expected?: Session | null; issued?: (address: Address) => void } = {},
+  options: {
+    signal?: AbortSignal
+    expected?: Session | null
+    issued?: (address: Address) => void
+    review: (address: Address) => Promise<void>
+  },
 ) {
   if (!window.isSecureContext || !allowedChain(chainId, location.origin)) throw Error('origin')
   const p = wallet.provider
@@ -287,6 +356,13 @@ export async function login(
   const address = account(await requestWallet(p, { method: 'eth_requestAccounts' }, signal))
   stage('switch')
   await switchTestnet(p, chainId, signal)
+  await inspectWallet(p, { address, chainId }, signal)
+  if (signal?.aborted) throw Error('loginCancelled')
+  // Connecting an account does not grant permission to sign. The UI asks for
+  // a separate gesture and shows the site, chain and address before any nonce
+  // is issued. Refresh the identity again after that potentially long pause.
+  await options.review(address)
+  if (signal?.aborted) throw Error('loginCancelled')
   await inspectWallet(p, { address, chainId }, signal)
   if (signal?.aborted) throw Error('loginCancelled')
   const { message } = await api({ action: 'challenge', address, chainId, expected })
@@ -338,11 +414,20 @@ export async function login(
   )
   try {
     if (!isAddressEqual(verified.address, address) || verified.chainId !== chainId) throw Error('invalid')
-    await assertSigner(p, verified)
+    const live = await readSessionAfterLogin(signal)
+    if (
+      live.address !== verified.address ||
+      live.chainId !== chainId ||
+      live.expiresAt !== verified.expiresAt
+    )
+      throw Error('changedSession')
+    await inspectWallet(p, verified, signal)
     if (signal?.aborted) throw Error('loginCancelled')
+    if (Date.now() >= verified.expiresAt) throw Error('expired')
     return verified
   } catch (err) {
-    await revokeSession(verified).catch(() => {})
+    if (identityChanged(err) || signal?.aborted || riskWarning(err))
+      await revokeSession(verified).catch(() => {})
     throw err
   }
 }
@@ -352,6 +437,16 @@ export function friendlyError(error: unknown, t: Translate) {
   const code = optional(() => e?.code)
   const message = optional(() => e?.message)
   const msg = typeof message === 'string' ? message.slice(0, 512) : ''
+  if (riskWarning(error))
+    return t(
+      '钱包报告了安全风险。请拒绝请求并返回安全位置，不要签名、转账或关闭安全防护。',
+      'Your wallet reported a security risk. Reject the request and return to safety. Do not sign, transfer or turn off protection.',
+    )
+  if (msg === 'cookie')
+    return t(
+      '未能保存登录会话。请检查浏览器是否允许本站的第一方 Cookie，暂未启用签名操作。',
+      'The sign-in session was not retained. Check first-party cookies for this site. Signing remains unavailable.',
+    )
   if (msg === 'loginBusy')
     return t(
       '另一个标签页正在登录，请先在那里完成或停止登录。',
@@ -368,7 +463,10 @@ export function friendlyError(error: unknown, t: Translate) {
       'Wallet timed out. Dismiss any pending request before retrying.',
     )
   if (code === 4001 || optional(() => e?.cause?.code) === 4001 || /user rejected|user denied/i.test(msg))
-    return t('已取消钱包请求。', 'Wallet request cancelled.')
+    return t(
+      '已取消钱包请求。如看到风险提示，请停止操作，切勿签名。',
+      'Wallet request cancelled. If you saw a security alert, stop and do not sign.',
+    )
   if (code === -32002)
     return t('钱包有待处理的请求，请先打开钱包。', 'Open your wallet to review a pending request.')
   if (
