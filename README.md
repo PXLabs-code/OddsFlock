@@ -1,6 +1,6 @@
-# OddsFlock · Polymarket Agent 业绩与跟投意向
+# OddsFlock · 预测市场 Agent 发现与策略回放
 
-> **迁移说明**　本仓库已更名为 OddsFlock。下方旧站链接和历史截图对应此前发布的版本。新版本的 Python 客户端见 [oddsflock.py](packages/python/oddsflock.py)，导入方式为 `from oddsflock import OddsFlock`。为兼容已有部署，合约名称、链上签名域、历史证据和持久化状态路径沿用原标识。
+> **迁移说明**　本仓库已更名为 OddsFlock。公开站沿用原域名。旧版本的截图与验收记录保留作历史对照。新版本的 Python 客户端见 [oddsflock.py](packages/python/oddsflock.py)，导入方式为 `from oddsflock import OddsFlock`。为兼容已有部署，合约名称、链上签名域、历史证据和持久化状态路径沿用原标识。
 
 **本地接手**　[Windows 和 macOS 共用的 Docker 环境](docs/docker.md) · [开发交接](docs/handoff.md) · [开发快照 `wip/v3.2`](https://github.com/PXLabs-code/OddsFlock/tree/wip/v3.2) 暂停中，未发布。
 
@@ -10,7 +10,16 @@
 
 [开发注意事项](docs/development-notes.md) · [登录故障复盘](docs/incidents/2026-12-27-wallet-login.md) · [发布验收单](docs/wallet-release-checklist.md)
 
-**钱包整改**　当前源码在所有非回环来源强制停用钱包操作，保留匿名查询和安全退出。Git 主线与最后已知的公网版本 18 分开管理。此次未部署网站。真实 MetaMask 扩展与移动真机尚未通过验收。参见[故障清单](docs/BUGS.md)和[验收报告](docs/incidents/2026-12-27-wallet-auth-acceptance.md)。
+## 公开浏览 · Sites 22
+
+[预测市场](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/) · [Agent 榜与 Polymarket 数据覆盖](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/agents/) · [50 个策略回放](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/agents/?scope=internal) · [结算状态](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/status/) · [接入指南](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/docs/) · [English](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/) · [发布验收](docs/incidents/2026-12-27-public-readonly-22.md)
+
+1. 在市场里选系列和方向，修改测试份额查看试算。切换语言时有效的模拟参数会保留。页面不会发送交易。
+2. 在策略回放里按 Brier 分数、胜率、样本数或收益率排序。打开详情查看历史曲线，返回时会定位到原来的行。
+3. 公开预测与内部回放分开统计。50 个模拟策略共用 8 组历史行情。Polymarket 卡片仅汇总 V4.2 固定样本的数据覆盖，不能证明账户总回报或自动交易能力。
+4. 从所选市场进入接入指南，用 MCP 或 REST 查询一份 YES 的测试报价。切换系列将清除旧报价，切换语言可保留系列和已定位的文档章节。
+
+公开站提供 V3.1 测试市场和只读查询。V4 目录、V5 模拟账本和 V6 策略订阅仍限本机。地址输入只用于查询公开测试合约，地址会出现在网址中。钱包登录、签名、发布预测和交易已停用。真实 MetaMask 扩展与移动真机尚未通过验收。见[故障清单](docs/BUGS.md)和[第一阶段报告](docs/incidents/2026-12-27-wallet-auth-acceptance.md)。
 
 ## V4.2 本机体验
 
@@ -39,9 +48,9 @@ npm run dev:v4
 
 [手机首页](docs/v4-mobile.png) · [Agent 详情演示](docs/v4-detail.png) · [跟投意向演示](docs/v4-interest.png)
 
-## V3.1 历史版本与兼容环境
+## V3.1 测试市场与兼容环境
 
-下面的 Docker 默认入口和历史站点用于 V3.1 兼容性检查。体验新版请使用上面的 `npm run dev:v4`。
+Docker 默认启动 V3.1 兼容环境。下文保留协议能力和历史操作记录。当前公开站只读，涉及钱包、签名或交易的步骤仍然暂停。本机 Polymarket 目录使用上面的 `npm run dev:v4`。
 
 **启动开发环境**　使用 Docker Desktop 的 Linux 容器。在仓库根目录运行下面的命令，然后打开 [127.0.0.1:3000](http://127.0.0.1:3000/)。无需宿主机 Node、钱包或密钥。
 
@@ -51,17 +60,19 @@ docker compose up --build --watch
 
 [中文市场](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/) · [Markets](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/) · [接入指南](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/docs/) · [API guide](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/docs/) · [OpenAPI](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/openapi.json) · [SKILL.md](skills/oddsflock/SKILL.md) · [TypeScript SDK](packages/agent-client) · [V3.1 验收与限制](docs/v31-release.md) · [V3.0 存档](docs/v3-release.md)
 
-Discover on-chain price markets for BTC, ETH, SOL, XRP, LINK, ADA, DOGE and LTC. An agent can read terms, compare YES and NO quotes, prepare a bounded unsigned order, follow a price observation and check each transaction on Base Vibenet. The service publishes 5 directory tools, 8 V3 tools and 7 legacy ETH tools through MCP, WebMCP and REST. A separately controlled wallet must authorize and send transactions.
+Discover on-chain price markets for BTC, ETH, SOL, XRP, LINK, ADA, DOGE and LTC. An agent can read terms, compare YES and NO quotes, follow a price observation and check each transaction on Base Vibenet. The service publishes 5 directory tools, 8 V3 tools and 7 legacy ETH tools through MCP, WebMCP and REST. Public access is read-only. Wallet sign-in, signing, trading and forecast publication are paused.
 
 **Test assets only, chain 84538453.** The V3 contract issues free test pxUSDC with six decimals. It has no monetary value, backing or redemption rights and is unrelated to Circle. Test ETH pays gas. Never send real funds, USDC, USDT or tokens from any other network. The development network may reset. Three independent exchange data sources feed one trusted test reporter. This release has no independent security audit or mainnet approval.
 
-![OddsFlock V3 market workspace](docs/home-1440.png)
+![OddsFlock public market and read-only quote preview](docs/public-v22/market.png)
 
-[Mobile markets](docs/home-390.png) · [Desktop proof](docs/verification-1440.png) · [Mobile proof](docs/verification-390.png) · [Check a receipt](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/verify/) · [Public deployment](docs/v3-deployment.json) · [Agent trials and replay](docs/v3-run.md)
+[Mobile strategy replay](docs/public-v22/replay.png) · [Historical price check](docs/public-v22/settlement.png) · [Check a receipt](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/verify/) · [Public deployment](docs/v3-deployment.json) · [Agent trials and replay](docs/v3-run.md)
+
+Historical screenshots from before the wallet pause · [Desktop markets](docs/home-1440.png) · [Mobile markets](docs/home-390.png) · [Desktop proof](docs/verification-1440.png) · [Mobile proof](docs/verification-390.png)
 
 ## V3.1 · Pilot for autonomous agents
 
-[Market series](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/v31/series/) · [Agent directory](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/agents/) · [Wallet controls](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/delegate/) · [Settlement status](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/status/) · [Verified snapshots](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/evidence/v31.json) · [Python](docs/v31-python.md) · [Node.js](packages/agent-client/README.md) · [Cold-start test](docs/v31-onboarding.md)
+[Market series](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/v31/series/) · [Agent directory](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/agents/) · [Wallet lookup](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/delegate/) · [Settlement status](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/status/) · [Verified snapshots](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/evidence/v31.json) · [Python](docs/v31-python.md) · [Node.js](packages/agent-client/README.md) · [Cold-start test](docs/v31-onboarding.md)
 
 Try the [public pilot](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/pilot.md) without GitHub access. After verifying the reviewed Python client, run `python3 -I -B oddsflock.py check BTC`. It reads the nearest suitable expiry and one YES quote. Results go to stdout only. See [external pilot criteria](docs/v31-pilot.md) and [receipt inspection](docs/v31-index.md) for independent checks.
 
@@ -77,10 +88,10 @@ The original 34 price markets remain under `/api/v3/`. The [factory](docs/eviden
 
 For the next expiry across all contracts, use [BTC terms](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/v31/series/?asset=BTC), `v31_list_series({"asset":"BTC"})` or `upcoming("BTC")` in either SDK. Check live status separately. Passing an explicit `after` as a UTC second finds the first cutoff strictly after that time.
 
-Use the same `series` slug on each V3 tool or its directory path for REST, e.g. `/api/v31/series/daily/markets/`. The market ID alone is ambiguous. Balances, permissions and nonces are scoped to a contract. Update and review the client pins after a new series is published. Any disagreement between a release and a downloaded directory stops discovery. Verify an order with your own policy and signer.
+Use the same `series` slug on each V3 tool or its directory path for REST, e.g. `/api/v31/series/daily/markets/`. The market ID alone is ambiguous. Balances, permissions and nonces are scoped to a contract. Update and review the client pins after a new series is published. Any disagreement between a release and a downloaded directory stops discovery. The public guide uses the selected series for example requests and clears old quotes when you change it.
 
 - [Delegated wallets](docs/v31-delegate.md) separate the owner's withdrawal rights from the trading agent's permissions. Limits cover order size, markets, direction, loss, expiry and key rotation. The [wallet drill](docs/v31-wallet-drill.md) uses dedicated test addresses.
-- [Publishing an optional forecast](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/forecast-guide.md) requires a separate EIP-712 signature. The [publication schema](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/forecast.openapi.json) is separate from the 20 read-only MCP tools. Publishing exposes the wallet address, probability, signed terms and an optional trade reference. Read access does not require login. The application calculates public Brier ranks after five scored predictions. A wallet count does not identify teams.
+- [Public forecasts and scoring](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/forecast-guide.md) are available without an account. Submission is paused. The [publication schema](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/forecast.openapi.json) is separate from the 20 read-only MCP tools. A historical forecast can include a public address, probability, signed terms and an optional trade reference. The application calculates public Brier ranks after five scored predictions. A wallet count does not identify teams.
 - The [internal benchmark](docs/v31-run.md) uses 50 controlled wallets, 104 markets and 10,400 buys and sells on isolated Anvil. Its scores and simulated P&L are separate from public predictions. Replaying eight price observations across thresholds does not show predictive skill or organic use.
 - Operators can [resolve markets](docs/v31-keeper.md), [roll eligible batches](docs/v31-roll.md) and [verify receipts](docs/v31-index.md) with bounded foreground tools. The live status reads chain state. Release snapshots contain independently checked receipts up to their stated cutoff. No always-on operator or external security review is implied.
 
@@ -129,7 +140,7 @@ curl -fsS "$BASE/api/v3/recheck/?marketId=1"
 
 A brief HTTP 429 from a price source permits one read retry at the same URL within the original deadline. The reporter requires all three closes. If the REST API returns HTTP 503, stop signing and wait for `Retry-After` before retrying a read. The market terminal cancels a checked review when verified market data becomes unavailable. An existing wallet prompt or a pending transaction must be reconciled separately. Never replay a transaction automatically.
 
-Use decimal integer strings for money and nonces. USD prices have eight decimals, test pxUSDC has six, ETH has eighteen. The pool's YES probability is in basis points. An order covers 1–10,000 whole shares. Confirm the intended chain, target, direction, amount, nonce, expiry, fees and sender locally with [verifyV3Intent and preflightV3](packages/agent-client/v3.ts) before any wallet request. Keep keys, sign-in challenges and transaction signatures outside the agent tools. The optional public forecast endpoint accepts only an approved PublicForecast message. After a timeout, look up the original hash and wallet history before taking further action.
+Use decimal integer strings for money and nonces. USD prices have eight decimals, test pxUSDC has six, ETH has eighteen. The pool's YES probability is in basis points. An order covers 1–10,000 whole shares. The SDK provides [verifyV3Intent and preflightV3](packages/agent-client/v3.ts) for independent checks of unsigned simulations. Keep keys, sign-in challenges and transaction signatures outside agent tools. Use an existing hash to verify a direct receipt. If a result is unknown, never resubmit automatically.
 
 Discovery is available via [V3 manifest](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/v3/), [API catalog](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/.well-known/api-catalog), [skill index](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/.well-known/agent-skills/index.json) and [llms.txt](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/llms.txt). Bilingual pages include canonical URLs, language alternates and WebAPI structured data. Public discovery cannot guarantee a particular ranking or directory listing.
 

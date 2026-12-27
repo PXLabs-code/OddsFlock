@@ -1,6 +1,8 @@
 # OddsFlock 3.1 · Agent 测试网验收
 
-[市场](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/) · [匿名接入](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/docs/) · [签名预测](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/agents/) · [受限钱包](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/delegate/) · [结算状态](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/status/) · [机器可读证据](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/evidence/v31.json)
+> **当前公开站只读**　见 [Sites 22 验收](incidents/2026-12-27-public-readonly-22.md)。下文保留历史测试网流程。MetaMask 告警无解除证据。不要连接、签名、授权、充值或关闭防护，遇到警告请离开。
+
+[市场](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/) · [匿名接入](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/docs/) · [公开预测与回放](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/agents/) · [钱包查询](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/delegate/) · [结算状态](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/status/) · [机器可读证据](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/evidence/v31.json)
 
 ## 适用范围
 
