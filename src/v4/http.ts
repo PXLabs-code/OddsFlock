@@ -1,3 +1,4 @@
+import { dataQuery, parseMarket } from '../v6/commands'
 import {
   createRegistry,
   isViewer,
@@ -249,6 +250,14 @@ export async function handleLab(request: Request, services: Services = local) {
     if (request.method === 'GET') {
       if (query.has('paper')) return paperRead(services, query)
       const viewer = query.get('viewer')
+      if (query.has('data')) {
+        dataQuery(query)
+        return reply({ page: services.open().catalog(query) })
+      }
+      if (query.has('market')) {
+        requireRegistry(query.size === 2 && query.get('market') === 'desk' && isViewer(viewer))
+        return reply({ market: services.open().market(viewer) })
+      }
       if (query.has('reputation')) {
         const id = query.get('reputation')
         requireRegistry(isViewer(viewer) && isId(id) && query.size === 2)
@@ -302,6 +311,11 @@ export async function handleLab(request: Request, services: Services = local) {
       const valid = parseBookCommand(command)
       requireRegistry(services.paper, 'READ_FAILED', 503)
       return reply({ paper: await services.paper().execute(viewer, requestId, valid) })
+    }
+    if (object(command) && typeof command.kind === 'string' && command.kind.startsWith('market.')) {
+      requireRegistry(periodInput === undefined && pinInput === undefined)
+      const valid = parseMarket(command)
+      return reply({ market: services.open().updateMarket(viewer, requestId, valid) })
     }
     const period = periodOf(periodInput)
     const pin = pinOf(pinInput)

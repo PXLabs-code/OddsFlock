@@ -246,7 +246,16 @@ test('request markers and mutations commit together and survive close and reopen
         .prepare("SELECT name FROM sqlite_schema WHERE type='table' ORDER BY name")
         .all()
         .map((r) => r.name),
-      ['agents', 'preferences', 'releases', 'requests', 'review_events', 'reviews'],
+      [
+        'agents',
+        'preferences',
+        'publishers',
+        'releases',
+        'requests',
+        'review_events',
+        'reviews',
+        'subscriptions',
+      ],
     )
     raw.exec("CREATE TRIGGER inject BEFORE INSERT ON requests BEGIN SELECT RAISE(ABORT,'injected'); END")
     assert.throws(() => send(register(), A, 'first'), /injected/)

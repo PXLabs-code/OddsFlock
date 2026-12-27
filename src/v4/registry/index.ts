@@ -1,3 +1,7 @@
+import { marketDesk, applyMarket } from '../../v6/storage'
+import { catalogPage } from '../../v6/catalog'
+import { dataQuery, parseMarket } from '../../v6/commands'
+import type { MarketCommand } from '../../v6/model'
 import { RegistryError, requireRegistry, registryText as text, isViewer, isId, fieldsOf } from './guards'
 export { RegistryError, requireRegistry, isViewer } from './guards'
 import { createHash, randomUUID } from 'node:crypto'
@@ -102,7 +106,7 @@ function open(path: string) {
         count(*) AS objects FROM sqlite_schema`,
         )
         .get()!
-      const migrations = ['0001.sql', '0002.sql']
+      const migrations = ['0001.sql', '0002.sql', '0003.sql']
       const version = Number(row.version)
       const empty = row.application === 0 && version === 0 && row.objects === 0
       if (!empty && (row.application !== APPLICATION_ID || version < 1 || version > migrations.length))
@@ -228,6 +232,34 @@ export function createRegistry(options: Options = {}) {
     requireRegistry(Number.isSafeInteger(at) && at >= 0 && Number.isSafeInteger(at + COOLDOWN))
     return at
   }
+  function write<T>(
+    viewer: Viewer,
+    requestId: string,
+    cmd: RegistryCommand | MarketCommand,
+    mutate: (at: number) => void,
+    read: (at: number) => T,
+  ): T {
+    requireRegistry(isViewer(viewer), 'FORBIDDEN', 403)
+    requireRegistry(typeof requestId === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(requestId))
+    const digest = createHash('sha256').update(JSON.stringify(cmd)).digest('hex')
+    return transaction(db, true, () => {
+      const at = now()
+      const old = db
+        .prepare('SELECT digest FROM requests WHERE viewer=? AND requestId=?')
+        .get(viewer, requestId)
+      if (old) requireRegistry(old.digest === digest, 'IDEMPOTENCY_CONFLICT')
+      else {
+        mutate(at)
+        db.prepare('INSERT INTO requests(viewer,requestId,digest) VALUES(?,?,?)').run(
+          viewer,
+          requestId,
+          digest,
+        )
+      }
+      // Return current state on retries, never historical preferences.
+      return read(at)
+    })
+  }
   return {
     reputation(viewer: Viewer, agentId: string) {
       requireRegistry(isViewer(viewer), 'FORBIDDEN', 403)
@@ -237,28 +269,34 @@ export function createRegistry(options: Options = {}) {
       requireRegistry(isViewer(viewer), 'FORBIDDEN', 403)
       return transaction(db, false, () => project(db, viewer, now()))
     },
+
     execute(viewer: Viewer, requestId: string, command: RegistryCommand): RegistrySnapshot {
-      requireRegistry(isViewer(viewer), 'FORBIDDEN', 403)
-      requireRegistry(typeof requestId === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(requestId))
       const cmd = parseRegistryCommand(command)
-      const digest = createHash('sha256').update(JSON.stringify(cmd)).digest('hex')
-      return transaction(db, true, () => {
-        const at = now()
-        const old = db
-          .prepare('SELECT digest FROM requests WHERE viewer=? AND requestId=?')
-          .get(viewer, requestId)
-        if (old) requireRegistry(old.digest === digest, 'IDEMPOTENCY_CONFLICT')
-        else {
-          apply(db, viewer, cmd, at)
-          db.prepare('INSERT INTO requests(viewer,requestId,digest) VALUES(?,?,?)').run(
-            viewer,
-            requestId,
-            digest,
-          )
-        }
-        // Replays return the current state, including any later changes.
-        return project(db, viewer, at)
-      })
+      return write(
+        viewer,
+        requestId,
+        cmd,
+        (at) => apply(db, viewer, cmd, at),
+        (at) => project(db, viewer, at),
+      )
+    },
+    market(viewer: Viewer) {
+      requireRegistry(isViewer(viewer), 'FORBIDDEN', 403)
+      return transaction(db, false, () => marketDesk(db, viewer, now()))
+    },
+    updateMarket(viewer: Viewer, requestId: string, command: MarketCommand) {
+      const cmd = parseMarket(command)
+      return write(
+        viewer,
+        requestId,
+        cmd,
+        (at) => applyMarket(db, viewer, cmd, at),
+        (at) => marketDesk(db, viewer, at),
+      )
+    },
+    catalog(query: URLSearchParams) {
+      const params = dataQuery(query)
+      return transaction(db, false, () => catalogPage(db, params, now()))
     },
     close: () => db.close(),
   }
