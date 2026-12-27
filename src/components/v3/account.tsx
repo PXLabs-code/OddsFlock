@@ -319,13 +319,22 @@ function Sample({ en, selected }: { en: boolean; selected?: string }) {
       <p>
         {slug !== 'v3'
           ? t(
-              '请输入此合约的直接交易哈希。授权钱包的回执请在授权钱包页核验。',
-              'Enter a direct transaction hash for this contract. For delegated transactions use Agent wallet.',
+              '请输入直接调用此市场合约的交易哈希。',
+              'Enter the hash of a direct transaction with this market contract.',
             )
           : t(
-              '选择一笔真实的公开测试交易，直接向 Base Vibenet RPC 核验。',
-              'Choose a public test transaction to verify against Base Vibenet RPC.',
+              '选择一笔直接调用市场合约的公开测试交易，向 Base Vibenet RPC 核验。',
+              'Choose a direct market transaction to verify against Base Vibenet RPC.',
             )}
+      </p>
+      <p>
+        <a className="vx-textlink" href={navigate(en) + 'delegate/?series=' + slug + '#wallet-history'}>
+          {t('授权钱包交易', 'Agent wallet transactions')}
+        </a>
+        {t(
+          '请用原签名账户在原浏览器的本机记录中核验。跨设备核验需用 SDK、原始意图、复核方案和哈希。',
+          ' require the original signing account and activity on the same browser. On another device use the SDK with the saved intent, reviewed plan and hash.',
+        )}
       </p>
       {slug === 'v3' &&
         examples.map(({ action, hash }) => (

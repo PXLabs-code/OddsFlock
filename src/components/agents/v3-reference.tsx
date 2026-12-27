@@ -17,6 +17,7 @@ import {
 import { mcpPath, mcpVersion, operations, version, ServiceError } from '@/agents/protocol'
 import { hubOps, hubRoot } from '@/v31/protocol'
 import { seriesBook, seriesPath } from '@/v31/series/registry'
+import { pilotPath, pilotCommand, receiptExample, walletExample } from '@/v31/directory/pilot'
 import { px } from '../v3/format'
 import { prefix, v3Operations } from '@/v3/protocol'
 import { assertNetwork, publicV3 } from '@/v3/config'
@@ -57,7 +58,7 @@ function useActiveSection() {
       let next = 'connect'
       for (const anchor of anchors) {
         if (anchor.getBoundingClientRect().top > 148) break
-        next = anchor.id
+        next = anchor.id === 'wallet-sdk' ? 'series' : anchor.id
       }
       if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 10)
         next = 'safety'
@@ -523,6 +524,37 @@ function SeriesGuide({ en, host, series, quote }: Props & { series: string; quot
         )}{' '}
         <a href={navigate(en) + 'delegate/'}>{t('授权钱包说明', 'Agent wallet guide')}</a>
       </p>
+      <div id="wallet-sdk">
+        <h3>{t('只读接入自测', 'Read-only checks')}</h3>
+        <p className="v3-note">
+          {t(
+            '核验下载文件后，运行下方命令，查询买入 1 份 YES 的报价。报告只在本机显示。',
+            'After verifying your files, test the first quote for one YES share. The report stays on your machine.',
+          )}{' '}
+          <a href={pathPrefix + pilotPath}>{t('查看完整步骤', 'Full instructions')}</a>
+        </p>
+        <Example en={en} code={pilotCommand} title="Python 3.10+ · predictx.py" />
+        <details>
+          <summary>{t('查询已撤销授权的测试钱包', 'Read a revoked test wallet')}</summary>
+          <p className="v3-note">
+            {t(
+              '使用 delegate.mjs 核对演练钱包的实时授权和余额。退出网站不会撤销链上授权。',
+              'Use delegate.mjs to inspect the rehearsal wallet. Signing out cannot revoke on-chain permissions.',
+            )}
+          </p>
+          <Example title="wallet.mjs · Node.js" en={en} code={walletExample} />
+        </details>
+        <details>
+          <summary>{t('核对结算回执和首次锁价', 'Check a settlement and its price lock')}</summary>
+          <p className="v3-note">
+            {t(
+              '使用 v3.mjs 从固定 RPC 核对第 3 个市场和原始签名。归档暂无结果时请等待。',
+              'Use v3.mjs with the pinned RPC to check market 3 and the original signature. A missing record means the result is still unverified here.',
+            )}
+          </p>
+          <Example title="settlement.mjs · Node.js" en={en} code={receiptExample} />
+        </details>
+      </div>
     </section>
   )
 }

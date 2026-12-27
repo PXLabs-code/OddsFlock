@@ -162,6 +162,25 @@ async function fits(page: Page) {
 }
 const flow = ['v31_list_series', 'v3_list_markets', 'v3_get_quote']
 
+test('the public pilot includes readable examples and does not run them in the browser', async ({
+  page,
+  baseURL,
+}) => {
+  const fx = await fixture(page, baseURL!)
+  await page.goto('./en/docs/#wallet-sdk')
+  const panel = page.locator('#wallet-sdk')
+  await expect(panel).toBeVisible()
+  await expect(panel.locator('pre').first()).toHaveText('python3 -I -B predictx.py check BTC')
+  await expect(panel.locator('a[href="/pilot.md"]')).toHaveText('Full instructions')
+  await panel.locator('summary').first().click()
+  await expect(panel.locator('pre').nth(1)).toContainText('createDelegateClient')
+  await panel.locator('summary').last().click()
+  await expect(panel.locator('pre').last()).toContainText('inspectSettlement')
+  await fits(page)
+  expect(fx.calls).toEqual([])
+  expect(fx.issues).toEqual([])
+})
+
 test('Anonymous MCP and SDK examples use one reviewed series, cost and expiry', async ({
   page,
   baseURL,

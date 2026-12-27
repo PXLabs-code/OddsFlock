@@ -12,7 +12,7 @@ import { seriesBySlug } from '../v31/series/registry'
 import { v3Operations, v3Query, prefix } from '../v3/protocol'
 import { discover, discoveryPaths } from './discovery'
 import { handleMcp, rpcError } from './mcp'
-import { errorPayload, execute, safeError } from './execute'
+import { errorPayload, execute, readDelay, safeError } from './execute'
 import { apiRoot, mcpPath, operations, queryInput, ServiceError, version } from './protocol'
 
 const root = apiRoot.slice(0, -1)
@@ -229,9 +229,9 @@ export async function handleAgentRequest(
         ? 'public, max-age=300'
         : 'no-store',
   )
-  if (response.status === 503) headers.set('retry-after', '10')
+  const delay = readDelay(response.status)
+  if (delay !== undefined) headers.set('retry-after', String(delay))
   if (response.status === 405) headers.set('allow', allowed.join(', '))
-  if (response.status === 429) headers.set('retry-after', '600')
   headers.set('access-control-allow-origin', rpc || signing ? origin : '*')
   headers.set('access-control-allow-methods', allowed.join(', '))
   headers.set(

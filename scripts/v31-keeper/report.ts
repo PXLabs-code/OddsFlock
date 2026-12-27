@@ -151,6 +151,14 @@ export function writeReports(target: Target, snapshot: Snapshot, ctl: Control) {
 // Verify a public file without the operator's journal. File contents cannot
 // select an RPC URL, account, oracle, custom endpoint, or call target.
 export async function verifyReport(path: string, local?: Target) {
+  return (await verifyReportBlock(path, local)).summary
+}
+
+// A report covers a single contract and historical block. Keep one verified
+// chain head for the entire inspection, including the indexer's independent
+// inclusion checks. A failed or stale inspection discards the whole group.
+export async function verifyReportBlock(path: string, local?: Target, signal?: AbortSignal) {
+  signal?.throwIfAborted()
   const claimed = load(path)
   check(
     claimed &&
@@ -177,44 +185,65 @@ export async function verifyReport(path: string, local?: Target) {
   const reader = await V3Reader.open(net)
   const number = BigInt(claimed.snapshot.height)
   check(net.block <= number && number <= reader.head.number, 'INVALID_REPORT')
+  signal?.throwIfAborted()
   const snap = stamp(await reader.client.getBlock({ blockNumber: number }))
   const actual: Entry[] = []
-  for (const row of claimed.markets) {
-    const id = row.marketId
-    reader.ensureId(id)
-    const data = await reader.client.readContract({
-      ...reader.at,
-      blockNumber: number,
-      functionName: 'market',
-      args: [BigInt(id)],
-    })
-    const market = viewMarket(data, id, snap.time, net, reader.count)
-    check(market.asset === claimed.asset && market.closesAt === claimed.closesAt, 'REPORT_SCOPE_MISMATCH')
-    let tx: Tx | null = null
-    if (row.tx !== null) {
-      check(row.tx && isHash(row.tx.hash), 'INVALID_REPORT')
-      const view = await V3Reader.open(net)
-      const r = await receiptV3(view, row.tx.hash)
+  for (const id of ids) reader.ensureId(id)
+  // The existing read-only transport batches up to five calls. Only batch
+  // historical state reads here. Each receipt retains its separate checks.
+  for (let start = 0; start < ids.length; start += 5) {
+    signal?.throwIfAborted()
+    const group = claimed.markets.slice(start, start + 5)
+    const states = await Promise.all(
+      group.map(({ marketId }) =>
+        reader.client.readContract({
+          ...reader.at,
+          blockNumber: number,
+          functionName: 'market',
+          args: [BigInt(marketId)],
+        }),
+      ),
+    )
+    for (const [offset, row] of group.entries()) {
+      signal?.throwIfAborted()
+      const id = row.marketId
+      const market = viewMarket(states[offset], id, snap.time, net, reader.count)
       check(
-        r.marketId === id &&
-          r.result === market.result &&
-          r.sourceMarketId === market.sourceMarketId &&
-          r.priceE8 === market.priceE8 &&
-          r.proofHash === market.proofHash &&
-          r.action === (r.result === 'VOID' ? 'voidMarket' : 'settle') &&
-          r.status === 'confirmed' &&
-          BigInt(r.confirmations) >= 2n &&
-          BigInt(r.inclusion.height) < number,
-        'RECEIPT_MISMATCH',
+        market.asset === claimed.asset && market.closesAt === claimed.closesAt,
+        'REPORT_SCOPE_MISMATCH',
       )
-      await view.confirm()
-      tx = { hash: r.hash, block: r.inclusion.height, blockHash: r.inclusion.hash, paidWei: r.gasPaidWei }
+      let tx: Tx | null = null
+      if (row.tx !== null) {
+        check(row.tx && isHash(row.tx.hash), 'INVALID_REPORT')
+        const r = await receiptV3(reader, row.tx.hash)
+        check(
+          r.marketId === id &&
+            r.result === market.result &&
+            r.sourceMarketId === market.sourceMarketId &&
+            r.priceE8 === market.priceE8 &&
+            r.proofHash === market.proofHash &&
+            r.action === (r.result === 'VOID' ? 'voidMarket' : 'settle') &&
+            r.status === 'confirmed' &&
+            BigInt(r.confirmations) >= 2n &&
+            BigInt(r.inclusion.height) < number,
+          'RECEIPT_MISMATCH',
+        )
+        signal?.throwIfAborted()
+        await reader.confirm()
+        tx = {
+          hash: r.hash,
+          block: r.inclusion.height,
+          blockHash: r.inclusion.hash,
+          paidWei: r.gasPaidWei,
+        }
+      }
+      actual.push(entry(market, tx))
     }
-    actual.push(entry(market, tx))
   }
+  signal?.throwIfAborted()
   const end = await reader.client.getBlock({ blockNumber: number })
-  check(snap.hash === end.hash, 'REORG')
+  check(snap.hash === end.hash && end.number === number && snap.time === Number(end.timestamp), 'REORG')
   const fresh = report(target, claimed.asset, claimed.closesAt, snap, actual)
   check(JSON.stringify(fresh) === JSON.stringify(claimed), 'REPORT_MISMATCH')
-  return fresh
+  return { summary: fresh, reader }
 }

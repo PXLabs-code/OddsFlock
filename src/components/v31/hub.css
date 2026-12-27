@@ -623,6 +623,17 @@
   text-align: right;
   font-weight: 560;
 }
+.hx-facts dd.hx-chain-id {
+  font: 500 12px/1.55 var(--matrix);
+  word-break: break-all;
+  text-wrap: balance;
+  user-select: all;
+}
+@media (max-width: 700px) {
+  .hx-facts dd.hx-chain-id {
+    max-inline-size: 22ch;
+  }
+}
 .hx-facts :where(.ax-copy) {
   min-height: 22px;
   padding: 0;
@@ -644,6 +655,111 @@
 }
 .hx-log p {
   margin-top: 5px;
+}
+.hx-log > summary b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hx-log > summary span {
+  flex: none;
+}
+.hx-log > summary:focus-visible,
+.hx-grant-terms summary:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+  border-radius: 5px;
+}
+.hx-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding-block: 10px 6px;
+}
+.hx-entry .hx-facts {
+  gap: 8px;
+  font-size: 12px;
+}
+.hx-entry-hash {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--vx-soft);
+  border-radius: var(--hx-control);
+}
+.hx-entry-hash code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 12px/1.5 var(--matrix);
+}
+.hx-entry-hash button {
+  flex: none;
+}
+.hx-facts > .hx-allowances {
+  display: block;
+  color: var(--ink);
+  background: var(--vx-soft);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 9px 10px;
+  font-size: 12px;
+}
+.hx-modal .hx-facts > .hx-allowances > dt,
+.hx .hx-wallet .hx-facts > .hx-allowances > dt {
+  color: var(--ink);
+  font-weight: 620;
+  max-width: 100%;
+}
+.hx-allowances table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  margin-top: 5px;
+}
+.hx-allowances :is(th, td) {
+  vertical-align: top;
+  padding: 4px 0 4px 6px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.hx-allowances th {
+  color: var(--muted);
+  font-weight: 500;
+  text-align: right;
+}
+.hx-allowances th:first-child {
+  padding-left: 0;
+  width: 28%;
+  text-align: left;
+}
+.hx-allowances th:last-child {
+  width: 29%;
+}
+.hx-allowances tbody tr {
+  border-top: 1px solid var(--line);
+}
+.hx-allowances td:last-child {
+  font-weight: 650;
+}
+.hx-grant-terms summary {
+  color: var(--blue);
+  cursor: pointer;
+}
+.hx-grant-terms summary::marker {
+  font-size: 10px;
+}
+.hx-grant-terms details > div {
+  display: grid;
+  gap: 2px;
+  border-top: 1px solid var(--line);
+  margin-top: 6px;
+  padding-top: 6px;
+}
+.hx-grant-terms details > div span {
+  color: var(--muted);
 }
 .hx-empty {
   display: flex;

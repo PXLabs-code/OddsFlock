@@ -22,7 +22,32 @@ import {
   publicForecastSchema,
 } from '../src/v31/directory/guide'
 
+import {
+  pilotCommand,
+  pilotGuide,
+  pilotPath,
+  walletPilot,
+  walletExample,
+  receiptExample,
+} from '../src/v31/directory/pilot'
+import { publicEvidence } from '../src/v31/evidence'
+
 const series = 'daily'
+
+test('public first-quote and wallet check guide use the pinned service with no account', async () => {
+  const response = await handleAgentRequest(new Request(published + pilotPath))
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get('content-type')!, /^text\/markdown/)
+  const guide = await response.text()
+  assert.equal(guide, pilotGuide())
+  assert.equal(walletPilot, publicEvidence(published).walletTest.accounts.wallet)
+  assert(guide.includes(pilotCommand) && guide.includes(walletExample) && guide.includes(receiptExample))
+  assert.doesNotMatch(guide, /sendTransaction|personal_sign|eth_sign|0x[a-f0-9]{64}/i)
+  for (const path of ['/SKILL.md', '/llms.txt']) {
+    const doc = await handleAgentRequest(new Request(published + path))
+    assert((await doc.text()).includes(published + pilotPath))
+  }
+})
 const marketId = 1
 const now = 1798351200
 

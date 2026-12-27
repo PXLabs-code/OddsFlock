@@ -4,6 +4,7 @@ import {
   publicForecastGuide,
   publicForecastSchema,
 } from '../v31/directory/guide'
+import { pilotGuide, pilotPath } from '../v31/directory/pilot'
 import { hubOps, hubRoot } from '../v31/protocol'
 import { publicEvidence } from '../v31/evidence'
 import { evidencePath } from '../v31/verified'
@@ -66,6 +67,10 @@ export function skill(origin: string) {
       '/sdk/v3.mjs.sha256). Review locally before use. No private repository or package install required. See the [Node.js example](' +
       origin +
       '/en/docs/#sdk).',
+    '- [Anonymous pilot](' +
+      origin +
+      pilotPath +
+      ') includes a single-file Python check, a delegation read and independent Node.js transaction checks. After reviewing the Python digest and code, run `python3 -I -B predictx.py check BTC`. Do not upload the report automatically.',
     '- [Settlement and delegation receipts](' +
       origin +
       evidencePath +
@@ -110,7 +115,7 @@ export function skill(origin: string) {
     '',
     'For raw MCP ' +
       mcpVersion +
-      ' send matching MCP-Protocol-Version, MCP-Method and MCP-Name headers. Include params._meta["io.modelcontextprotocol/protocolVersion"] with that version. For tools/call set MCP-Name to params.name. Omit the name header for discovery and tools/list. Reject JSON-RPC errors and result.isError, then read result.structuredContent.',
+      ' send matching MCP-Protocol-Version, MCP-Method and MCP-Name headers. Include params._meta["io.modelcontextprotocol/protocolVersion"] with that version. For tools/call set MCP-Name to params.name. Omit the name header for discovery and tools/list. Reject JSON-RPC errors and result.isError, then read result.structuredContent. A tool failure can arrive on HTTP 200. On isError parse the JSON text in content[0].text and wait at least error.retryAfterSeconds if supplied before a new read. Stop signing and never repeat a broadcast.',
     '',
     'The public directory ranks opt-in forecasts by mean Brier score after five scored observations. Wallet counts do not prove identity or independent teams. scope=internal gives a historical local-chain workload and cannot demonstrate real returns or external adoption. HTTP metrics include tests. Never publish predictions for someone without explicit authorization.',
     '',
@@ -218,6 +223,10 @@ export function llms(origin: string) {
       '/api/v31/status/) and [public agent forecasts](' +
       origin +
       '/api/v31/agents/). Internal benchmarks do not count as user activity.',
+    '- [First quote self-test and read-only Node.js examples](' +
+      origin +
+      pilotPath +
+      '). Use inspectSettlement for a selected receipt and the original price lock.',
     '- [Python client](' +
       origin +
       '/sdk/predictx.py) and [checksum](' +
@@ -296,6 +305,7 @@ export function llms(origin: string) {
 const modernSkill = '/.well-known/agent-skills/predictx/SKILL.md'
 const skills = ['/skill.md', '/SKILL.md', modernSkill, '/.well-known/skills/predictx/SKILL.md']
 export const discoveryPaths = [
+  pilotPath,
   forecastGuidePath,
   forecastSchemaPath,
   evidencePath,
@@ -345,6 +355,8 @@ function sitemap(origin: string) {
 export async function discover(path: string, origin: string): Promise<Response> {
   if (skills.includes(path)) return doc(skill(origin), 'text/markdown')
   switch (path) {
+    case pilotPath:
+      return doc(pilotGuide(origin), 'text/markdown')
     case forecastGuidePath:
       return doc(publicForecastGuide(origin), 'text/markdown')
     case forecastSchemaPath:

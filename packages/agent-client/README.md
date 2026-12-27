@@ -169,7 +169,9 @@ The verifier checks arithmetic consistency. Verify gas independently before sign
 
 ## Errors and local tests
 
-Each method resolves to the response object or rejects with an `AgentError` carrying `code` and `status`. The client suppresses arbitrary remote error text. On V3 HTTP 503 responses, `retryAfterSeconds` exposes a valid positive `Retry-After` in seconds (1–9999). Use this to schedule a later read. It is absent for other header formats and errors. The SDK never retries on its own. The web UI retries a requested historical comparison once if the venue service reports `SOURCE_UNAVAILABLE` with a ten-second delay. No wallet or broadcast call is repeated. On `QUOTE_CHANGED` or `NONCE_CHANGED`, reconcile prior actions and review again. On `UNVERIFIED_RESPONSE`, stop.
+To recheck a published YES or NO settlement without a wallet, use the [read-only Node guide](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/pilot.md). Call `inspectSettlement(snapshot, slug, marketId)` with the public /evidence/v31.json response. It verifies the requested receipt and the source price lock over the pinned RPC. An unobserved entry or a missing source stops this lookup. Treat the other response fields and archived statistics as unverified by this call. Wallet operators should still compare their original intent and plan against the signed call and receipt.
+
+Each method resolves to the response object or rejects with an `AgentError` carrying `code` and `status`. The client suppresses arbitrary remote error text. On V3 HTTP 429 and 503 responses, `retryAfterSeconds` exposes a valid positive `Retry-After` in seconds (1–9999). Use this to schedule a later read. It is absent for other header formats and errors. The SDK never retries on its own. The web UI retries a requested historical comparison once if the venue service reports `SOURCE_UNAVAILABLE` with a ten-second delay. No wallet or broadcast call is repeated. On `QUOTE_CHANGED` or `NONCE_CHANGED`, reconcile prior actions and review again. On `UNVERIFIED_RESPONSE`, stop.
 
 ```sh
 node --import tsx tests/agent-client.test.ts

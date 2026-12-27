@@ -168,6 +168,43 @@ test('settlement monitor keeps a selected deployment, can filter and link to the
   await fits(page)
   expect(issues).toEqual([])
 })
+test('a failed live status read keeps the verified release archive separate and accessible', async ({
+  page,
+  baseURL,
+}) => {
+  const { issues } = await stub(page, baseURL!)
+  let failed = true
+  await page.clock.install()
+  await page.route('**/api/v31/status/**', (r) =>
+    failed
+      ? r.fulfill({
+          status: 503,
+          headers: { 'Retry-After': '10' },
+          json: { error: { code: 'RPC_UNAVAILABLE' } },
+        })
+      : r.fallback(),
+  )
+  await page.goto('./en/status/?series=btc-hour-a')
+  await expect(page.getByRole('alert').filter({ hasText: 'Data could not be verified' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Live status unavailable' })).toBeVisible()
+  await expect(page.locator('.hx-ledger')).toContainText('Verified across series')
+  await expect(page.locator('a[href="/evidence/v31.json"]')).toBeVisible()
+  await expect(page.locator('.hx-disclose')).toHaveCount(0)
+  await fits(page)
+  const retry = page.getByRole('button', { name: /Retry/ })
+  await expect(retry).toBeDisabled()
+  failed = false
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(retry).toBeDisabled()
+  await page.clock.fastForward(11000)
+  await expect(retry).toBeEnabled()
+  await retry.click()
+  await expect(page.locator('.hx-disclose')).toHaveCount(12)
+  await expect(page.getByRole('heading', { name: 'Live status unavailable' })).toHaveCount(0)
+  await expect(page.locator('.hx-ledger')).toHaveCount(1)
+  await fits(page)
+  expect(issues).toEqual([])
+})
 test('ambiguous order links and unpublished addresses cannot select a fallback ticket', async ({
   page,
   baseURL,

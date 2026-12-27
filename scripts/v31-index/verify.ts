@@ -6,7 +6,7 @@ import { pins } from '../../src/v31/series/pins'
 import { seriesBySlug } from '../../src/v31/series/registry'
 import type { VerifiedRoll } from '../../src/v31/verified'
 import { check, checkTargets, jobKey, type Target } from '../v31-keeper/policy'
-import { verifyReport } from '../v31-keeper/report'
+import { verifyReportBlock } from '../v31-keeper/report'
 import { official, type Anchor, type Certificate } from '../v31-roll/plan'
 import { verifyCertificate } from '../v31-roll/verify'
 import type { Receipt } from './project'
@@ -27,39 +27,52 @@ function targetOf(slug: string, ids: number[], loopback?: Target): Target {
 // The keeper report verifier already checks the exact transaction, market,
 // event and on-chain proof. Re-read the actual inclusion block to derive the
 // UTC latency independently of the reporter and the operator's wall clock.
-export async function keeperReceipts(file: string, loopback?: Target): Promise<Receipt[]> {
-  const report = await verifyReport(file, loopback)
+export async function keeperReceipts(
+  file: string,
+  loopback?: Target,
+  signal?: AbortSignal,
+): Promise<Receipt[]> {
+  const { summary: report, reader } = await verifyReportBlock(file, loopback, signal)
   const target = targetOf(
     report.series,
     report.markets.map((m) => m.marketId),
     loopback,
   )
-  const reader = await V3Reader.open(target.net)
   const rows: Receipt[] = []
-  for (const row of report.markets) {
-    if (!row.tx) continue // A terminal state alone does not attribute a receipt.
-    const { hash, block, blockHash } = row.tx
-    const included = await reader.client.getBlock({ blockNumber: BigInt(block) })
-    check(
-      included.number === BigInt(block) &&
-        included.hash === blockHash &&
-        included.transactions.includes(hash) &&
-        reader.head.number > included.number,
-      'INDEX_BLOCK_MISMATCH',
+  // A terminal state alone does not attribute a receipt. For every actual
+  // receipt perform a second block read, independent of the receipt decoder.
+  const recorded = report.markets.flatMap((row) => (row.tx ? [{ row, tx: row.tx }] : []))
+  for (let start = 0; start < recorded.length; start += 5) {
+    signal?.throwIfAborted()
+    const batch = recorded.slice(start, start + 5)
+    const blocks = await Promise.all(
+      batch.map(({ tx }) => reader.client.getBlock({ blockNumber: BigInt(tx.block) })),
     )
-    rows.push({
-      series: target.slug,
-      contract: target.net.address,
-      marketId: row.marketId,
-      hash,
-      block,
-      time: Number(included.timestamp),
-      result: row.result,
-      sourceMarketId: row.sourceMarketId,
-      priceE8: row.priceE8,
-      proofHash: row.proofHash,
-    })
+    for (const [offset, { row, tx }] of batch.entries()) {
+      const { hash, block, blockHash } = tx
+      const included = blocks[offset]
+      check(
+        included.number === BigInt(block) &&
+          included.hash === blockHash &&
+          included.transactions.includes(hash) &&
+          reader.head.number > included.number,
+        'INDEX_BLOCK_MISMATCH',
+      )
+      rows.push({
+        series: target.slug,
+        contract: target.net.address,
+        marketId: row.marketId,
+        hash,
+        block,
+        time: Number(included.timestamp),
+        result: row.result,
+        sourceMarketId: row.sourceMarketId,
+        priceE8: row.priceE8,
+        proofHash: row.proofHash,
+      })
+    }
   }
+  signal?.throwIfAborted()
   await reader.confirm()
   return rows
 }

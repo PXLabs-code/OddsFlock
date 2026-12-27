@@ -17,7 +17,7 @@
 公网使用以下流程。
 
 1. 构建 Next.js 静态资源。Worker 从 `src/web3/auth/worker.ts` 导入 `handleWallet`，优先处理 `/api/wallet/`（部署在子路径时加上相同前缀），其余路由按站点配置返回资源。
-2. 为新库依次应用 `drizzle/0000_wallet.sql` 和 `drizzle/0001_observations.sql`，已有库仅执行未应用的迁移。数据库绑定命名为 `DB`。迁移只含建表和索引。上线后请新增迁移，保留已应用版本。开发环境和生产环境使用不同数据库。
+2. 为新库依次应用 `drizzle/0000_wallet.sql`、`drizzle/0001_observations.sql` 和 `drizzle/0002_agent_forecasts.sql`，已有库仅执行未应用的迁移。数据库绑定命名为 `DB`。迁移只含建表和索引。上线后请新增迁移，保留已应用版本。开发环境和生产环境使用不同数据库。
 3. 传递服务端固定值 `WALLET_ORIGIN`，例如 `https://predictx.example`。请填实际公开来源，不带路径、尾斜杠、查询或凭据。禁止直接把请求中的 Host 或转发头当作可信配置。若站点更换域名，须同时更新该值。
 4. 网关必须将浏览器的同源 POST 路由到 Worker，保留请求 Origin、Cookie 和响应 Set-Cookie，禁用该路径所有缓存。跨源的独立 API 地址无法使用该登录协议。请在边缘配置每客户端请求频率和体积上限，禁止记录请求体、Cookie 和签名。
 

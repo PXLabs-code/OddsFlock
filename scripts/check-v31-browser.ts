@@ -24,6 +24,7 @@ const cases = [
   ['status', '/status/?series=btc-hour-a', '.hx-status-row'],
   ['weekly', '/en/status/?series=weekly', '.hx-status-row'],
   ['docs', '/en/docs/', 'h1'],
+  ['pilot', '/docs/#wallet-sdk', '#wallet-sdk h3'],
 ] as const
 const widths = process.env.PX_SCREEN_WIDTHS?.split(',').map(Number) ?? [1440, 390]
 const filter = process.env.PX_SCREEN_CASES?.split(',')
@@ -64,6 +65,14 @@ async function main() {
             await expect(page.locator('#vx-list-title span')).toHaveText(
               String(seriesBySlug('weekly')?.catalogue.length),
             )
+          if (id === 'pilot') {
+            const section = page.locator('#wallet-sdk')
+            await expect(section.locator('pre').first()).toHaveText('python3 -I -B predictx.py check BTC')
+            await section.locator('summary').first().click()
+            await section.locator('summary').last().click()
+            await expect(section.locator('pre').last()).toContainText('inspectSettlement')
+            await section.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }))
+          }
           if (id === 'leaderboard') await expect(page.locator('.hx-stats')).toContainText('10,400')
           if (id === 'status' || id === 'weekly')
             await expect(page.locator('.hx-buckets button')).toHaveCount(30)

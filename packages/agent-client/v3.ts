@@ -17,6 +17,7 @@ import {
   seriesDirectory,
 } from '../../src/v31/series/registry'
 export { seriesBySlug, seriesDirectory }
+export { inspectSettlement } from './settlement'
 import { parseV3, v3Operations } from '../../src/v3/protocol'
 import {
   amount,
@@ -104,7 +105,8 @@ async function read(response: Response) {
     const code = isRecord(data.error) ? data.error.code : null
     // Expose only short, well-formed delay-seconds, never arbitrary header text.
     // A retry hint alone never authorizes a wallet action or automatic SDK retry.
-    const delay = response.status === 503 ? response.headers.get('retry-after') : null
+    const delay =
+      response.status === 503 || response.status === 429 ? response.headers.get('retry-after') : null
     throw new ServiceError(
       typeof code === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(code) ? code : 'API_ERROR',
       'V3 request failed. Check any existing transaction in your wallet before retrying.',

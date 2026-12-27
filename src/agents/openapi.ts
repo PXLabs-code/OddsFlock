@@ -390,7 +390,25 @@ export function openapi(origin: string) {
           },
           default: {
             description: 'Invalid input, state conflict or unavailable chain. No transaction was sent.',
-            content: content(object({ error: object({ code: text, message: text }) })),
+            headers: {
+              'Retry-After': {
+                description:
+                  'Minimum wait in seconds before a new read on 429 or 503. Never resubmit a transaction.',
+                schema: { type: 'integer', enum: [10, 600] },
+              },
+            },
+            content: content(
+              object({
+                error: object(
+                  {
+                    code: text,
+                    message: text,
+                    retryAfterSeconds: { type: 'integer', enum: [10, 600] },
+                  },
+                  ['code', 'message'],
+                ),
+              }),
+            ),
           },
         },
       },

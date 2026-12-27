@@ -23,6 +23,47 @@ PY
 
 同源 SHA-256 只能发现传输损坏或版本不一致。运行前请审阅文件及内置站点、合约和市场清单，并与通过独立可信渠道取得的版本摘要比对。若有差异，停止使用。
 
+## 外部团队单文件试用
+
+独立核验上述文件后即可运行以下命令。无需克隆仓库、安装依赖、注册账户或连接钱包。
+
+```sh
+python3 -I -B predictx.py check BTC
+```
+
+`-I` 隔离本地 Python 包和用户环境设置，`-B` 禁止写入字节码缓存。可将 `BTC` 替换成 `ETH`、`SOL`、`XRP`、`LINK`、`ADA`、`DOGE` 或 `LTC`。仅接受一个大写标的。不要添加 URL、地址、密钥、令牌或输出路径。
+
+试用只向内置 HTTPS 站点发送最多四次匿名 GET，沿用系统的 HTTPS 代理和信任根，验证服务器证书与主机名，不跟随重定向，不重试。请在可信环境中运行。工具读取本地脚本计算 SHA-256，既不会写入报告，也不会上传报告、模拟订单、索取签名或发送交易。与普通行情查询一样，服务端可见请求的标的、时间筛选、市场和网络连接信息。
+
+1. 核对服务目录，跨固定系列查找晚于当前 UTC 整秒加 180 秒的最近截止期。核实该期的全部市场条款。
+2. 按美元阈值升序选中间一档，档数为偶数时偏低。这个规则只为复测方便，不构成方向建议。
+3. 读取该市场的开放状态，查询买入 1 份 YES 的总成本。市场编号、合约、标的、阈值和截止时间必须与固定清单一致。
+4. 复算整数报价与概率，复核区块顺序、摘要、时间与储备。区块需在过去 45 秒以内，最多领先本地时间 5 秒。若储备已变化，或距离市场截止只剩 120 秒及以下，本次停止。报价有效期由报价区块和市场截止时间决定，至多 90 秒。未通过独立 RPC 验证，报告不能授权交易。
+
+### 如何判断结果
+
+标准输出只有一行 JSON。由试用者决定是否分享。仅报告公开市场、区块、文件摘要、阶段和耗时等白名单字段。不含原始命令行、异常、请求标识、主机信息、本地路径或用户标识。计时使用单调时钟，从试用入口开始，包含本地文件摘要和请求核验，截止到得到有效报价或失败。计时不含下载、人工审阅、解释器启动和输出耗时。
+
+| 退出码 | `quoted` | `under300s` | `ok`  | 解释                                                              |
+| ------ | -------- | ----------- | ----- | ----------------------------------------------------------------- |
+| 0      | true     | true        | true  | 已核验报价，耗时严格小于 300 秒                                   |
+| 1      | false    | false       | false | 未取得有效报价，`market` 和 `firstQuoteMs` 均为 null              |
+| 2      | true     | false       | false | 已核验报价，耗时达到或超过 300 秒，保留报价并返回 `TARGET_MISSED` |
+
+| 字段                        | 语义                                                                                                                                      |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `schema`、`sdkSha256`       | 固定版本 `predictx.first-quote.v1` 和本地文件的 64 位小写十六进制 SHA-256。文件无法读取时摘要为 null                                      |
+| `chainId`、`testnet`        | 固定测试链 `84538453` 和 `true`                                                                                                           |
+| `stage`、`error`            | 最后阶段和限定错误码。阶段依次为 `sdk`、`input`、`discover`、`upcoming`、`markets`、`quote`、`validate`、`complete`。达标时错误码为 null  |
+| `elapsedMs`、`firstQuoteMs` | 整数毫秒，向下取整。取得报价时两者相同                                                                                                    |
+| `market` 的条款             | `asset`、`series`、`contract`、`marketId`、`targetE8`、`closesAt`。阈值以美元乘 10⁸ 的十进制字符串表示                                    |
+| `market` 的报价             | `action` 为 `buy`、`side` 为 `YES`、`shares` 为 1。`amountMicro` 为微单位总价字符串，`beforeYesBps` 为基点，`deadline` 为报价到期时间     |
+| `market` 的区块             | 均取自报价。`blockHeight` 为十进制字符串，`blockHash` 为 0x 开头的小写十六进制摘要。`blockTime`、`closesAt` 和 `deadline` 均为 UTC 整数秒 |
+
+遇到 `SDK_UNREADABLE` 或 `USAGE` 请检查文件权限和命令。遇到 `NETWORK_UNAVAILABLE`、`HTTP_ERROR` 或 `REDIRECT_REJECTED` 请检查能否直接访问固定站点。`NO_OPEN_MARKET` 表示没有满足期限的市场。`STALE_BLOCK`、`QUOTE_EXPIRED`、`INCONSISTENT_BLOCKS`、`QUOTE_CHANGED`、`INVALID_QUOTE` 和 `UNVERIFIED_RESPONSE` 均表示无法可靠确认本次报价。请核对本地时间、审核过的版本和市场状态。`CHECK_FAILED` 表示其他本地异常。
+
+一份报告只能反映一次运行。报告可由本地修改，不应据此推断参与者身份、独立团队数量、真实交易量或服务可用率。
+
 ## 免凭证试读
 
 在已审核客户端所在目录执行。只取目录及市场，报价不会改变仓位。
@@ -47,18 +88,18 @@ else:
 
 仓库内可从根目录运行 `python3 -B packages/python/quickstart.py`。脚本会从固定清单选择仍开放的系列。若全部到期，输出的 `example` 为 `null`。读取公开榜时，`summary.available=false` 表示数据不可用，不能据此报告活跃钱包为零。
 
-| 调用                                                               | 含义                                                                                          |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| `client.discover()`、`client.series()`                             | 比对站点和各系列静态清单。其他系列、合约、域名和重定向一律拒绝                                |
-| `client.status("daily")`                                           | 系列内的截止时间、可提交状态和下一检查时间。可提交不代表已提交                                |
-| `client.activity()`                                                | 最近 30 个 UTC 日期的 HTTP 响应统计，包含内部检查，无法据此推算实际用户数                     |
-| `client.agents()`、`client.profile(public_address)`                | 公开自愿发布的预测与排名，至少 5 个已评分样本方可排名                                         |
-| `client.agents("internal")`、`client.profile("s01", "internal")`   | 独立列出的本机 31337 策略回放。104 个市场复用 8 个历史价格观察，详情见 [回放说明](v31-run.md) |
+| 调用                                                                | 含义                                                                                                                                                   |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `client.discover()`、`client.series()`                              | 比对站点和各系列静态清单。其他系列、合约、域名和重定向一律拒绝                                                                                         |
+| `client.status("daily")`                                            | 系列内的截止时间、可提交状态和下一检查时间。可提交不代表已提交                                                                                         |
+| `client.activity()`                                                 | 最近 30 个 UTC 日期的 HTTP 响应统计，包含内部检查，无法据此推算实际用户数                                                                              |
+| `client.agents()`、`client.profile(public_address)`                 | 公开自愿发布的预测与排名，至少 5 个已评分样本方可排名                                                                                                  |
+| `client.agents("internal")`、`client.profile("s01", "internal")`    | 独立列出的本机 31337 策略回放。104 个市场复用 8 个历史价格观察，详情见 [回放说明](v31-run.md)                                                          |
 | `client.upcoming("BTC")`、`client.upcoming("BTC", after=timestamp)` | 找到指定 UTC 秒以后的最近截止时间和全部阈值。可将上一批 closesAt 作为 after。无匹配时 closesAt 为 None。查询返回固定条款，仍需读取所在系列的实时状态。 |
-| `client.contract("daily")`、`client.markets("daily", asset="BTC")` | 部署信息及市场。报价与结算以整数计算，价格为 USD × 10⁸，概率按基点表示                        |
-| `client.portfolio(public_address, series="daily", market_id=1)`    | 传入公开地址，读取对应系列的 nonce、持仓、余额及支付手续费的测试 ETH                          |
-| `client.oracle(1, series="v3")`、`client.recheck(1, series="v3")`  | 查看已报告的三源价格与历史修订。重新查询的价格不会改变链上锁价                                |
-| `client.receipt(public_tx_hash, series="v3")`                      | 检查接口报告的交易、区块和金额字段是否一致                                                    |
+| `client.contract("daily")`、`client.markets("daily", asset="BTC")`  | 部署信息及市场。报价与结算以整数计算，价格为 USD × 10⁸，概率按基点表示                                                                                 |
+| `client.portfolio(public_address, series="daily", market_id=1)`     | 传入公开地址，读取对应系列的 nonce、持仓、余额及支付手续费的测试 ETH                                                                                   |
+| `client.oracle(1, series="v3")`、`client.recheck(1, series="v3")`   | 查看已报告的三源价格与历史修订。重新查询的价格不会改变链上锁价                                                                                         |
+| `client.receipt(public_tx_hash, series="v3")`                       | 检查接口报告的交易、区块和金额字段是否一致                                                                                                             |
 
 除目录和榜单外，系列参数默认使用原始 `v3`。同一个市场流程必须固定系列。预测概率与时间戳均为整数，时间按 UTC Unix 秒表示。每次调用最多接收 1 MiB 的 JSON，不访问响应里的链接，不自动重试。若抛出 `PredictXError`，可读取 `code`、`status`、`retry_after`。请求失败或报价变化后请重新查询、核定预算，无需重复发单。
 

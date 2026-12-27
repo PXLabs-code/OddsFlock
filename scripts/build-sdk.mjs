@@ -61,6 +61,7 @@ export async function publicSdk() {
     if (v === 'v3')
       for (const name of [
         'createHubClient',
+        'inspectSettlement',
         'createForecast',
         'forecastData',
         'prepareForecastPublication',

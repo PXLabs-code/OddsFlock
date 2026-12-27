@@ -17,6 +17,10 @@ import {
 } from '../src/v31/directory/guide'
 import { evidencePath } from '../src/v31/verified'
 import { nextTerms } from '../src/v31/series/registry'
+import { compareSettlement } from '../packages/agent-client/settlement'
+import type { V3Receipt } from '../src/v3/types'
+import { pilotGuide, pilotPath } from '../src/v31/directory/pilot'
+import { checkSiteEvidence } from './v31-index/gate'
 
 async function download(path: string) {
   const url = published + path
@@ -54,10 +58,18 @@ async function read<T>(slug: string, action: () => Promise<T>) {
 }
 
 async function main() {
-  assert.equal(process.argv.length, 2)
+  const flag = process.argv[2]
+  assert(
+    process.argv.length === 2 ||
+      (process.argv.length === 3 && (flag === '--all-receipts' || flag === '--require-complete')),
+  )
+  const final = flag === '--require-complete'
+  const all = Boolean(flag)
   const evidence = publicEvidence(published)
+  checkSiteEvidence(evidence, final)
   const served = await (await download(evidencePath)).json()
   assert.deepEqual(served, evidence)
+  assert.equal(await (await download(pilotPath)).text(), pilotGuide())
   const guide = await (await download(forecastGuidePath)).text()
   assert.equal(guide, publicForecastGuide(published))
   assert.deepEqual(await (await download(forecastSchemaPath)).json(), publicForecastSchema(published))
@@ -78,6 +90,8 @@ async function main() {
   const board = await hub.agents()
   assert(board.scope === 'public' && board.summary.available)
   assert((await hub.activity()).available)
+  let receipts = 0,
+    signatures = 0
   let verified = 0,
     settled = 0,
     observed = 0
@@ -88,6 +102,7 @@ async function main() {
     assert.equal(book.count, s.count)
     assert.equal(book.markets.length, s.count)
     const archive = evidence.series.find((a) => a.slug === s.slug)
+    const cache = new Map<string, V3Receipt>()
     if (archive) {
       assert.equal(archive.contract, s.contract)
       for (const row of archive.markets) {
@@ -100,19 +115,32 @@ async function main() {
             market.priceE8 === row.priceE8 &&
             market.sourceMarketId === row.sourceMarketId,
         )
+        if (all) {
+          await compareSettlement(served, s.slug, row.marketId, async (hash, group) => {
+            assert.equal(group.net.address, s.contract)
+            const cached = cache.get(hash)
+            if (cached) return cached
+            const r = await read(s.slug, () => client.receipt({ hash }))
+            cache.set(hash, r)
+            return r
+          })
+        }
         observed++
       }
     }
+    receipts += cache.size
+    if (all && archive) assert.equal(cache.size, archive.counts.confirmed)
     const resolved = book.markets.filter((m) => m.status === 'resolved')
-    // Sample the latest already locked price of each contract. No report can be
-    // created by this lookup for a settled market.
-    const row = resolved.at(-1)
-    if (row) {
+    // Only query existing locks. The final gate reads every distinct signed
+    // archive within each contract, including the two original V3 samples.
+    const checks = all ? resolved.filter((m) => m.marketId === m.sourceMarketId) : resolved.slice(-1)
+    for (const row of checks) {
       const proof = await read(s.slug, () => client.oracle({ marketId: row.marketId }))
       assert.equal(proof.state, 'resolved')
       assert.equal(proof.proofHash, row.proofHash)
       assert.equal(proof.priceE8, row.priceE8)
       assert(proof.proof && proof.proof.length === 386, 'Missing signed price ' + s.slug)
+      signatures++
     }
     console.log(
       JSON.stringify({
@@ -120,7 +148,8 @@ async function main() {
         block: book.block.height,
         markets: book.count,
         settled: resolved.length,
-        proofId: row?.marketId ?? null,
+        receiptChecks: cache.size,
+        proofIds: checks.map((m) => m.marketId),
       }),
     )
     verified += s.count
@@ -128,9 +157,15 @@ async function main() {
   }
   assert.equal(verified, catalogue.marketCount)
   assert.equal(observed, evidence.totals.confirmed)
+  if (all) assert.equal(receipts, observed)
+  if (final) assert(signatures >= evidence.totals.first && receipts === 122)
   console.log(
     JSON.stringify({
-      event: 'site_verified',
+      event: final ? 'site_complete' : 'site_snapshot_verified',
+      final,
+      receipts,
+      signatures,
+      verifiedAssetCutoffs: evidence.measurements.assetCutoffs,
       origin: published,
       series: catalogue.series.length,
       verified,

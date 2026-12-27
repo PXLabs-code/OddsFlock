@@ -11,7 +11,23 @@ export function safeError(error: unknown) {
     503,
   )
 }
-export const errorPayload = (err: ServiceError) => ({ error: { code: err.code, message: err.message } })
+// JSON-RPC tool failures travel on HTTP 200, so an HTTP header by itself
+// cannot tell a model when it can make another read. Use the same bounded
+// values as REST. A delay never grants consent to sign or repeat a write.
+export function readDelay(status: number) {
+  return status === 503 ? 10 : status === 429 ? 600 : undefined
+}
+
+export function errorPayload(err: ServiceError) {
+  const retryAfterSeconds = readDelay(err.status)
+  return {
+    error: {
+      code: err.code,
+      message: err.message,
+      ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
+    },
+  }
+}
 
 export async function execute(key: Operation, raw: unknown, open = () => AgentReader.open()) {
   return readSnapshot(() => executeSnapshot(key, raw, open))

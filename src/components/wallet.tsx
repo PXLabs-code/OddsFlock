@@ -590,8 +590,8 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
                   {new Date(session.expiresAt).toLocaleString(lang === 'en' ? 'en-US' : 'zh-CN')}
                   <br />
                   {t(
-                    '退出将撤销本网站的登录会话，钱包连接权限可在钱包内管理。',
-                    'Signing out ends the website session. Manage site permissions in your wallet.',
+                    '退出只结束网站会话。退出、换账户或关闭页面后，链上授权仍有效。要提前停止代理交易，请用所有者账户在授权钱包中撤销并核验回执。',
+                    'Signing out only ends this session. Agent permissions stay active on-chain after sign-out, an account switch or closing this page. To stop an agent early, use the owner account to revoke access in Agent wallet and verify the receipt.',
                   )}
                 </p>
                 <button

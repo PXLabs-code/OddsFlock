@@ -1,6 +1,8 @@
 'use client'
 import { useState } from 'react'
 import { evidencePath, verifiedSnapshot } from '@/v31/verified'
+import { archiveState, settlementMetrics } from '@/v31/verified/metrics'
+import type { V3Block } from '@/v3/types'
 import {
   Activity,
   ArrowUpRight,
@@ -32,21 +34,33 @@ const labels: Record<KeeperStage, [string, string]> = {
   void: ['已作废', 'Void'],
   voidable: ['可作废', 'Voidable'],
 }
-function MarketStatus({ en, slug, m }: { en: boolean; slug: string; m: KeeperMarket }) {
+const archiveLabels = {
+  outside: ['本次范围外', 'Outside this release'],
+  pending: ['暂无已核验回执', 'No verified receipt yet'],
+  failed: ['交易已回滚', 'Reverted transaction'],
+  verified: ['回执与链上一致', 'Receipt matches chain'],
+  voided: ['已核实作废', 'Void confirmed'],
+  mismatch: ['与当前区块不符', 'Block mismatch'],
+} as const
+function MarketStatus({
+  en,
+  slug,
+  m,
+  block,
+}: {
+  en: boolean
+  slug: string
+  m: KeeperMarket
+  block: V3Block
+}) {
   const t = language(en)
   const label = labels[m.state]?.[Number(en)] ?? '—'
   const href = pathPrefix + seriesPath(slug)
   const row = verifiedSnapshot.series
     .find((s) => s.slug === slug && s.contract === seriesBySlug(slug)?.net.address)
     ?.markets.find((r) => r.marketId === m.marketId)
-  const verified =
-    !!row?.hash &&
-    row.status === 'confirmed' &&
-    row.asset === m.asset &&
-    row.closesAt === m.closesAt &&
-    row.result === m.result &&
-    row.proofHash === m.proofHash &&
-    row.priceE8 === m.priceE8
+  const state = archiveState(row, m, block)
+  const verified = !!row && (state === 'verified' || state === 'voided')
   return (
     <details className="hx-disclose">
       <summary className="hx-status-row">
@@ -74,6 +88,12 @@ function MarketStatus({ en, slug, m }: { en: boolean; slug: string; m: KeeperMar
             <dt>{t('首次报价期限', 'First lock deadline')}</dt>
             <dd>{utc(m.submitBefore, true)} UTC</dd>
           </div>
+          <div>
+            <dt>{t('版本归档', 'Release archive')}</dt>
+            <dd className={state === 'mismatch' ? 'hx-loss' : undefined}>
+              {archiveLabels[state][en ? 1 : 0]}
+            </dd>
+          </div>
           {verified && (
             <>
               <div>
@@ -82,10 +102,12 @@ function MarketStatus({ en, slug, m }: { en: boolean; slug: string; m: KeeperMar
                   #{row.block} · {utc(row.confirmedAt!, true)} UTC
                 </dd>
               </div>
-              <div>
-                <dt>{t('自可签发起', 'From eligibility')}</dt>
-                <dd>{row.delaySeconds} s</dd>
-              </div>
+              {state === 'verified' && (
+                <div>
+                  <dt>{t('可签发至入块', 'Eligibility to inclusion')}</dt>
+                  <dd>{row.delaySeconds} s</dd>
+                </div>
+              )}
             </>
           )}
           {!!m.sourceMarketId && (
@@ -251,6 +273,7 @@ function Traffic({ en }: { en: boolean }) {
 function AuditRecord({ en }: { en: boolean }) {
   const t = language(en)
   const { totals: x, asOf, rolls } = verifiedSnapshot
+  const latency = settlementMetrics(verifiedSnapshot)
   return (
     <section className="vx-card hx-card hx-explain">
       <div className="hx-between">
@@ -276,12 +299,20 @@ function AuditRecord({ en }: { en: boolean }) {
       />
       <dl className="hx-facts">
         <div>
-          <dt>{t('独立锁价', 'First price locks')}</dt>
+          <dt>{t('合约首次锁价', 'First price locks')}</dt>
           <dd>{x.first}</dd>
         </div>
         <div>
           <dt>{t('复用锁价', 'Shared prices')}</dt>
           <dd>{x.shared}</dd>
+        </div>
+        <div>
+          <dt>{t('标的与截止时间组合', 'Distinct asset cutoffs')}</dt>
+          <dd>{latency.assetCutoffs}</dd>
+        </div>
+        <div>
+          <dt>{t('入块用时 P50 / P95', 'Inclusion P50 / P95')}</dt>
+          <dd>{latency.delaySamples ? latency.p50Seconds + ' / ' + latency.p95Seconds + ' s' : '—'}</dd>
         </div>
         <div>
           <dt>{t('未观察', 'Unobserved')}</dt>
@@ -306,8 +337,8 @@ function AuditRecord({ en }: { en: boolean }) {
       <p>
         {asOf ? t('最近核验区块时间', 'Last verified block') + ' · ' + utc(asOf, true) + ' UTC. ' : ''}
         {t(
-          '仅计入本次测试范围内已复核的回执。回执随版本更新，实时状态见市场列表。',
-          'Only verified test receipts count. The archive updates with releases. See the market list for live status.',
+          '仅计本轮已复核的测试回执。用时从允许签发到交易入块，仅含 YES 或 NO 结算。归档随版本更新。',
+          'Only verified test receipts count. Delays run from reporting eligibility to block inclusion for YES and NO results. The archive updates with releases.',
         )}
       </p>
     </section>
@@ -320,7 +351,29 @@ function StatusList({ en, series }: { en: boolean; series: MarketSeries }) {
   const [filter, select] = useState('all'),
     [limit, more] = useState(12)
   const status = state.data
-  if (!status) return <Wait en={en} {...state} />
+  if (!status)
+    return (
+      <div className="hx-grid">
+        <div className="hx-stack">
+          <Wait en={en} {...state} />
+          {state.failed && (
+            <section className="vx-card hx-card hx-explain">
+              <h2>
+                <Blocks size={17} />
+                {t('实时状态不可用', 'Live status unavailable')}
+              </h2>
+              <p>
+                {t(
+                  '仍可查看已发布的结算回执。请等实时区块恢复后再核对当前市场或发起交易。',
+                  'The release archive is still available. Wait for a verified live block before acting on a market.',
+                )}
+              </p>
+            </section>
+          )}
+        </div>
+        <AuditRecord en={en} />
+      </div>
+    )
   const { counts: c, block, markets } = status
   const rows = markets.filter(
     (m) =>
@@ -392,7 +445,7 @@ function StatusList({ en, series }: { en: boolean; series: MarketSeries }) {
               <span />
             </div>
             {rows.slice(0, limit).map((m) => (
-              <MarketStatus key={m.marketId} m={m} slug={slug} en={en} />
+              <MarketStatus key={m.marketId} m={m} slug={slug} block={block} en={en} />
             ))}
             {!rows.length && (
               <p className="hx-empty">

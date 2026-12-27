@@ -1,7 +1,7 @@
 // Exercise the actual Request/Response handlers entirely in memory.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { published, version } from '../src/agents/protocol'
+import { ServiceError, published, version } from '../src/agents/protocol'
 import { v3Operations, prefix } from '../src/v3/protocol'
 import { publicV3 } from '../src/v3/config'
 import { contractV3 } from '../src/v3/execute'
@@ -349,6 +349,34 @@ test('An unavailable chain yields bounded retry guidance without disclosing the 
   const { error } = await response.json()
   assert.equal(error.code, 'RPC_UNAVAILABLE')
   assert(!error.message.includes('internal detail'))
+  assert.equal(error.retryAfterSeconds, 10)
+})
+
+test('MCP tool errors include safe machine-readable cooldowns on both transports', async (t) => {
+  let cause: Error
+  const attempts = t.mock.method(AgentReader, 'open', async () => {
+    throw cause
+  })
+  for (const [status, seconds] of [
+    [503, 10],
+    [429, 600],
+    [404, undefined],
+    [409, undefined],
+  ] as const) {
+    cause = new ServiceError('TEST_ERROR', 'Failed', status, 123456789)
+    const response = await call(api + 'markets/', undefined, status)
+    const expected = await response.json()
+    assert.equal(response.headers.get('Retry-After'), seconds === undefined ? null : String(seconds))
+    assert.equal(expected.error.retryAfterSeconds, seconds)
+    for (const v of [modern, legacy]) {
+      const result = (await (await call(mcp, rpc('tools/call', { name: 'list_markets' }, v))).json())
+        .result
+      assert.equal(result.isError, true)
+      assert.equal(result.structuredContent, undefined)
+      assert.deepEqual(JSON.parse(result.content[0].text), expected)
+    }
+  }
+  assert.equal(attempts.mock.callCount(), 12)
 })
 
 test('V3 contract information uses verified release pins or fails closed across REST and MCP', async () => {

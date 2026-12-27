@@ -2,6 +2,8 @@
 
 所有交易均使用无现金价值的测试 pxUSDC。实际签名账户用开发网 ETH 支付 Gas。请给所有者和 Agent 分配独立的测试账户。所有者直接部署钱包并控制授权、平仓和提款。Agent 只能在授权范围内买入、卖出或将兑付领回这个钱包。
 
+**退出网站、断开钱包连接、切换账户和关闭网页均不会撤销链上授权。** 要提前终止代理交易，用所有者账户打开原系列的授权钱包，核对合约地址和当前代理，点击「撤销代理」并确认交易。核验成功回执后刷新链上授权。生效前的成交仍然有效，已有持仓和余额保留。未到交易截止时所有者可以卖出，结算后可领取。仅转回余额也不会撤销授权。
+
 ## 选择市场
 
 TypeScript 入口为 `packages/agent-client/delegate.ts`，浏览器模块为 `/sdk/delegate.mjs`。下载后先用可信发布记录核对文件摘要。SDK 只读链上数据并生成待审核的交易对象。它不读取浏览器钱包，不接受私钥、助记词、签名或自定义交易目标，也没有广播方法。
@@ -73,6 +75,37 @@ async function authorize(wallet: Address, owner: Address, agent: Address, id: nu
 
 换钥、撤销再授权均不会恢复已经花掉的累计预算。日预算在 UTC 午夜重算。风险等于未平仓成本加历史已实现亏损，盈利不冲销过往亏损。单笔限额同时约束买入和卖出，退出大仓位可能需要拆单。详见[合约说明](./v31-contracts.md)。
 
+### 复核剩余额度
+
+换钥时核对原代理、新代理、市场与方向、到期时间和各项已用额度。新代理继承原期限与剩余额度。重新配置会替换整套权限，务必逐项核对。代理授权到期后，代理无法继续交易或领取，所有者仍可操作。链上权限与网站会话各自到期。
+
+例如[公开演练](v31-wallet-drill.md)买入 8 份后卖出 3 份，剩余 5 份。换钥前的账本如下，金额均为测试 pxUSDC。
+
+| 项目            |   已用 | 上限 |   剩余 |
+| --------------- | -----: | ---: | -----: |
+| 累计买入        | 4.0008 |    8 | 3.9992 |
+| 当日买入（UTC） | 4.0008 |    8 | 3.9992 |
+| 风险            | 2.5005 |    6 | 3.4995 |
+
+卖出会释放一部分成本，累计买入和当日买入不会回退。即使单笔允许 5，这时新增买入最多也只可能支出 3.4995。余额、截止时间、市场方向、买卖单价和包含价格冲击的滑点还会限制交易。以下只读示例计算代理买入的金额上界。实际订单仍须执行 SDK 预检并在自己的钱包中复核。
+
+```ts
+async function buyCeilingMicro(wallet: Address, agent: Address, marketId: number, side: 'YES' | 'NO') {
+  const s = await sdk.read(wallet)
+  const p = s.policy
+  if (!p || !s.active || p.agent.toLowerCase() !== agent.toLowerCase()) return 0n
+  if (!(side === 'YES' ? p.yesIds : p.noIds).includes(marketId)) return 0n
+  const cap = [
+    BigInt(s.balanceMicro),
+    BigInt(p.perTradeMicro),
+    BigInt(p.budgetMicro) - BigInt(s.spentMicro),
+    BigInt(p.dailyMicro) - BigInt(s.dailySpentMicro),
+    BigInt(p.maxRiskMicro) - BigInt(s.riskMicro),
+  ].reduce((a, b) => (a < b ? a : b))
+  return cap > 0n ? cap : 0n
+}
+```
+
 ## Agent 买卖和领取
 
 ```ts
@@ -108,6 +141,25 @@ Agent 也可发送 `claim`，但必须获准该市场全部持仓方向。所有
 钱包交易序号 `nonce` 与市场买卖序号 `marketNonce` 彼此独立。配置、换钥、撤销、交易和领取会使钱包序号递增。交易和领取在合约内强制核对预期序号。所有者管理操作仅在 SDK 预检时核对序号，领取测试币与提款不递增序号。应串行提交并等待确认。已进入区块的交易无法靠后续撤销回滚。
 
 如果代理在所有者复核之后、配置或换钥或撤销上链之前完成交易或领取，回执中的钱包序号可能比预期更大。SDK 在收录区块逐一核对新增成交次数、已领取市场数量、最终授权内容与原始事件，确保增量可全部解释。若同一区块内还有后续操作，SDK 最多复查 64 笔后续交易的回执。证据不完整、出现其他授权变更或超出这一读取上限时会拒绝确认。此时应核对原始哈希、链上授权和余额，切勿重新发起相同请求。
+
+### 本机查账与跨设备核验
+
+1. 用原签名账户和原浏览器打开「授权钱包」，选择原系列并展开「本机操作记录」。已完成记录支持「按原哈希复核」，仅发起链上读取。页面核对原意图、合约、输入数据、收录区块、状态、金额和费用。即使核对失败，也会保留原记录。回滚的交易仍需支付网络费。
+2. 未决请求优先核验已保存的哈希。如果钱包响应丢失，在原钱包中找回本次请求的哈希。钱包加速后仅接受同一已复核操作的成功替代交易。用户确认从未提交、链上与钱包也均无待处理交易后，才可对无哈希的未知请求手动解除本机锁定。此入口最早在两分钟后出现。不要据此判断交易已取消。
+3. 每个浏览器、系列和签名账户保留最多 64 条请求。所有者在自己的浏览器中看不到其他设备上由代理独立提交的本机记录。可按合约地址查看链上余额和持仓。本机列表不能替代完整交易账簿。清除浏览器数据不会清除链上仓位或终止授权。
+4. 跨设备复核由原操作方在可信环境使用 SDK。提交前独立保存原始 `intent` 与 `plan`，收到钱包响应后保存 `hash`。以下用原资料重新验证，即使审单窗口已过期也可以使用。不要根据待核验交易反推一份「原意图」。单独的哈希无法证明用户当时批准的内容。不要把密钥、助记词、会话信息、原始交易签名或私有策略传给网站或第三方。
+
+```ts
+import type { DelegatePlan } from './packages/agent-client/delegate'
+import type { Hash } from 'viem'
+
+async function inspectSaved(intent: DelegateIntent, plan: DelegatePlan, hash: Hash) {
+  if (plan.slug !== sdk.slug) throw Error('Check the original series')
+  const receipt = await sdk.receipt(intent, plan, hash)
+  if (BigInt(receipt.confirmations) < 2n) throw Error('Check the same hash again later')
+  return receipt // Check status, inclusion, amountMicro and gasPaidWei against your original records.
+}
+```
 
 ## 本地复测
 

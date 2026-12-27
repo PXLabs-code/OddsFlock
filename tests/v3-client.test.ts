@@ -109,10 +109,13 @@ test('SDK recheck verifies the original signature and rejects inconsistent compa
     await assert.rejects(read(patch), AgentError)
 })
 
-test('V3 surfaces a bounded HTTP 503 read delay and never replays a request itself', async () => {
+test('V3 surfaces a bounded HTTP 429 or 503 read delay and never replays a request itself', async () => {
   for (const [status, header, seconds] of [
     [503, '10', 10],
     [503, '45', 45],
+    [429, '600', 600],
+    [429, '600garbage', undefined],
+    [429, '10000', undefined],
     [503, undefined, undefined],
     [503, '10junk', undefined],
     [503, '0', undefined],

@@ -1,7 +1,8 @@
 'use client'
-import { useEffect, useReducer, useState, type ReactNode } from 'react'
+import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react'
 import { AlertCircle, ArrowUpRight, ChevronDown, RefreshCw } from 'lucide-react'
 import {
+  AgentError,
   createHubClient,
   type DirectoryResults,
   type DirectoryKey,
@@ -21,7 +22,15 @@ export function useRemote<K extends DirectoryKey>(
   const body = JSON.stringify(args)
   const tag = key + body
   const [version, reload] = useReducer((n) => n + 1, 0)
-  const [state, set] = useState<{ tag: string; data?: DirectoryResults[K]; error?: boolean }>()
+  const [state, set] = useState<{
+    tag: string
+    data?: DirectoryResults[K]
+    error?: boolean
+    retryAt?: number
+  }>()
+  // Keep each query's cooldown across visibility changes and tab switches.
+  // It controls only reads. No pending action or signature is stored here.
+  const blocked = useRef(new Map<string, number>())
   useEffect(() => {
     if (!enabled) return
     let active = true,
@@ -29,6 +38,12 @@ export function useRemote<K extends DirectoryKey>(
     const controller = new AbortController()
     const read = async () => {
       if (!active || busy || document.hidden) return
+      const retryAt = blocked.current.get(tag) ?? 0
+      if (Date.now() < retryAt) {
+        set({ tag, error: true, retryAt })
+        return
+      }
+      blocked.current.delete(tag)
       busy = true
       try {
         const data = await createHubClient({ origin: window.location.origin }).call(
@@ -37,8 +52,12 @@ export function useRemote<K extends DirectoryKey>(
           controller.signal,
         )
         if (active) set({ tag, data })
-      } catch {
-        if (active) set({ tag, error: true })
+      } catch (e) {
+        if (!active) return
+        const seconds = e instanceof AgentError ? e.retryAfterSeconds : undefined
+        const until = seconds ? Date.now() + seconds * 1000 : undefined
+        if (until) blocked.current.set(tag, until)
+        set({ tag, error: true, retryAt: until })
       } finally {
         busy = false
       }
@@ -57,7 +76,9 @@ export function useRemote<K extends DirectoryKey>(
   return {
     data: current?.data,
     failed: !!current?.error,
+    retryAt: current?.retryAt,
     retry: () => {
+      if (Date.now() < (blocked.current.get(tag) ?? 0)) return
       set(undefined)
       reload()
     },
@@ -78,15 +99,37 @@ export function money(micro: string, withSign = false) {
 }
 export const tone = (amount: string) =>
   BigInt(amount) < 0n ? 'hx-loss' : BigInt(amount) > 0n ? 'hx-profit' : ''
+function RetryRead({ en, retry, at }: { en: boolean; retry: () => void; at: number }) {
+  const t = language(en)
+  const [remaining, show] = useState(() => Math.max(0, Math.ceil((at - Date.now()) / 1000)))
+  useEffect(() => {
+    if (!at) return
+    const timer = setInterval(() => {
+      const next = Math.max(0, Math.ceil((at - Date.now()) / 1000))
+      show(next)
+      if (!next) clearInterval(timer)
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [at])
+  return (
+    <button type="button" disabled={remaining > 0} onClick={retry}>
+      <RefreshCw size={14} />
+      {t('重试', 'Retry')}
+      {remaining ? ' · ' + remaining + 's' : ''}
+    </button>
+  )
+}
 export function Wait({
   en,
   failed,
   retry,
+  retryAt = 0,
   small = false,
 }: {
   en: boolean
   failed: boolean
   retry: () => void
+  retryAt?: number
   small?: boolean
 }) {
   const t = language(en)
@@ -105,10 +148,7 @@ export function Wait({
       <span>
         {t('暂时无法核实数据，请稍后重试。', 'Data could not be verified. Please retry shortly.')}
       </span>
-      <button type="button" onClick={retry}>
-        <RefreshCw size={14} />
-        {t('重试', 'Retry')}
-      </button>
+      <RetryRead key={retryAt} en={en} retry={retry} at={retryAt} />
     </div>
   )
 }

@@ -19,6 +19,26 @@
 
 状态 `confirmed` 指已验证的 YES 或 NO 结算。`first + shared = confirmed`。`voided` 为有明确作废回执的市场。`failed` 仅指用 RPC 核验过的链上回滚。网络超时、缺失交易、等待确认、已截止但尚无有效证据及单纯读到终态的市场，都保持 `unobserved`。前端不应把 `closesAt` 已过去解释为交易成功。四类状态总计等于 `expected`。
 
+## 无需仓库的独立复核
+
+[公开只读示例](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/pilot.md) 可在已审阅的 `v3.mjs` 中调用 `inspectSettlement(snapshot, slug, marketId)`。本地固定清单指定合约、链和节点。只有回执、市场、入块时间、确认深度、事件、最终价格和签名证明都通过，才返回该笔回执及首次锁价的回执。共享记录还会核对同系列的原始价格来源。此检查不证明整个文件中的其余内容正确，仍依赖可信节点及报告者。
+
+站点的 `measurements.assetCutoffs` 按标的和截止秒去重。相同价格在两个合约分别首锁也只算一个观测。P50 和 P95 从已确认 YES 或 NO 的 `delaySeconds` 按最近秩计算，没有样本时为 `null`。该时间不含交易截止至允许签发的等待时间。统计不能替代独立策略或用户的样本量。
+
+```sh
+# 核对已部署文件、聚合统计、合约清单、实时市场及每个有结果的合约的最近证明
+npm run verify:v31:site
+
+# 对已归档的每笔确认记录和锁价逐一检查
+npm run verify:v31:site -- --all-receipts
+
+# 本轮最终验收同时要求 122 笔确认、34 笔首锁、88 笔共享、32 个标的与截止时间组合、
+# 4 个续期批次、180 个市场、9 步钱包演练和历史回放的完整性
+npm run verify:v31:site -- --require-complete
+```
+
+前两种命令只核对发布时的范围，允许有未观察条目。此时输出 `site_snapshot_verified`。最后一种若有缺失将非零退出，只有达到全部条件才输出 `site_complete`。以上命令检查从公网站点获得的响应。需独立复核整个索引时，仍需按下文从原始回执重新构建。
+
 ## 生成和复核
 
 从仓库根目录使用 Node.js 24。初始快照是 112 条未观察状态，所有交易字段均为空。只有初次交付空快照时使用以下核对命令。
@@ -81,6 +101,14 @@ node --import tsx scripts/v31-index/index.ts --review "$MAIN/history.jsonl" --ex
 
 生成器不会上传文件或刷新现有站点。发布新快照需要另行构建并部署站点。开发网交易仍受链重组和 RPC 可信度限制。
 
+## 归档耗时与限流
+
+每份结算报告只使用一个经过核验的链头。报告区块的市场状态和第二次入块读取每次最多合并五项，仍逐笔核验交易、事件、签名或共享来源、确认数、交易所在区块与当前状态。每笔回执读完后复查链头，组末再核对报告区块和链头。链头过期、重组或临时读取失败时，重新核验受影响的整组。结果按输入顺序合并。
+
+结算报告最多两组并发，历史记录与续期证书保持串行。底层只读客户端有自己的重试。归档层收到限流错误后，通知同轮另一组在下一次检查时停下，等待本轮结束，之后串行执行。`read_cooldown` 会输出等待秒数。等待至少 10 秒，并采用本轮最长的 `Retry-After`，支持秒数与 HTTP 日期。上游要求超过 300 秒时停止，等指定时间过去后再运行。每组最多尝试三次，因另一组暂停而中断的读取不占次数。进度事件不代表已落盘。所有输入都核验成功并通过指定范围与完整性检查后，`--write` 才用一个完整文件原子替换原快照。
+
+隔离链上，同一合约的一次首锁和四次共享结算共用 50 个 JSON-RPC 方法调用，经现有批处理发出 32 个本机 HTTP 请求。按 22 份五笔报告和 12 份单笔报告计算，122 笔正常路径预计需 1,316 个方法调用，原流程约为 2,564 个。这项估算不含续期证书、额外历史、重试和发布耗时。`--check` 会重新执行核验。应为每次核验单独预留时间，公网用时受 RPC 延迟和限流影响。
+
 ## 离线及隔离链测试
 
 ```sh
@@ -118,3 +146,11 @@ node --import tsx scripts/v31-index/index.ts --keeper "$MAIN/reports" \
 ```
 
 The base acceptance requires 32 first locks and 80 shared settlements. The expanded acceptance requires 34 first locks, 88 shared settlements and four verified rollover transactions. The ten weekly markets created for January 4 are future markets, excluded from settlement counts. Omit `--require-complete` for an interim release. A failed check leaves the previous snapshot intact. `--write` changes only the repository snapshot. Publication and deployment are separate operations.
+
+### Verification cost and rate limits
+
+Up to two settlement reports run concurrently. Each report uses a single verified chain head, checks every transaction and rechecks the head after every receipt. Historical market reads and independent second inclusion reads use batches of up to five. History and rollover checks remain sequential. A stale head or a reorganization invalidates the group. No intermediate group is published.
+
+If the transport passes a rate limit to the indexer, the sibling stops at its next checkpoint. After both reads finish, the indexer honors the longest `Retry-After` with a ten-second minimum, then runs serially. Values over five minutes stop the run. Wait the indicated time before retrying. A group gets at most three attempts, excluding interruptions caused by its sibling.
+
+One local five-receipt report used 50 RPC method calls in 32 loopback HTTP requests. The estimated 122-receipt path uses 1,316 method calls across 34 reports, excluding rollovers, additional histories, retries and deployment. Budget separately for a fresh `--check` pass. Public network latency may vary.

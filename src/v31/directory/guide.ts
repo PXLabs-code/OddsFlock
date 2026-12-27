@@ -22,10 +22,10 @@ export function publicForecastSchema(origin: string) {
     },
     marketId: { type: 'integer', minimum: 1, maximum: 64 },
   }
-  const shape = (properties: Record<string, unknown>) => ({
+  const shape = (properties: Record<string, unknown>, required = Object.keys(properties)) => ({
     type: 'object',
     properties,
-    required: Object.keys(properties),
+    required,
     additionalProperties: false,
   })
   const body = shape({
@@ -86,7 +86,16 @@ export function publicForecastSchema(origin: string) {
               description:
                 'Check the profile by digest before considering any further action. 409 can mean the forecast already exists. 429 requires a cooldown.',
               content: response(
-                shape({ error: shape({ code: { type: 'string' }, message: { type: 'string' } }) }),
+                shape({
+                  error: shape(
+                    {
+                      code: { type: 'string' },
+                      message: { type: 'string' },
+                      retryAfterSeconds: { type: 'integer', enum: [10, 600] },
+                    },
+                    ['code', 'message'],
+                  ),
+                }),
               ),
             },
           },

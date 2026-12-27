@@ -69,6 +69,29 @@ async function review(page: Page, fx: Bridge, select: Locator, expected: Guard) 
   if (expected.action === 'configure') {
     await expect(panel).toContainText('Risk ceiling')
     await expect(panel).toContainText('Max slippage')
+    await expect(panel).toContainText('Signing out does not revoke access')
+  }
+  if (
+    ['configure', 'rotate', 'revoke'].includes(expected.action) ||
+    ('shares' in expected && expected.signer === 'agent')
+  ) {
+    await expect(panel.getByRole('columnheader')).toHaveText(['Scope', 'Used', 'Limit', 'Remaining'])
+    await expect(panel).toContainText(/\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC/)
+    await expect(panel.getByRole('rowheader')).toHaveText(['Total buys', 'Day · UTC', 'Risk ceiling'])
+  }
+  if (expected.action === 'rotate') {
+    await expect(panel).toContainText(fx.agent)
+    await expect(panel).toContainText('Previous agent')
+    await expect(panel).toContainText('New agent')
+    await expect(panel).toContainText('inherits the same scope')
+  }
+  if (expected.action === 'revoke') {
+    await expect(panel).toContainText((await fx.policy()).agent)
+    await expect(panel).toContainText('Positions and balances stay in the wallet')
+  }
+  if (expected.action === 'withdraw') {
+    await expect(panel).toContainText('Owner receives')
+    await expect(panel).toContainText('Existing permissions and positions remain unchanged')
   }
   if ('shares' in expected) {
     const market = seriesBySlug(slug)!.catalogue[expected.id - 1]
@@ -226,6 +249,20 @@ test('agent wallet verifies deployment, limits, key rotation, revocation and ret
     expect(await fx.nonce()).toBe(3n)
     await page.reload()
     await expect(history(page).locator('.hx-log')).toHaveCount(6)
+    const log = history(page)
+    const held = fx.controls.calls
+    await expect(log).toContainText('independently saved intent')
+    const last = log.locator('.hx-log').first()
+    await last.locator(':scope > summary').click()
+    await expect(last).toContainText(fx.sent.at(-1)!.hash)
+    await expect(last).toContainText('Returned to owner')
+    await expect(last).toContainText('10,000 pxUSDC')
+    await expect(last).toContainText('Gas paid')
+    await expect(last.getByRole('textbox')).toHaveCount(0)
+    await button(last, 'Recheck saved hash').click()
+    await expect(last.getByRole('status')).toContainText('Receipt matches the saved record')
+    expect(fx.controls.calls).toBe(held)
+    await fit(page)
     expect(fx.sent.map((e) => e.action)).toEqual([
       'deploy',
       'faucet',
@@ -309,6 +346,20 @@ test('agent wallet declines a request and recovers a missing deployment response
     await expect(faucet(page)).toBeEnabled()
     expect(fx.controls.calls).toBe(2)
     expect(await fx.balance()).toBe(0n)
+    // Another genuine receipt from the same owner cannot confirm this new request.
+    await review(page, fx, faucet(page), { action: 'faucet' })
+    await confirm(page).click()
+    await expect(dialog(page).getByRole('alert')).toContainText('Outcome unknown')
+    await close(page)
+    await log.getByLabel('Transaction hash').fill(fx.sent[0].hash)
+    await button(log, 'Check receipt').click()
+    await expect(log.getByRole('alert')).toContainText('could not be matched')
+    await expect(log.locator('.hx-log').first()).toContainText('Unknown')
+    await log.getByLabel('Transaction hash').fill(fx.sent[1].hash)
+    await button(log, 'Check receipt').click()
+    await expect(log.locator('.hx-log').first()).toContainText('Confirmed')
+    expect(fx.controls.calls).toBe(3)
+    expect(fx.sent).toHaveLength(2)
   })
 })
 
@@ -460,6 +511,15 @@ test('separate agent buys and partially sells, owner revokes an open review and 
         await qty.fill('3')
         await submit(second, fx, reviewTrade, { action: 'sell', id, shares: 3, signer: 'agent' })
         expect((await fx.position(id)).yes).toBe(5n)
+        const sale = history(second).locator('.hx-log').first()
+        await expect(sale).toContainText('Sell · #' + id + ' YES × 3')
+        await sale.locator(':scope > summary').click()
+        await expect(sale).toContainText('Received')
+        await expect(sale).toContainText('Minimum proceeds')
+        await expect(sale).toContainText(fx.bound())
+        await expect(sale).toContainText(fx.agent)
+        await fit(second)
+        await sale.locator(':scope > summary').click()
         await form.getByLabel('Action').selectOption('buy')
         await qty.fill('1')
         await review(second, fx, reviewTrade, { action: 'buy', id, shares: 1, signer: 'agent' })

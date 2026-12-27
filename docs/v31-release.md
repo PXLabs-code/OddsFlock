@@ -8,29 +8,39 @@
 
 公开查询、SDK 下载、MCP 握手和获取报价无需登录。账户会话使用 SIWE。发布预测需要再次签署专用 EIP-712 消息。每笔交易都由独立签名账户发送。服务端仅保管测试价格报告密钥，不接收交易者的私钥或签名交易。
 
+## 免登录试用
+
+[公开试用说明](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/pilot.md) 包括单文件 Python、授权钱包查询与选定结算的独立读取。它不依赖私有仓库。首次试用后，开发者可选择只分享本地摘要。项目方可以在[试点复核工具](v31-pilot.md)中比对相同区块的报价和合约代码。程序不接收联系方式、私钥或授权，也无法证明时间记录和团队身份。
+
 ## 可以自行验证的内容
 
-| 目标 | 当前验证方式 | 证据或入口 |
-| --- | --- | --- |
-| 市场供给与结算 | 已核对原始 34 个市场和工厂首批 126 个市场。新增首批有 44 个不同资产与截止时间组合。实时状态与回执快照分开展示。 | [工厂发布](evidence/v31-publication.json) · [白名单](../src/v31/series/published.json) · [复核说明](v31-index.md) |
-| 限额授权 | 独立的所有者和交易代理。按系列授权，限制市场、方向、单笔、每日、总额、风险和期限。所有者可换钥或撤销，代理无提款权。 | [合约](v31-contracts.md) · [SDK](v31-delegate.md) · [测试网演练](evidence/v31-wallet-btc-hour-a.json) |
-| 高负载回放 | 50 个程序化策略钱包，104 个市场，5,200 笔买入、5,200 笔卖出和 5,200 笔领取。共 15,807 笔已签名本地交易，领取后抵押余额为零。 | [重放手册](v31-run.md) · [内部基准](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/agents/?scope=internal) |
-| 公开评分与使用数据 | 自愿公开签名、独立榜单、Brier 分数、命中率、关联买入和匿名响应统计。支持核对样本、D7 和 D30 分母及状态。 | [公开榜 API](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/v31/agents/) · [HTTP 计数](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/v31/activity/) |
-| 新 Agent 接入 | 独立 Node、Python、MCP 三条匿名路径以 300 秒内获取首个已核验报价为目标。全程不签名、不广播。 | [接入验收](v31-onboarding.md) · [Python](v31-python.md) · [Node](../packages/agent-client/README.md) · [MCP](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/mcp/) |
+| 目标               | 当前验证方式                                                                                                                 | 证据或入口                                                                                                                                                                     |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 市场供给与结算     | 已核对原始 34 个市场和工厂首批 126 个市场。新增首批有 44 个不同资产与截止时间组合。实时状态与回执快照分开展示。              | [工厂发布](evidence/v31-publication.json) · [白名单](../src/v31/series/published.json) · [复核说明](v31-index.md)                                                              |
+| 限额授权           | 独立的所有者和交易代理。按系列授权，限制市场、方向、单笔、每日、总额、风险和期限。所有者可换钥或撤销，代理无提款权。         | [合约](v31-contracts.md) · [SDK](v31-delegate.md) · [测试网演练](evidence/v31-wallet-btc-hour-a.json)                                                                          |
+| 高负载回放         | 50 个程序化策略钱包，104 个市场，5,200 笔买入、5,200 笔卖出和 5,200 笔领取。共 15,807 笔已签名本地交易，领取后抵押余额为零。 | [重放手册](v31-run.md) · [内部基准](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/agents/?scope=internal)                                                            |
+| 公开评分与使用数据 | 自愿公开签名、独立榜单、Brier 分数、命中率、关联买入和匿名响应统计。支持核对样本、D7 和 D30 分母及状态。                     | [公开榜 API](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/v31/agents/) · [HTTP 计数](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/v31/activity/) |
+| 新 Agent 接入      | 独立 Node、Python、MCP 三条匿名路径以 300 秒内获取首个已核验报价为目标。全程不签名、不广播。                                 | [接入验收](v31-onboarding.md) · [Python](v31-python.md) · [Node](../packages/agent-client/README.md) · [MCP](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/mcp/) |
 
 ### 首轮公开发布
 
 2026-12-27 07:11 UTC 从同一个受控网络分别运行三条冷启动路径。首次并发检查都取得了首笔报价。之后 Node 在另一次读取原始市场簿时遇到 `RPC_UNAVAILABLE`，该轮按失败记录。另一次协议检查遇到上游行情源暂不可用，未用过期值替代。重新发起独立的只读检查后 REST、MCP 的 20 个工具全部通过。完整的[两轮匿名接入结果](evidence/v31-onboarding.json)保留成功和失败数据。
 
-| 入口 | 首次获取报价 | 重测获取报价 | 重测完整流程 |
-| --- | ---: | ---: | ---: |
-| Node | 2.209 秒 | 1.379 秒 | 3.356 秒 |
-| Python | 1.653 秒 | 1.420 秒 | 4.730 秒 |
-| MCP | 1.312 秒 | 1.334 秒 | 4.163 秒 |
+| 入口   | 首次获取报价 | 重测获取报价 | 重测完整流程 |
+| ------ | -----------: | -----------: | -----------: |
+| Node   |     2.209 秒 |     1.379 秒 |     3.356 秒 |
+| Python |     1.653 秒 |     1.420 秒 |     4.730 秒 |
+| MCP    |     1.312 秒 |     1.334 秒 |     4.163 秒 |
 
 这些时间包含服务发现、制品校验和首次报价。客户端检查响应、已固定的合约与本地计算结果，此流程未从另一个 RPC 读链，没有签名和广播。人工操作、第三方网络及独立模型的用时可能不同。
 
 首轮验证使用了 253 项 Node 测试（含隔离的价格签发 Worker 验证）和 12 项 Python 测试。浏览器覆盖 66 项原有回归、28 项新增用例及 WebKit 手机和平板布局检查。实际发布另验证 D1 迁移、浏览器匿名访问及两个版本的报价、回执和历史复核入口。
+
+### 后续复测
+
+2026-12-27 07:44 UTC 公网复核时，160 个市场条款与本地一致。Node、Python、MCP 首报价分别为 1.452、1.530、1.408 秒。第一次协议检查的 REST 通过，MCP 的历史价格复查得到 `RPC_UNAVAILABLE`。超过冷却时间后，独立重测两条协议均为 20 项通过。工具错误可能随 HTTP 200 返回，客户端必须处理 `isError` 和 `error.retryAfterSeconds`。
+
+开发单文件试用入口时，首版禁用了系统 HTTPS 代理，本机获取服务目录失败。恢复遵循系统代理并保留 TLS 证书与主机名校验后，同一环境于 07:59 UTC 成功。脚本计时 1.095 秒，不含下载和人工审核。随后从固定节点在区块 3,775,656 复算了 BTC 小时组 A 的 #3，买入一份 YES 的询价为 500,138 微单位测试 pxUSDC。核对未签名或下单。
 
 ### 如何看懂这些数字
 
@@ -61,6 +71,9 @@ npm run testnet:v31:verify -- --refresh-references
 npm run testnet:v31:wallet -- --verify
 npm run sdk:build
 npm run verify:v31:onboarding
+npm run verify:v31:site
+# 只读复查本轮已经发布的全部结算回执和首锁
+npm run verify:v31:site -- --all-receipts
 ```
 
 生产发布另执行 Worker 打包、D1 迁移、协议一致性、浏览器和公开回读。处理到期市场与新批次的操作分别见 [结算工具](v31-keeper.md)、[续期工具](v31-roll.md) 和 [钱包演练](v31-wallet-drill.md)。写入操作需要独立测试账户并显式启动。站点不会替访问者发起链上交易。

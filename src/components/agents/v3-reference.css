@@ -108,6 +108,17 @@
 .v3-docs #series details summary {
   padding: 7px 0;
 }
+.v3-docs #wallet-sdk {
+  scroll-margin-block-start: 100px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 16px;
+}
+.v3-docs #wallet-sdk h3 {
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
 .ax .v3-downloads {
   margin: 15px 0;
   padding: 8px 15px;

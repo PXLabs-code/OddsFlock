@@ -629,7 +629,7 @@ function Workspace({ series, en, initial }: Props & { initial?: Address }) {
                 'After revocation the owner can still sell or claim. Test tokens have no monetary value. The network can reset.',
               )}
             </p>
-            <a href={navigate(en, true) + '#series'} className="vx-textlink">
+            <a href={navigate(en, true) + '#wallet-sdk'} className="vx-textlink">
               {t('接入授权钱包 SDK', 'Agent wallet SDK')} <ArrowUpRight size={14} />
             </a>
           </section>

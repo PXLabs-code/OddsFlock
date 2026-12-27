@@ -1,5 +1,8 @@
 """PredictX public testnet client for Python 3.10+, standard library only.
 
+After independently verifying this file, try python3 -I -B predictx.py check BTC.
+The command performs only anonymous reads and prints one local JSON report.
+
 This module has no wallet, signing, token approval, transaction submission, or
 forecast publication API. A draft is untrusted until an external reviewer
 checks the chain, deployed code, balances, simulation, nonce, fees and calldata.
@@ -8,6 +11,7 @@ checks the chain, deployed code, balances, simulation, nonce, fees and calldata.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from hashlib import sha256
 import http.client
 import json
 import re
@@ -302,6 +306,8 @@ def _decode(payload):
 
 def _request(path, params=None, *, body=None):
     """Only predeclared paths on the pinned HTTPS origin. Never follow server links."""
+    if __name__ == "__main__":
+        _check(body is None and path in _TRIAL_PATHS, "UNSUPPORTED_PATH")
     _check(path in (_POST if body is not None else _GET), "UNSUPPORTED_PATH")
     url = _ORIGIN + path + ("?" + urllib.parse.urlencode(params) if params else "")
     headers = {"Accept": "application/json", "Accept-Encoding": "identity",
@@ -311,8 +317,14 @@ def _request(path, params=None, *, body=None):
         payload = json.dumps(body, separators=(",", ":")).encode("ascii")
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=payload, headers=headers)
+    # A plain TLS client context verifies server certificates and hostnames
+    # without opening an SSLKEYLOGFILE supplied by the process environment.
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.load_default_certs()
+    # Preserve the system's HTTPS proxy policy, including managed cloud
+    # networks. Always verify TLS for the pinned origin and forbid redirects.
     opener = urllib.request.build_opener(
-        _NoRedirect(), urllib.request.HTTPSHandler(context=ssl.create_default_context())
+        _NoRedirect(), urllib.request.HTTPSHandler(context=context)
     )
     try:
         try:
@@ -1010,3 +1022,107 @@ def _proof_prices(proof, median):
     # Ethereum-aware tool outside this standard-library client.
     _check(words[3] and words[4] and words[5] in (27, 28))
     return words[:3]
+
+
+# The check command never accepts a URL, user identity, wallet or output path.
+_TRIAL_PATHS = {_ROOT, _ROOT + "series/"}
+_TRIAL_PATHS.update(p["path"] + op for p in _DIRECTORY for op in ("markets/", "quote/"))
+
+
+def _trial_error(error):
+    # Even well-formed server error codes could contain identifiers. Only
+    # report fixed local categories, never an exception string or headers.
+    if not isinstance(error, PredictXError):
+        return "CHECK_FAILED"
+    if 300 <= error.status < 400:
+        return "REDIRECT_REJECTED"
+    if error.status:
+        return "HTTP_ERROR"
+    if error.code in ("USAGE", "NO_OPEN_MARKET", "NETWORK_UNAVAILABLE", "REDIRECT_REJECTED",
+                      "STALE_BLOCK", "INCONSISTENT_BLOCKS", "QUOTE_EXPIRED", "QUOTE_CHANGED",
+                      "INVALID_QUOTE"):
+        return error.code
+    return "UNVERIFIED_RESPONSE"
+
+
+def _trial_market(series, book, quote):
+    """Recheck both snapshots at completion, including cross-block consistency."""
+    pin = _pin(series)
+    _check_blocks(pin, book, quote)
+    first, block = book["block"], quote["block"]
+    _check(first["height"] == block["height"] or _hash(first["hash"]) != _hash(block["hash"]),
+           "INCONSISTENT_BLOCKS")
+    row = book["markets"][0]
+    term = _term(series, row["marketId"])
+    order = _order(series, row["marketId"], "YES", "buy", 1)
+    _quote(quote, series, order)
+    _check(_reserves(row) == _reserves(quote) and row["yesBps"] == quote["beforeYesBps"],
+           "QUOTE_CHANGED")
+    _check(term["closesAt"] > time.time() + 120, "QUOTE_EXPIRED")
+    # Build the public subset locally. Never serialize a raw API object.
+    return {
+        **term, **order, "contract": pin["contract"], "series": series,
+        "amountMicro": quote["amountMicro"], "beforeYesBps": quote["beforeYesBps"],
+        "deadline": quote["deadline"], "blockHeight": block["height"],
+        "blockHash": _hash(block["hash"]), "blockTime": block["time"],
+    }
+
+
+def _trial(args):
+    started = time.monotonic_ns()
+    stage, digest, market, error = "sdk", None, None, None
+    try:
+        with open(__file__, "rb") as source:
+            digest = sha256(source.read()).hexdigest()
+        stage = "input"
+        _check(len(args) == 2 and args[0] == "check" and
+               any(args[1] in p["assets"] for p in _DIRECTORY), "USAGE")
+        asset = args[1]
+        api = PredictX()
+        stage = "discover"
+        api.discover()
+        stage = "upcoming"
+        batch = api.upcoming(asset)
+        _check(batch["markets"], "NO_OPEN_MARKET")
+        targets = sorted(batch["markets"], key=lambda m: int(m["targetE8"]))
+        selected = targets[(len(targets) - 1) // 2]
+        series, market_id = selected["series"], selected["marketId"]
+        stage = "markets"
+        book = api.markets(series, market_id=market_id)
+        row = book["markets"][0]
+        _fields(row, {"status": "open", "asset": asset, "marketId": market_id,
+                      "closesAt": batch["closesAt"], "targetE8": selected["targetE8"]})
+        _check(row["closesAt"] > time.time() + 120, "QUOTE_EXPIRED")
+        stage = "quote"
+        quote = api.quote(market_id, "YES", "buy", 1, series=series)
+        stage = "validate"
+        market = _trial_market(series, book, quote)
+        stage = "complete"
+    except (Exception, KeyboardInterrupt) as exc:
+        market = None
+        error = "SDK_UNREADABLE" if stage == "sdk" else _trial_error(exc)
+
+    elapsed = (time.monotonic_ns() - started) // 1_000_000
+    quoted = market is not None
+    under = quoted and elapsed < 300_000
+    if quoted and not under:
+        error = "TARGET_MISSED"
+    return {
+        "schema": "predictx.first-quote.v1", "sdkSha256": digest,
+        "chainId": _CHAIN, "testnet": True, "stage": stage,
+        "elapsedMs": elapsed, "firstQuoteMs": elapsed if quoted else None,
+        "quoted": quoted, "under300s": under, "ok": quoted and under,
+        "error": error, "market": market,
+    }
+
+
+def _main(args):
+    report = _trial(args)
+    print(json.dumps(report, separators=(",", ":"), allow_nan=False))
+    return 0 if report["ok"] else 2 if report["quoted"] else 1
+
+
+if __name__ == "__main__":
+    import sys
+
+    raise SystemExit(_main(sys.argv[1:]))

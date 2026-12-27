@@ -92,42 +92,141 @@ export function dedupe(receipts: readonly Receipt[]) {
   return [...exact.values()]
 }
 
-async function verified<T>(op: () => Promise<T>, emit: Report) {
-  for (let index = 0; ; index++)
-    try {
-      return await op()
-    } catch (error) {
-      const code = errorCode(error)
-      if (
-        index >= 2 ||
-        error instanceof assert.AssertionError ||
-        ![
-          'REORG',
-          'RECEIPT_PENDING',
-          'STALE_BLOCK',
-          'OPERATION_UNAVAILABLE',
-          'INDEX_BLOCK_MISMATCH',
-        ].includes(code)
-      )
-        throw error
-      emit('read_retry', { code, attempt: index + 2 })
-      await delay((index + 1) * 2000)
+// Interpret rate limits propagated by the existing viem transport. Wrappers
+// may place the HTTP response several causes below a contract-read error.
+// Never copy RPC bodies, headers, endpoint data or exception text to logs.
+export function throttleMs(error: unknown, now = Date.now()): number | undefined {
+  let limited = false
+  let ms = 0
+  let current = error
+  for (let depth = 0; depth < 12 && current && typeof current === 'object'; depth++) {
+    const cause = current as {
+      cause?: unknown
+      status?: number
+      code?: number | string
+      headers?: Headers
+      retryAfterSeconds?: number
     }
+    if (cause.status === 429 || [429, -32005, -32007, 'RATE_LIMITED'].includes(cause.code ?? ''))
+      limited = true
+    const header = cause.headers instanceof Headers ? cause.headers.get('Retry-After')?.trim() : undefined
+    const seconds = cause.retryAfterSeconds
+    if ((limited || cause.status === 503) && typeof seconds === 'number' && seconds >= 0) {
+      limited = true
+      ms = Math.max(ms, seconds * 1000)
+    }
+    if ((limited || cause.status === 503) && header) {
+      limited = true
+      if (/^\d+$/.test(header)) ms = Math.max(ms, Number(header) * 1000)
+      else {
+        const date = Date.parse(header)
+        if (Number.isFinite(date)) ms = Math.max(ms, date - now)
+      }
+    }
+    current = cause.cause
+  }
+  if (limited) return Math.max(10000, Math.ceil(ms))
+}
+const transient = new Set([
+  'REORG',
+  'RECEIPT_PENDING',
+  'STALE_BLOCK',
+  'OPERATION_UNAVAILABLE',
+  'INDEX_BLOCK_MISMATCH',
+])
+function retryPolicy(error: unknown) {
+  if (error instanceof assert.AssertionError || error instanceof SyntaxError) return
+  const ms = throttleMs(error)
+  const code = ms === undefined ? errorCode(error) : 'RATE_LIMITED'
+  if (ms !== undefined || transient.has(code)) return { code, ms }
+}
+
+// Two groups at most. Settle the entire pair before retrying. On throttling,
+// tell the other reader to stop at the next RPC boundary, keep completed
+// work, and perform all remaining attempts one group at a time.
+export async function readGroups<I, O>(
+  inputs: readonly I[],
+  read: (input: I, signal: AbortSignal) => Promise<O>,
+  emit: Report,
+  onVerified?: (output: O, index: number) => void,
+  pause: (ms: number) => Promise<void> = (ms) => delay(ms),
+): Promise<O[]> {
+  const queue = inputs.map((input, index) => ({ input, index, attempts: 0 }))
+  const results = new Map<number, O>()
+  let width = 2,
+    progress = 0
+  while (queue.length) {
+    const group = queue.splice(0, width)
+    const controller = new AbortController()
+    const interrupted = new Error('INDEX_READ_INTERRUPTED')
+    const settled = await Promise.allSettled(
+      group.map(async (job) => {
+        try {
+          return await read(job.input, controller.signal)
+        } catch (error) {
+          const policy = retryPolicy(error)
+          if (!policy || policy.ms !== undefined) controller.abort(interrupted)
+          throw error
+        }
+      }),
+    )
+    const retry: typeof queue = []
+    let wait = 0
+    for (const [i, result] of settled.entries()) {
+      const job = group[i]
+      if (result.status === 'fulfilled') {
+        results.set(job.index, result.value)
+        continue
+      }
+      const error: unknown = result.reason
+      retry.push(job)
+      if (error === interrupted) continue
+      const policy = retryPolicy(error)
+      if (!policy) throw error
+      const { ms, code } = policy
+      if (ms !== undefined) {
+        width = 1
+        emit('read_cooldown', { code, seconds: Math.ceil(ms / 1000), parallel: width })
+        // A long cooldown requires an operator to resume later. Never shorten
+        // Retry-After or pass an oversized value to a Node timer.
+        check(ms <= 300000, 'INDEX_COOLDOWN_REQUIRED')
+      }
+      if (++job.attempts >= 3) throw error
+      emit('read_retry', { code, attempt: job.attempts + 1, index: job.index + 1 })
+      wait = Math.max(wait, ms ?? 2000 * job.attempts)
+    }
+    // Report completions in input order even when a sibling finished first.
+    while (results.has(progress)) {
+      onVerified?.(results.get(progress)!, progress)
+      progress++
+    }
+    queue.unshift(...retry)
+    if (wait) await pause(wait)
+  }
+  check(progress === inputs.length, 'INDEX_INCOMPLETE')
+  return inputs.map((_, i) => results.get(i)!)
+}
+
+async function verified<T>(op: () => Promise<T>, emit: Report) {
+  return (await readGroups([op], (run) => run(), emit))[0]
 }
 
 export async function build(args: ReturnType<typeof parseArgs>, emit: Report) {
   const rows: Receipt[] = []
   const rolls: VerifiedRoll[] = []
   const files = reports(args.keeper, 160)
-  for (const [index, path] of files.entries()) {
-    const verifiedRows = await verified(() => keeperReceipts(path), emit)
-    rows.push(...verifiedRows)
-    emit('settlement_report_verified', {
-      index: index + 1,
-      files: files.length,
-      receipts: verifiedRows.length,
-    })
-  }
+  const groups = await readGroups(
+    files,
+    (path, signal) => keeperReceipts(path, undefined, signal),
+    emit,
+    (verifiedRows, index) =>
+      emit('settlement_report_verified', {
+        index: index + 1,
+        files: files.length,
+        receipts: verifiedRows.length,
+      }),
+  )
+  rows.push(...groups.flat())
   for (const path of args.review) {
     const stat = lstatSync(path)
     check(stat.isFile() && stat.size > 0 && stat.size <= 8 * 1024 * 1024, 'INDEX_INVALID_HISTORY')
@@ -155,9 +254,13 @@ export async function build(args: ReturnType<typeof parseArgs>, emit: Report) {
         )
     }
   const data = project(receipts, rolls)
+  checkAcceptance(args, data)
+  return data
+}
+
+function checkAcceptance(args: ReturnType<typeof parseArgs>, data: VerifiedSnapshot) {
   if (args.expected !== undefined) check(data.totals.expected === args.expected, 'INDEX_EXPECTED_COUNT')
   if (args.complete) requireComplete(data)
-  return data
 }
 
 export function requireComplete(data: VerifiedSnapshot) {
@@ -208,6 +311,7 @@ export function assertAdvance(previous: VerifiedSnapshot, next: VerifiedSnapshot
 const output = resolve('src/v31/verified/snapshot.json')
 export const encode = (s: VerifiedSnapshot) => JSON.stringify(s) + '\n'
 export function save(args: ReturnType<typeof parseArgs>, data: VerifiedSnapshot) {
+  checkAcceptance(args, data)
   if (args.verify) {
     check(readFileSync(output, 'utf8') === encode(data), 'INDEX_DIFFERENT')
     return
@@ -222,13 +326,18 @@ export function save(args: ReturnType<typeof parseArgs>, data: VerifiedSnapshot)
     const temp = output + '.tmp-' + randomUUID()
     const fd = openSync(temp, 'wx', 0o644)
     try {
-      writeFileSync(fd, encode(data))
-      fsyncSync(fd)
-    } finally {
-      closeSync(fd)
+      try {
+        writeFileSync(fd, encode(data))
+        fsyncSync(fd)
+      } finally {
+        closeSync(fd)
+      }
+      assert.deepEqual(load(output), prior)
+      renameSync(temp, output)
+    } catch (error) {
+      unlinkSync(temp)
+      throw error
     }
-    assert.deepEqual(load(output), prior)
-    renameSync(temp, output)
     const dir = openSync(dirname(output), 'r')
     try {
       fsyncSync(dir)
