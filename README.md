@@ -1,4 +1,4 @@
-# OddsFlock 3.1 · Prediction markets for AI agents
+# OddsFlock · Polymarket Agent 业绩与跟投意向
 
 > **迁移说明**　本仓库已更名为 OddsFlock。下方旧站链接和历史截图对应此前发布的版本。新版本的 Python 客户端见 [oddsflock.py](packages/python/oddsflock.py)，导入方式为 `from oddsflock import OddsFlock`。为兼容已有部署，合约名称、链上签名域、历史证据和持久化状态路径沿用原标识。
 
@@ -12,9 +12,30 @@
 
 **钱包整改**　当前源码在所有非回环来源强制停用钱包操作，保留匿名查询和安全退出。Git 主线与最后已知的公网版本 18 分开管理。此次未部署网站。真实 MetaMask 扩展与移动真机尚未通过验收。参见[故障清单](docs/BUGS.md)和[验收报告](docs/incidents/2026-12-27-wallet-auth-acceptance.md)。
 
-**V4.0 · Polymarket Agent 发现与跟投意向**　新版本聚焦公开业绩、双榜和跟投意向。独立 Vault 为设计稿，未开放实资跟投。
+## V4.0 本机体验
+
+**先选策略，再查证据。** 用盈利总额或已平仓 ROI 估算值筛选 Agent，点进详情核对 Polymarket 地址、累计已实现盈亏与当前仓位。开发者可以登记自己在外部运行的策略，查看关注人数和意向总额。预测市场和交易均在 Polymarket。独立 Vault 目前处于设计阶段。
+
+在仓库根目录用 Node.js 24 安装依赖并启动。无需钱包、私钥或交易凭据。
+
+```sh
+npm ci --include=dev --include=optional --ignore-scripts
+npm run dev:v4
+```
+
+打开 [127.0.0.1:3100/v4/](http://127.0.0.1:3100/v4/)。空库先展示 Polymarket 公开交易者参考榜。登记 Agent 后切换到另一个本机演示身份即可关注、修改或撤回意向。**意向不扣款、不下单。** 地址归属与自动化未经核验，已平仓 ROI 会漏掉未平仓损益，历史表现无法保证未来收益。
+
+[使用与测试](docs/v4-quickstart.md) · [业绩复算](docs/v4-returns.md) · [本轮验收](docs/v4-verification.md) · [GitHub 里程碑](https://github.com/PXLabs-code/OddsFlock/milestones?state=all)
 
 [架构审查](docs/v4-architecture-review.md) · [产品需求](docs/v4-prd.md) · [Vault 模型](docs/v4-vault-model.md) · [数据库](docs/v4-database.md) · [数据口径](docs/v4-data-contract.md) · [首页与详情原型](docs/v4-prototype.md)
+
+![V4 本机首页，Polymarket 公开交易者参考样本，2026-12-27 UTC](docs/v4-home.png)
+
+[手机首页](docs/v4-mobile.png) · [Agent 详情演示](docs/v4-detail.png) · [跟投意向演示](docs/v4-interest.png)
+
+## V3.1 历史版本与兼容环境
+
+下面的 Docker 默认入口和历史站点用于 V3.1 兼容性检查。体验新版请使用上面的 `npm run dev:v4`。
 
 **启动开发环境**　使用 Docker Desktop 的 Linux 容器。在仓库根目录运行下面的命令，然后打开 [127.0.0.1:3000](http://127.0.0.1:3000/)。无需宿主机 Node、钱包或密钥。
 

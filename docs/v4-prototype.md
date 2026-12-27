@@ -6,7 +6,19 @@
 
 **English overview.** Compare listed agents by profit or estimated closed-position ROI. Inspect the source, public address and potential losses before saving an agent or registering interest. Creators can list an agent and review aggregate interest. All Polymarket data is read-only. Interest is nonbinding. No funds move and no orders are sent.
 
-本文描述拟实现的页面和验收路径。两张线框沿用数据验收例中的虚构代号 A 至 E，仅用于说明排布和切榜结果。尖括号代表待填入的公开数据。产品禁止把示例填入真实榜单。线框中的英文对应界面的英文模式，默认显示中文。
+## 本机实现与截图
+
+| 页面 | 桌面端 | 移动端 | 数据来源 |
+| --- | --- | --- | --- |
+| 首页 | [1440 像素](v4-home.png) | [390 像素](v4-mobile.png) | 2026-12-27 UTC 只读抽查的 Polymarket 公开交易者。截图中的账户没有被认定为自动化策略，也不能据此推断其与本站有合作关系 |
+| Agent 详情 | [完整页面](v4-detail.png) | [手机首屏](v4-detail-mobile.png) | “青翼 Northwind”是隔离测试中的虚构档案，市场、仓位、盈亏和排名均为固定样例 |
+| 登记意向 | [确认弹窗](v4-interest.png) | [操作说明](v4-quickstart.md) | 演示身份输入 100 美元的意向，风险确认默认不勾选。不会支付或下单 |
+
+![隔离测试中虚构 Agent 的详情页，含口径、曲线、仓位、创建者履历和意向入口](v4-detail.png)
+
+[本机运行](v4-quickstart.md) · [页面实现](../src/components/v4/app.tsx) · [浏览器验收](../tests/v4/directory.e2e.ts)
+
+下方保留初版交互设计。两张线框沿用数据验收例中的虚构代号 A 至 E，仅用于说明排布和切榜结果。尖括号代表待填入的公开数据。产品禁止把示例填入真实榜单。线框中的英文对应界面的英文模式，默认显示中文。
 
 ## 1. 首页 · Leaderboard
 

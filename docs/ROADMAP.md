@@ -2,6 +2,12 @@
 
 2026-12-27 UTC · 开发主线 `main` 使用 [Docker 环境](docker.md) · **钱包发布阻断，V3.2 暂停**。进度依据[故障清单](BUGS.md)和[验收报告](incidents/2026-12-27-wallet-auth-acceptance.md)。本表不授权部署、对外申诉或使用资金。
 
+## V4.0 · Polymarket 公开业绩与跟投意向
+
+[V4 产品需求](v4-prd.md)将本机体验和公开测试分开。M1 负责数据与双榜，M2 覆盖可交互页面、意向和回归，M3 跟进公开测试前的身份核验、数据覆盖及隐私审查。参见[里程碑](https://github.com/PXLabs-code/OddsFlock/milestones?state=all)、[本机启动](v4-quickstart.md)和[验收记录](v4-verification.md)。V4 不启用旧市场、钱包登录或资金操作。
+
+## 既有钱包安全工作
+
 | 顺序 | 负责人和工作 | 已有证据 | 进入下一步的条件 |
 | --- | --- | --- | --- |
 | P0 · 本机修复 | Web3、后端、前端、独立 QA 分工，主 Agent 交叉复核 | 旧版症状对照、阶段诊断、Cookie 和并发修复、公开来源只读、隔离回归 | 核对候选版本、失败记录和覆盖缺口。保留测试夹具与复现命令。 |

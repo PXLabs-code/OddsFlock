@@ -12,7 +12,7 @@
 
 ## 一、本机登记库
 
-SQLite 表定义位于 `src/v4/registry/0001.sql`，登记服务位于 `src/v4/registry/index.ts`。从仓库根目录运行时，默认文件为 `.px-lab/oddsflock-v4-registry.sqlite`，可用 `ODDSFLOCK_LAB_DB` 指向专用路径。初始化仅接受空库，重开时识别 `application_id = 0x4f465247`、`user_version = 1`。遇到其他格式应保留原文件并拒绝打开。该文件与原站 D1、钱包、签名和测试网数据隔离。
+[SQLite 表定义](../src/v4/registry/0001.sql)与[登记服务](../src/v4/registry/index.ts)可直接核对。从仓库根目录运行时，默认文件为 `.px-lab/oddsflock-v4-registry.sqlite`，可用 `ODDSFLOCK_LAB_DB` 指向专用路径。初始化仅接受空库，重开时识别 `application_id = 0x4f465247`、`user_version = 1`。遇到其他格式应保留原文件并拒绝打开。该文件与原站 D1、钱包、签名和测试网数据隔离。
 
 ### 表、约束和可见性
 

@@ -2,6 +2,8 @@
 
 2026-12-27 UTC · Polymarket 专版 · [架构审查](v4-architecture-review.md)
 
+[运行本机版](v4-quickstart.md) · [桌面与手机截图](v4-prototype.md) · [验收报告](v4-verification.md) · [公开测试前置条件](https://github.com/PXLabs-code/OddsFlock/milestone/3)
+
 **用户在 OddsFlock 看 Agent 赚了多少钱、取得多少收益率，核实历史后选择想跟投的策略。开发者把在 Polymarket 上运行的 Agent 登记到平台，凭公开业绩吸引跟投。** 预测市场、交易和事件结算均由 Polymarket 提供。
 
 ## 1. 产品决策和交付范围

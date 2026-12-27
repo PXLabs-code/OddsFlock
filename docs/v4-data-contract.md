@@ -2,6 +2,8 @@
 
 [产品要求](v4-prd.md) · [官方 Data API v2](https://docs.polymarket.com/api-reference/data-api/overview) · [旧版迁移说明](https://docs.polymarket.com/migrate/data-api-v1-to-v2)
 
+[读取与缓存](../src/v4/polymarket/source.ts) · [响应校验](../src/v4/polymarket/fields.ts) · [榜单与详情聚合](../src/v4/polymarket/index.ts) · [复算说明](v4-returns.md)
+
 ## 三种数据的归属
 
 | 数据 | 权威来源 | 使用范围 |
@@ -20,8 +22,12 @@
 | --- | --- | --- |
 | `/leaderboard` | `time_period=day/week/month/all`。列表请求 `limit=10`，取 `data[]` 中的 `user_id / user_name / pnl / rank`。指定 `user` 时取单个 `data` 对象及 `rank_pnl` | [公共参考](https://docs.polymarket.com/market-data/public-analytics#trader-leaderboard)和登记榜相互独立。指定地址返回必须匹配，`data: null` 代表无记录。未上榜不等于 PnL 为零 |
 | `/positions` | `user`、`status=CLOSED`、`sort_by=TIMESTAMP`、`sort_direction=DESC`、`limit=100`。主键为地址与 `token_id`，按 `last_event_at` 选样本 | 取 `avg_price / total_size / realized_pnl`。`entry_cost_usdc` 是剩余成本，已平仓时可为零，`total_cost_usdc` 也可能只剩费用，不能拿来反推历史本金 |
-| `/positions` | `user`、`status=OPEN`、`limit=10`。取 `title / outcome / current_size / current_value / unrealized_pnl / event_slug` | 仅列部分仓位，使用官方事件链接。不能把第一屏或 `/value` 等同钱包整体净资产。接口出错与确认为空要分开 |
-| `/user-pnl` | `user`、`interval=1d/1w/1m/all`、`fidelity=1h/1d`。校验 `proxy_wallet` 和观察范围，读取 `points[].timestamp` 和 `points[].realized_pnl` | [累计序列的说明](https://docs.polymarket.com/trading/wallet-activity#wallet-pnl-history)。时间戳单位为秒，按先后显示，缺失观测不能替换为零。曲线与官方周期榜不保证同一算法或时点 |
+| `/positions` | `user`、`status=OPEN`、`limit=10`。取 `status / title / outcome / current_size / current_value / unrealized_pnl / event_slug` | 仅列部分仓位，使用官方事件链接。不能把第一屏或 `/value` 等同钱包整体净资产。接口出错与确认为空要分开 |
+| `/user-pnl` | `user`、`interval=1d/1w/1m/all`、`fidelity=1h/1d`。校验 `proxy_wallet`、周期、返回粒度和观察范围，读取 `points[].timestamp` 和 `points[].realized_pnl` | [累计序列的说明](https://docs.polymarket.com/trading/wallet-activity#wallet-pnl-history)。时间戳单位为秒，按先后显示，缺失观测不能替换为零。曲线与官方周期榜不保证同一算法或时点 |
+
+**持仓状态以返回行判定。** 2026-12-27 抽查时，`status=OPEN` 的响应可同时包含 `OPEN` 和 `REDEEMABLE`。按[官方生命周期](https://docs.polymarket.com/migrate/data-api-v1-to-v2)分别标出未平仓、待赎回、待赎回且未胜出（`REDEEMABLE_LOST`）或可合并（`MERGEABLE`）。市值为零的待赎回头寸仍可列出。未知状态、已平仓行或地址不符时仅报告持仓不可用。当前仓位不会加入已平仓 ROI。
+
+**曲线的横轴。** 日、周、月请求按小时返回，全部时段按天返回。上游标记的原始采样粒度 `source_fidelity` 可能比 `fidelity` 粗，不能把每个绘图点当成独立成交。上游在窗口起始前最多一个采样周期给出的边界值不显示。严重越界、时间倒序、未来值或返回粒度不匹配时，只停用曲线。
 
 ### 分页和可比性
 
