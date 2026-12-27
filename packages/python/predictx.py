@@ -597,7 +597,34 @@ class PredictX:
         return data
 
     def series(self):
-        data = _request(_ROOT + "series/")
+        data = self._registry(_request(_ROOT + "series/"))
+        _check("next" not in data)
+        return data
+
+    def upcoming(self, asset, after=None):
+        """Verify all thresholds at the next UTC cutoff across pinned series. No live price."""
+        _check(type(asset) is str and any(asset in p["assets"] for p in _DIRECTORY), "INVALID_ASSET")
+        after = int(time.time()) + 180 if after is None else after
+        _check(_number(after, 2**48 - 1) > 0)
+        result = self._registry(_request(_ROOT + "series/", {"asset": asset, "after": after}))
+        closes_at = None
+        matches = []
+        for pin in _DIRECTORY:
+            slug = pin["slug"]
+            for index, (name, strike, close) in enumerate(_TERMS[slug]):
+                if name != asset or close <= after or (closes_at is not None and close > closes_at):
+                    continue
+                if close != closes_at:
+                    matches.clear()
+                    closes_at = close
+                matches.append({"series": slug, "marketId": index + 1,
+                                "contract": pin["contract"], "targetE8": strike})
+        expected = {"asset": asset, "after": after, "termsOnly": True,
+                    "closesAt": closes_at, "markets": matches}
+        _same(result.get("next"), expected)
+        return expected
+
+    def _registry(self, data):
         _fields(data, {"version": _RELEASE["version"], "testnet": True,
                        "marketCount": sum(p["count"] for p in _DIRECTORY)})
         remote = _array(data.get("series"))
@@ -671,6 +698,16 @@ class PredictX:
             _fields(summary, {"minSamples": 5})
             _check(type(summary.get("available")) is bool)
             _check(summary["available"] or len(rows) == 0)
+            wallets = _number(summary.get("wallets"))
+            active = _number(summary.get("active30d"), wallets)
+            _number(summary.get("active7d"), active)
+            max_cohort = wallets
+            for day, field in (("D7", "retentionBps"), ("D30", "retentionD30Bps")):
+                eligible = _number(summary.get("eligible" + day), max_cohort)
+                retained = _number(summary.get("retained" + day), eligible)
+                expected = (retained * 20000 + eligible) // (eligible * 2) if eligible else None
+                _fields(summary, {field: expected})
+                max_cohort = eligible
         for row in rows:
             _agent(row, scope)
         return data

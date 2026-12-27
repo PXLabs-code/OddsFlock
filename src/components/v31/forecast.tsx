@@ -1,21 +1,14 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, CheckCircle2, FileSignature, Info, LoaderCircle, ShieldCheck } from 'lucide-react'
-import {
-  hashTypedData,
-  isAddressEqual,
-  isHash,
-  recoverTypedDataAddress,
-  zeroHash,
-  type Hash,
-  type Hex,
-} from 'viem'
+import { isAddressEqual, isHash, zeroHash, type Hash } from 'viem'
 import { assertSigner, short } from '@/web3/client'
 import { useWallet } from '../wallet'
 import { ServiceError, isRecord } from '@/agents/protocol'
 import {
   createForecast,
-  forecastData,
+  prepareForecastPublication,
+  checkForecastPublication,
   forecastPath,
   walletForecastJson,
   type Forecast,
@@ -233,7 +226,6 @@ function ForecastEditor({ en, params }: { en: boolean; params: URLSearchParams }
     }
     try {
       const origin = window.location.origin
-      const data = forecastData(current, origin)
       await assertSigner(wallet.provider, session)
       valid()
       const signature = await wallet.provider.request({
@@ -241,15 +233,9 @@ function ForecastEditor({ en, params }: { en: boolean; params: URLSearchParams }
         params: [session.address, walletForecastJson(current, origin)],
       })
       valid()
-      if (
-        typeof signature !== 'string' ||
-        !/^0x[0-9a-fA-F]{130}$/.test(signature) ||
-        !isAddressEqual(
-          await recoverTypedDataAddress({ ...data, signature: signature as Hex }),
-          session.address,
-        )
-      )
-        throw new ServiceError('INVALID_FORECAST_SIGNATURE', 'Invalid signature')
+      const request = await prepareForecastPublication(current, signature, origin)
+      if (!isAddressEqual(current.agent, session.address))
+        throw new ServiceError('INVALID_FORECAST_SIGNATURE', 'Wallet changed')
       await assertSigner(wallet.provider, session)
       valid()
       const response = await fetch(pathPrefix + forecastPath, {
@@ -258,11 +244,13 @@ function ForecastEditor({ en, params }: { en: boolean; params: URLSearchParams }
         redirect: 'error',
         headers: { 'content-type': 'application/json' },
         signal: AbortSignal.timeout(22000),
-        body: JSON.stringify({ ...current, signature }),
+        body: request.body,
+        cache: 'no-store',
+        referrerPolicy: 'no-referrer',
       })
       const body = await response.json()
       if (!response.ok) throw new ServiceError(body?.error?.code, 'Publication failed')
-      if (body?.accepted !== true || body.digest !== hashTypedData(data)) throw Error()
+      checkForecastPublication(request, body)
       if (revision.current === seq) done(current)
     } catch (e) {
       if (revision.current === seq) {

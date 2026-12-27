@@ -68,6 +68,18 @@ test('series discovery validates every pinned deployment and the distinct v3 and
   assert.deepEqual(payload.series, seriesDirectory())
   const reply = await (await mcp('tools/call', { name: 'v31_list_series', arguments: {} })).json()
   assert.deepEqual(reply.result.structuredContent, payload)
+  const after = seriesBySlug('btc-hour-a')!.catalogue[0].closesAt - 10
+  const found = await get('/api/v31/series/?asset=BTC&after=' + after)
+  check('series', found)
+  const tools = await (
+    await mcp('tools/call', { name: 'v31_list_series', arguments: { asset: 'BTC', after } })
+  ).json()
+  assert.deepEqual(tools.result.structuredContent, found)
+  assert.equal(found.next.markets.length, 5)
+  const none = await get('/api/v31/series/?asset=BTC&after=4102444800')
+  check('series', none)
+  assert.equal(none.next.closesAt, null)
+  assert.equal(none.next.markets.length, 0)
   const v3 = seriesDirectory().find((s) => s.slug === 'v3')!
   const daily = seriesDirectory().find((s) => s.slug === 'daily')!
   for (const patch of [
@@ -165,6 +177,7 @@ test('empty, unavailable and populated HTTP counters and public boards are disti
     const result = await get('/api/v31/agents/', available ? db : undefined)
     assert.equal(result.summary.available, available)
     assert.equal(result.summary.retentionBps, null)
+    assert.equal(result.summary.retentionD30Bps, null)
     assert.deepEqual(result.agents, [])
     check('agents', result)
     check('agents', { ...result, scope: 'internal' }, false)

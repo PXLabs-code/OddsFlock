@@ -154,6 +154,8 @@ test('Public discovery and MCP are served without redirects or wallet credential
     '/evidence/v31.json',
     '/api/v31/',
     '/llms.txt',
+    '/forecast-guide.md',
+    '/forecast.openapi.json',
     '/openapi.json',
     '/.well-known/api-catalog',
     '/api/v3/',

@@ -33,6 +33,7 @@ export function useReview(
   now: number,
   refresh: () => void,
   evidence?: V3Evidence,
+  stale = false,
 ) {
   const { net, slug, query } = useSeries()
   const t = language(en)
@@ -80,8 +81,22 @@ export function useReview(
     }
   }, [wallet, session, en])
   const [accepted, accept] = useState(false)
+  const stage = state?.phase
+  useLayoutEffect(() => {
+    // Reject a checked review if a refresh lost the verified book. Once
+    // the request is already in the wallet, keep its recovery path intact.
+    if (!stale || (stage !== 'preparing' && stage !== 'check' && stage !== 'signing')) return
+    const id = ++seq.current
+    running.current = false
+    queueMicrotask(() => {
+      if (seq.current !== id) return
+      accept(false)
+      update({ phase: 'error', error: problem(new Error('STALE_BLOCK'), en) })
+    })
+  }, [stale, stage, en])
   const start = async (intent: V3Intent) => {
-    if (running.current || !session || !wallet || state || session.address !== intent.from) return
+    if (stale || running.current || !session || !wallet || state || session.address !== intent.from)
+      return
     const id = ++seq.current
     running.current = true
     accept(false)
@@ -104,6 +119,7 @@ export function useReview(
       !ticket ||
       running.current ||
       !accepted ||
+      stale ||
       !remaining
     )
       return
@@ -294,7 +310,7 @@ export function useReview(
                   'I checked the test network and order. Review the final fees in the wallet, including any additional network charges.',
                 )}
               </label>
-              <button className="vx-primary" onClick={sign} disabled={!accepted || !remaining}>
+              <button className="vx-primary" onClick={sign} disabled={stale || !accepted || !remaining}>
                 {remaining
                   ? t('在钱包中确认', 'Confirm in wallet') + ' · ' + Math.floor(remaining) + 's'
                   : t('报价过期，请重新核对', 'Expired. Review again.')}

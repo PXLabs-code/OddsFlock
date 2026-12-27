@@ -3,7 +3,6 @@ import { hashTypedData, keccak256, numberToHex, stringToHex, zeroHash } from 'vi
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { handleAgentRequest } from '../src/agents/server'
 import { localDatabase } from '../src/web3/auth/local'
-import { serveWallet } from '../src/web3/auth/server'
 import { short } from '../src/web3/client'
 import { identity } from '../src/v3/config'
 import { marketQuestion } from '../src/v3/intent'
@@ -96,8 +95,8 @@ async function fixture(page: Page, baseURL: string, edition?: ReturnType<typeof 
   const issues: string[] = []
   const calls: string[] = []
   const statuses: number[] = []
-  let challenge = '',
-    connected = false
+  let challenge: Promise<`0x${string}` | undefined> | undefined
+  let connected = false
   let approved: { bps: number; decision: Decision } | undefined
   let gate: Promise<void> | undefined
   let saved: SignedForecast | undefined
@@ -128,11 +127,30 @@ async function fixture(page: Page, baseURL: string, edition?: ReturnType<typeof 
     })
     let response: Response
     if (path === '/api/wallet/') {
-      response = await serveWallet(req, host, db, 'forecast-ui')
-      if (r.postDataJSON()?.action === 'challenge' && response.ok) {
-        challenge = stringToHex((await response.clone().json()).message)
+      // Use the actual loopback SIWE route. WebKit does not consistently
+      // store Set-Cookie from synthetic route.fulfill responses.
+      if (r.postDataJSON()?.action === 'challenge') {
+        challenge = r
+          .response()
+          .then(async (response) => {
+            if (!response?.ok() || response.url() !== host.origin + path) return
+            const { message } = await response.json()
+            if (
+              typeof message === 'string' &&
+              message.startsWith(
+                host.origin +
+                  ' wants you to sign in with your Ethereum account:\n' +
+                  account.address +
+                  '\n',
+              )
+            )
+              return stringToHex(message)
+          })
+          .catch(() => undefined)
       }
-    } else if (
+      return route.continue()
+    }
+    if (
       edition &&
       path === seriesPath(edition.series.slug) + 'markets/' &&
       r.method() === 'GET' &&
@@ -188,11 +206,12 @@ async function fixture(page: Page, baseURL: string, edition?: ReturnType<typeof 
           connected &&
           method === 'personal_sign' &&
           challenge &&
-          params[0] === challenge &&
+          params[0] === (await challenge) &&
           params[1] === account.address
         ) {
-          const hex = challenge as `0x${string}`
-          challenge = ''
+          const hex = await challenge
+          challenge = undefined
+          if (!hex) throw Error('Missing SIWE challenge')
           return account.signMessage({ message: { raw: hex } })
         }
         if (

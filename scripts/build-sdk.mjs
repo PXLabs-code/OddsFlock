@@ -59,7 +59,15 @@ export async function publicSdk() {
       ),
     )
     if (v === 'v3')
-      assert(output.exports.includes('createHubClient') && output.exports.includes('verifyForecast'))
+      for (const name of [
+        'createHubClient',
+        'createForecast',
+        'forecastData',
+        'prepareForecastPublication',
+        'checkForecastPublication',
+        'verifyForecast',
+      ])
+        assert(output.exports.includes(name))
     const [file] = out.outputFiles
     assert.doesNotMatch(
       file.text,

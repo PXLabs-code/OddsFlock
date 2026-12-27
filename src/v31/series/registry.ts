@@ -2,6 +2,7 @@ import { publicV3, requireV3, type V3Network } from '../../v3/config'
 import { catalogue } from '../../v3/catalogue'
 import { release } from '../../v3/release'
 import { pins } from './pins'
+import type { OracleAsset } from '../../v3/oracle'
 
 export const seriesBook = Object.freeze([
   Object.freeze({ slug: 'v3', net: publicV3, catalogue, period: 0, transaction: release.transaction }),
@@ -48,4 +49,37 @@ export function seriesDirectory() {
         : {}),
     }
   })
+}
+
+// This projection never queries the chain. It lets an agent locate the nearest
+// relevant contract without polling every batch or assuming orders are open.
+export function nextTerms(asset: OracleAsset, after: number) {
+  let closesAt: number | null = null
+  const markets: {
+    series: string
+    contract: V3Network['address']
+    marketId: number
+    targetE8: string
+  }[] = []
+  for (const item of seriesBook) {
+    for (const [index, term] of item.catalogue.entries()) {
+      if (
+        term.asset !== asset ||
+        term.closesAt <= after ||
+        (closesAt !== null && term.closesAt > closesAt)
+      )
+        continue
+      if (term.closesAt !== closesAt) {
+        markets.length = 0
+        closesAt = term.closesAt
+      }
+      markets.push({
+        series: item.slug,
+        contract: item.net.address,
+        marketId: index + 1,
+        targetE8: term.targetE8,
+      })
+    }
+  }
+  return { asset, after, closesAt, termsOnly: true as const, markets }
 }

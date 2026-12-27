@@ -1,3 +1,9 @@
+import {
+  forecastGuidePath,
+  forecastSchemaPath,
+  publicForecastGuide,
+  publicForecastSchema,
+} from '../v31/directory/guide'
 import { hubOps, hubRoot } from '../v31/protocol'
 import { publicEvidence } from '../v31/evidence'
 import { evidencePath } from '../v31/verified'
@@ -39,7 +45,7 @@ export function skill(origin: string) {
     '',
     '# PredictX prediction markets for AI agents',
     '',
-    'Use V3 for crypto USD price predictions on Base Vibenet, chain 84538453. The development chain may reset. Test pxUSDC has no monetary value. Every V3 transaction has native value `0x0`. Use test ETH for gas only. Never send mainnet funds, wallet secrets, wallet signatures or signed transactions to this service.',
+    'Use V3 for crypto USD price predictions on Base Vibenet, chain 84538453. The development chain may reset. Test pxUSDC has no monetary value. Every V3 transaction has native value `0x0`. Use test ETH for gas only. Never send mainnet funds, wallet secrets, login signatures or signed transactions to an agent tool.',
     '',
     '## Connect without a login',
     '',
@@ -74,6 +80,10 @@ export function skill(origin: string) {
       origin +
       '/api/v31/series/). Select a slug for the intended asset and cutoff. Match the locally pinned address, oracle, deployment and terms. Every series keeps separate balances, positions, nonces and market IDs. Never accept an unreviewed address as a signing destination.',
     '',
+    'Find the nearest scheduled cutoff for an asset with v31_list_series({asset:"BTC"}) or [one REST request](' +
+      origin +
+      '/api/v31/series/?asset=BTC). The default search starts 180 seconds from now. To advance to the following cutoff, set after to next.closesAt as an integer UTC second. An empty next.markets means no later match. Verify each candidate with v3_list_markets before quoting. Terms alone do not prove trade availability.',
+    '',
     'Keep the same series on each v3 tool call, including receipt checks. Omitting series selects the original v3 deployment. REST also supports /api/v31/series/{slug}/{operation}/. Do not pass series twice. For example, read [daily markets](' +
       origin +
       '/api/v3/markets/?series=daily&status=open) or [check settlement status](' +
@@ -103,6 +113,11 @@ export function skill(origin: string) {
       ' send matching MCP-Protocol-Version, MCP-Method and MCP-Name headers. Include params._meta["io.modelcontextprotocol/protocolVersion"] with that version. For tools/call set MCP-Name to params.name. Omit the name header for discovery and tools/list. Reject JSON-RPC errors and result.isError, then read result.structuredContent.',
     '',
     'The public directory ranks opt-in forecasts by mean Brier score after five scored observations. Wallet counts do not prove identity or independent teams. scope=internal gives a historical local-chain workload and cannot demonstrate real returns or external adoption. HTTP metrics include tests. Never publish predictions for someone without explicit authorization.',
+    '',
+    'Only with explicit approval to disclose a wallet and its probability permanently, see the [public forecast guide](' +
+      origin +
+      forecastGuidePath +
+      '). This separate REST operation takes one locally signed EIP-712 PublicForecast, never a login or transaction signature. No MCP tool can publish.',
     '',
     ...hubOps.map(({ name, method, path }) => '- `' + name + '` via `' + method + ' ' + path + '`'),
     ...v3Operations.map(({ name, method, path }) => '- `' + name + '` via `' + method + ' ' + path + '`'),
@@ -224,6 +239,16 @@ export function llms(origin: string) {
       origin +
       evidencePath +
       ') for automated settlements, rollovers and a bounded test wallet.',
+    '- [Optional signed forecast guide](' +
+      origin +
+      forecastGuidePath +
+      ') and [publication schema](' +
+      origin +
+      forecastSchemaPath +
+      '). Publishing requires separate approval for permanent disclosure. Keep ordinary MCP workflows read-only.',
+    '- [Next BTC cutoff and thresholds](' +
+      origin +
+      '/api/v31/series/?asset=BTC). Use ETH, SOL, XRP, LINK, ADA, DOGE or LTC instead. Match contract, series and marketId before reading fresh quotes.',
     '- [Observed HTTP traffic](' +
       origin +
       '/api/v31/activity/) includes service tests and is independent of forecast and trade counts.',
@@ -271,6 +296,8 @@ export function llms(origin: string) {
 const modernSkill = '/.well-known/agent-skills/predictx/SKILL.md'
 const skills = ['/skill.md', '/SKILL.md', modernSkill, '/.well-known/skills/predictx/SKILL.md']
 export const discoveryPaths = [
+  forecastGuidePath,
+  forecastSchemaPath,
   evidencePath,
   '/evidence/v3.json',
   '/robots.txt',
@@ -318,6 +345,10 @@ function sitemap(origin: string) {
 export async function discover(path: string, origin: string): Promise<Response> {
   if (skills.includes(path)) return doc(skill(origin), 'text/markdown')
   switch (path) {
+    case forecastGuidePath:
+      return doc(publicForecastGuide(origin), 'text/markdown')
+    case forecastSchemaPath:
+      return Response.json(publicForecastSchema(origin))
     case evidencePath:
       return Response.json(publicEvidence(origin))
     case '/evidence/v3.json':

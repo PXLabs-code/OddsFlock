@@ -9,7 +9,13 @@ import {
 } from './check-directory'
 import { isRecord, published, ServiceError, version } from '../../src/agents/protocol'
 import { assertNetwork, publicV3, requireV3 as check, isLocal, type V3Network } from '../../src/v3/config'
-import { seriesBySlug, seriesPath, seriesFor, seriesDirectory } from '../../src/v31/series/registry'
+import {
+  nextTerms,
+  seriesBySlug,
+  seriesPath,
+  seriesFor,
+  seriesDirectory,
+} from '../../src/v31/series/registry'
 export { seriesBySlug, seriesDirectory }
 import { parseV3, v3Operations } from '../../src/v3/protocol'
 import {
@@ -346,9 +352,11 @@ export {
   createForecast,
   forecastData,
   forecastPath,
+  prepareForecastPublication,
+  checkForecastPublication,
   walletForecastJson,
 } from '../../src/v31/directory/sign'
-export type { Forecast, SignedForecast } from '../../src/v31/directory/sign'
+export type { Forecast, SignedForecast, ForecastPublication } from '../../src/v31/directory/sign'
 export type * from '../../src/v31/directory/types'
 export type AgentScope = 'public' | 'internal'
 export type DirectoryResults = {
@@ -357,6 +365,7 @@ export type DirectoryResults = {
     testnet: true
     marketCount: number
     series: ReturnType<typeof seriesDirectory>
+    next?: ReturnType<typeof nextTerms>
   }
   status: KeeperSnapshot & { series: string }
   activity: TrafficSnapshot
@@ -409,6 +418,39 @@ export function createHubClient({
         'Download and review the current series pins.',
         409,
       )
+      if (values.asset) {
+        const match = d.next
+        check(
+          match &&
+            match.asset === values.asset &&
+            match.termsOnly === true &&
+            Number.isSafeInteger(match.after) &&
+            (values.after !== undefined
+              ? match.after === values.after
+              : Math.abs(match.after - 180 - Date.now() / 1000) < 45),
+        )
+        const expected = nextTerms(values.asset, match.after)
+        check(
+          expected.closesAt === match.closesAt &&
+            Array.isArray(match.markets) &&
+            match.markets.length === expected.markets.length &&
+            expected.markets.every(({ series, contract, targetE8, marketId }, i) => {
+              const m = match.markets[i]
+              return (
+                m?.series === series &&
+                m.contract === contract &&
+                m.targetE8 === targetE8 &&
+                m.marketId === marketId
+              )
+            }),
+          'DIRECTORY_CHANGED',
+          'Upcoming terms differ from the reviewed registry.',
+          409,
+        )
+        // Return reconstructed fields only. No remote URLs, signing targets
+        // or extra data may be inherited from this directory.
+        d.next = expected
+      } else check(!Object.hasOwn(d, 'next'))
     } else if (key === 'status') {
       const d = data as DirectoryResults['status']
       const s = seriesBySlug(values.series ?? 'v3')!
@@ -432,6 +474,15 @@ export function createHubClient({
   return Object.freeze({
     call: invoke,
     series: (signal?: AbortSignal) => invoke('series', {}, signal),
+    upcoming: async (
+      asset: Parameters<typeof nextTerms>[0],
+      after = Math.floor(Date.now() / 1000) + 180,
+      signal?: AbortSignal,
+    ) => {
+      const data = await invoke('series', { asset, after }, signal)
+      check(data.next)
+      return data.next
+    },
     status: (series = 'v3', signal?: AbortSignal) => invoke('status', { series }, signal),
     activity: (signal?: AbortSignal) => invoke('activity', {}, signal),
     agents: (scope: AgentScope = 'public', signal?: AbortSignal) => invoke('agents', { scope }, signal),

@@ -60,6 +60,29 @@ class Wire(unittest.TestCase):
             with self.assertRaisesRegex(px.PredictXError, "REGISTRY_MISMATCH"):
                 CLIENT.series()
 
+    def test_upcoming_contracts_check_all_strikes_and_the_exclusive_cutoff(self):
+        pin = px._PINS["btc-hour-a"]
+        close = px._TERMS["btc-hour-a"][0][2]
+        strikes = [{"contract": pin["contract"], "marketId": i + 1, "series": "btc-hour-a",
+                    "targetE8": px._TERMS["btc-hour-a"][i][1]} for i in range(5)]
+        expected = {"asset": "BTC", "after": close - 1, "closesAt": close,
+                    "termsOnly": True, "markets": strikes}
+        with patch.object(px, "_request") as fetch:
+            fetch.return_value = {**self.wire["series"], "next": expected}
+            self.assertEqual(CLIENT.upcoming("BTC", close - 1), expected)
+            fetch.assert_called_once_with("/api/v31/series/", {"asset": "BTC", "after": close - 1})
+            fetch.return_value = deepcopy(fetch.return_value)
+            fetch.return_value["next"]["markets"][1]["targetE8"] = "1"
+            with self.assertRaises(px.PredictXError):
+                CLIENT.upcoming("BTC", close - 1)
+            with self.assertRaises(px.PredictXError):
+                CLIENT.upcoming("BTC", close)
+            fetch.reset_mock()
+            for asset, stamp in (("btc", close), ("BTC", False), ("BTC", 0), ("BTC", 2**48)):
+                with self.assertRaises(px.PredictXError):
+                    CLIENT.upcoming(asset, stamp)
+            fetch.assert_not_called()
+
     def test_local_api_books_and_status(self):
         for v in self.vectors:
             slug = v["slug"]

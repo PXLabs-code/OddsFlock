@@ -158,6 +158,8 @@ export function checkPublicBoard(d: PublicBoard) {
       s.active30d,
       s.eligibleD7,
       s.retainedD7,
+      s.eligibleD30,
+      s.retainedD30,
     ].every((n) => natural(n)),
   )
   check(
@@ -167,7 +169,12 @@ export function checkPublicBoard(d: PublicBoard) {
       s.wallets >= s.active30d &&
       s.active30d >= s.active7d &&
       s.wallets >= s.eligibleD7 &&
-      s.eligibleD7 >= s.retainedD7,
+      s.eligibleD7 >= s.retainedD7 &&
+      s.eligibleD7 >= s.eligibleD30 &&
+      s.eligibleD30 >= s.retainedD30,
+  )
+  check(
+    s.retentionD30Bps === (s.eligibleD30 ? Math.round((s.retainedD30 * 10000) / s.eligibleD30) : null),
   )
   check(s.retentionBps === (s.eligibleD7 ? Math.round((s.retainedD7 * 10000) / s.eligibleD7) : null))
   check(Array.isArray(d.agents) && d.agents.length <= 100 && (s.available || !d.agents.length))

@@ -3,6 +3,8 @@
  * payload from a web page, RPC response or model. */
 import {
   getAddress,
+  hashTypedData,
+  recoverTypedDataAddress,
   isAddress,
   isHash,
   zeroAddress,
@@ -11,7 +13,7 @@ import {
   type Hash,
   type Hex,
 } from 'viem'
-import { invalid, isRecord, published } from '../../agents/protocol'
+import { invalid, isRecord, published, ServiceError } from '../../agents/protocol'
 import { isLocal } from '../../v3/config'
 import { seriesBySlug } from '../series/registry'
 
@@ -149,4 +151,101 @@ export function walletForecastJson(input: Forecast, origin: string) {
     },
     (_, v) => (typeof v === 'bigint' ? String(v) : v),
   )
+}
+
+export type ForecastPublication = Readonly<{
+  url: string
+  body: string
+  digest: Hash
+  expiresAt: number
+}>
+
+/** No network or wallet calls. Only serialize the exact fields we verified,
+ * never the caller's object or additional data from a signing provider. */
+export async function prepareForecastPublication(
+  forecast: Forecast,
+  signature: unknown,
+  origin = published,
+): Promise<ForecastPublication> {
+  if (origin !== published && (!isLocal(origin) || new URL(origin).origin !== origin)) invalid('origin')
+  if (typeof signature !== 'string' || !/^0x[\da-fA-F]{128}(1[bBcC]|0[01])$/.test(signature))
+    throw new ServiceError('INVALID_FORECAST_SIGNATURE', 'Expected one public forecast signature.', 403)
+  const { data, input } = parseSignedForecast(
+    {
+      series: forecast.series,
+      marketId: forecast.marketId,
+      agent: forecast.agent,
+      yesBps: forecast.yesBps,
+      tradeHash: forecast.tradeHash,
+      issuedAt: forecast.issuedAt,
+      expiresAt: forecast.expiresAt,
+      signature,
+    },
+    origin,
+  )
+  let signer: Address | undefined
+  try {
+    signer = await recoverTypedDataAddress({ ...data, signature: input.signature })
+  } catch {
+    // Do not include the signing payload, signature or upstream exception.
+  }
+  if (signer !== data.message.agent)
+    throw new ServiceError(
+      'INVALID_FORECAST_SIGNATURE',
+      'Check the signer, origin and forecast terms.',
+      403,
+    )
+  const now = Math.floor(Date.now() / 1000)
+  if (input.issuedAt > now + 5 || input.expiresAt <= now || now > data.message.closesAt - 60)
+    throw new ServiceError('FORECAST_EXPIRED', 'Obtain fresh terms before publishing.', 409)
+  return Object.freeze({
+    url: origin + forecastPath,
+    body: JSON.stringify(input),
+    digest: hashTypedData(data),
+    expiresAt: input.expiresAt,
+  })
+}
+
+/** Match a successful POST response with the exact locally reviewed request.
+ * A receipt confirms the service response, not inclusion in a public chain. */
+export function checkForecastPublication(request: ForecastPublication, receipt: unknown) {
+  const fail = () =>
+    new ServiceError(
+      'UNVERIFIED_PUBLICATION',
+      'Check the original digest on the public profile. Do not resubmit.',
+      502,
+    )
+  if (
+    !isRecord(receipt) ||
+    receipt.accepted !== true ||
+    receipt.public !== true ||
+    typeof receipt.duplicate !== 'boolean' ||
+    typeof receipt.submittedAt !== 'number' ||
+    !Number.isSafeInteger(receipt.submittedAt) ||
+    receipt.digest !== request.digest
+  )
+    throw fail()
+  const url = new URL(request.url)
+  const { input, data } = parseSignedForecast(JSON.parse(request.body), url.origin)
+  if (
+    request.url !== url.origin + forecastPath ||
+    request.digest !== hashTypedData(data) ||
+    receipt.agent !== data.message.agent ||
+    receipt.series !== input.series ||
+    receipt.marketId !== input.marketId ||
+    request.expiresAt !== input.expiresAt ||
+    receipt.submittedAt < input.issuedAt - 5 ||
+    receipt.submittedAt >= input.expiresAt ||
+    receipt.submittedAt > data.message.closesAt - 60 ||
+    receipt.submittedAt > Math.floor(Date.now() / 1000) + 5
+  )
+    throw fail()
+  return Object.freeze({
+    digest: request.digest,
+    agent: data.message.agent,
+    series: input.series,
+    marketId: input.marketId,
+    submittedAt: receipt.submittedAt,
+    duplicate: receipt.duplicate,
+  })
 }

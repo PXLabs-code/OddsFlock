@@ -55,6 +55,11 @@ export function problem(e: unknown, en: boolean) {
   const t = language(en)
   const code = e instanceof ServiceError ? e.code : e instanceof Error ? e.message : ''
   switch (code) {
+    case 'RPC_UNAVAILABLE':
+      return t(
+        '暂时无法读取测试链，已暂停交易。',
+        'Testnet reads are temporarily unavailable. Trading paused.',
+      )
     case 'PRICE_LOCKED':
     case 'EVIDENCE_CHANGED':
     case 'NOT_CLOSED':

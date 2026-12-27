@@ -6,6 +6,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Bot,
+  ChevronDown,
   ChevronRight,
   CodeXml,
   FileSignature,
@@ -85,6 +86,7 @@ function Rows({
               <option value="samples">{t('已评分', 'Scored')}</option>
               {internal && <option value="returns">{t('收益率', 'Return')}</option>}
             </select>
+            <ChevronDown size={14} aria-hidden="true" />
           </label>
         </div>
       )}
@@ -349,16 +351,40 @@ function Leaderboard({ en, internal }: { en: boolean; internal: boolean }) {
                   </CopyValue>
                 )}
                 {publicScores && (
-                  <dl className="hx-facts">
-                    <div>
-                      <dt>{t('第 7 日留存', 'Day 7 retention')}</dt>
-                      <dd>{percent(publicScores.retentionBps)}</dd>
-                    </div>
-                    <div>
-                      <dt>{t('完整观察钱包', 'Eligible wallets')}</dt>
-                      <dd>{publicScores.eligibleD7 || '—'}</dd>
-                    </div>
-                  </dl>
+                  <>
+                    <dl className="hx-facts">
+                      <div>
+                        <dt>{t('第 7 日留存', 'Day 7 retention')}</dt>
+                        <dd>
+                          {publicScores.eligibleD7
+                            ? publicScores.retainedD7 +
+                              ' / ' +
+                              publicScores.eligibleD7 +
+                              ' · ' +
+                              percent(publicScores.retentionBps)
+                            : '—'}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{t('第 30 日留存', 'Day 30 retention')}</dt>
+                        <dd>
+                          {publicScores.eligibleD30
+                            ? publicScores.retainedD30 +
+                              ' / ' +
+                              publicScores.eligibleD30 +
+                              ' · ' +
+                              percent(publicScores.retentionD30Bps)
+                            : '—'}
+                        </dd>
+                      </div>
+                    </dl>
+                    <p>
+                      {t(
+                        '当日再次发布的钱包数 / 已过完整观察日的钱包数，按 UTC 统计。暂无样本时显示横线。',
+                        'Returning publishers / eligible wallets on each UTC day after first publication. A dash means no complete cohort.',
+                      )}
+                    </p>
+                  </>
                 )}
                 {publicScores?.delayed && (
                   <p role="status">

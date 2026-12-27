@@ -12,6 +12,7 @@ import {
 import { useEffect, useReducer, useState, useSyncExternalStore } from 'react'
 import { useWallet } from '@/components/wallet'
 import { apiV3 } from '@/v3/checkout'
+import { ServiceError } from '@/agents/protocol'
 import { v3Operations } from '@/v3/protocol'
 import { seriesBySlug } from '@/v31/series/registry'
 import { SeriesContext, SeriesSwitch, useSeries } from './series'
@@ -50,6 +51,7 @@ function useSource(page: MarketPage, en: boolean) {
   const [book, setBook] = useState<V3Book>()
   const [portfolio, fund] = useState<V3Portfolio>()
   const [issue, warn] = useState('')
+  const [nextRead, retryAt] = useState(0)
   const [loading, show] = useState(true)
   const [now, tick] = useState(0)
   const [iteration, refresh] = useReducer((n) => n + 1, 0)
@@ -67,10 +69,22 @@ function useSource(page: MarketPage, en: boolean) {
     if (page === 'verify') return
     let active = true,
       busy = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let blockedUntil = 0
+    let consecutiveFailures = 0
     const load = async () => {
       if (!active || busy || document.hidden) return
+      const remaining = blockedUntil - Date.now()
+      if (remaining > 0) {
+        clearTimeout(timer)
+        timer = setTimeout(load, remaining)
+        return
+      }
       busy = true
+      clearTimeout(timer)
+      retryAt(0)
       show(true)
+      let backoff = 22000
       try {
         const client = apiV3(net)
         const [markets, balance] = await Promise.allSettled([
@@ -81,27 +95,47 @@ function useSource(page: MarketPage, en: boolean) {
         if (markets.status === 'fulfilled') setBook(markets.value)
         if (balance.status === 'fulfilled') fund(balance.value)
         else fund(undefined)
-        warn(
+        const error =
           markets.status === 'rejected'
-            ? problem(markets.reason, en)
+            ? markets.reason
             : balance.status === 'rejected'
-              ? problem(balance.reason, en)
-              : '',
-        )
+              ? balance.reason
+              : undefined
+        if (markets.status === 'rejected' || balance.status === 'rejected') {
+          // Retry only a read of the market and positions. No quote, consent
+          // or prior transaction is ever reused by the timer.
+          consecutiveFailures++
+          if (
+            error instanceof ServiceError &&
+            error.code === 'RPC_UNAVAILABLE' &&
+            error.status === 503 &&
+            error.retryAfterSeconds === 10
+          ) {
+            if (consecutiveFailures === 1) backoff = 10000
+            blockedUntil = Date.now() + 10000
+            retryAt(blockedUntil)
+          }
+          warn(problem(error, en))
+        } else {
+          consecutiveFailures = 0
+          warn('')
+        }
       } catch (e) {
         if (active) warn(problem(e, en))
       } finally {
         busy = false
-        if (active) show(false)
+        if (active) {
+          show(false)
+          timer = setTimeout(load, backoff)
+        }
       }
     }
     const boot = setTimeout(load, 0)
-    const poll = setInterval(load, 22000)
     document.addEventListener('visibilitychange', load)
     return () => {
       active = false
       clearTimeout(boot)
-      clearInterval(poll)
+      clearTimeout(timer)
       document.removeEventListener('visibilitychange', load)
     }
   }, [page, from, en, iteration, net])
@@ -111,7 +145,8 @@ function useSource(page: MarketPage, en: boolean) {
     !book ||
     Math.abs(now - book.block.time) > 44 ||
     !!(ownerData && Math.abs(now - ownerData.block.time) > 44)
-  return { book, now, portfolio: ownerData, issue, loading, stale, refresh, iteration }
+  const cooldown = nextRead && now ? Math.max(0, Math.floor(nextRead / 1000) - now) : 0
+  return { book, now, portfolio: ownerData, issue, loading, stale, refresh, iteration, cooldown }
 }
 function useEvidence(m: V3Market | undefined, iteration: number) {
   const { net } = useSeries()
@@ -274,7 +309,10 @@ function SelectedTerminal({ en, origin, page }: PageProps & { page: MarketPage }
   const { slug, query } = useSeries()
   const t = language(en)
   const params = new URLSearchParams(useSyncExternalStore(subscribe, search, empty))
-  const { now, book, portfolio, issue, loading, stale, refresh, iteration } = useSource(page, en)
+  const { now, book, portfolio, issue, loading, stale, refresh, iteration, cooldown } = useSource(
+    page,
+    en,
+  )
   const { stars, toggle, local } = useFavorites()
   const id = Number(params.get('market'))
   const m =
@@ -329,7 +367,7 @@ function SelectedTerminal({ en, origin, page }: PageProps & { page: MarketPage }
               <button
                 className="ax-icon"
                 aria-label={t('刷新区块', 'Refresh block')}
-                disabled={loading}
+                disabled={loading || cooldown > 0}
                 onClick={refresh}
               >
                 <RefreshCw size={14} className={loading ? 'ax-spin' : ''} />
@@ -356,8 +394,14 @@ function SelectedTerminal({ en, origin, page }: PageProps & { page: MarketPage }
       {issue && (
         <div className="vx-note" role="alert">
           {issue}
-          <button onClick={refresh} disabled={loading}>
-            {loading ? <LoaderCircle className="ax-spin" size={16} /> : t('刷新', 'Retry')}
+          <button onClick={refresh} disabled={loading || cooldown > 0}>
+            {loading ? (
+              <LoaderCircle className="ax-spin" size={16} />
+            ) : cooldown ? (
+              t('稍后刷新', 'Retry in') + ' ' + cooldown + 's'
+            ) : (
+              t('刷新', 'Retry')
+            )}
           </button>
         </div>
       )}

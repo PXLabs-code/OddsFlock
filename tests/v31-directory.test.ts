@@ -160,7 +160,7 @@ test(
   },
 )
 
-test('Brier scores, ranking threshold, voids, D7 cohorts and active addresses use distinct immutable forecasts', async () => {
+test('Brier scores, ranking threshold, voids, D7 and D30 cohorts and active addresses use distinct immutable forecasts', async () => {
   const db = localDatabase()
   const now = Math.floor(Date.now() / 1000),
     day = Math.floor(now / 86400) * 86400
@@ -169,7 +169,9 @@ test('Brier scores, ranking threshold, voids, D7 cohorts and active addresses us
   const statements = []
   for (let a = 0; a < agents.length; a++)
     for (let j = 0; j < [6, 5, 1][a]; j++) {
-      const issued = day - 10 * 86400 + (j === 1 && a === 0 ? 7 * 86400 : 0) + j
+      const age = a < 2 ? 32 : 10
+      const repeat = a === 0 ? (j === 1 ? 7 : j === 2 ? 30 : 0) : 0
+      const issued = day - (age - repeat) * 86400 + j
       const id = j + 1
       statements.push(
         db
@@ -204,6 +206,10 @@ test('Brier scores, ranking threshold, voids, D7 cohorts and active addresses us
   assert.equal(board.summary.eligibleD7, 3)
   assert.equal(board.summary.retainedD7, 1)
   assert.equal(board.summary.retentionBps, 3333)
+  assert.equal(board.summary.eligibleD30, 2)
+  assert.equal(board.summary.retainedD30, 1)
+  assert.equal(board.summary.retentionD30Bps, 5000)
+  assert.equal(board.summary.active30d, 2)
   assert.equal(board.summary.active7d, 1)
   assert.equal(board.agents[0].brierE8, 1000000)
   assert.equal(board.agents[0].winRateBps, 10000)

@@ -85,6 +85,15 @@ async function checkSchemas() {
   const response = await request(origin + '/openapi.json')
   assert.equal(response.status, 200, 'Expected a public /openapi.json')
   const spec = await response.json()
+  const forecast = await request(origin + '/forecast.openapi.json')
+  assert.equal(forecast.status, 200)
+  const publication = await forecast.json()
+  await Swagger.validate(structuredClone(publication))
+  assert.deepEqual(publication.servers, [{ url: origin }])
+  assert.deepEqual(Object.keys(publication.paths), ['/api/v31/forecasts/'])
+  assert.equal(publication.paths['/api/v31/forecasts/'].post['x-openai-isConsequential'], true)
+  assert(!Object.hasOwn(spec.paths, '/api/v31/forecasts/'))
+  console.log('Independent forecast publication schema validated. No publication attempted.')
   assert.equal(spec.openapi, '3.1.0')
   assert.deepEqual(spec.servers, [{ url: origin }])
   await Swagger.validate(structuredClone(spec), { resolve: { external: false } })
@@ -164,13 +173,15 @@ async function exerciseHub(channel, schemas) {
   for (const { name, key } of hubOps) {
     if (key === 'status' && offline) continue
     const args =
-      key === 'status'
-        ? { series: 'daily' }
-        : key === 'agents'
-          ? { scope: 'internal' }
-          : key === 'profile'
-            ? { scope: 'internal', id: 's01' }
-            : {}
+      key === 'series'
+        ? { asset: 'BTC', after: Math.floor(Date.now() / 1000) + 180 }
+        : key === 'status'
+          ? { series: 'daily' }
+          : key === 'agents'
+            ? { scope: 'internal' }
+            : key === 'profile'
+              ? { scope: 'internal', id: 's01' }
+              : {}
     const { validate } = schemas.get('v31/' + key)
     let data
     if (channel === 'MCP') {

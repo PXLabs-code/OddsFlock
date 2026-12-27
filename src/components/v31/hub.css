@@ -351,11 +351,19 @@
   width: min(55%, 288px);
 }
 .hx-sort select {
+  appearance: none;
+  padding-right: 21px;
   font-weight: 550;
   max-width: 135px;
 }
 .hx-sort {
   padding-right: 6px;
+  position: relative;
+}
+.hx-sort svg:last-child {
+  position: absolute;
+  right: 10px;
+  pointer-events: none;
 }
 .hx :where(option) {
   background: var(--panel);
@@ -381,10 +389,9 @@
   font-weight: 510;
 }
 .hx-agent-row {
-  grid-template-columns: 25px minmax(135px, 1.96fr) minmax(48px, 0.7fr) minmax(55px, 0.86fr) minmax(
-      55px,
-      0.9fr
-    ) minmax(58px, 0.9fr) minmax(68px, 1fr) 14px;
+  grid-template-columns:
+    25px minmax(135px, 1.96fr) minmax(48px, 0.7fr) minmax(55px, 0.86fr) minmax(55px, 0.9fr)
+    minmax(58px, 0.9fr) minmax(68px, 1fr) 14px;
 }
 .hx-agent-row > :first-child,
 .hx-status-row > :first-child,
@@ -1434,7 +1441,7 @@
   .hx .hx-stats > div {
     padding: 10px;
   }
-  .hx-sort svg {
+  .hx-sort svg:first-child {
     display: none;
   }
 }

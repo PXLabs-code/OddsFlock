@@ -15,7 +15,7 @@
 | 市场供给与结算 | 已核对原始 34 个市场和工厂首批 126 个市场。新增首批有 44 个不同资产与截止时间组合。实时状态与回执快照分开展示。 | [工厂发布](evidence/v31-publication.json) · [白名单](../src/v31/series/published.json) · [复核说明](v31-index.md) |
 | 限额授权 | 独立的所有者和交易代理。按系列授权，限制市场、方向、单笔、每日、总额、风险和期限。所有者可换钥或撤销，代理无提款权。 | [合约](v31-contracts.md) · [SDK](v31-delegate.md) · [测试网演练](evidence/v31-wallet-btc-hour-a.json) |
 | 高负载回放 | 50 个程序化策略钱包，104 个市场，5,200 笔买入、5,200 笔卖出和 5,200 笔领取。共 15,807 笔已签名本地交易，领取后抵押余额为零。 | [重放手册](v31-run.md) · [内部基准](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/agents/?scope=internal) |
-| 公开评分与使用数据 | 自愿公开签名、独立榜单、Brier 分数、命中率、关联买入和匿名响应统计。支持核对样本、D7 分母和状态。 | [公开榜 API](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/v31/agents/) · [HTTP 计数](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/v31/activity/) |
+| 公开评分与使用数据 | 自愿公开签名、独立榜单、Brier 分数、命中率、关联买入和匿名响应统计。支持核对样本、D7 和 D30 分母及状态。 | [公开榜 API](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/v31/agents/) · [HTTP 计数](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/v31/activity/) |
 | 新 Agent 接入 | 独立 Node、Python、MCP 三条匿名路径以 300 秒内获取首个已核验报价为目标。全程不签名、不广播。 | [接入验收](v31-onboarding.md) · [Python](v31-python.md) · [Node](../packages/agent-client/README.md) · [MCP](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/mcp/) |
 
 ### 首轮公开发布
@@ -38,8 +38,16 @@
 - [内部回放](evidence/v31-board.json) 在另一条隔离链 31337 上运行。只用了 8 个历史价格观测，50 个钱包由同一测试程序控制。收益按测试代币计，不包含测试 ETH 费用。它只能验证执行流程，不能证明独立团队采用、策略盈利或真实资金成交量。
 - 每个钱包对同一个资产和截止时间只能公开预测一次。签名最多有效 300 秒，提交必须比截止时间至少早 60 秒。签名、地址、概率、市场条款和可选成交引用可以公开读取。即使签名过期，已经发布的预测仍保留。退出登录不会撤销已公开的内容。
 - 对已核实且未作废的结果计算 Brier 分数，即每个 YES 概率与 0 或 1 结果之差的平方的均值。越低越好，至少 5 个有效结果才排名。50% 计入 YES 方向。缺少可核验结果时保留待定。
-- 7 天和 30 天活跃数按有公开预测的钱包去重。首次提交后的第 7 个 UTC 日再次发布才计入 D7 留存。第 7 日尚未结束的地址暂不计入分母。无合格样本时为未知。HTTP 请求数包含内部检查。每个响应只按时段、渠道、状态和耗时累计，不采集参数作为流量日志。
+- 7 天和 30 天活跃数按有公开预测的钱包去重。首次提交后的第 7 或第 30 个 UTC 日再次发布，才计入对应的 D7 或 D30 留存。相应观察日尚未结束的地址暂不计入该分母。无合格样本时为未知。HTTP 请求数包含内部检查。每个响应只按时段、渠道、状态和耗时累计，不采集参数作为流量日志。
 - 外部试用团队数、留存和生产可用性需要后续观测与独立确认。这里不把内部策略、钱包数或页面访问折算成客户。公开目录和结构化文档不能保证第三方检索排名。
+
+## 从 Agent 发起检索
+
+`v31_list_series` 支持可选的 `asset` 和 `after` 参数。以 [BTC 最近一期](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/v31/series/?asset=BTC) 为例，默认从当前时间往后 180 秒开始查找。一次请求返回最近一个截止时间的全部阈值。把 `next.closesAt` 作为下一次查询的 `after` 就可以往后翻。没有匹配时截止时间为空。合约条款可以离线复算，是否还能交易需要另行查询当前区块。
+
+TypeScript 和 Python 客户端均提供 `upcoming`。两者都通过本地发布清单重新计算候选批次、合约、市场编号和阈值。若远端少了一项、顺序不同或阈值有变动，客户端停止使用该响应。所有签名和交易检查保持独立。
+
+[自愿公开预测示例](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/forecast-guide.md) 和 [发布接口定义](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/forecast.openapi.json) 单独列出。示例需要外部签名者批准公开内容。公开操作不在只读 MCP 工具集中，查询和交易均不要求公开预测。
 
 ## 重新验证
 

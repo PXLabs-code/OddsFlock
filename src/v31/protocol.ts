@@ -1,5 +1,5 @@
 import { check, invalid, isRecord, version, type Schema } from '../agents/protocol'
-import { oracleAssets, reporterDelay } from '../v3/oracle'
+import { oracleAssets, reporterDelay, type OracleAsset } from '../v3/oracle'
 import { seriesBySlug } from './series/registry'
 
 export const hubRoot = '/api/v31/'
@@ -30,8 +30,21 @@ export const hubOps = [
     key: 'series',
     name: 'v31_list_series',
     description:
-      'Find published PredictX deployments and cutoffs. Each series has a separate contract, wallet balance, nonce and market IDs. Choose a slug before using v3_list_markets.',
-    inputSchema: input({}),
+      'Find published PredictX contracts. Pass asset such as BTC for all thresholds at its next cutoff across series. Optional after is an exclusive UTC second and defaults to now plus 180 seconds. These are terms only. Recheck with v3_list_markets and use the same series slug on every call.',
+    inputSchema: input({
+      asset: {
+        type: 'string',
+        enum: oracleAssets,
+        description: 'Include the next scheduled UTC cutoff for this asset.',
+      },
+      after: {
+        type: 'integer',
+        minimum: 1,
+        maximum: 281474976710655,
+        description:
+          'Exclusive UTC second. Requires asset. Pass the previous cutoff to inspect the following one.',
+      },
+    }),
   },
   {
     key: 'status',
@@ -205,15 +218,29 @@ const seriesItem = {
     },
   ],
 }
-const seriesOutput = record({
-  version: { type: 'string', const: version, description: 'Agent service version.' },
-  testnet: { type: 'boolean', const: true },
-  series: {
-    ...list(seriesItem, 1),
-    description: 'Statically pinned series, including the original v3 contract.',
+const seriesOutput = record(
+  {
+    version: { type: 'string', const: version, description: 'Agent service version.' },
+    testnet: { type: 'boolean', const: true },
+    series: {
+      ...list(seriesItem, 1),
+      description: 'Statically pinned series, including the original v3 contract.',
+    },
+    marketCount: { ...positive, description: 'Total market definitions across all listed contracts.' },
+    next: {
+      ...record({
+        asset,
+        after: utc,
+        closesAt: maybe(utc),
+        termsOnly: { type: 'boolean', const: true },
+        markets: list(record({ series: slug, contract: address, marketId, targetE8: usd })),
+      }),
+      description:
+        'Only returned for an asset query. The earliest scheduled cutoff after the supplied timestamp, across all reviewed deployments. A null cutoff means no match. Verify the current block and order availability independently.',
+    },
   },
-  marketCount: { ...positive, description: 'Total market definitions across all listed contracts.' },
-})
+  ['version', 'testnet', 'series', 'marketCount'],
+)
 
 const states = {
   open: 'Trading is still open.',
@@ -419,6 +446,15 @@ const publicSummary = record({
     description: 'Wallets whose seventh UTC day after first submission is complete.',
   },
   retainedD7: { ...count, description: 'Eligible wallets that submitted on that seventh day.' },
+  eligibleD30: {
+    ...count,
+    description: 'Wallets whose thirtieth UTC day after first submission is complete.',
+  },
+  retainedD30: { ...count, description: 'Eligible wallets that submitted on that thirtieth day.' },
+  retentionD30Bps: {
+    ...maybe(bps),
+    description: 'Day-thirty retention in basis points. Null for an empty eligible cohort.',
+  },
   retentionBps: {
     ...maybe(bps),
     description: 'Day-seven retention in basis points. Null for an empty eligible cohort.',
@@ -634,6 +670,9 @@ const agentsOutput = {
           eligibleD7: { const: 0 },
           retainedD7: { const: 0 },
           retentionBps: nil,
+          eligibleD30: { const: 0 },
+          retainedD30: { const: 0 },
+          retentionD30Bps: nil,
         },
       },
     },
@@ -688,13 +727,20 @@ export function validateHub(key: string, raw: unknown) {
   check(op.inputSchema, raw, 'arguments')
   if (key === 'profile' && (raw.scope === 'internal') !== (raw.id as string).startsWith('s'))
     invalid('id')
-  return raw as { scope?: 'internal' | 'public'; id?: string; series?: string }
+  if (key === 'series' && raw.after !== undefined && !raw.asset) invalid('asset')
+  return raw as {
+    scope?: 'internal' | 'public'
+    id?: string
+    series?: string
+    asset?: OracleAsset
+    after?: number
+  }
 }
 export function hubParams(params: URLSearchParams) {
-  const raw: Record<string, string> = Object.create(null)
+  const raw: Record<string, string | number> = Object.create(null)
   for (const [k, v] of params) {
     if (Object.hasOwn(raw, k)) invalid(k.length <= 20 ? 'duplicate key' : 'query')
-    raw[k] = v
+    raw[k] = k === 'after' && /^[1-9]\d{0,14}$/.test(v) ? Number(v) : v
   }
   return raw
 }

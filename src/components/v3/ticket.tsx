@@ -97,7 +97,7 @@ export function TicketPanel({ m, en, selection, portfolio, evidence, now, stale,
     wallet &&
     portfolio &&
     portfolio.from.toLowerCase() === session.address.toLowerCase()
-  const { start, dialog } = useReview(en, m, now, refresh, evidence)
+  const { start, dialog } = useReview(en, m, now, refresh, evidence, stale)
   const position = portfolio?.positions.find((p) => p.marketId === m.marketId)
   const available = side === 'YES' ? position?.yes : position?.no
   const qty = /^[1-9]\d{0,4}$/.test(size) && Number(size) <= 10000 ? BigInt(size) : 0n

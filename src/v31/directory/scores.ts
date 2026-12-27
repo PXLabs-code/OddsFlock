@@ -37,7 +37,12 @@ const summarySql = `WITH people AS (
  COUNT(CASE WHEN firstDay+8<=unixepoch()/86400 AND EXISTS (
   SELECT 1 FROM v31_forecasts x WHERE x.agent=people.agent AND
   x.submitted_at>=(firstDay+7)*86400 AND x.submitted_at<(firstDay+8)*86400
- ) THEN 1 END) AS retainedD7 FROM people`
+ ) THEN 1 END) AS retainedD7,
+ COUNT(CASE WHEN firstDay+31<=unixepoch()/86400 THEN 1 END) AS eligibleD30,
+ COUNT(CASE WHEN firstDay+31<=unixepoch()/86400 AND EXISTS (
+  SELECT 1 FROM v31_forecasts x WHERE x.agent=people.agent AND
+  x.submitted_at>=(firstDay+30)*86400 AND x.submitted_at<(firstDay+31)*86400
+ ) THEN 1 END) AS retainedD30 FROM people`
 
 const normalize = (a: PublicAgent) => ({ ...a, address: getAddress(a.address) })
 const missing = () => new ServiceError('AGENT_NOT_FOUND', 'No opt-in forecast for that address.', 404)
@@ -66,6 +71,9 @@ export async function publicScores(
         eligibleD7: 0,
         retainedD7: 0,
         retentionBps: null,
+        retainedD30: 0,
+        eligibleD30: 0,
+        retentionD30Bps: null,
       },
       agents: [],
     }
@@ -98,7 +106,12 @@ export async function publicScores(
         .all<PublicAgent>(),
       db
         .prepare(summarySql)
-        .first<Omit<PublicSummary, 'minSamples' | 'asOf' | 'delayed' | 'available' | 'retentionBps'>>(),
+        .first<
+          Omit<
+            PublicSummary,
+            'minSamples' | 'asOf' | 'delayed' | 'available' | 'retentionBps' | 'retentionD30Bps'
+          >
+        >(),
     ])
     if (!summary) throw Error('summary unavailable')
     return {
@@ -109,6 +122,9 @@ export async function publicScores(
         available: true,
         minSamples,
         delayed,
+        retentionD30Bps: summary.eligibleD30
+          ? Math.round((summary.retainedD30 * 10000) / summary.eligibleD30)
+          : null,
         retentionBps: summary.eligibleD7
           ? Math.round((summary.retainedD7 * 10000) / summary.eligibleD7)
           : null,

@@ -260,3 +260,45 @@ test('V3 fails closed on changed calldata, wallet rejection and a missing respon
     expect(fx.sent).toHaveLength(2)
   })
 })
+
+test('a failed market refresh cancels checked consent. Recovery can only reread the book', async ({
+  page,
+}) => {
+  await scenario(page, true, async (fx) => {
+    const { dialog, review, close } = trading(page, fx)
+    await review('faucet')
+    const check = dialog.getByRole('checkbox')
+    await check.check()
+    await expect(dialog.getByRole('button', { name: /Confirm in wallet/ })).toBeEnabled()
+    const attempts: number[] = []
+    await page.route('**/api/v3/markets/**', async (r) => {
+      attempts.push(Date.now())
+      if (attempts.length > 1) return r.fallback()
+      await r.fulfill({
+        status: 503,
+        headers: { 'retry-after': '10' },
+        json: { error: { code: 'RPC_UNAVAILABLE' } },
+      })
+    })
+    const refresh = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await refresh()
+    await expect(dialog.getByRole('alert')).toContainText('Quote, block or nonce changed')
+    await expect(check).toHaveCount(0)
+    await close()
+    const alert = page.locator('main .vx-note[role=alert]')
+    await expect(alert).toContainText('Trading paused')
+    await expect(alert.getByRole('button')).toBeDisabled()
+    await expect(page.locator('#order .vx-faucet')).toBeDisabled()
+    await refresh()
+    await expect.poll(() => attempts.length, { timeout: 16000 }).toBe(2)
+    expect(attempts[1] - attempts[0]).toBeGreaterThanOrEqual(9900)
+    await expect(page.locator('#order .vx-faucet')).toBeEnabled()
+    await expect(dialog).toBeHidden()
+    expect(fx.controls.calls).toBe(0)
+    expect(fx.sent).toHaveLength(0)
+    await review('faucet')
+    await expect(check).not.toBeChecked()
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+    await expect(dialog).toBeHidden()
+  })
+})

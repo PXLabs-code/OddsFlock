@@ -194,6 +194,9 @@ function fixture(change) {
           eligibleD7: 0,
           retainedD7: 0,
           retentionBps: null,
+          retainedD30: 0,
+          eligibleD30: 0,
+          retentionD30Bps: null,
         },
         agents: [],
       })

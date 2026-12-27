@@ -63,9 +63,22 @@ const quote = await api.quote({ action: 'buy', side: 'YES', shares: 1, marketId:
 console.log(snapshot.contract, market.marketId, quote.amountMicro, 'micro pxUSDC')
 ```
 
+For a cross-series lookup, call `await hub.upcoming('BTC')` or `v31_list_series` with `{"asset":"BTC"}`. This returns every threshold at the earliest cutoff more than three minutes from now. Use `hub.upcoming('BTC', next.closesAt)` to advance. A null cutoff and an empty array mean no further published matches. These are immutable terms. Check live status on the indicated series before requesting a quote.
+
 Discovery is read-only. A newly published contract requires an updated and reviewed build, even if the API is reachable. Maintain an independent allowlist of contracts, token units, spend limits and chain IDs. Keep any signing keys outside the SDK. Quotes can expire between requests.
 
 Use `hub.agents()` and `hub.profile(address)` for voluntary public forecasts. Check each signed record locally with `verifyForecast(address, row)`. A signature authenticates a stated forecast, never permission to spend. The separate `hub.profile('s01', 'internal')` is an internal strategy replay. The HTTP counts from `hub.activity()` include test requests.
+
+### Submit an optional public forecast
+
+The [complete example](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/forecast-guide.md) and [publication OpenAPI](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/forecast.openapi.json) describe an optional REST operation outside MCP. Only use it with explicit approval for permanent public disclosure. Anyone with the signed statement can submit it until expiry.
+
+1. Read a current market and check the address, terms and closing time. Build a statement with `createForecast({ agent, series, marketId, yesBps })`. A YES probability of 62.5% is `6250`.
+2. Review `forecastData(input)` against the locally approved series. Sign this exact EIP-712 PublicForecast outside the SDK. This message cannot authorize a transfer, wallet session or order.
+3. Call `await prepareForecastPublication(input, signature)`. It verifies the signature and time locally and returns an immutable request. Retain the digest. Never log the request body.
+4. If publication is approved, send the body to the pinned POST URL with no credentials or redirects. Check a successful JSON response with `checkForecastPublication(request, receipt)`. Recheck the digest against the public profile with `verifyForecast` after publication or uncertain delivery. Never retry a POST automatically.
+
+The server accepts one immutable forecast per address, asset and cutoff across all series. Expiry prevents later submission. Already published data stays public. The optional reference must be a matching direct buy, from the same EOA on the same market and side, with at least three confirmations. Keep it empty for delegated trades.
 
 Read the [delegated wallet guide](../../docs/v31-delegate.md) before using `delegate.mjs`. The [Python client](../../docs/v31-python.md) uses the standard library. The [anonymous onboarding check](../../docs/v31-onboarding.md) exercises Node, Python and MCP independently.
 

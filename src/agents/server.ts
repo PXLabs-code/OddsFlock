@@ -3,6 +3,7 @@ import { type V3ServerOptions } from '../v3/evidence'
 import { sourceCheck } from '../v3/source-check'
 import { historyResponse } from '../v3/history'
 import { countHttp, type Channel } from '../v31/directory/activity'
+import { forecastGuidePath, forecastSchemaPath } from '../v31/directory/guide'
 import { forecastPath } from '../v31/directory/sign'
 import { publishForecast } from '../v31/directory/publish'
 import { hub, routedV3 } from '../v31/hub'
@@ -136,6 +137,8 @@ export async function handleAgentRequest(
         delegate: origin + '/sdk/delegate.mjs',
         publicForecast: {
           url: origin + forecastPath,
+          guide: origin + forecastGuidePath,
+          openapi: origin + forecastSchemaPath,
           method: 'POST',
           type: 'EIP-712 PublicForecast',
           purpose:

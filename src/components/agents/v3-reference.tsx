@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   BookOpenText,
   Check,
+  ChevronDown,
   CircleAlert,
   Layers3,
   ListOrdered,
@@ -404,6 +405,18 @@ function SeriesGuide({ en, host, series, quote }: Props & { series: string; quot
       </p>
       <dl className="v3-options">
         <div>
+          <dt>{t('跨系列查找', 'Find a cutoff')}</dt>
+          <dd>
+            <a href={pathPrefix + hubRoot + 'series/?asset=BTC'}>
+              {t('最近一批 BTC 市场', 'Next BTC thresholds')}
+            </a>
+            {t(
+              ' · 使用 v31_list_series({ asset: "BTC" }) 查询 3 分钟以后的最近一期。返回的仅为条款，报价前请核对链上状态。',
+              ' · Call v31_list_series({ asset: "BTC" }) to find the first cutoff more than three minutes away. Verify live availability before requesting a quote.',
+            )}
+          </dd>
+        </div>
+        <div>
           <dt>Node.js</dt>
           <dd>
             {t(
@@ -429,6 +442,18 @@ function SeriesGuide({ en, host, series, quote }: Props & { series: string; quot
               '先调用 v31_list_series。将同一 series 传给 v3_list_markets 和 v3_get_quote。检查 result.isError，再读取 result.structuredContent。',
               'Call v31_list_series first. Pass the same series to v3_list_markets and v3_get_quote. Check result.isError before using result.structuredContent.',
             )}
+          </dd>
+        </div>
+        <div>
+          <dt>{t('签名预测', 'Public forecasts')}</dt>
+          <dd>
+            {t(
+              '公开预测会永久展示地址、概率和预测签名。仅在明确同意后单独提交。交易和查询均不要求公开预测。',
+              'Publishing permanently discloses an address, probability and forecast signature. It requires explicit approval and is optional for trading.',
+            )}{' '}
+            <a href={pathPrefix + '/forecast-guide.md'}>{t('Agent 发布示例', 'Agent example')}</a>
+            {' · '}
+            <a href={pathPrefix + '/forecast.openapi.json'}>OpenAPI</a>
           </dd>
         </div>
       </dl>
@@ -714,19 +739,22 @@ function Quickstart({ en, host, series, choose }: SeriesProps & { choose: (slug:
       <div className="v3-pick">
         <label>
           {t('市场系列', 'Market series')}
-          <select
-            value={series}
-            onChange={(e) => {
-              reset()
-              choose(e.target.value)
-            }}
-          >
-            {seriesBook.map((s) => (
-              <option key={s.slug} value={s.slug}>
-                {s.slug}
-              </option>
-            ))}
-          </select>
+          <span className="v3-native">
+            <select
+              value={series}
+              onChange={(e) => {
+                reset()
+                choose(e.target.value)
+              }}
+            >
+              {seriesBook.map((s) => (
+                <option key={s.slug} value={s.slug}>
+                  {s.slug}
+                </option>
+              ))}
+            </select>
+            <ChevronDown size={15} aria-hidden="true" />
+          </span>
         </label>
         <button className="ax-primary" type="button" onClick={() => run()} disabled={running}>
           {running && !directoryResult ? (

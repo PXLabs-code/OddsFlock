@@ -146,3 +146,49 @@ test('evidence separates the verified Vibenet window from the immutable replay',
   const text = JSON.stringify(info)
   assert(!/privateKey|secret|calldata|rawTransaction|"transaction":\{/.test(text))
 })
+
+test('SDK finds the next cutoff and exact strike set across contracts. Any drift or missing match fails closed', async () => {
+  const first = seriesBySlug('btc-hour-a')!
+  const after = first.catalogue[0].closesAt - 1
+  const next = await sdk.upcoming('BTC', after)
+  assert.equal(next.closesAt, after + 1)
+  assert.equal(next.markets.length, 5)
+  for (const [i, market] of next.markets.entries()) {
+    assert.deepEqual(market, {
+      series: first.slug,
+      contract: first.net.address,
+      marketId: i + 1,
+      targetE8: first.catalogue[i].targetE8,
+    })
+  }
+  const second = await sdk.upcoming('BTC', after + 1)
+  assert.equal(second.closesAt, after + 3601)
+  assert.equal(second.markets[0].marketId, 6)
+  const last = await sdk.upcoming('BTC', 4102444800)
+  assert.equal(last.closesAt, null)
+  assert.deepEqual(last.markets, [])
+  const reply = await sdk.call('series', { asset: 'BTC', after })
+  assert.deepEqual(reply.next, next)
+  for (const wrong of [
+    { ...next, closesAt: 0 },
+    { ...next, markets: next.markets.slice(1) },
+    { ...next, markets: next.markets.toReversed() },
+    { ...next, markets: next.markets.map((m) => ({ ...m, targetE8: '1' })) },
+    { ...next, termsOnly: false },
+    undefined,
+  ]) {
+    await assert.rejects(fake({ ...reply, next: wrong }).upcoming('BTC', after))
+  }
+  for (const query of [
+    'asset=btc',
+    'asset=BTC&after=010',
+    'after=100',
+    'asset=BTC&after=5e2',
+    'asset=BTC&after=0',
+    'asset=BTC&after=1&after=2',
+    'asset=ETH&asset=BTC',
+  ]) {
+    const response = await direct(local + '/api/v31/series/?' + query)
+    assert.equal(response.status, 400, query)
+  }
+})

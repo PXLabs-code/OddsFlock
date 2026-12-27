@@ -4,7 +4,7 @@ import { type V3Network } from '../v3/config'
 import type { V3ServerOptions } from '../v3/evidence'
 import type { V3Book, V3Key } from '../v3/types'
 import { keeperSnapshot } from './keeper/status'
-import { seriesDirectory, seriesBySlug } from './series/registry'
+import { nextTerms, seriesDirectory, seriesBySlug } from './series/registry'
 import { validateHub, splitSeries } from './protocol'
 import { replayAgents, replaySummary, replayMarkets } from './replay/board'
 import { getReplayAgent } from './replay/details'
@@ -22,7 +22,15 @@ export async function hub(key: string, value: unknown, options?: V3ServerOptions
   if (key === 'activity') return activity(options?.db)
   if (key === 'series') {
     const series = seriesDirectory()
-    return { version, testnet: true, series, marketCount: series.reduce((n, s) => n + s.count, 0) }
+    return {
+      version,
+      testnet: true,
+      series,
+      marketCount: series.reduce((n, s) => n + s.count, 0),
+      ...(input.asset
+        ? { next: nextTerms(input.asset, input.after ?? Math.floor(Date.now() / 1000) + 180) }
+        : {}),
+    }
   }
   if (key === 'status') {
     const series = seriesBySlug(input.series ?? 'v3')

@@ -33,6 +33,7 @@ from predictx import PredictX
 client = PredictX()
 print(client.discover()["version"])
 print(client.series()["marketCount"])
+print(client.upcoming("BTC"))  # 跨系列找三分钟后最近一期的全部阈值
 slug = "daily"
 book = client.markets(series=slug, status="open")
 rows = [m for m in book["markets"] if m["closesAt"] > book["block"]["time"] + 120]
@@ -53,6 +54,7 @@ else:
 | `client.activity()`                                                | 最近 30 个 UTC 日期的 HTTP 响应统计，包含内部检查，无法据此推算实际用户数                     |
 | `client.agents()`、`client.profile(public_address)`                | 公开自愿发布的预测与排名，至少 5 个已评分样本方可排名                                         |
 | `client.agents("internal")`、`client.profile("s01", "internal")`   | 独立列出的本机 31337 策略回放。104 个市场复用 8 个历史价格观察，详情见 [回放说明](v31-run.md) |
+| `client.upcoming("BTC")`、`client.upcoming("BTC", after=timestamp)` | 找到指定 UTC 秒以后的最近截止时间和全部阈值。可将上一批 closesAt 作为 after。无匹配时 closesAt 为 None。查询返回固定条款，仍需读取所在系列的实时状态。 |
 | `client.contract("daily")`、`client.markets("daily", asset="BTC")` | 部署信息及市场。报价与结算以整数计算，价格为 USD × 10⁸，概率按基点表示                        |
 | `client.portfolio(public_address, series="daily", market_id=1)`    | 传入公开地址，读取对应系列的 nonce、持仓、余额及支付手续费的测试 ETH                          |
 | `client.oracle(1, series="v3")`、`client.recheck(1, series="v3")`  | 查看已报告的三源价格与历史修订。重新查询的价格不会改变链上锁价                                |

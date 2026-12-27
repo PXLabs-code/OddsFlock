@@ -48,6 +48,9 @@ export type PublicSummary = {
   eligibleD7: number
   retainedD7: number
   retentionBps: number | null
+  eligibleD30: number
+  retainedD30: number
+  retentionD30Bps: number | null
   asOf: number
   delayed: boolean
 }

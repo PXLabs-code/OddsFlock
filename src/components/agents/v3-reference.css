@@ -62,9 +62,22 @@
   color: var(--ink);
   font-weight: 550;
 }
+.v3-native {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  position: relative;
+}
+.v3-native svg {
+  position: absolute;
+  right: 10px;
+  pointer-events: none;
+  color: var(--muted);
+}
 .v3-pick select {
   font: 510 14px var(--matrix);
-  padding: 7px 10px;
+  appearance: none;
+  padding: 7px 32px 7px 10px;
   min-height: 40px;
   background: var(--panel);
   border: 1px solid var(--darkline);
