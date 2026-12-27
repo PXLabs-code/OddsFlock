@@ -1,6 +1,6 @@
 // Fixed upstream, read-only. Neither local identities nor preferences belong
 // in this module. The only dynamic parameter types are documented public reads.
-export type Route = 'leaderboard' | 'positions' | 'user-pnl'
+export type Route = 'leaderboard' | 'positions' | 'user-pnl' | 'trades'
 export type Read<T> = { value: T; at: number; cached: boolean }
 export type Options = {
   fetcher?: typeof fetch

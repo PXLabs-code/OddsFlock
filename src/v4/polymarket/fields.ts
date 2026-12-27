@@ -35,7 +35,7 @@ function seconds(value: unknown) {
   return number
 }
 
-function label(raw: unknown) {
+export function label(raw: unknown) {
   if (typeof raw !== 'string') return ''
   return Array.from(raw.replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/gu, ' ').trim())
     .slice(0, 300)
