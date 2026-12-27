@@ -5,6 +5,7 @@ import type { Agent, DetailData, Position } from '@/v4/types'
 import { History, Periods, Profile, Row, Rules, Source, Stat } from './bits'
 import { Avatar } from './art'
 import { Chart } from './chart'
+import { AddressTrail } from './trail'
 import { Decline, HistoryEvidence } from './performance'
 import { Follow } from './follow'
 import { exact, explanation, money, percent, periodName, tone, utc } from './format'
@@ -347,6 +348,7 @@ export function Detail() {
       <div className="of-split-screen">
         <div className="of-primary-column">
           <DetailPanels agent={a} />
+          <AddressTrail key={data.period} agent={a} />
           {!a.reference && <CreatorHistory id={a.creatorId} />}
         </div>
         <aside className="of-panel of-sticky of-stack">

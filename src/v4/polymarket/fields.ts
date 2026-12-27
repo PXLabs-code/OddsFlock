@@ -56,9 +56,9 @@ function standing(raw: unknown, user?: string): Standing {
   }
 }
 
-export function publicList(raw: unknown) {
+export function publicList(raw: unknown, limit: 10 | 1000 = 10) {
   const { data } = object(raw)
-  check(Array.isArray(data) && data.length <= 10)
+  check(Array.isArray(data) && data.length <= limit)
   const rows = data.map((x) => standing(x))
   check(new Set(rows.map((x) => x.address)).size === rows.length)
   return rows

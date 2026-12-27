@@ -18,6 +18,7 @@
     "test:v4": "node --import tsx --test tests/v4/*.test.ts",
     "audit:v4": "node --import tsx scripts/v4-audit.ts",
     "compare:v4": "node --import tsx scripts/v4-compare.ts",
+    "observe:v4": "node --import tsx scripts/v4-observe.ts",
     "build": "next build --webpack",
     "start": "next start",
     "typecheck": "tsc --noEmit",

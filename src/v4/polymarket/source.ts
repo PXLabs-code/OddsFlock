@@ -29,7 +29,17 @@ export const limits = {
   deepRequestMs: 8_500,
 } as const
 function counters() {
-  return { requests: 0, positions: 0, hits: 0, joined: 0, peak: 0, rejected: 0, failures: 0, http429: 0 }
+  return {
+    decodedBytes: 0,
+    requests: 0,
+    positions: 0,
+    hits: 0,
+    joined: 0,
+    peak: 0,
+    rejected: 0,
+    failures: 0,
+    http429: 0,
+  }
 }
 
 async function json(response: Response) {
@@ -55,7 +65,7 @@ async function json(response: Response) {
       text += decoder.decode(value, { stream: true })
     }
     const payload: unknown = JSON.parse(text + decoder.decode())
-    return payload
+    return { payload, length }
   } finally {
     void reader.cancel().catch(() => {})
   }
@@ -158,7 +168,9 @@ export class PublicReads {
           if (Number.isSafeInteger(until)) this.retryAt = Math.max(this.retryAt, until)
         }
       }
-      const value = decode(await json(response))
+      const { payload, length } = await json(response)
+      this.stats.decodedBytes += length
+      const value = decode(payload)
       const item = { value, at: this.now() }
       if (this.cache.size >= maxReads) this.cache.delete(this.cache.keys().next().value!)
       this.cache.set(url, item)

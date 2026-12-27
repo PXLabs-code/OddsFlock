@@ -100,6 +100,7 @@ function setup(t: TestContext) {
       snapshot?: Snapshot
       detail?: DetailData
       inspection?: Inspection
+      trail?: unknown
       error?: { code: string }
     }
     return { status: response.status, ...data }
@@ -465,4 +466,56 @@ test('streamed review yields counts, suppresses raw failures and stops at cancel
     }),
   )
   assert.equal(blocked.status, 403)
+})
+
+test('an unavailable observation file cannot undo a committed withdrawal or cause a write to repeat', async (t) => {
+  const { services, get, post, db } = setup(t)
+  services.evidence = () => {
+    throw Error('unavailable-evidence.sqlite')
+  }
+  const registered = await post(body())
+  assert.equal(registered.status, 200)
+  assert.equal(registered.snapshot?.archiveUnavailable, true)
+  const agentId = registered.snapshot!.agents[0].id
+  const saved = await post(
+    body({ kind: 'intent', agentId, amountMicro: 66000001, riskAccepted: true }, 'demo-b'),
+  )
+  assert.equal(saved.snapshot?.agents[0].myIntentMicro, 66000001)
+  const request = body({ kind: 'intent', agentId, amountMicro: 0 }, 'demo-b')
+  const cancelled = await post(request)
+  assert.equal(cancelled.status, 200)
+  assert.equal(cancelled.snapshot?.archiveUnavailable, true)
+  assert.equal(db.snapshot('demo-b').agents[0].myIntentMicro, 0)
+  assert.deepEqual(await post(request), cancelled)
+  const result = await get(query + '&trail=' + address)
+  assert.equal(result.error?.code, 'READ_FAILED')
+  assert(!JSON.stringify(result).includes('sqlite'))
+})
+
+test('history reads are local, disjoint and allow only canonical public address lookups', async (t) => {
+  const { get, services, untouched } = setup(t)
+  const { openEvidence } = await import('../../src/v4/evidence/store')
+  const evidence = openEvidence(':memory:')
+  t.after(() => evidence.close())
+  let opens = 0
+  services.evidence = () => {
+    opens++
+    return evidence
+  }
+  for (const q of [
+    query + '&trail=' + zero,
+    query + '&trail=' + address + '&detail=' + address,
+    query + '&trail=' + address + '&inspect=' + address,
+    query + '&trail=' + address + '&viewer=demo-b',
+    query + '&trail=demo-b',
+    query + '&trail=' + pin,
+  ]) {
+    assert.equal((await get(q)).status, 400)
+  }
+  assert.equal(opens, 0)
+  const r = await get(query + '&trail=' + address)
+  assert.equal(r.status, 200)
+  assert.deepEqual(r.trail, { address, period: 'week', samples: [] })
+  assert.equal(opens, 1)
+  untouched()
 })

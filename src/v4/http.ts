@@ -7,7 +7,8 @@ import {
   type Registry,
 } from './registry'
 import { getBoard, getDetail, inspectHistory } from './polymarket'
-import type { Period } from './types'
+import type { Period, RegistrySnapshot } from './types'
+import { openEvidence, type EvidenceStore } from './evidence/store'
 
 const maxBody = 4096
 const localHosts = new Set(['localhost', '127.0.0.1', '[::1]'])
@@ -173,17 +174,32 @@ function pinOf(value: unknown) {
 
 type Services = {
   open: () => Registry
+  evidence?: () => Pick<EvidenceStore, 'recordBoard' | 'trail'>
   getBoard: typeof getBoard
   getDetail: typeof getDetail
   inspectHistory: typeof inspectHistory
 }
 
 let registry: Registry | undefined
+let evidence: EvidenceStore | undefined
 const local: Services = {
   open: () => (registry ??= createRegistry()),
+  evidence: () => (evidence ??= openEvidence()),
   getBoard,
   getDetail,
   inspectHistory,
+}
+
+async function boardReply(services: Services, data: RegistrySnapshot, period: Period, pin?: string) {
+  const snapshot = await services.getBoard(data, period, pin)
+  try {
+    services.evidence?.().recordBoard(snapshot)
+  } catch {
+    // Losing public observations must never change the result of a
+    // registration or withdrawal, or cause clients to replay the command.
+    return reply({ snapshot: { ...snapshot, archiveUnavailable: true } })
+  }
+  return reply({ snapshot })
 }
 
 // Dependencies can be replaced in Node tests. The Next route supplies only
@@ -194,12 +210,19 @@ export async function handleLab(request: Request, services: Services = local) {
     if (request.method === 'GET') {
       const viewer = query.get('viewer')
       const period = periodOf(query.get('period'))
+      const trail = query.get('trail')
       const detail = query.get('detail')
       const inspect = query.get('inspect')
       const pin = pinOf(query.get('pin') ?? undefined)
       requireRegistry(
-        isViewer(viewer) && query.size === (detail !== null || inspect !== null || pin ? 3 : 2),
+        isViewer(viewer) &&
+          query.size === (trail !== null || detail !== null || inspect !== null || pin ? 3 : 2),
       )
+      if (trail !== null) {
+        requireRegistry(address(trail))
+        requireRegistry(services.evidence, 'READ_FAILED', 503)
+        return reply({ trail: services.evidence().trail(trail, period) })
+      }
       if (inspect !== null) {
         requireRegistry(address(inspect))
         if (request.headers.get('accept') === 'application/x-ndjson')
@@ -211,7 +234,7 @@ export async function handleLab(request: Request, services: Services = local) {
         return reply({ detail: await services.getDetail(detail, period) })
       }
       const data = services.open().snapshot(viewer)
-      return reply({ snapshot: await services.getBoard(data, period, pin) })
+      return await boardReply(services, data, period, pin)
     }
     const { viewer, requestId, command, period: periodInput, pin: pinInput } = await readBody(request)
     const period = periodOf(periodInput)
@@ -222,7 +245,7 @@ export async function handleLab(request: Request, services: Services = local) {
     const validated = parseRegistryCommand(command)
     // The registry transaction has committed before any asynchronous read.
     const data = services.open().execute(viewer, requestId, validated)
-    return reply({ snapshot: await services.getBoard(data, period, pin) })
+    return await boardReply(services, data, period, pin)
   } catch (error) {
     if (error instanceof RegistryError) return reply({ error: { code: error.code } }, error.status)
     return reply({ error: { code: request.method === 'POST' ? 'RESULT_UNKNOWN' : 'READ_FAILED' } }, 500)

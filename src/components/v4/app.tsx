@@ -319,6 +319,14 @@ export function V4App() {
               </button>
             </div>
           )}
+          {data.archiveUnavailable && (
+            <p className="of-warning" role="alert">
+              {t(
+                '本次观察未保存，登记和个人操作不受影响。',
+                'Observation unavailable. Registry and profile actions are unaffected.',
+              )}
+            </p>
+          )}
           <Screen />
         </main>
         <footer className="of-bound">

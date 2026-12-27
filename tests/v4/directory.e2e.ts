@@ -281,3 +281,35 @@ test('history review presents bounded progress, separates missing costs and uses
   await expect(page.getByTestId('inspect')).toBeEnabled()
   expect(unexpected).toEqual([])
 })
+
+test('local public observation history deduplicates refreshes and exports only the chosen address and window', async ({
+  page,
+}) => {
+  const unexpected = guard(page)
+  await page.goto('/v4/?agent=poly-' + wallet(1))
+  const history = page.getByTestId('trail')
+  await expect(history).toContainText('地址榜单')
+  await expect(history.locator('li')).toHaveCount(1)
+  await page.reload()
+  await expect(history.locator('li')).toHaveCount(1)
+  await page.evaluate(() => {
+    const descriptor = window as typeof window & { record?: Blob }
+    URL.createObjectURL = (blob) => {
+      descriptor.record = blob as Blob
+      return 'blob:local-test'
+    }
+    HTMLAnchorElement.prototype.click = function () {}
+  })
+  await history.getByTestId('export-observations').click()
+  const raw = await page.evaluate(() => (window as typeof window & { record: Blob }).record.text())
+  expect(raw).not.toMatch(/demo-|intent|viewer|watching|creatorId|myIntent|description/)
+  const saved = JSON.parse(raw)
+  expect(saved.address).toEqual(wallet(1))
+  expect(saved.period).toEqual('week')
+  expect(saved.samples[0].roiBps).toEqual(1500)
+  expect(saved.samples[0].formula).toEqual('closed-v1')
+  await page.getByTestId('period-day').click()
+  await expect(history).toContainText('1D')
+  await expect(history.locator('li')).toHaveCount(1)
+  expect(unexpected).toEqual([])
+})

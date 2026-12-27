@@ -1,3 +1,4 @@
+import type { Trail } from './evidence/model'
 import type { Command, DetailData, Inspection, Period, ReviewProgress, Snapshot, Viewer } from './types'
 
 const root = (process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/v4/'
@@ -21,12 +22,14 @@ async function request(
     pin,
     detail,
     inspect,
+    trail,
     progress,
   }: {
     action?: { requestId: string; command: Command }
     signal?: AbortSignal
     pin?: string
     detail?: string
+    trail?: string
     inspect?: string
     progress?: (value: ReviewProgress) => void
   },
@@ -37,6 +40,7 @@ async function request(
   const unknown = action ? 'RESULT_UNKNOWN' : 'READ_FAILED'
   const query = new URLSearchParams({ viewer, period })
   if (detail) query.set('detail', detail)
+  if (trail) query.set('trail', trail)
   if (inspect) query.set('inspect', inspect)
   const pinned = pin?.startsWith('poly-') ? pin : undefined
   if (pinned) query.set('pin', pinned)
@@ -66,7 +70,14 @@ async function request(
     }
     const reply = await response.json()
     if (!response.ok) throw new LabClientError(reply?.error?.code || unknown)
-    if (inspect) {
+    if (trail) {
+      if (
+        reply?.trail?.address !== trail ||
+        reply.trail.period !== period ||
+        !Array.isArray(reply.trail.samples)
+      )
+        throw new LabClientError(unknown)
+    } else if (inspect) {
       if (reply?.inspection?.address !== inspect || reply.inspection.period !== period)
         throw new LabClientError(unknown)
     } else if (detail) {
@@ -90,6 +101,15 @@ export async function readLab(
   pin?: string,
 ): Promise<Snapshot> {
   return (await request(viewer, period, { signal, pin })).snapshot
+}
+
+export async function readTrail(
+  viewer: Viewer,
+  trail: string,
+  period: Period,
+  signal?: AbortSignal,
+): Promise<Trail> {
+  return (await request(viewer, period, { trail, signal })).trail
 }
 
 export async function readDetail(
