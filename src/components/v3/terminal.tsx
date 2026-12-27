@@ -402,10 +402,12 @@ function SelectedTerminal({ en, origin, page }: PageProps & { page: MarketPage }
           </span>
           <span className="vx-replay-copy">
             <strong>{t('比较 50 个模拟策略', 'Compare 50 simulated strategies')}</strong>
-            <span>{t(
-              '查看预测准确度和累计盈亏。104 个市场共用 8 组行情。',
-              'Review accuracy and P&L across 104 markets with 8 shared price observations.',
-            )}</span>
+            <span>
+              {t(
+                '查看预测准确度和累计盈亏。104 个市场共用 8 组行情。',
+                'Review accuracy and P&L across 104 markets with 8 shared price observations.',
+              )}
+            </span>
           </span>
           <span className="vx-replay-action">{t('查看回放', 'View replays')}</span>
         </a>

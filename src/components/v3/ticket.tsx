@@ -167,7 +167,13 @@ export function TicketPanel({ m, en, selection, portfolio, evidence, now, stale,
     <section id="order" aria-labelledby="vx-order-label" className="vx-card vx-order">
       <div className="vx-order-body">
         <div className="vx-between">
-          <h2 id="vx-order-label">{open ? (blocked ? t('报价试算', 'Quote preview') : t('交易', 'Trade')) : t('市场结算', 'Settlement')}</h2>
+          <h2 id="vx-order-label">
+            {open
+              ? blocked
+                ? t('报价试算', 'Quote preview')
+                : t('交易', 'Trade')
+              : t('市场结算', 'Settlement')}
+          </h2>
           <span className="vx-asset">
             <i />
             pxUSDC · {t('测试币', 'Test')}
@@ -192,10 +198,12 @@ export function TicketPanel({ m, en, selection, portfolio, evidence, now, stale,
             </div>
             <div className="vx-between vx-qtylabel">
               <label htmlFor="vx-shares">{t('份额', 'Shares')}</label>
-              {!blocked && <span>
-                {buy ? t('可用', 'Available') : t('可卖', 'Owned')}{' '}
-                {buy ? (active ? px(portfolio.balanceMicro) : '—') + ' pxUSDC' : (available ?? '—')}
-              </span>}
+              {!blocked && (
+                <span>
+                  {buy ? t('可用', 'Available') : t('可卖', 'Owned')}{' '}
+                  {buy ? (active ? px(portfolio.balanceMicro) : '—') + ' pxUSDC' : (available ?? '—')}
+                </span>
+              )}
             </div>
             <div className="vx-input">
               <input

@@ -169,7 +169,15 @@ function ReplayPreview({ en }: { en: boolean }) {
     </section>
   )
 }
-function Leaderboard({ en, internal, coverage }: { en: boolean; internal: boolean; coverage: ReactNode }) {
+function Leaderboard({
+  en,
+  internal,
+  coverage,
+}: {
+  en: boolean
+  internal: boolean
+  coverage: ReactNode
+}) {
   const t = language(en)
   const { blocked, ready } = useWallet()
   const publishing = ready && !blocked
@@ -192,10 +200,13 @@ function Leaderboard({ en, internal, coverage }: { en: boolean; internal: boolea
           </p>
         </div>
         {publishing ? (
-        <button className="hx-primary" onClick={() => changeUrl({ publish: '1', scope: null, id: null })}>
-          <FileSignature size={16} />
-          {t('发布预测', 'Publish forecast')}
-        </button>
+          <button
+            className="hx-primary"
+            onClick={() => changeUrl({ publish: '1', scope: null, id: null })}
+          >
+            <FileSignature size={16} />
+            {t('发布预测', 'Publish forecast')}
+          </button>
         ) : (
           <span className="hx-scope-label">
             <ShieldCheck size={16} />
@@ -223,11 +234,7 @@ function Leaderboard({ en, internal, coverage }: { en: boolean; internal: boolea
           {simulation && (
             <Stats
               items={[
-                [
-                  t('模拟策略', 'Strategies'),
-                  simulation.wallets,
-                  t('同一程序运行', 'One operator'),
-                ],
+                [t('模拟策略', 'Strategies'), simulation.wallets, t('同一程序运行', 'One operator')],
                 [
                   t('模拟买卖', 'Simulated trades'),
                   compact(simulation.trades),
@@ -314,16 +321,19 @@ function Leaderboard({ en, internal, coverage }: { en: boolean; internal: boolea
                     <p>
                       {publishing
                         ? t(
-                          '主动签名的预测会出现在这里，内部实验单独展示。',
-                          'Signed submissions appear here. Internal experiments have a separate board.',
-                        )
+                            '主动签名的预测会出现在这里，内部实验单独展示。',
+                            'Signed submissions appear here. Internal experiments have a separate board.',
+                          )
                         : t(
-                          '公开预测与内部回放分开计分。你可以先比较 50 个模拟策略的预测和盈亏。',
-                          'Public forecasts and internal replays are scored separately. Explore predictions and P&L for 50 simulated strategies.',
-                        )}
+                            '公开预测与内部回放分开计分。你可以先比较 50 个模拟策略的预测和盈亏。',
+                            'Public forecasts and internal replays are scored separately. Explore predictions and P&L for 50 simulated strategies.',
+                          )}
                     </p>
                     {!publishing && (
-                      <button className="hx-primary" onClick={() => changeUrl({ scope:'internal', id:null })}>
+                      <button
+                        className="hx-primary"
+                        onClick={() => changeUrl({ scope: 'internal', id: null })}
+                      >
                         <ListFilter size={17} />
                         {t('查看策略回放', 'Explore replays')}
                       </button>

@@ -15,17 +15,29 @@ import type worker from '../worker/index'
 
 const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('base64')
 const pages = [
-  '/', '/en/', '/agents/', '/en/agents/', '/agents/?publish=1',
-  '/status/', '/en/status/', '/positions/', '/delegate/', '/verify/', '/docs/', '/en/docs/', '/eth/',
+  '/',
+  '/en/',
+  '/agents/',
+  '/en/agents/',
+  '/agents/?publish=1',
+  '/status/',
+  '/en/status/',
+  '/positions/',
+  '/delegate/',
+  '/verify/',
+  '/docs/',
+  '/en/docs/',
+  '/eth/',
 ]
 type Fetcher = (r: Request) => Promise<Response>
-const session = (action = 'session') => new Request(published + '/api/wallet/', {
-  method: 'POST',
-  headers: { Origin: published, 'Content-Type': 'application/json' },
-  body: JSON.stringify({ action }),
-  redirect: 'error',
-  credentials: 'omit',
-})
+const session = (action = 'session') =>
+  new Request(published + '/api/wallet/', {
+    method: 'POST',
+    headers: { Origin: published, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action }),
+    redirect: 'error',
+    credentials: 'omit',
+  })
 
 async function read(fetcher: Fetcher, path: string, status = 200) {
   const res = await fetcher(new Request(published + path, { redirect: 'error', credentials: 'omit' }))
@@ -45,8 +57,14 @@ async function check(fetcher: Fetcher, live: boolean, originals: Map<string, str
     const body = new Uint8Array(await res.arrayBuffer())
     const hash = digest(body)
     const html = new TextDecoder().decode(body)
-    assert(/<button\b[^>]*data-blocked="true"/.test(html), path + ' must render read-only before hydration')
-    assert(!/<button\b[^>]*>[^<]*(?:钱包登录|Connect wallet)/i.test(html), path + ' exposed a sign-in prompt')
+    assert(
+      /<button\b[^>]*data-blocked="true"/.test(html),
+      path + ' must render read-only before hydration',
+    )
+    assert(
+      !/<button\b[^>]*>[^<]*(?:钱包登录|Connect wallet)/i.test(html),
+      path + ' exposed a sign-in prompt',
+    )
     if (path === '/' || path === '/en/') {
       assert(html.includes('vx-replay-entry'), path + ' lacks the discovery link')
       assert(!html.includes('href="/agents/?publish=1'), path + ' exposed publication')
@@ -74,18 +92,25 @@ async function check(fetcher: Fetcher, live: boolean, originals: Map<string, str
   assert(sample)
   const profile = await (await read(fetcher, '/api/v31/profile/?scope=internal&id=s01')).json()
   assert.deepEqual(profile, { scope: 'internal', agent: sample, markets: replayMarkets })
-  const totals = sample.predictions.reduce((sum, row) => {
-    const outcome = replayMarkets[row.index].result === 'YES' ? 10_000 : 0
-    sum.error += (row.yesBps - outcome) ** 2
-    sum.pnl += BigInt(row.profitMicro)
-    return sum
-  }, { error: 0, pnl: 0n })
+  const totals = sample.predictions.reduce(
+    (sum, row) => {
+      const outcome = replayMarkets[row.index].result === 'YES' ? 10_000 : 0
+      sum.error += (row.yesBps - outcome) ** 2
+      sum.pnl += BigInt(row.profitMicro)
+      return sum
+    },
+    { error: 0, pnl: 0n },
+  )
   assert.equal(sample.samples, sample.predictions.length)
-  assert.equal(new Set(sample.predictions.map(p => p.index)).size, sample.samples)
+  assert.equal(new Set(sample.predictions.map((p) => p.index)).size, sample.samples)
   assert.equal(sample.brierE8, Math.round(totals.error / sample.samples))
   assert.equal(sample.profitMicro, String(totals.pnl))
   assert.equal(sample.curveMicro.at(-1), sample.profitMicro)
-  console.log(live ? 'Live' : 'Offline', pages.length, 'pages, public policy, anonymous session, private route isolation and replay verified.')
+  console.log(
+    live ? 'Live' : 'Offline',
+    pages.length,
+    'pages, public policy, anonymous session, private route isolation and replay verified.',
+  )
 }
 
 async function main() {
@@ -107,9 +132,13 @@ async function main() {
     assert(!res.headers.has('set-cookie'))
   }
   for (const path of ['/api/v31/forecasts', '/api/v31/forecasts/']) {
-    const r = await offline(new Request(published + path, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: published }, body: '{}',
-    }))
+    const r = await offline(
+      new Request(published + path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: published },
+        body: '{}',
+      }),
+    )
     assert.equal(r.status, 403)
     assert.equal((await r.json()).error.code, 'WALLET_READ_ONLY')
   }

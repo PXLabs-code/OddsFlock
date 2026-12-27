@@ -75,7 +75,9 @@ async function main() {
             )
           if (id === 'pilot') {
             const section = page.locator('#wallet-sdk')
-            await expect(section.locator('pre').first()).toHaveText('python3 -I -B oddsflock.py check BTC')
+            await expect(section.locator('pre').first()).toHaveText(
+              'python3 -I -B oddsflock.py check BTC',
+            )
             await section.locator('summary').first().click()
             await section.locator('summary').last().click()
             await expect(section.locator('pre').last()).toContainText('inspectSettlement')
