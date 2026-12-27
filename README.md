@@ -12,7 +12,7 @@
 
 **钱包整改**　当前源码在所有非回环来源强制停用钱包操作，保留匿名查询和安全退出。Git 主线与最后已知的公网版本 18 分开管理。此次未部署网站。真实 MetaMask 扩展与移动真机尚未通过验收。参见[故障清单](docs/BUGS.md)和[验收报告](docs/incidents/2026-12-27-wallet-auth-acceptance.md)。
 
-**V4.0 规划**　[产品需求与验收场景](docs/v4-prd.md) · [V3.1 架构审查与复用边界](docs/v4-architecture-review.md) · 仅限模拟验证。
+**V4.0 规划**　[产品需求与验收场景](docs/v4-prd.md) · [V3.1 架构审查与复用边界](docs/v4-architecture-review.md) · 仅接 Polymarket 公开数据，聚焦 Agent 业绩、排名和跟投意向。
 
 **启动开发环境**　使用 Docker Desktop 的 Linux 容器。在仓库根目录运行下面的命令，然后打开 [127.0.0.1:3000](http://127.0.0.1:3000/)。无需宿主机 Node、钱包或密钥。
 
