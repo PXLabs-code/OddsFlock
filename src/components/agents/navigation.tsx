@@ -1,6 +1,7 @@
 'use client'
 import { useWallet, WalletButton } from '../wallet'
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
+import { LanguagePreview } from './quote-language'
 import {
   Activity,
   Radar,
@@ -76,6 +77,7 @@ export function AgentNav({
 }) {
   const t = language(en)
   const { blocked } = useWallet()
+  const preview = useContext(LanguagePreview)
   const [dark, theme] = useState(false)
   usePageTools()
   useEffect(() => {
@@ -219,7 +221,24 @@ export function AgentNav({
             aria-label={en ? '中文 · 切换成中文' : 'EN · Switch to English'}
             onClick={(event) => {
               remember('px-lang', en ? 'zh' : 'en')
-              if (!view) event.currentTarget.search = window.location.search
+              if (!view) {
+                event.currentTarget.search = window.location.search
+                event.currentTarget.hash = blocked ? (preview?.current ?? '') : ''
+              } else if (
+                blocked &&
+                !event.ctrlKey &&
+                !event.metaKey &&
+                !event.shiftKey &&
+                !event.altKey
+              ) {
+                // Legacy pages use one route for both languages. Keep the
+                // visible quote, slippage or receipt in the current tab.
+                event.preventDefault()
+                const url = new URL(window.location.href)
+                url.searchParams.set('lang', en ? 'zh' : 'en')
+                window.history.replaceState(null, '', url)
+                window.dispatchEvent(new Event('px:language'))
+              }
             }}
           >
             <Globe size={17} />
