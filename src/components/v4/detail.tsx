@@ -135,6 +135,12 @@ function Identity({ agent: a }: { agent: Agent }) {
         {!a.reference && (
           <>
             <p>{a.description}</p>
+            {a.disclosure&&<p className="of-help" data-testid="disclosure-summary">v{a.disclosure.version}
+              {' · '}{utc(a.disclosure.publishedAt,true)} · {t('全部版本待核问题','Questions pending across versions')} {a.disclosure.outstanding}
+              {a.listingActivity?.currentVersion!==undefined&&<>
+                {' · '}{t('本期当前版本时段内末次活动头寸','Last active in this period during the latest version')} {a.listingActivity.currentVersion}
+              </>}
+            </p>}
             <p className="of-help" data-testid="listing-history">
               {t(
                 '榜单展示地址历史，无法确认由此策略产生。',

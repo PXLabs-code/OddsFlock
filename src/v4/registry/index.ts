@@ -1,8 +1,12 @@
+import { RegistryError, requireRegistry, registryText as text, isViewer, isId, fieldsOf } from './guards'
+export { RegistryError, requireRegistry, isViewer } from './guards'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { RegistryAgent, RegistryCommand, RegistrySnapshot, Viewer } from '../types'
+import { parseReputation } from '../../v5/reputation/commands'
+import { applyReputation, reputation } from '../../v5/reputation/storage'
 
 const COOLDOWN = 7 * 86_400
 const MAX_ACTIVE = 3
@@ -11,43 +15,12 @@ const APPLICATION_ID = 0x4f465247 // "OFRG" isolates this registry from other SQ
 type Options = { path?: string; clock?: () => number }
 type Preference = { watching: number; intentMicro: number; acceptedAt: number | null }
 
-export class RegistryError extends Error {
-  constructor(
-    readonly code: string,
-    readonly status = 409,
-  ) {
-    super(code)
-  }
-}
-
-export function requireRegistry(
-  condition: unknown,
-  code = 'INVALID_INPUT',
-  status = code === 'INVALID_INPUT' ? 400 : 409,
-): asserts condition {
-  if (!condition) throw new RegistryError(code, status)
-}
-
-export function isViewer(value: unknown): value is Viewer {
-  return value === 'demo-a' || value === 'demo-b'
-}
-
-function text(value: unknown, min: number, max: number) {
-  requireRegistry(typeof value === 'string' && !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value))
-  const clean = value.normalize('NFC').trim()
-  requireRegistry([...clean].length >= min && [...clean].length <= max)
-  return clean
-}
-
 // The returned object has canonical field order. An idempotent retry can use a
 // different JSON property order without changing the meaning of the command.
 export function parseRegistryCommand(value: unknown): RegistryCommand {
   requireRegistry(value && typeof value === 'object' && !Array.isArray(value))
   const cmd = value as Record<string, unknown>
-  const fields = (...names: string[]) =>
-    requireRegistry(
-      Object.keys(cmd).length === names.length && names.every((key) => Object.hasOwn(cmd, key)),
-    )
+  const fields = (...keys: string[]) => fieldsOf(cmd,...keys)
   const { kind } = cmd
   if (kind === 'register') {
     fields('kind', 'name', 'description', 'polymarketAddress')
@@ -63,7 +36,7 @@ export function parseRegistryCommand(value: unknown): RegistryCommand {
     }
   }
   const { agentId } = cmd
-  requireRegistry(typeof agentId === 'string' && /^[a-z0-9-]{1,64}$/.test(agentId))
+  requireRegistry(isId(agentId))
   switch (kind) {
     case 'watch':
       fields('kind', 'agentId', 'watching')
@@ -91,7 +64,7 @@ export function parseRegistryCommand(value: unknown): RegistryCommand {
       fields('kind', 'agentId')
       return { kind, agentId }
     default:
-      throw new RegistryError('INVALID_INPUT', 400)
+      return parseReputation(cmd)
   }
 }
 
@@ -117,7 +90,7 @@ function open(path: string) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
   const db = new DatabaseSync(path)
   try {
-    db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL')
+    db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL; PRAGMA trusted_schema=OFF; PRAGMA secure_delete=ON')
     transaction(db, true, () => {
       const row = db
         .prepare(
@@ -127,10 +100,15 @@ function open(path: string) {
         count(*) AS objects FROM sqlite_schema`,
         )
         .get()!
-      if (row.application === APPLICATION_ID && row.version === 1) return
-      if (row.application !== 0 || row.version !== 0 || row.objects !== 0)
+      const migrations=['0001.sql','0002.sql']
+      const version=Number(row.version)
+      const empty=row.application===0 && version===0 && row.objects===0
+      if (!empty && (row.application!==APPLICATION_ID || version<1 || version>migrations.length))
         throw new Error('UNSUPPORTED_REGISTRY_SCHEMA')
-      db.exec(readFileSync(join(process.cwd(), 'src/v4/registry/0001.sql'), 'utf8'))
+      for (const file of migrations.slice(version))
+        db.exec(readFileSync(join(process.cwd(), 'src/v4/registry',file), 'utf8'))
+      if (version<migrations.length && db.prepare('PRAGMA foreign_key_check').get())
+        throw new Error('INVALID_REGISTRY_MIGRATION')
     })
     return db
   } catch (error) {
@@ -171,17 +149,20 @@ function apply(db: DatabaseSync, viewer: Viewer, cmd: RegistryCommand, now: numb
     return
   }
   const { agentId } = cmd
-  const agent = db.prepare('SELECT creatorId,createdAt,archivedAt FROM agents WHERE id=?').get(agentId)
+  const agent = db.prepare(`SELECT a.creatorId,a.createdAt,a.archivedAt,r.publishedAt
+    FROM agents a JOIN releases r ON r.agentId=a.id WHERE a.id=? ORDER BY r.version DESC LIMIT 1`).get(agentId)
   requireRegistry(agent, 'AGENT_NOT_FOUND', 404)
   if (cmd.kind === 'archive') {
     requireRegistry(agent.creatorId === viewer, 'FORBIDDEN', 403)
     requireRegistry(agent.archivedAt === null, 'AGENT_CLOSED')
     db.prepare('UPDATE agents SET archivedAt=? WHERE id=?').run(
-      Math.max(now, Number(agent.createdAt)),
+      Math.max(now, Number(agent.publishedAt)),
       agentId,
     )
     return
   }
+  if (cmd.kind!=='intent' && cmd.kind!=='watch')
+    return applyReputation(db, viewer,cmd,agent.creatorId===viewer,agent.archivedAt!==null,now)
   requireRegistry(agent.creatorId !== viewer, 'FORBIDDEN', 403)
   // Archiving has already cleared each viewer's amount. A stale withdrawal
   // can safely succeed and must not remove their existing watch.
@@ -209,16 +190,22 @@ function project(db: DatabaseSync, viewer: Viewer, asOf: number): RegistrySnapsh
   const rows = db
     .prepare(
       `
-    SELECT a.id,a.name,a.description,a.polymarketAddress,a.creatorId,a.createdAt,a.archivedAt,
+    SELECT a.id,a.name,r.description,a.polymarketAddress,a.creatorId,a.createdAt,a.archivedAt,
+    r.version,r.publishedAt,r.method,r.category,
+    coalesce(q.outstanding,0) outstanding,coalesce(q.events,0) events,
     coalesce(sum(p.watching),0) watchers,count(*) FILTER(WHERE p.intentMicro>0) intentCount,
     CASE WHEN max(p.intentMicro)>0 THEN NULL ELSE 0 END intentMicro,
     coalesce(max(p.watching) FILTER(WHERE p.viewer=?),0) watching,
     coalesce(max(p.intentMicro) FILTER(WHERE p.viewer=?),0) myIntentMicro
-    FROM agents a LEFT JOIN preferences p ON p.agentId=a.id GROUP BY a.id
+    FROM agents a JOIN releases r ON r.agentId=a.id AND r.version=(SELECT max(version) FROM releases WHERE agentId=a.id)
+    LEFT JOIN review_totals q ON q.agentId=a.id
+    LEFT JOIN preferences p ON p.agentId=a.id GROUP BY a.id
     ORDER BY a.createdAt DESC,a.id`,
     )
     .all(viewer, viewer)
-  const agents = rows.map((row) => ({ ...row, watching: !!row.watching })) as RegistryAgent[]
+  const agents = rows.map(({version,publishedAt,method,category,outstanding,events,...row}) => ({
+    ...row, watching: !!row.watching,disclosure:{version,publishedAt,method,category,outstanding,events}
+  })) as RegistryAgent[]
   return { asOf, viewer: { id: viewer, nextCreationAt }, agents }
 }
 
@@ -234,6 +221,10 @@ export function createRegistry(options: Options = {}) {
     return at
   }
   return {
+    reputation(viewer: Viewer, agentId: string) {
+      requireRegistry(isViewer(viewer), 'FORBIDDEN',403)
+      return transaction(db,false,()=>reputation(db,viewer,agentId,now()))
+    },
     snapshot(viewer: Viewer): RegistrySnapshot {
       requireRegistry(isViewer(viewer), 'FORBIDDEN', 403)
       return transaction(db, false, () => project(db, viewer, now()))

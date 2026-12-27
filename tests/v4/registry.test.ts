@@ -100,6 +100,7 @@ test('only declared public profile fields persist and case variants cannot claim
     intentMicro: 0,
     watching: false,
     myIntentMicro: 0,
+    disclosure: { version: 1,publishedAt:start,method:'undeclared',category:'unspecified',outstanding:0,events:0 },
   })
   // Retrying a normalized body in a different property order reuses the original registration.
   assert.deepEqual(
@@ -238,7 +239,7 @@ test('request markers and mutations commit together and survive close and reopen
         .prepare("SELECT name FROM sqlite_schema WHERE type='table' ORDER BY name")
         .all()
         .map((r) => r.name),
-      ['agents', 'preferences', 'requests'],
+      ['agents', 'preferences', 'releases', 'requests', 'review_events', 'reviews'],
     )
     raw.exec("CREATE TRIGGER inject BEFORE INSERT ON requests BEGIN SELECT RAISE(ABORT,'injected'); END")
     assert.throws(() => send(register(), A, 'first'), /injected/)

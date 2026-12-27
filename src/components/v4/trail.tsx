@@ -8,6 +8,7 @@ import { money, periodName, percent, tone, utc, type Translate } from './format'
 import { useDesk } from './navigation'
 import { downloadJson } from './export'
 import { Stat } from './bits'
+import { ReputationPanel } from '../v5/reputation'
 
 function costLabel(t: Translate, state: CostState) {
   return {
@@ -101,6 +102,8 @@ export function AddressTrail({ agent }: { agent: Agent }) {
     })
   }
   return (
+    <>
+      {!agent.reference&&agent.disclosure&&<ReputationPanel agent={agent} trail={trail}/>}
     <section className="of-panel of-stack" data-testid="trail">
       <div className="of-split">
         <h2 className="of-inline">
@@ -174,5 +177,6 @@ export function AddressTrail({ agent }: { agent: Agent }) {
         )}
       </small>
     </section>
+    </>
   )
 }

@@ -1,11 +1,13 @@
 import type { ClosedMetric } from './metrics'
 import type { Coverage } from './metrics/evidence'
+import type { Disclosure, ReputationCommand } from '../v5/reputation/model'
 
 // USD expressions use 6 fractional digits, rates use basis points, times use UTC seconds.
 // Registry intentions are informational only. No credentials or custody.
 export type Viewer = 'demo-a' | 'demo-b'
 export type RegistryAgent = {
   id: string
+  disclosure?: Disclosure
   name: string
   description: string
   polymarketAddress: string
@@ -24,6 +26,7 @@ export type RegistrySnapshot = {
   agents: RegistryAgent[]
 }
 export type RegistryCommand =
+  | ReputationCommand
   | { kind: 'register'; name: string; description: string; polymarketAddress: string }
   | { kind: 'watch'; agentId: string; watching: boolean }
   | { kind: 'intent'; agentId: string; amountMicro: number; riskAccepted?: true }
@@ -43,7 +46,7 @@ export type Inspection = {
 export type Agent = RegistryAgent & {
   coverage?: Coverage | null
   closedPages?: number | null // null if the read failed, including malformed pages
-  listingActivity?: { before: number; after: number } | null
+  listingActivity?: { before: number; after: number; currentVersion?: number } | null
   reference: boolean // Polymarket public trader. Never label as bot/Agent or allow intent.
   pnlMicro: number | null // Official Polymarket leaderboard, USD
   platformRank: number | null

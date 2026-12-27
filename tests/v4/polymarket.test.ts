@@ -459,3 +459,17 @@ test('a server-specified rate limit pauses new upstream reads but keeps valid ca
     assert.equal(api.takeStats().http429, 1)
   }
 })
+
+test('only count last activities strictly after the selected declaration with no retroactive credit', async () => {
+  const api = createPolymarket({ now, fetcher: adapter((url) => fixture(url, asOf)) })
+  const input = registry(1)
+  const profile=input.agents[0]
+  profile.createdAt=asOf-120
+  profile.disclosure={ version: 2,method:'assisted',category:'sports',outstanding:0,events:0,publishedAt:asOf-60 }
+  const latest=async()=> (await api.getBoard(input,'week')).agents[0].listingActivity
+  assert.deepEqual(await latest(),{before:1,after:1,currentVersion:0})
+  profile.disclosure.publishedAt--
+  assert.equal((await latest())?.currentVersion,1)
+  profile.archivedAt=asOf-61
+  assert.deepEqual(await latest(),{before:1,after:0,currentVersion:0})
+})

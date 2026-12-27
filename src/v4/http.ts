@@ -12,6 +12,7 @@ import { openBooks, type PaperStore } from '../v5/paper/storage'
 import { validBookId } from '../v5/paper/books'
 import { parseBookCommand } from '../v5/paper/commands'
 import { openEvidence, type EvidenceStore } from './evidence/store'
+import { isId } from './registry/guards'
 
 const maxBody = 4096
 const localHosts = new Set(['localhost', '127.0.0.1', '[::1]'])
@@ -246,6 +247,11 @@ export async function handleLab(request: Request, services: Services = local) {
     if (request.method === 'GET') {
       if (query.has('paper')) return paperRead(services, query)
       const viewer = query.get('viewer')
+      if (query.has('reputation')) {
+        const id=query.get('reputation')
+        requireRegistry(isViewer(viewer) && isId(id) && query.size===2)
+        return reply({reputation: services.open().reputation(viewer,id)})
+      }
       const period = periodOf(query.get('period'))
       if (query.has('weekly')) {
         requireRegistry(
