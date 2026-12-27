@@ -16,12 +16,13 @@ import {
 } from 'lucide-react'
 import { mcpPath, mcpVersion, operations, version, ServiceError } from '@/agents/protocol'
 import { hubOps, hubRoot } from '@/v31/protocol'
-import { seriesBook, seriesPath } from '@/v31/series/registry'
+import { seriesBook, seriesBySlug, seriesPath } from '@/v31/series/registry'
+import { useWallet } from '../wallet'
+import { WalletPaused } from '../wallet-paused'
 import { pilotPath, pilotCommand, receiptExample, walletExample } from '@/v31/directory/pilot'
 import { px } from '../v3/format'
 import { prefix, v3Operations } from '@/v3/protocol'
 import { assertNetwork, publicV3 } from '@/v3/config'
-import { catalogue } from '@/v3/catalogue'
 import { examples as releaseReceipts } from '@/v3/examples'
 import { oracleSources, reporterDelay } from '@/v3/oracle'
 import type { V3Key, V3Order, V3Quote } from '@/v3/types'
@@ -31,7 +32,6 @@ import './v3-reference.css'
 
 type Props = { en: boolean; host: string }
 type SeriesProps = Props & { series: string }
-const methodPath = (key: V3Key) => v3Operations.find((op) => op.key === key)!.path
 const marker = (name: string) => '#' + name
 
 export function Example({ code, en, title }: { code: string; en: boolean; title: string }) {
@@ -81,6 +81,7 @@ function useActiveSection() {
 
 export function V3Nav({ en }: { en: boolean }) {
   const t = language(en)
+  const { blocked } = useWallet()
   const current = useActiveSection()
   const link = (id: string) => ({
     href: marker(id),
@@ -98,7 +99,9 @@ export function V3Nav({ en }: { en: boolean }) {
         <a className="v3-nav-file" {...link('sdk')}>
           Node.js SDK
         </a>
-        <a {...link('workflow')}>{t('交易流程', 'Trading')}</a>
+        <a {...link('workflow')}>
+          {blocked ? t('只读流程', 'Read-only flow') : t('交易流程', 'Trading')}
+        </a>
         <a {...link('settlement')}>{t('结算规则', 'Settlement')}</a>
         <a {...link('deployment')}>{t('部署信息', 'Deployment')}</a>
         <h3>V3 · pxUSDC</h3>
@@ -388,6 +391,7 @@ const verifyFiles = [
 
 function SeriesGuide({ en, host, series, quote }: Props & { series: string; quote?: V3Quote }) {
   const t = language(en)
+  const { blocked } = useWallet()
   const tool = quote ? 'v3_get_quote' : 'v3_list_markets'
   const args = quote ? { series, ...firstOrder(quote.marketId) } : { series, status: 'open' }
   return (
@@ -445,18 +449,33 @@ function SeriesGuide({ en, host, series, quote }: Props & { series: string; quot
             )}
           </dd>
         </div>
-        <div>
-          <dt>{t('签名预测', 'Public forecasts')}</dt>
-          <dd>
-            {t(
-              '公开预测会永久展示地址、概率和预测签名。仅在明确同意后单独提交。交易和查询均不要求公开预测。',
-              'Publishing permanently discloses an address, probability and forecast signature. It requires explicit approval and is optional for trading.',
-            )}{' '}
-            <a href={pathPrefix + '/forecast-guide.md'}>{t('Agent 发布示例', 'Agent example')}</a>
-            {' · '}
-            <a href={pathPrefix + '/forecast.openapi.json'}>OpenAPI</a>
-          </dd>
-        </div>
+        {blocked ? (
+          <div>
+            <dt>{t('公开预测', 'Public forecasts')}</dt>
+            <dd>
+              {t(
+                '当前暂停发布预测。公开预测和内部模拟分开计分。',
+                'Publishing is paused. Public forecasts and internal replays are scored separately.',
+              )}{' '}
+              <a href={navigate(en) + 'agents/?series=' + series}>
+                {t('查看 Agent 榜', 'View rankings')}
+              </a>
+            </dd>
+          </div>
+        ) : (
+          <div>
+            <dt>{t('签名预测', 'Public forecasts')}</dt>
+            <dd>
+              {t(
+                '公开预测会永久展示地址、概率和预测签名。仅在明确同意后单独提交。交易和查询均不要求公开预测。',
+                'Publishing permanently discloses an address, probability and forecast signature. It requires explicit approval and is optional for trading.',
+              )}{' '}
+              <a href={pathPrefix + '/forecast-guide.md'}>{t('Agent 发布示例', 'Agent example')}</a>
+              {' · '}
+              <a href={pathPrefix + '/forecast.openapi.json'}>OpenAPI</a>
+            </dd>
+          </div>
+        )}
       </dl>
       <details>
         <summary>
@@ -522,7 +541,11 @@ function SeriesGuide({ en, host, series, quote }: Props & { series: string; quot
           '报价无需授权钱包。delegate.mjs 仅用于另行审核的限额策略。请勿输入密钥、授予代币权限或根据报价自动签名。',
           'A quote needs no wallet authorization. Use delegate.mjs only for a separately reviewed spending policy. Never supply keys, approve tokens or sign automatically from a quote.',
         )}{' '}
-        <a href={navigate(en) + 'delegate/'}>{t('授权钱包说明', 'Agent wallet guide')}</a>
+        <a href={navigate(en) + 'delegate/?series=' + series}>
+          {blocked
+            ? t('查询公开合约', 'Look up a public contract')
+            : t('授权钱包说明', 'Agent wallet guide')}
+        </a>
       </p>
       <div id="wallet-sdk">
         <h3>{t('只读接入自测', 'Read-only checks')}</h3>
@@ -564,6 +587,7 @@ type Result = { ok: boolean; label: string; data?: string; quote?: V3Quote }
 
 function Quickstart({ en, host, series, choose }: SeriesProps & { choose: (slug: string) => void }) {
   const t = language(en)
+  const { blocked } = useWallet()
   const [tab, setTab] = useState(0)
   const [directoryResult, setDirectoryResult] = useState(false)
   const [running, setRunning] = useState(false)
@@ -595,8 +619,13 @@ function Quickstart({ en, host, series, choose }: SeriesProps & { choose: (slug:
     // the page never automatically queries a series or downloads an SDK.
     const now = Date.now() / 1000
     const active = seriesBook.filter((s) => s.catalogue.some((m) => m.closesAt > now + 120))
+    const slugs = new URLSearchParams(window.location.search).getAll('series')
+    const selected = slugs.length === 1 ? seriesBySlug(slugs[0]) : undefined
     const next =
-      active.find((s) => s.slug === 'daily') ?? active.find((s) => s.slug !== 'v3') ?? active[0]
+      selected ??
+      active.find((s) => s.slug === 'daily') ??
+      active.find((s) => s.slug !== 'v3') ??
+      active[0]
     const timer = setTimeout(() => {
       if (next) choose(next.slug)
     }, 0)
@@ -762,6 +791,7 @@ function Quickstart({ en, host, series, choose }: SeriesProps & { choose: (slug:
         <h1>{t('AI Agent 接入指南', 'Agent quickstart')}</h1>
         <span>V3.1 · pxUSDC</span>
       </div>
+      {blocked && <WalletPaused en={en} />}
       <p>
         {t(
           '无需登录或钱包即可查询 1 份 YES 的测试价格。示例选取首个距截止超过两分钟的市场，不下单。',
@@ -777,6 +807,11 @@ function Quickstart({ en, host, series, choose }: SeriesProps & { choose: (slug:
               onChange={(e) => {
                 reset()
                 choose(e.target.value)
+                if (blocked) {
+                  const url = new URL(window.location.href)
+                  url.searchParams.set('series', e.target.value)
+                  window.history.replaceState(window.history.state, '', url)
+                }
               }}
             >
               {seriesBook.map((s) => (
@@ -871,54 +906,92 @@ function Quickstart({ en, host, series, choose }: SeriesProps & { choose: (slug:
 }
 function Workflow({ en, host, series }: SeriesProps) {
   const t = language(en)
-  const steps = [
-    [
-      t('选择市场', 'Select a market'),
-      'v3_list_markets',
-      t(
-        '读取开放的 marketId、targetE8 和 closesAt。时间为 Unix 秒，价格与金额用十进制整数字符串。',
-        'Read an open marketId, targetE8 and closesAt. Times use Unix seconds. Amounts and USD prices are decimal integer strings.',
-      ),
-    ],
-    [
-      t('准备余额', 'Check funding'),
-      'v3_get_portfolio',
-      t(
-        '使用专用的普通钱包地址，先准备测试 ETH 支付 gas。faucetClaimed 为 false 时，可预演 faucet 并在本地授权，一次领取 10,000 测试 pxUSDC。',
-        'Use a dedicated EOA with test ETH for gas. If faucetClaimed is false, prepare and authorize faucet locally to receive 10,000 test pxUSDC once.',
-      ),
-    ],
-    [
-      t('报价与限价', 'Price the order'),
-      'v3_get_quote',
-      t(
-        '每笔可买卖 1 至 10,000 整份。把 amountMicro 写入 expectedMicro 和 limitMicro 可设置零滑点，买入限制最高支出，卖出限制最低回款。',
-        'Request 1 to 10,000 whole shares. Copy amountMicro to expectedMicro and limitMicro for zero slippage. A limit caps buy cost or sets minimum sale proceeds.',
-      ),
-    ],
-    [
-      t('确认与签名', 'Review and sign'),
-      'v3_prepare_transaction',
-      t(
-        '将持仓 nonce 填入 expectedNonce。服务只返回未签名调用。用 verifyV3Intent 和 preflightV3 独立核对链、目标合约、费用、限价、参数和期限。所有 V3 调用的 value 必须为 0x0。',
-        'Use portfolio nonce as expectedNonce. The API returns unsigned data. Independently verify chain, target, fees, limits, arguments and deadline using verifyV3Intent and preflightV3. All V3 calls require value 0x0.',
-      ),
-    ],
-    [
-      t('核对交易', 'Reconcile the receipt'),
-      'v3_get_receipt',
-      t(
-        '仅通过获授权的本地签名器广播。保留哈希、发送人和 inputHash，用 inspectV3Receipt 复核区块与事件。结果未知时不要自动重发。',
-        'Only an authorized local signer may broadcast. Save hash, sender and inputHash. Recheck inclusion and events with inspectV3Receipt. Never resubmit an uncertain transaction automatically.',
-      ),
-    ],
-  ]
+  const { blocked } = useWallet()
+  const steps = blocked
+    ? [
+        [
+          t('选择市场', 'Find a market'),
+          'v3_list_markets',
+          t(
+            '选定系列后读取开放市场，记下 marketId、美元目标价和截止时间。不同系列可能使用相同的编号。',
+            'Choose a series and check the market ID, USD target and cutoff. Different series can reuse the same ID.',
+          ),
+        ],
+        [
+          t('核对报价', 'Check a quote'),
+          'v3_get_quote',
+          t(
+            '选择 YES 或 NO，输入 1 至 10,000 的整数份额。amountMicro 除以一百万即为测试 pxUSDC 金额。报价不锁定价格。',
+            'Choose YES or NO and 1 to 10,000 whole shares. Divide amountMicro by one million for test pxUSDC. Quotes do not lock in a price.',
+          ),
+        ],
+        [
+          t('检查结算依据', 'Inspect settlement evidence'),
+          'v3_get_oracle',
+          t(
+            '到期后核对行情来源、收盘时间和中位数。缺少证据时请稍后重查。',
+            'After expiry, compare the sources, closing time and median price. Check again later if evidence is missing.',
+          ),
+        ],
+        [
+          t('核验已有回执', 'Verify an existing receipt'),
+          'v3_get_receipt',
+          t(
+            '只使用公开的交易哈希。核对区块、合约和事件，查询不到时不要重复提交。',
+            'Use a public transaction hash to check the block, contract and events. A missing receipt is no reason to resubmit.',
+          ),
+        ],
+      ]
+    : [
+        [
+          t('选择市场', 'Select a market'),
+          'v3_list_markets',
+          t(
+            '读取开放的 marketId、targetE8 和 closesAt。时间为 Unix 秒，价格与金额用十进制整数字符串。',
+            'Read an open marketId, targetE8 and closesAt. Times use Unix seconds. Amounts and USD prices are decimal integer strings.',
+          ),
+        ],
+        [
+          t('准备余额', 'Check funding'),
+          'v3_get_portfolio',
+          t(
+            '使用专用的普通钱包地址，先准备测试 ETH 支付 gas。faucetClaimed 为 false 时，可预演 faucet 并在本地授权，一次领取 10,000 测试 pxUSDC。',
+            'Use a dedicated EOA with test ETH for gas. If faucetClaimed is false, prepare and authorize faucet locally to receive 10,000 test pxUSDC once.',
+          ),
+        ],
+        [
+          t('报价与限价', 'Price the order'),
+          'v3_get_quote',
+          t(
+            '每笔可买卖 1 至 10,000 整份。把 amountMicro 写入 expectedMicro 和 limitMicro 可设置零滑点，买入限制最高支出，卖出限制最低回款。',
+            'Request 1 to 10,000 whole shares. Copy amountMicro to expectedMicro and limitMicro for zero slippage. A limit caps buy cost or sets minimum sale proceeds.',
+          ),
+        ],
+        [
+          t('确认与签名', 'Review and sign'),
+          'v3_prepare_transaction',
+          t(
+            '将持仓 nonce 填入 expectedNonce。服务只返回未签名调用。用 verifyV3Intent 和 preflightV3 独立核对链、目标合约、费用、限价、参数和期限。所有 V3 调用的 value 必须为 0x0。',
+            'Use portfolio nonce as expectedNonce. The API returns unsigned data. Independently verify chain, target, fees, limits, arguments and deadline using verifyV3Intent and preflightV3. All V3 calls require value 0x0.',
+          ),
+        ],
+        [
+          t('核对交易', 'Reconcile the receipt'),
+          'v3_get_receipt',
+          t(
+            '仅通过获授权的本地签名器广播。保留哈希、发送人和 inputHash，用 inspectV3Receipt 复核区块与事件。结果未知时不要自动重发。',
+            'Only an authorized local signer may broadcast. Save hash, sender and inputHash. Recheck inclusion and events with inspectV3Receipt. Never resubmit an uncertain transaction automatically.',
+          ),
+        ],
+      ]
   return (
     <>
       <section id="workflow">
         <h2>
           <ListOrdered size={21} />
-          {t('从发现到成交', 'From discovery to trade')}
+          {blocked
+            ? t('从市场查询到回执核验', 'From market data to receipts')
+            : t('从发现到成交', 'From discovery to trade')}
         </h2>
         <ol className="v3-steps">
           {steps.map(([title, tool, detail]) => (
@@ -945,7 +1018,7 @@ function Workflow({ en, host, series }: SeriesProps) {
       <section id="settlement">
         <h2>
           <Layers3 size={21} />
-          {t('结算依据与领取', 'Settlement and claims')}
+          {t('结算依据与状态', 'Settlement evidence and status')}
         </h2>
         <p>
           {t(
@@ -978,33 +1051,31 @@ function Workflow({ en, host, series }: SeriesProps) {
             [
               'ready',
               t(
-                '收盘 ' +
+                '收盘 ' + reporterDelay + ' 秒后可核价。首次锁价期限为截止后 24 小时。',
+                'Prices become eligible for verification ' +
                   reporterDelay +
-                  ' 秒后可提交验证过的 proof，须在截止后 24 小时内完成首笔 settle。',
-                'Submit settle with verified proof at least ' +
-                  reporterDelay +
-                  ' seconds after the candle closes, within 24 hours of the cutoff.',
+                  ' seconds after the candle closes. The first price must be locked within 24 hours of the cutoff.',
               ),
             ],
             [
               'shared',
               t(
-                '同一资产和截止时间已有锁定价格。传入 proof 为 0x 的 settle。',
-                'Use settle with proof 0x to reuse the price already locked for this asset and cutoff.',
+                '同一资产和截止时间已有锁定价格，多个市场共用同一条观测。',
+                'Markets for the same asset and cutoff share the locked price observation.',
               ),
             ],
             [
               'voidable',
               t(
-                '24 小时内未锁价，可发起 voidMarket，按每份 0.5 测试 pxUSDC 退还。',
-                'After 24 hours with no locked price, voidMarket returns 0.5 test pxUSDC per share at claim.',
+                '24 小时内未锁价。作废后每份折合 0.5 测试 pxUSDC。',
+                'No price was locked within 24 hours. A voided share is worth 0.5 test pxUSDC.',
               ),
             ],
             [
               'claim',
               t(
-                '在 resolved 或 void 后，持仓地址可领取一次。每步都需单独核对与授权。',
-                'Once resolved or void, each holder can claim once. Verify and authorize each action separately.',
+                '每个持仓地址在市场结算或作废后最多有一笔领取记录。',
+                'Each holder can have at most one claim after resolution or cancellation.',
               ),
             ],
           ].map(([state, label]) => (
@@ -1091,9 +1162,10 @@ const labels: Record<V3Key, string> = {
     '重新读取已结算市场的历史行情，逐源比较签名价格与回查价格，判断按回查值重算是否会改变胜负。链上结果保持不变。',
   oracle: '查询三家交易所的固定行情来源、观测时间与证明状态。来源异常时停止结算，稍后重新读取。',
 }
-function example(host: string, key: V3Key) {
-  const url = host + methodPath(key)
-  const sampleHash = live ? releaseReceipts.find((r) => r.action === 'buy')?.hash : undefined
+function example(url: string, key: V3Key, slug: string) {
+  const sampleHash =
+    live && slug === 'v3' ? releaseReceipts.find((r) => r.action === 'buy')?.hash : undefined
+  const { catalogue } = seriesBySlug(slug)!
   // The first two markets are short integration rounds. Use an immutable,
   // longer-lived ID in trade examples. The oracle example keeps its first result.
   const marketId = catalogue.reduce(
@@ -1128,47 +1200,106 @@ function example(host: string, key: V3Key) {
     'JSON',
   ].join('\n')
 }
+function exampleNote(en: boolean, key: V3Key) {
+  const t = language(en)
+  switch (key) {
+    case 'quote':
+      return t(
+        '使用本系列中仍开放的市场编号。报价无需钱包地址或账户序号。',
+        'Use an open market ID from this series. Quotes need no wallet address or nonce.',
+      )
+    case 'portfolio':
+      return t(
+        '仅填公开地址和本系列的市场编号。请勿提交私钥或签名。',
+        'Use only a public address and a market ID from this series. Never send keys or signatures.',
+      )
+    case 'receipt':
+      return t(
+        '使用本系列已有交易的公开哈希。结果未知时请稍后再查。',
+        'Use a public transaction hash from this series. Check again later if the result is unknown.',
+      )
+    case 'oracle':
+    case 'recheck':
+      return t(
+        '请用本系列的市场编号。历史价格回查只适用于已结算市场。',
+        'Use a market ID from this series. Historical rechecks require a resolved market.',
+      )
+    case 'prepare':
+      return t(
+        '金额与序号必须取自最新报价和账户。切勿上传密钥。',
+        'Use a fresh quote and nonce. Never supply wallet secrets.',
+      )
+    default:
+      return null
+  }
+}
 export function V3Reference({ en, host }: Props) {
   const [series, choose] = useState('daily')
   const t = language(en)
+  const { blocked } = useWallet()
   return (
     <>
       <Quickstart en={en} host={host} series={series} choose={choose} />
       <SdkSetup en={en} host={host} series={series} />
       <Workflow en={en} host={host} series={series} />
       <Deployment en={en} />
-      {v3Operations.map((op) => (
-        <section key={op.key} id={op.name} className="v3-route">
-          <h2>{op.name}</h2>
-          <div className="ax-doc-path">
-            <span className={'ax-verb ' + op.method}>{op.method}</span>
-            <code>{op.path}</code>
-            <CopyValue
-              text={host + op.path}
-              en={en}
-              iconOnly
-              className="ax-icon"
-              title={t('复制接口地址', 'Copy API URL')}
-            />
-          </div>
-          <p>{en ? op.description : labels[op.key]}</p>
-          <details>
-            <summary>{t('查看 cURL 和参数', 'View cURL and parameters')}</summary>
-            {op.key !== 'markets' && op.key !== 'contract' && (
-              <p>
-                {t(
-                  '按需替换示例市场编号和环境变量，金额与序号必须取自最新报价和账户。仅传公开地址和交易哈希，切勿上传私钥。',
-                  'Replace example IDs and environment variables with current values. Use a fresh quote and nonce. Supply public addresses and hashes only. Never provide wallet secrets.',
-                )}
-              </p>
-            )}
-            <Example en={en} title="cURL" code={example(host, op.key)} />
-            {Object.keys(op.inputSchema.properties!).length > 0 && (
-              <pre tabIndex={0}>{JSON.stringify(op.inputSchema, null, 2)}</pre>
-            )}
-          </details>
-        </section>
-      ))}
+      {v3Operations.map((op) => {
+        const path = seriesPath(series) + op.key + '/'
+        const referenceOnly = blocked && op.key === 'prepare'
+        const note = referenceOnly ? null : exampleNote(en, op.key)
+        const schema =
+          series === 'v3'
+            ? op.inputSchema
+            : { ...op.inputSchema, properties: { ...op.inputSchema.properties, series: undefined } }
+        return (
+          <section key={op.key} id={op.name} className="v3-route">
+            <h2>{op.name}</h2>
+            <div className="ax-doc-path">
+              <span className={'ax-verb ' + op.method}>{op.method}</span>
+              <code>{path}</code>
+              <CopyValue
+                text={host + path}
+                en={en}
+                iconOnly
+                className="ax-icon"
+                title={t('复制接口地址', 'Copy API URL')}
+              />
+            </div>
+            <p>
+              {referenceOnly
+                ? t(
+                    '仅供查阅未签名预演的接口定义。钱包签名与交易广播已暂停。',
+                    'Unsigned simulation reference only. Wallet signing and broadcasts are paused.',
+                  )
+                : en
+                  ? op.description
+                  : labels[op.key]}
+            </p>
+            <details>
+              <summary>
+                {referenceOnly
+                  ? t('输入参数与校验规则', 'Parameters and validation')
+                  : t('查看 cURL 和参数', 'View cURL and parameters')}
+              </summary>
+              {note && <p>{note}</p>}
+              {!referenceOnly && (
+                <Example en={en} title="cURL" code={example(host + path, op.key, series)} />
+              )}
+              {series !== 'v3' && (
+                <p>
+                  {t(
+                    '此路径已指定系列，无需再传 series 参数。',
+                    'The path selects this series. Omit the series parameter.',
+                  )}
+                </p>
+              )}
+              {Object.keys(op.inputSchema.properties!).length > 0 && (
+                <pre tabIndex={0}>{JSON.stringify(schema, null, 2)}</pre>
+              )}
+            </details>
+          </section>
+        )
+      })}
     </>
   )
 }

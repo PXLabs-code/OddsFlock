@@ -68,7 +68,7 @@ export function pythonBook(slug = 'v3') {
     '    print(row["marketId"], row["question"])',
   ].join('\n')
 }
-export function Channel({ en, origin, slug = 'v3' }: PageProps & { slug?: string }) {
+export function Channel({ en, origin, slug }: PageProps & { slug?: string }) {
   const t = language(en)
   const host = useEndpoint(origin)
   const [tab, select] = useState(0)
@@ -76,7 +76,8 @@ export function Channel({ en, origin, slug = 'v3' }: PageProps & { slug?: string
   const [loading, wait] = useState(false)
   const trigger = useRef<AbortController>(null)
   useEffect(() => () => trigger.current?.abort(), [])
-  const markets = host + seriesPath(slug) + 'markets/'
+  const guide = navigate(en, true) + (slug ? '?series=' + slug : '')
+  const markets = host + seriesPath(slug ?? 'v3') + 'markets/'
   const urls = [host + mcpPath, markets, markets, markets]
   const snippets = [
     config(host),
@@ -133,7 +134,7 @@ export function Channel({ en, origin, slug = 'v3' }: PageProps & { slug?: string
           <Terminal size={20} strokeWidth={2.4} />
           {t('接入 Agent', 'Connect agent')}
         </h2>
-        <a href={navigate(en, true)}>{t('接入文档', 'Quickstart')}</a>
+        <a href={guide}>{t('接入文档', 'Quickstart')}</a>
       </div>
       <div className="ax-codebox">
         <div className="ax-code-head">
@@ -162,7 +163,7 @@ export function Channel({ en, origin, slug = 'v3' }: PageProps & { slug?: string
             text={snippets[tab]}
           />
         </div>
-        <pre tabIndex={0} aria-label={['MCP JSON', 'cURL', 'TypeScript'][tab]}>
+        <pre tabIndex={0} aria-label={['MCP JSON', 'cURL', 'TypeScript', 'Python'][tab]}>
           <Code text={snippets[tab]} />
         </pre>
         <div className="ax-code-caption">
@@ -174,7 +175,7 @@ export function Channel({ en, origin, slug = 'v3' }: PageProps & { slug?: string
             {tab === 0 ? (
               'Streamable HTTP'
             ) : tab === 3 ? (
-              <a className="vx-python" href={navigate(en, true) + '#series'}>
+              <a className="vx-python" href={guide + '#series'}>
                 {t('获取 Python SDK', 'Get Python SDK')}
               </a>
             ) : (

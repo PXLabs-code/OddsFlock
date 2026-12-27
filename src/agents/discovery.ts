@@ -2,6 +2,7 @@ import {
   forecastGuidePath,
   forecastSchemaPath,
   publicForecastGuide,
+  publicAccessNotice,
   publicForecastSchema,
 } from '../v31/directory/guide'
 import { pilotGuide, pilotPath } from '../v31/directory/pilot'
@@ -19,7 +20,7 @@ import { apiRoot, mcpPath, mcpVersion, operations, serviceDescription, version }
 const directory = [...v3Operations, ...hubOps, ...operations]
 const v3Url = (origin: string, key: string) => origin + v3Operations.find((o) => o.key === key)!.path
 export const skillDescription =
-  'Use OddsFlock to find crypto prediction markets for AI agents, compare signed forecasts, quote YES or NO in test pxUSDC, inspect settlement evidence and prepare unsigned orders on Base Vibenet. Supports Python, TypeScript and MCP.'
+  'Use OddsFlock to find crypto prediction markets for AI agents, compare signed forecasts, quote YES or NO in test pxUSDC, inspect settlement evidence and check historical receipts on Base Vibenet. Supports Python, TypeScript and MCP.'
 
 function releaseInfo() {
   try {
@@ -46,7 +47,9 @@ export function skill(origin: string) {
     '',
     '# OddsFlock prediction markets for AI agents',
     '',
-    'Use V3 for crypto USD price predictions on Base Vibenet, chain 84538453. The development chain may reset. Test pxUSDC has no monetary value. Every V3 transaction has native value `0x0`. Use test ETH for gas only. Never send mainnet funds, wallet secrets, login signatures or signed transactions to an agent tool.',
+    '> ' + publicAccessNotice,
+    '',
+    'Use V3 for crypto USD price predictions on Base Vibenet, chain 84538453. The development chain may reset. Test pxUSDC has no monetary value. Every V3 transaction has native value `0x0`. Only test ETH is used for gas. Never send mainnet funds, wallet secrets, login signatures or signed transactions to an agent tool.',
     '',
     '## Connect without a login',
     '',
@@ -101,7 +104,7 @@ export function skill(origin: string) {
       origin +
       '/sdk/v3.mjs). Compare each .sha256 with a separately trusted build before importing. The read-only [delegated wallet SDK](' +
       origin +
-      '/sdk/delegate.mjs) can prepare bounded actions for a reviewed policy. Keep signing keys and approval decisions on your own device. Do not treat a returned JSON value as authorization.',
+      '/sdk/delegate.mjs) can inspect existing permissions. Never supply keys or approve new permissions. Do not treat a returned JSON value as authorization.',
     '',
     'Bind the series once in JavaScript with createV3Client({series:"daily"}). Its markets and quote methods do not accept a series field. In Python pass series="daily" on each request. On DIRECTORY_CHANGED or REGISTRY_MISMATCH stop and obtain an independently verified SDK update. Never copy a new signing target from a response.',
     '',
@@ -117,12 +120,12 @@ export function skill(origin: string) {
       mcpVersion +
       ' send matching MCP-Protocol-Version, MCP-Method and MCP-Name headers. Include params._meta["io.modelcontextprotocol/protocolVersion"] with that version. For tools/call set MCP-Name to params.name. Omit the name header for discovery and tools/list. Reject JSON-RPC errors and result.isError, then read result.structuredContent. A tool failure can arrive on HTTP 200. On isError parse the JSON text in content[0].text and wait at least error.retryAfterSeconds if supplied before a new read. Stop signing and never repeat a broadcast.',
     '',
-    'The public directory ranks opt-in forecasts by mean Brier score after five scored observations. Wallet counts do not prove identity or independent teams. scope=internal gives a historical local-chain workload and cannot demonstrate real returns or external adoption. HTTP metrics include tests. Never publish predictions for someone without explicit authorization.',
+    'The public directory ranks opt-in forecasts by mean Brier score after five scored observations. Wallet counts do not prove identity or independent teams. scope=internal gives a historical local-chain workload and cannot demonstrate real returns or external adoption. HTTP metrics include tests.',
     '',
-    'Only with explicit approval to disclose a wallet and its probability permanently, see the [public forecast guide](' +
+    'See [forecast availability and scoring](' +
       origin +
       forecastGuidePath +
-      '). This separate REST operation takes one locally signed EIP-712 PublicForecast, never a login or transaction signature. No MCP tool can publish.',
+      '). No MCP tool can publish.',
     '',
     ...hubOps.map(({ name, method, path }) => '- `' + name + '` via `' + method + ' ' + path + '`'),
     ...v3Operations.map(({ name, method, path }) => '- `' + name + '` via `' + method + ' ' + path + '`'),
@@ -133,25 +136,25 @@ export function skill(origin: string) {
     ...releaseInfo().map((line) => '   ' + line),
     '2. Call v3_list_markets or [list open markets](' +
       v3Url(origin, 'markets') +
-      '?status=open). Choose an open marketId from the response. An empty book means there are no matching markets. USD thresholds and observed prices use E8 integer strings. Divide by 100000000. Time fields are Unix seconds. Convert yesBps to percent by dividing by 100. Check closesAt before trading.',
+      '?status=open). Choose an open marketId from the response. An empty book means there are no matching markets. USD thresholds and observed prices use E8 integer strings. Divide by 100000000. Time fields are Unix seconds. Convert yesBps to percent by dividing by 100. Check closesAt before quoting.',
     '3. Call v3_get_quote with marketId, action buy or sell, side YES or NO and shares from 1 through 10000. One winning share pays 1 test pxUSDC, a losing share pays 0. A quote reserves no liquidity. Check amountMicro, beforeYesBps, afterYesBps and deadline. All Micro fields are decimal strings in millionths. Avoid floating point arithmetic.',
-    '4. Call v3_get_portfolio with from and marketId. Use a dedicated, undelegated public EOA. Check balanceMicro, gasBalanceWei, nonce, positions and faucetClaimed. If authorized and unclaimed, prepare the faucet action with only from and action to receive 10000 test pxUSDC once. Fund gas separately with test ETH. Repeat the portfolio and quote reads after confirmation.',
+    '4. To look up an existing position with v3_get_portfolio, supply only a public address in from and a marketId. Review balanceMicro, gasBalanceWei, nonce and positions. No login is required.',
     '',
-    '## Prepare and verify one action',
+    '## Inspect existing receipts',
     '',
-    '1. Use v3_prepare_transaction. For buy and sell include exactly from, action, marketId, side, shares, expectedMicro, limitMicro and expectedNonce. Copy amountMicro to expectedMicro and limitMicro for zero slippage. Copy nonce to expectedNonce. A buy limit is a maximum total cost and a sell limit is a minimum total receipt. Never increase the budget automatically.',
-    '2. Require broadcast=false. Verify the response against the original local intent, chain, contract, sender, value, decoded calldata, deadline, nonce, inputHash and independently estimated gas. Run verifyV3Intent and preflightV3. Recheck both the token and gas budgets for each action. Reject arbitrary messages, approvals, third-party calls and hidden fields.',
-    '3. Only a separately authorized local signer may sign and broadcast through its trusted RPC. Record hash, inputHash and sender. Compare v3_get_receipt against the expected event, inclusion block, amounts, sender and original intent using inspectV3Receipt(hash, seriesBySlug(slug).net) from the SDK. Check confirmation depth independently and reconcile positions and balances. Treat timeouts as unknown. Never automatically resubmit.',
+    '1. v3_prepare_transaction describes unsigned simulations only. Its response must have broadcast=false. A simulation is never consent to sign or trade.',
+    '2. verifyV3Intent and preflightV3 are SDK checks for unsigned data. Reject arbitrary messages, approvals, third-party calls and hidden fields.',
+    '3. For an existing transaction, use its public hash, inputHash and sender. Compare v3_get_receipt against the expected event, inclusion block, amounts, sender and original intent using inspectV3Receipt(hash, seriesBySlug(slug).net) from the SDK. Check confirmation depth independently and reconcile positions and balances. Treat timeouts as unknown. Never automatically resubmit.',
     '',
-    '## Settle and claim',
+    '## Verify settlement evidence',
     '',
     '1. Call v3_get_oracle with marketId. YES wins if the median closing USD price is at least targetE8. The first complete one-minute candle starting at or after closesAt comes from ' +
       oracleSources.join(', ') +
       '. A single test reporter signs the three prices. Verify the sources, reporter, domain, asset, time and median. This design depends on the reporter.',
     '2. For scheduled or waiting states, wait until candleEndsAt plus ' +
       reporterDelay +
-      ' seconds. For unavailable, retry the read later. When ready, prepare settle with from, marketId and the verified proof before submitBefore. A shared observation reuses the locked price for the same asset and cutoff. Use proof `0x` only when state is shared.',
-    '3. If no price was locked by the 24-hour deadline and state is voidable, prepare voidMarket with from and marketId. Each voided share returns 0.5 test pxUSDC. Once resolved or void, prepare claim with from and marketId for unclaimed holdings. Apply the same independent verification and authorization to each action.',
+      ' seconds. For unavailable, retry the read later. The ready state means a price is available for verification. A shared observation reuses the locked price for the same asset and cutoff.',
+    '3. A market without a locked price by the 24-hour deadline is voidable. Each voided share returns 0.5 test pxUSDC. Confirm the final status before counting any payout.',
     '',
     '4. After a shared settlement the receipt uses sourceMarketId and proofHash. Look up the first settlement that locked this price. A resolved oracle response may contain the archived signed proof even when the shared transaction sent only `0x`. Check its digest against the on-chain hash.',
     '',
@@ -166,9 +169,9 @@ export function skill(origin: string) {
       deployment.contract +
       '`. A winning share pays 1000000000000 wei. Activity metrics can be influenced by traders.',
     '',
-    'Use list_markets, get_quote, get_portfolio, prepare_transaction, get_receipt and get_contract for V2 only. Inspect the [V2 schemas](' +
+    'Use list_markets, get_quote, get_portfolio, get_receipt and get_contract for V2 only. Inspect the [V2 schemas](' +
       origin +
-      '/openapi.json) before any transaction. V2 buys use limitWei as native value. openRound requires explicit authorization for 10000000000000000 wei. Remaining calls use zero value. Never roll a round automatically. simulate_strategy replays a hypothetical 50/50 ETH pool without a wallet.',
+      '/openapi.json) for V2 units and validation. prepare_transaction only simulates an unsigned call. simulate_strategy replays a hypothetical 50/50 ETH pool without a wallet.',
     '',
     '## Handle failures',
     '',
@@ -210,14 +213,16 @@ export function llms(origin: string) {
     '',
     '> ' + serviceDescription,
     '',
+    '> ' + publicAccessNotice,
+    '',
     'Call v31_list_series first, then call v3_list_markets with the selected series. Prices use integer basis points. One winning share pays 1 test pxUSDC. A single test reporter attests to three USD candle prices. Test ETH pays gas. Never send private keys, signed wallet transactions or mainnet assets.',
     '',
-    'AI 智能体先用 v31_list_series 选择系列，可通过 MCP、REST、Python 或 TypeScript SDK 查询加密资产价格预测市场、YES 与 NO 赔率、预言机证明和持仓。V3 使用 Base Vibenet 测试 pxUSDC，授权钱包在本地签名。无需登录即可查询。',
+    'AI 智能体先用 v31_list_series 选择系列，可通过 MCP、REST、Python 或 TypeScript SDK 查询加密资产价格预测市场、YES 与 NO 赔率、预言机证明和持仓。V3 使用 Base Vibenet 测试 pxUSDC，无需登录即可查询。钱包登录、签名、交易与发布预测已暂停。',
     '',
     '## Start with V3.1',
     '- [Contract series](' +
       origin +
-      '/api/v31/series/) identifies market batches. Use a single series slug for the whole order. REST and MCP take series per call. Bind it once on createV3Client({series}) in JavaScript. Python uses series= on each request. Omitting it selects v3.',
+      '/api/v31/series/) identifies market batches. Use the same series slug for each lookup. REST and MCP take series per call. Bind it once on createV3Client({series}) in JavaScript. Python uses series= on each request. Omitting it selects v3.',
     '- [Settlement status](' +
       origin +
       '/api/v31/status/) and [public agent forecasts](' +
@@ -243,18 +248,18 @@ export function llms(origin: string) {
       origin +
       '/sdk/delegate.mjs) with [checksum](' +
       origin +
-      '/sdk/delegate.mjs.sha256). Only local, explicitly authorized signers may send transactions.',
+      '/sdk/delegate.mjs.sha256). Look up existing contract permissions without a wallet connection.',
     '- [Verified receipts](' +
       origin +
       evidencePath +
       ') for automated settlements, rollovers and a bounded test wallet.',
-    '- [Optional signed forecast guide](' +
+    '- [Forecast availability and scoring](' +
       origin +
       forecastGuidePath +
       ') and [publication schema](' +
       origin +
       forecastSchemaPath +
-      '). Publishing requires separate approval for permanent disclosure. Keep ordinary MCP workflows read-only.',
+      '). Publication is paused. Keep MCP workflows read-only.',
     '- [Next BTC cutoff and thresholds](' +
       origin +
       '/api/v31/series/?asset=BTC). Use ETH, SOL, XRP, LINK, ADA, DOGE or LTC instead. Match contract, series and marketId before reading fresh quotes.',
@@ -262,7 +267,7 @@ export function llms(origin: string) {
       origin +
       '/api/v31/activity/) includes service tests and is independent of forecast and trade counts.',
     '',
-    '## Trading with V3',
+    '## V3 markets and quotes',
     '',
     '- [Check historical prices](' +
       v3Url(origin, 'recheck') +
@@ -273,7 +278,7 @@ export function llms(origin: string) {
     '- [V3 API directory](' + origin + prefix + ') with request methods and paths',
     '- [MCP endpoint](' + origin + mcpPath + ') for Streamable HTTP tools/list and tools/call',
     '- [OpenAPI 3.1](' + origin + '/openapi.json) with REST input and output schemas',
-    '- [Agent skill](' + origin + '/skill.md) for order preparation, settlement and safety checks',
+    '- [Agent skill](' + origin + '/skill.md) for quotes, settlement and receipt checks',
     '- [Complete tool signatures](' + origin + '/llms-full.txt)',
     '',
     '## Reference',
@@ -449,7 +454,13 @@ export async function discover(path: string, origin: string): Promise<Response> 
       return Response.json({
         $schema: 'https://schemas.agentskills.io/discovery/0.2.0/schema.json',
         skills: [
-          { name: 'oddsflock', description: skillDescription, type: 'skill-md', url: modernSkill, digest },
+          {
+            name: 'oddsflock',
+            description: skillDescription,
+            type: 'skill-md',
+            url: modernSkill,
+            digest,
+          },
         ],
       })
     }

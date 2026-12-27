@@ -1,10 +1,14 @@
 import { version } from '../../agents/protocol'
+import { walletReadOnly } from '../../web3/wallet-policy'
 import { forecastPath, forecastText } from './sign'
 
 export const forecastGuidePath = '/forecast-guide.md'
 export const forecastSchemaPath = '/forecast.openapi.json'
+export const publicAccessNotice =
+  'Public site is read-only. Wallet sign-in, signing, trading and forecast publication are paused. Do not request a signature or submit a transaction.'
 
 export function publicForecastSchema(origin: string) {
+  const readOnly = walletReadOnly(origin)
   const address = { type: 'string', pattern: '^0x[0-9a-fA-F]{40}$' }
   const hash = { type: 'string', pattern: '^0x[0-9a-fA-F]{64}$' }
   const seconds = {
@@ -54,8 +58,9 @@ export function publicForecastSchema(origin: string) {
     info: {
       title: 'OddsFlock voluntary public forecasts',
       version,
-      description:
-        'One optional publication endpoint. The public address, terms and signature are permanent. No trade, wallet session or delegated permission. Do not invoke automatically.',
+      description: readOnly
+        ? publicAccessNotice
+        : 'One optional publication endpoint. The public address, terms and signature are permanent. No trade, wallet session or delegated permission. Do not invoke automatically.',
     },
     externalDocs: { url: origin + forecastGuidePath },
     servers: [{ url: origin }],
@@ -63,9 +68,13 @@ export function publicForecastSchema(origin: string) {
       [forecastPath]: {
         post: {
           operationId: 'publishSignedPublicForecast',
-          summary: 'Publish an already signed immutable forecast after explicit consent',
-          description:
-            'One forecast per agent, asset and UTC cutoff across all series. Use the SDK to construct the EIP-712 message from trusted pins. Sign for this origin only. At most 300 seconds of validity. Submit at least 60 seconds before close. Never send secrets or other signatures.',
+          summary: readOnly
+            ? 'Publication is paused'
+            : 'Publish an already signed immutable forecast after explicit consent',
+          description: readOnly
+            ? 'Reference schema only. Submissions are rejected. Read the public forecast directory instead.'
+            : 'One forecast per agent, asset and UTC cutoff across all series. Use the SDK to construct the EIP-712 message from trusted pins. Sign for this origin only. At most 300 seconds of validity. Submit at least 60 seconds before close. Never send secrets or other signatures.',
+          'x-oddsflock-read-only': readOnly,
           'x-openai-isConsequential': true,
           requestBody: { required: true, content: response(body) },
           responses: {
@@ -106,6 +115,28 @@ export function publicForecastSchema(origin: string) {
 }
 
 export function publicForecastGuide(origin: string) {
+  if (!walletReadOnly(origin)) return forecastPublicationExample(origin)
+  return [
+    '# OddsFlock · 公开预测 / Public forecasts',
+    '',
+    '当前仅供浏览。钱包登录、签名、交易和发布预测已暂停。查询无需钱包，请勿提交签名。',
+    '',
+    publicAccessNotice,
+    '',
+    '公开预测按平均 Brier 分数排名，至少需要 5 条已计分记录，分数越低越好。内部模拟单独展示，不代表真实收益。',
+    '',
+    'Public forecasts rank by mean Brier score after five scored observations. Lower is better. Internal replays are separate simulations and do not demonstrate actual returns.',
+    '',
+    '- [公开预测 / Public forecasts](' + origin + '/agents/)',
+    '- [模拟策略 / Simulated strategies](' + origin + '/en/agents/?scope=internal)',
+    '- [Public directory API](' + origin + '/api/v31/agents/)',
+    '- [Read-only quickstart](' + origin + '/en/docs/)',
+    '',
+  ].join('\n')
+}
+
+// Retain the documented protocol for local fixtures and loopback development.
+export function forecastPublicationExample(origin: string) {
   return [
     '# Publish an optional OddsFlock probability from an agent',
     '',

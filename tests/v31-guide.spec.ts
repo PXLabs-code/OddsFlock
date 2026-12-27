@@ -46,6 +46,17 @@ async function fixture(page: Page, base: string) {
     if (!path.startsWith('/api/')) return route.continue()
     const headers = await req.allHeaders()
     if (headers.cookie || headers.authorization) return deny()
+    // The wallet provider checks the anonymous session once before discovery.
+    // A public read-only response must keep the guide usable without a wallet.
+    if (path === '/api/wallet/') {
+      if (
+        req.method() !== 'POST' ||
+        url.search ||
+        req.postData() !== JSON.stringify({ action: 'session' })
+      )
+        return deny()
+      return route.fulfill({ json: { session: null, logoutSession: null, readOnly: true } })
+    }
     const slug = state.slug
     const { net, catalogue } = seriesBySlug(slug)!
     const root = seriesPath(slug)
@@ -161,6 +172,42 @@ async function fits(page: Page) {
   ).toBe(true)
 }
 const flow = ['v31_list_series', 'v3_list_markets', 'v3_get_quote']
+
+test('read-only documentation carries a reviewed series and section across languages', async ({
+  page,
+  baseURL,
+}) => {
+  const fx = await fixture(page, baseURL!)
+  const pick = page.locator('.v3-pick select')
+  await page.goto('./en/docs/?series=weekly#v3_get_quote')
+  await expect(page.locator('[data-wallet-paused]')).toBeVisible()
+  await expect(page.locator('#workflow .v3-steps li')).toHaveCount(4)
+  await expect(pick).toHaveValue('weekly')
+  const section = page.locator('#v3_get_quote')
+  await section.locator('summary').click()
+  await expect(section.locator('.ax-example pre')).toContainText('/api/v31/series/weekly/quote/')
+  await expect(section.locator('details > pre')).not.toContainText('"series"')
+  await expect(section).toContainText('Quotes need no wallet address or nonce')
+  await expect(
+    page.locator(
+      'a[href$="forecast-guide.md"], #v3_prepare_transaction .ax-example, #prepare_transaction .ax-example',
+    ),
+  ).toHaveCount(0)
+  await page.locator('.ax-language').click()
+  await expect(page).toHaveURL(/\/docs\/\?series=weekly#v3_get_quote$/)
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
+  await expect(pick).toHaveValue('weekly')
+  await expect(section.locator('h2')).toBeInViewport()
+  await fits(page)
+  for (const query of ['unknown', 'weekly&series=v3']) {
+    await page.goto('./docs/?series=' + query)
+    await expect(page.locator('[data-wallet-paused]')).toBeVisible()
+    await expect(pick).toHaveValue('daily')
+    await expect(section.locator('.ax-doc-path code')).toHaveText('/api/v31/series/daily/quote/')
+  }
+  expect(fx.calls).toEqual([])
+  expect(fx.issues).toEqual([])
+})
 
 test('the public pilot includes readable examples and does not run them in the browser', async ({
   page,

@@ -390,7 +390,10 @@ function SelectedTerminal({ en, origin, page }: PageProps & { page: MarketPage }
               <ArrowDown size={13} />
             </button>
           )}
-          <a className="vx-connect" href={page === 'markets' ? '#connect-agent' : navigate(en, true)}>
+          <a
+            className="vx-connect"
+            href={page === 'markets' ? '#connect-agent' : navigate(en, true) + '?series=' + slug}
+          >
             <TerminalSquare size={15} />
             {t('接入 Agent', 'Connect agent')}
             <ArrowUpRight size={14} />
@@ -522,7 +525,10 @@ function SelectedTerminal({ en, origin, page }: PageProps & { page: MarketPage }
                     {t('系列与代理接口', 'Series & agent APIs')} <ArrowUpRight size={14} />
                   </a>
                   {v3Operations.map((op) => (
-                    <a href={navigate(en, true) + '#' + op.name} key={op.key}>
+                    <a
+                      href={navigate(en, true) + (blocked ? '?series=' + slug : '') + '#' + op.name}
+                      key={op.key}
+                    >
                       {op.name}
                       <ChevronRight size={14} />
                     </a>

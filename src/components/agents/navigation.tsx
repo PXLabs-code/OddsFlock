@@ -18,6 +18,7 @@ import { v3Operations, v3Tools, parseV3 } from '@/v3/protocol'
 import { apiV3 } from '@/v3/checkout'
 import { createHubClient, type DirectoryKey } from '../../../packages/agent-client/v3'
 import { hubOps, hubTools, splitSeries } from '@/v31/protocol'
+import { seriesBySlug } from '@/v31/series/registry'
 import { operations, tools } from '@/agents/protocol'
 import { callTool, language, navigate, pathPrefix } from './common'
 
@@ -196,11 +197,17 @@ export function AgentNav({
               href={url}
               onClick={(event) => {
                 remember('px-lang', en ? 'en' : 'zh')
-                if (!view && page !== 'eth' && url !== navigate(en, true)) {
+                const toDocs = url === navigate(en, true)
+                if (!view && page !== 'eth' && (blocked || !toDocs)) {
                   const params = new URLSearchParams(window.location.search)
-                  const slug = params.get('series')
-                  if (slug && params.getAll('series').length === 1 && /^[a-z][a-z0-9-]{1,31}$/.test(slug))
-                    event.currentTarget.search = '?series=' + slug
+                  const selected = params.getAll('series')
+                  const slug =
+                    selected.length === 1
+                      ? seriesBySlug(selected[0])?.slug
+                      : !selected.length && toDocs && !docs && page === 'markets'
+                        ? 'v3'
+                        : undefined
+                  event.currentTarget.search = slug ? '?series=' + slug : ''
                 }
               }}
             >
@@ -223,7 +230,13 @@ export function AgentNav({
               remember('px-lang', en ? 'zh' : 'en')
               if (!view) {
                 event.currentTarget.search = window.location.search
-                event.currentTarget.hash = blocked ? (preview?.current ?? '') : ''
+                const section = docs && document.getElementById(window.location.hash.slice(1))
+                event.currentTarget.hash =
+                  section && section.closest('.v3-docs article')
+                    ? window.location.hash
+                    : blocked
+                      ? (preview?.current ?? '')
+                      : ''
               } else if (
                 blocked &&
                 !event.ctrlKey &&

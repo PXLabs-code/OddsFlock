@@ -28,6 +28,9 @@
 .ax .v3-docs .ax-title {
   flex-wrap: wrap;
 }
+.v3-docs .ax-title + .wallet-safety {
+  margin-top: 12px;
+}
 .ax .v3-docs .v3-sample {
   display: block;
   margin: 20px 0 10px;
@@ -318,9 +321,10 @@
   }
   .ax .v3-docs aside nav a {
     justify-content: center;
-    min-height: 37px;
+    text-align: center;
+    min-height: 44px;
     margin: 0;
-    padding: 7px 9px;
+    padding: 7px 4px;
   }
   .ax .v3-docs aside nav a[aria-current] {
     color: var(--blue);
@@ -414,8 +418,17 @@
     font-size: 12px;
   }
   .ax .v3-docs .ax-doc-path {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) 44px;
     font-size: 12px;
     gap: 5px;
+  }
+  .ax .v3-docs .ax-doc-path code {
+    overflow-wrap: anywhere;
+  }
+  .ax .v3-docs .ax-doc-path .ax-icon {
+    width: 44px;
+    height: 44px;
   }
   .ax .v3-docs .ax-doc-actions a {
     padding-inline: 2px;

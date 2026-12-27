@@ -2,6 +2,7 @@
 import { ShieldCheck } from 'lucide-react'
 import { apiRoot, operations, type Operation } from '@/agents/protocol'
 import { vibenet } from '@/eth/deployment'
+import { useWallet } from '../wallet'
 import { CopyValue, language, pathPrefix, useEndpoint, type PageProps } from './common'
 import { Example, V3Nav, V3Reference } from './v3-reference'
 
@@ -58,6 +59,7 @@ function requestExample(origin: string, key: Operation) {
 }
 export function Reference({ en, origin }: PageProps) {
   const host = useEndpoint(origin)
+  const { blocked } = useWallet()
   const t = language(en)
   return (
     <div className="ax-docs v3-docs">
@@ -72,43 +74,55 @@ export function Reference({ en, origin }: PageProps) {
               'These seven endpoints support legacy activity rounds. Keep V2 market IDs, contracts and wei amounts separate from V3.',
             )}
           </p>
-          <details>
-            <summary>{t('查看 V2 下单与结算流程', 'View the V2 trading and settlement flow')}</summary>
-            <ol>
-              {[
-                t(
-                  '列出交易中的市场，选择返回的 marketId，检查结算规则与 closesAt。指标由测试网活动决定，地址数并不等于独立用户数。',
-                  'List open markets. Choose a returned marketId and check its rules and closesAt. Metrics are gameable. One person may control multiple addresses.',
-                ),
-                t(
-                  '用 simulate_strategy 计算两种结算结果。每份命中兑付 0.000001 测试 ETH，未命中为零。金额以 wei 十进制字符串表示，transaction.value 使用十六进制。5,000 个基点表示 50%。',
-                  'Use simulate_strategy to compare both settlements. A win pays 0.000001 test ETH per share. A loss pays zero. Amounts use decimal wei strings except the hexadecimal transaction.value. 5,000 basis points means 50%.',
-                ),
-                t(
-                  '用 get_portfolio 检查原生 ETH 余额与合约订单序号。在官方 Base Vibenet 水龙头获取无现金价值的测试 ETH，预留网络费用。',
-                  'Read native ETH balance and order nonce with get_portfolio. Use the official Vibenet faucet for valueless test ETH. Keep a separate gas reserve.',
-                ),
-                t(
-                  '用 get_quote 获取最新 amountWei，连同账户 nonce、下单方向、份额和限价提交给 prepare_transaction。买入给最高支出，卖出给最低回款。零滑点可令 limitWei 等于 expectedWei。',
-                  'Pass the latest amountWei, account nonce, side, shares and limit to prepare_transaction. Buy uses maximum cost and sell uses minimum proceeds. Set limitWei = expectedWei for zero tolerance.',
-                ),
-                t(
-                  '检查 estimate.valuePlusFeeWei 和命中时的 winNetBeforeClaimWei。它们使用限价和本笔预估执行费，未含领取与潜在 L1 费用。小额订单即使命中也可能亏损。',
-                  'Check estimate.valuePlusFeeWei and winNetBeforeClaimWei. These use your limit and estimated execution gas, before later claims and possible L1 data charges. Small winning orders may still lose money.',
-                ),
-                t(
-                  '在签名器独立核对链、合约、付款额、调用参数、限价、有效期与费用。买入发送 limitWei 并退回差额。注入新一轮流动性需 0.01 测试 ETH。其他调用转入额为零。授权后本地签名和广播并保存交易哈希、发送地址与 inputHash。',
-                  'Verify chain, contract, payment, call, limit, deadline and gas. Buy sends limitWei and refunds any surplus. openRound deposits 0.01 test ETH. Other actions carry zero value. Sign under policy, then save the transaction hash, sender and inputHash.',
-                ),
-                t(
-                  '用 get_receipt 核对每笔成交。截止后，任意地址可发起 settleRound，再由持仓地址 claim。上一轮结算后可用 openRound 启动同类新市场。',
-                  'Check each receipt. After close, any address can settleRound. Holders may then claim. Once resolved, openRound starts the next market for the same metric.',
-                ),
-              ].map((s) => (
-                <li key={s}>{s}</li>
-              ))}
-            </ol>
-          </details>
+          {blocked ? (
+            <p>
+              {t(
+                '用 get_quote 查询报价，用 simulate_strategy 比较两种结算结果。已有交易哈希可直接查验。',
+                'Use get_quote to check prices and simulate_strategy to compare both outcomes. You can verify a past transaction by its hash.',
+              )}{' '}
+              <a href={pathPrefix + '/web3/receipts/?lang=' + (en ? 'en' : 'zh')}>
+                {t('核验 ETH 回执', 'Verify an ETH receipt')}
+              </a>
+            </p>
+          ) : (
+            <details>
+              <summary>{t('查看 V2 下单与结算流程', 'View the V2 trading and settlement flow')}</summary>
+              <ol>
+                {[
+                  t(
+                    '列出交易中的市场，选择返回的 marketId，检查结算规则与 closesAt。指标由测试网活动决定，地址数并不等于独立用户数。',
+                    'List open markets. Choose a returned marketId and check its rules and closesAt. Metrics are gameable. One person may control multiple addresses.',
+                  ),
+                  t(
+                    '用 simulate_strategy 计算两种结算结果。每份命中兑付 0.000001 测试 ETH，未命中为零。金额以 wei 十进制字符串表示，transaction.value 使用十六进制。5,000 个基点表示 50%。',
+                    'Use simulate_strategy to compare both settlements. A win pays 0.000001 test ETH per share. A loss pays zero. Amounts use decimal wei strings except the hexadecimal transaction.value. 5,000 basis points means 50%.',
+                  ),
+                  t(
+                    '用 get_portfolio 检查原生 ETH 余额与合约订单序号。在官方 Base Vibenet 水龙头获取无现金价值的测试 ETH，预留网络费用。',
+                    'Read native ETH balance and order nonce with get_portfolio. Use the official Vibenet faucet for valueless test ETH. Keep a separate gas reserve.',
+                  ),
+                  t(
+                    '用 get_quote 获取最新 amountWei，连同账户 nonce、下单方向、份额和限价提交给 prepare_transaction。买入给最高支出，卖出给最低回款。零滑点可令 limitWei 等于 expectedWei。',
+                    'Pass the latest amountWei, account nonce, side, shares and limit to prepare_transaction. Buy uses maximum cost and sell uses minimum proceeds. Set limitWei = expectedWei for zero tolerance.',
+                  ),
+                  t(
+                    '检查 estimate.valuePlusFeeWei 和命中时的 winNetBeforeClaimWei。它们使用限价和本笔预估执行费，未含领取与潜在 L1 费用。小额订单即使命中也可能亏损。',
+                    'Check estimate.valuePlusFeeWei and winNetBeforeClaimWei. These use your limit and estimated execution gas, before later claims and possible L1 data charges. Small winning orders may still lose money.',
+                  ),
+                  t(
+                    '在签名器独立核对链、合约、付款额、调用参数、限价、有效期与费用。买入发送 limitWei 并退回差额。注入新一轮流动性需 0.01 测试 ETH。其他调用转入额为零。授权后本地签名和广播并保存交易哈希、发送地址与 inputHash。',
+                    'Verify chain, contract, payment, call, limit, deadline and gas. Buy sends limitWei and refunds any surplus. openRound deposits 0.01 test ETH. Other actions carry zero value. Sign under policy, then save the transaction hash, sender and inputHash.',
+                  ),
+                  t(
+                    '用 get_receipt 核对每笔成交。截止后，任意地址可发起 settleRound，再由持仓地址 claim。上一轮结算后可用 openRound 启动同类新市场。',
+                    'Check each receipt. After close, any address can settleRound. Holders may then claim. Once resolved, openRound starts the next market for the same metric.',
+                  ),
+                ].map((s) => (
+                  <li key={s}>{s}</li>
+                ))}
+              </ol>
+            </details>
+          )}
         </section>
         <div className="ax-doc-links">
           <a href={pathPrefix + '/sdk/v2.mjs'} download="v2.mjs">
@@ -131,8 +145,17 @@ export function Reference({ en, origin }: PageProps) {
                 title={t('复制接口地址', 'Copy API URL')}
               />
             </div>
-            <p>{en ? op.description : chinese[op.key]}</p>
-            {en && op.key === 'prepare' && (
+            <p>
+              {blocked && op.key === 'prepare'
+                ? t(
+                    '仅供查阅未签名预演的接口定义。钱包签名与交易广播已暂停。',
+                    'Unsigned simulation reference only. Wallet signing and broadcasts are paused.',
+                  )
+                : en
+                  ? op.description
+                  : chinese[op.key]}
+            </p>
+            {!blocked && en && op.key === 'prepare' && (
               <p>
                 Replace all example values with your own address, current market, quote and order nonce.
               </p>
@@ -145,7 +168,9 @@ export function Reference({ en, origin }: PageProps) {
                 )}
               </p>
             )}
-            <Example code={requestExample(host, op.key)} en={en} title="cURL" />
+            {(!blocked || op.key !== 'prepare') && (
+              <Example code={requestExample(host, op.key)} en={en} title="cURL" />
+            )}
             {Object.keys(op.inputSchema.properties!).length > 0 && (
               <details>
                 <summary>{t('输入参数与校验规则', 'Parameters and validation')}</summary>
