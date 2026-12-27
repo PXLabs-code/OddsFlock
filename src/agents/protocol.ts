@@ -1,6 +1,6 @@
 /** One contract for MCP, REST, browser tools and documentation. Keep this module browser-safe. */
 export const serviceName = 'PredictX'
-export const version = '2.0.0'
+export const version = '3.0.0'
 export const mcpVersion = '2026-07-28'
 export const legacyVersions = ['2025-11-25', '2025-06-18', '2025-03-26']
 export const apiRoot = '/api/v1/'
@@ -8,7 +8,7 @@ export const mcpPath = '/api/mcp/'
 export const published = 'https://predictx-sim-26381.bubblymyrtle512.chatgpt.site'
 export const repository = 'https://github.com/PXLabs-code/PredictX'
 export const serviceDescription =
-  'A prediction market API for AI agents. Discover binary markets, price YES or NO shares, replay strategies and prepare self-custodied testnet transactions. No API key. Native test ETH only.'
+  'Prediction markets for AI agents on Base Vibenet. Find crypto USD thresholds, quote YES or NO in test pxUSDC, inspect oracle evidence and prepare unsigned trades via MCP or REST. V2 native test ETH rounds remain available. No API key.'
 
 export const kinds = ['volume', 'buyers', 'holdings'] as const
 export const statuses = ['open', 'closed', 'resolved', 'paused'] as const
@@ -34,7 +34,7 @@ export type Input = {
   contract: Record<string, never>
 }
 export type Operation = keyof Input
-type Schema = {
+export type Schema = {
   type: 'object' | 'array' | 'integer' | 'string'
   description?: string
   properties?: Record<string, Schema>
@@ -80,19 +80,19 @@ const leg = {
 }
 const description = {
   markets:
-    'List PredictX testnet prediction markets with executable status, YES/NO prices, rules, reserves, target and deadline. Latest round of each kind by default. Optional exact marketId includes historical rounds.',
+    'List V2 native test ETH prediction markets with executable status, YES/NO prices, rules, reserves, target and deadline. Latest round of each kind by default. Optional exact marketId includes historical rounds.',
   quote:
     'Get an on-chain YES/NO buy or sell quote in ETH wei as decimal strings, with price impact. No wallet required. Does not check your holdings.',
   portfolio:
     'Read a public account, native ETH balance in wei, next order nonce and positions for the latest rounds or a specific market.',
   prepare:
-    'Simulate and prepare unsigned testnet calldata only. Never signs or broadcasts. estimate includes execution gas and conservative net cash flows at the limit. Gas can change, excludes later claims and L1 data fees. Trade actions require marketId, side, shares, expectedWei, limitWei and expectedNonce. claim, claimLiquidity and settleRound require marketId. openRound requires kind and explicit confirmSeedWei. Only buy and openRound carry native test ETH.',
+    'Simulate and prepare unsigned V2 ETH calldata only. Never signs or broadcasts. estimate includes execution gas and conservative net cash flows at the limit. Gas can change, excludes later claims and L1 data fees. Trade actions require marketId, side, shares, expectedWei, limitWei and expectedNonce. claim, claimLiquidity and settleRound require marketId. openRound requires kind and explicit confirmSeedWei. Only buy and openRound carry native test ETH.',
   simulate:
     'Replay a sequence of trades on a hypothetical 50/50 ETH pool. No starting wallet balance is assigned. Compare settlement P&L without a wallet or network effects. Independent of live markets.',
   receipt:
-    'Inspect a mined PredictX testnet transaction by hash. Compare sender, input hash, event and block with your saved intent before treating it as filled.',
+    'Inspect a mined V2 ETH round transaction by hash. Compare sender, input hash, event and block with your saved intent before treating it as filled.',
   contract:
-    'Get the pinned PredictX testnet chain, contract address, runtime hash, RPC endpoint, supported calls and ABI for independent verification.',
+    'Get the pinned V2 ETH round chain, contract address, runtime hash, RPC endpoint, supported calls and ABI for independent verification.',
 } as const
 export const schemas: Record<Operation, Schema> = {
   markets: obj(
@@ -185,6 +185,7 @@ export class ServiceError extends Error {
     readonly code: string,
     message: string,
     readonly status = 400,
+    readonly retryAfterSeconds?: number,
   ) {
     super(message)
   }
@@ -198,7 +199,7 @@ export function invalid(field = 'input'): never {
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
 }
-function check(schema: Schema, value: unknown, field: string): void {
+export function check(schema: Schema, value: unknown, field: string): void {
   switch (schema.type) {
     case 'object':
       if (!isRecord(value) || !schema.properties) invalid(field)

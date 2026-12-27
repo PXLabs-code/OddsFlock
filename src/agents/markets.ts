@@ -1,5 +1,10 @@
 import { readClient as client } from '../eth/rpc'
 import {
+  BaseError,
+  HttpRequestError,
+  RpcRequestError,
+  TimeoutError,
+  BlockNotFoundError,
   decodeFunctionData,
   decodeFunctionResult,
   encodeFunctionData,
@@ -457,6 +462,19 @@ export class AgentReader {
       if (e instanceof ServiceError) throw e
       if (e instanceof TransactionReceiptNotFoundError || e instanceof TransactionNotFoundError)
         fail('UNKNOWN_RECEIPT', 404)
+      // Surface transient transport failures to the read-only snapshot retry.
+      // A bad payment, wrong receipt or event mismatch still fails immediately.
+      if (
+        e instanceof BaseError &&
+        e.walk(
+          (cause) =>
+            cause instanceof HttpRequestError ||
+            cause instanceof RpcRequestError ||
+            cause instanceof TimeoutError ||
+            cause instanceof BlockNotFoundError,
+        )
+      )
+        throw e
       fail('UNVERIFIED_RECEIPT', 503)
     }
   }

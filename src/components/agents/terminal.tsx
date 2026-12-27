@@ -7,7 +7,7 @@ import { OrderProvider } from './orders'
 import { Portfolio, Pay, WalletSummary } from './holdings'
 import { Receipts } from './receipts'
 import { language, navigate, pathPrefix } from './common'
-import { published, version, repository } from '@/agents/protocol'
+import { published, version } from '@/agents/protocol'
 import './agents.css'
 import './terminal.css'
 
@@ -67,8 +67,8 @@ export function Terminal({ view }: { view: View }) {
           <nav aria-label={t('更多资源', 'Resources')}>
             <a href={navigate(en, true) + '#safety'}>{t('安全说明', 'Safety')}</a>
             <a href={pathPrefix + '/api/v1/contract/'}>ABI</a>
-            <a href={repository} rel="noreferrer" target="_blank">
-              GitHub
+            <a href={pathPrefix + '/sdk/v2.mjs'} download="v2.mjs">
+              ETH SDK
             </a>
           </nav>
         </div>

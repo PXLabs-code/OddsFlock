@@ -15,6 +15,7 @@ import { abi, runtimeHash } from './contract'
 import { vibenet } from './deployment'
 import { UNIT } from './pricing'
 import { readClient as rpc } from './rpc'
+import { readSnapshot } from './retry'
 import { assertSigner, type Provider, type Session } from '../web3/client'
 
 const { chain, address } = vibenet
@@ -299,8 +300,12 @@ export async function inspectReceipt(hash: string): Promise<Receipt> {
   requireThat(validHash(hash), 'INVALID_HASH')
   const r = await api().receipt({ hash })
   const { AgentReader } = await import('../agents/markets')
-  const reader = await AgentReader.open()
-  const direct = await reader.receipt({ hash })
+  // Keep the independent RPC check even when the API succeeded. A transient
+  // read failure may restart that check once. No wallet action is repeated.
+  const direct = await readSnapshot(async () => {
+    const reader = await AgentReader.open()
+    return reader.receipt({ hash })
+  })
   for (const key of [
     'hash',
     'inputHash',

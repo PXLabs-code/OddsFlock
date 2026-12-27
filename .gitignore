@@ -1,4 +1,5 @@
 node_modules
+/public/sdk/
 .next
 out
 .env*

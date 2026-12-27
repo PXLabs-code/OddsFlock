@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test as base, type Page } from '@playwright/test'
 import { mcpVersion, names, tools } from '../src/agents/protocol'
+import { v3Names, v3Tools } from '../src/v3/protocol'
 import { vibenet } from '../src/eth/deployment'
 
 // Exercise the real UI, MCP discovery and simulation handlers. Never contact a wallet or external RPC.
@@ -14,9 +15,10 @@ const test = base.extend({
       const request = route.request()
       const { pathname, origin: host } = new URL(request.url())
       if (host === origin.origin) {
-        if (pathname === '/api/v1/markets/' && request.method() === 'GET')
+        if (['/api/v1/markets/', '/api/v3/markets/'].includes(pathname) && request.method() === 'GET')
           return route.fulfill({ status: 503, json: { error: { code: 'RPC_UNAVAILABLE' } } })
-        if (!pathname.startsWith('/api/')) return route.continue()
+        if (!pathname.startsWith('/api/') || pathname === '/api/v3/' || pathname === '/api/v3/contract/')
+          return route.continue()
         if (pathname === '/api/v1/simulate/' || pathname === '/api/v1/contract/') return route.continue()
         if (
           pathname === '/api/mcp/' &&
@@ -61,7 +63,7 @@ async function accessible(page: Page) {
 }
 
 test('Language, theme, keyboard navigation and responsive layouts', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/eth/')
   await expect(page.getByRole('status').filter({ hasText: '暂时无法验证测试网' })).toBeVisible()
   await fits(page)
   await accessible(page)
@@ -120,8 +122,8 @@ test.describe('Static agent discovery', () => {
               ? 'Agent quickstart'
               : 'AI Agent 接入指南'
             : en
-              ? 'AI agent prediction markets'
-              : 'AI Agent 预测市场',
+              ? 'Crypto price markets'
+              : '加密资产价格预测',
         )
         expect(await heading.evaluate((el) => el.closest('[lang]')?.getAttribute('lang'))).toBe(lang)
         const canonical = new URL((await page.locator('link[rel="canonical"]').getAttribute('href'))!)
@@ -144,7 +146,7 @@ test.describe('Static agent discovery', () => {
             expect.objectContaining({ '@type': 'WebSite', name: 'PredictX', url: host + '/' }),
             expect.objectContaining({
               '@type': 'WebAPI',
-              url: host + '/api/v1/',
+              url: host + '/api/v3/',
               documentation: host + '/en/docs/',
               isAccessibleForFree: true,
             }),
@@ -167,8 +169,27 @@ test.describe('Static agent discovery', () => {
             expect(urls).toContain(target)
           }
         }
-        await expect(main.locator('a[href="/api/v1/"]')).toBeVisible()
-        for (const name of Object.values(names)) {
+        await expect(main.locator('a[href="/api/v3/"]').first()).toBeVisible()
+        if (docs) {
+          await expect(main.locator('a[href="/api/v1/"]').first()).toBeVisible()
+          await expect(main.locator('a[href*="github.com/"]')).toHaveCount(0)
+          for (const file of ['v3.mjs', 'v3.mjs.sha256', 'v2.mjs']) {
+            const link = main.locator('a[href="/sdk/' + file + '"]')
+            await expect(link).toBeVisible()
+            await expect(link).toHaveAttribute('download', file)
+          }
+          const sdk = main.locator('#sdk')
+          await expect(sdk).toContainText('node verify.mjs')
+          await expect(sdk).toContainText('node quickstart.mjs')
+          await expect(sdk.locator('pre').first()).toContainText('createHash("sha256")')
+          for (const example of [sdk.locator('pre').last(), main.locator('#workflow pre').first()]) {
+            await expect(example).toContainText('import { createV3Client } from "./v3.mjs"')
+            await expect(example).not.toContainText('packages/agent-client')
+          }
+          for (const name of Object.values(names))
+            await expect(main.getByRole('heading', { name, exact: true })).toBeVisible()
+        }
+        for (const name of Object.values(v3Names)) {
           if (docs) await expect(main.getByRole('heading', { name, exact: true })).toBeVisible()
           else
             await expect(main.getByRole('link', { name, exact: true })).toHaveAttribute(
@@ -185,7 +206,7 @@ test.describe('Static agent discovery', () => {
 type BrowserTool = (typeof tools)[number] & { execute: (input: unknown) => Promise<unknown> }
 type AgentDocument = Document & { modelContext: { active: Map<string, BrowserTool> } }
 
-test('Browser agents register all seven unprivileged tools and respect the input schemas', async ({
+test('Browser agents register fifteen unprivileged tools and respect the input schemas', async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -203,7 +224,7 @@ test('Browser agents register all seven unprivileged tools and respect the input
   await page.goto('/en/')
   await expect
     .poll(() => page.evaluate(() => (document as AgentDocument).modelContext.active.size))
-    .toBe(7)
+    .toBe(15)
   const registered = await page.evaluate(() =>
     Array.from(
       (document as AgentDocument).modelContext.active.values(),
@@ -215,7 +236,18 @@ test('Browser agents register all seven unprivileged tools and respect the input
       }),
     ),
   )
-  expect(registered).toEqual(tools)
+  expect(registered).toEqual([...v3Tools, ...tools])
+  await expect(
+    page.evaluate(() =>
+      (document as AgentDocument).modelContext.active
+        .get('v3_prepare_transaction')!
+        .execute({ action: 'approve', value: '0x1' }),
+    ),
+  ).rejects.toThrow()
+  const v3Contract = await page.evaluate(() =>
+    (document as AgentDocument).modelContext.active.get('v3_get_contract')!.execute({}),
+  )
+  expect(v3Contract).toMatchObject({ chainId: 84538453, testnet: true, currency: 'pxUSDC', decimals: 6 })
   const simulation = await page.evaluate(() =>
     (document as AgentDocument).modelContext.active
       .get('simulate_strategy')!
@@ -262,12 +294,12 @@ test('MCP connection checks the modern discovery and tool list, and reports unav
   await expect(channel.locator('pre')).toContainText(new URL('/api/mcp/', page.url()).href)
   const check = channel.getByRole('button', { name: 'Test connection' })
   await check.click()
-  await expect(channel.getByText(/7 tools available/)).toBeVisible({ timeout: 15000 })
+  await expect(channel.getByText(/15 tools available/)).toBeVisible({ timeout: 15000 })
   expect(calls).toEqual(
     ['server/discover', 'tools/list'].map((method) => [method, method, mcpVersion, mcpVersion].join('|')),
   )
   await channel.getByRole('button', { name: 'REST API' }).click()
-  await expect(channel.locator('pre')).toContainText('/api/v1/markets/?status=open')
+  await expect(channel.locator('pre')).toContainText('/api/v3/markets/?status=open')
   await check.click()
   await expect(channel.getByText('Connection failed. Retry.')).toBeVisible()
   await channel.getByRole('button', { name: 'TypeScript' }).click()
@@ -277,7 +309,20 @@ test('MCP connection checks the modern discovery and tool list, and reports unav
   await expect(page).toHaveURL(/\/en\/docs\/$/)
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   await page.getByRole('button', { name: 'Check APIs' }).click()
-  await expect(page.getByText('7 MCP tools · replay passed')).toBeVisible()
+  await expect(page.getByText('15 MCP tools · 8 V3 routes')).toBeVisible()
+  const downloads: string[] = []
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url())
+    if (pathname.startsWith('/sdk/') || pathname.startsWith('/api/v3/')) downloads.push(pathname)
+  })
+  await page.getByRole('button', { name: 'TypeScript SDK' }).click()
+  const sample = page.locator('.v3-sample pre')
+  await expect(sample).toContainText('import { createV3Client } from "./v3.mjs"')
+  await page.getByRole('link', { name: 'Download & verify' }).click()
+  await expect(page).toHaveURL(/\/en\/docs\/#sdk$/)
+  await page.locator('#sdk summary').first().click()
+  await expect(page.locator('#sdk pre').first()).toBeVisible()
+  expect(downloads).toEqual([])
   await fits(page)
   await accessible(page)
 })
@@ -285,7 +330,7 @@ test('MCP connection checks the modern discovery and tool list, and reports unav
 test('An offline market has no live prices while replay supports keyboard sizing, undo and reset', async ({
   page,
 }) => {
-  await page.goto('/en/')
+  await page.goto('/en/eth/')
   await expect(page.getByRole('status').filter({ hasText: 'Cannot verify the testnet' })).toBeVisible()
   const book = page.getByRole('region', { name: 'On-chain markets' })
   await expect(book).not.toContainText('%')

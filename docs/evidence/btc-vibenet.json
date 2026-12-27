@@ -1,0 +1,42 @@
+{
+  "chainId": 84538453,
+  "contract": "0xCb7635CA0102fD1b46A8089BF0046001cf6d2DAa",
+  "runtimeHash": "0x56ab5599e4b15ad990f4d19bb23a9dc0bb8fc941bc38dfa8e2ade13c0e34f72e",
+  "oracle": "0xD8d399a8f1860Ae282DAde9506Ac94CE049117FD",
+  "oracleHash": "0x81551478af96480fc5c55ffdace61adee663329915df8f32541dd4f197490254",
+  "signer": "0x3570c23025E12f398dA394965E5Ba4661BaD8F18",
+  "currency": "pxUSDC",
+  "decimals": 6,
+  "testnet": true,
+  "block": {
+    "height": "3717785",
+    "time": 1798346796,
+    "hash": "0x3953b699502e5445f03194c3d0db736ff32e439de9fad179f47162863f32fca1"
+  },
+  "marketId": 1,
+  "asset": "BTC",
+  "closesAt": 1798346700,
+  "candleEndsAt": 1798346760,
+  "submitBefore": 1798433100,
+  "sources": [
+    {
+      "name": "Coinbase Exchange",
+      "url": "https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=60&start=1798346700&end=1798346760",
+      "priceE8": "4920778000000"
+    },
+    {
+      "name": "Bitstamp",
+      "url": "https://www.bitstamp.net/api/v2/ohlc/btcusd/?step=60&limit=2&start=1798346700&end=1798346760&exclude_current_candle=true",
+      "priceE8": "4917182000000"
+    },
+    {
+      "name": "Crypto.com Exchange",
+      "url": "https://api.crypto.com/exchange/v1/public/get-candlestick?instrument_name=BTC_USD&timeframe=1m&start_ts=1798346700000&end_ts=1798346760000",
+      "priceE8": "4917693000000"
+    }
+  ],
+  "state": "ready",
+  "priceE8": "4917693000000",
+  "proof": "0x00000000000000000000000000000000000000000000000000000479b539868000000000000000000000000000000000000000000000000000000478dee2eb8000000000000000000000000000000000000000000000000000000478fd582940a889de67be35a0ddf2428f79cf1db85798c544b5142eb5673b8be12c824816006438ad3569ae960ea6e31417ea1e707403db532c170da2df02cd860314648028000000000000000000000000000000000000000000000000000000000000001c",
+  "proofHash": "0x2cd95ef5de4cb5a375c9983faa14f202814ea7427e60e2bca48d3e96503a3b4a"
+}

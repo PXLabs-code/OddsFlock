@@ -9,7 +9,7 @@ async function body(input: RequestInfo | URL, opts?: RequestInit) {
   assert.equal(new URL(req.url).origin, 'https://rpc.vibes.base.org')
   assert.equal(req.method, 'POST')
   assert.equal(req.credentials, 'omit')
-  assert.equal(req.redirect, 'error')
+  assert.equal(req.redirect, 'manual')
   const calls = (await req.json()) as Query[]
   assert(Array.isArray(calls) && calls.length <= 5)
   return calls
@@ -59,4 +59,15 @@ test('read transport retries a transient 503 once and leaves an unavailable RPC 
   assert.equal(count, 2)
   await assert.rejects(readClient().getChainId())
   assert.equal(count, 4)
+})
+
+test('read RPC rejects redirects carrying otherwise valid JSON', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const calls = await body(input, init)
+    return new Response(await respond(calls).text(), {
+      status: 307,
+      headers: { 'Content-Type': 'application/json', Location: 'https://other.invalid' },
+    })
+  })
+  await assert.rejects(readClient().getChainId())
 })

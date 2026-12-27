@@ -317,7 +317,7 @@ test('REST methods use the published host, explicit routing and no browser crede
       const { origin, searchParams, pathname } = new URL(String(url))
       assert.equal(origin, published)
       assert.equal(init?.credentials, 'omit')
-      assert.equal(init.redirect, 'error')
+      assert.equal(init.redirect, 'manual')
       assert.equal(init.referrerPolicy, 'no-referrer')
       assert.equal(init.cache, 'no-store')
       assert(init.signal)
@@ -520,7 +520,7 @@ test('SDK rejects unsafe origins, malformed input, redirects, false confirmation
     await assert.rejects(api.quote(buy), {
       code: 'QUOTE_CHANGED',
       status: 409,
-      message: 'PredictX request failed. No transaction was sent.',
+      message: 'PredictX request failed. Check any existing transaction in your wallet before retrying.',
     })
   }
   let requests = 0

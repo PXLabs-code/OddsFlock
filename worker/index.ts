@@ -11,7 +11,7 @@ type Asset = {
 }
 declare const ASSETS: Record<string, Asset>
 declare const PUBLIC_ORIGIN: string
-type Bindings = Pick<WalletEnvironment, 'DB'>
+type Bindings = Pick<WalletEnvironment, 'DB'> & { PX_V3_ORACLE_KEY?: `0x${string}` }
 const publicChain: 84538453 = defaultChain
 const publicRpc: 'https://rpc.vibes.base.org' = networks[publicChain].rpc
 const security = {
@@ -63,6 +63,10 @@ function headersFor(key: string, asset: Asset) {
         : 'public, max-age=3600',
     ETag: asset.etag,
   })
+  if (key.startsWith('/sdk/')) {
+    headers.set('Cache-Control', 'no-cache, must-revalidate')
+    headers.set('Content-Disposition', 'attachment; filename="' + key.slice(5) + '"')
+  }
   if (key === '/index.html' || key === '/en/index.html') {
     headers.set(
       'Link',
@@ -118,7 +122,14 @@ const worker = {
     )
       return empty(400)
     if (isAgentPath(url.pathname))
-      return apiResponse(request, await handleAgentRequest(request, PUBLIC_ORIGIN), true)
+      return apiResponse(
+        request,
+        await handleAgentRequest(request, PUBLIC_ORIGIN, undefined, {
+          db: env.DB,
+          attestationKey: env.PX_V3_ORACLE_KEY,
+        }),
+        true,
+      )
     if (url.pathname === '/api/wallet/' || url.pathname === '/api/wallet') {
       // Signing material belongs only in the JSON body, never a query string.
       const response = url.search

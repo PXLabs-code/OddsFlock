@@ -52,9 +52,18 @@ function serviceOrigin(value: string) {
 
 async function read(response: Response) {
   const max = 128 * 1024
+  // Workers return a raw 3xx in manual mode. Browsers can return an opaque
+  // redirect with status zero. Reject both before touching the response body.
   check(
-    !response.redirected &&
-      response.body &&
+    response instanceof Response &&
+      response.redirected === false &&
+      !['error', 'opaque', 'opaqueredirect'].includes(response.type) &&
+      Number.isInteger(response.status) &&
+      ((response.status >= 200 && response.status < 300) ||
+        (response.status >= 400 && response.status < 600)),
+  )
+  check(
+    response.body &&
       /^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') || '') &&
       Number(response.headers.get('content-length')) <= max,
   )
@@ -84,7 +93,7 @@ async function read(response: Response) {
     // Keep arbitrary upstream text, URL parameters and wallet details out of errors.
     throw new ServiceError(
       typeof code === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(code) ? code : 'API_ERROR',
-      'PredictX request failed. No transaction was sent.',
+      'PredictX request failed. Check any existing transaction in your wallet before retrying.',
       response.status,
     )
   }
@@ -241,12 +250,18 @@ export function createAgentClient(options: Options = {}) {
         body: method === 'POST' ? JSON.stringify(input) : undefined,
         credentials: 'omit',
         cache: 'no-store',
-        redirect: 'error',
+        redirect: 'manual',
         referrerPolicy: 'no-referrer',
         signal: AbortSignal.timeout(15000),
       })
       result = await read(response)
     } catch (error) {
+      if (key === 'receipt')
+        throw new ServiceError(
+          error instanceof ServiceError ? error.code : 'SERVICE_UNAVAILABLE',
+          'Receipt unavailable. Check the original hash and wallet history. Do not resubmit.',
+          error instanceof ServiceError ? error.status : 503,
+        )
       if (error instanceof ServiceError) throw error
       throw new ServiceError('SERVICE_UNAVAILABLE', 'Could not read the PredictX response.', 503)
     }

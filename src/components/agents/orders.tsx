@@ -106,6 +106,17 @@ export function problem(e: unknown, en: boolean) {
         '请输入以 0x 开头的 64 位十六进制交易哈希。',
         'Enter a 0x-prefixed, 64-digit hexadecimal transaction hash.',
       )
+    case 'RPC_UNAVAILABLE':
+    case 'SERVICE_UNAVAILABLE':
+      return t(
+        '暂时无法读取链上数据，请稍后重新查询。不要重复发起交易。',
+        'Chain data is unavailable. Check again later. Do not resend the transaction.',
+      )
+    case 'UNVERIFIED_RECEIPT':
+      return t(
+        '回执与合约事件无法核对，请保留交易哈希并在钱包中确认。',
+        'The receipt could not be matched to the contract events. Keep the hash and check your wallet.',
+      )
     case 'UNKNOWN_RECEIPT':
       return t(
         '尚未查到已打包交易，请核对哈希，等待出块后再次查询。',

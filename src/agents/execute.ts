@@ -1,3 +1,4 @@
+import { readSnapshot } from '../eth/retry'
 import { accountAddress, AgentReader, contractInfo } from './markets'
 import { parseInput, ServiceError, type Operation } from './protocol'
 import { simulate } from './simulate'
@@ -13,6 +14,9 @@ export function safeError(error: unknown) {
 export const errorPayload = (err: ServiceError) => ({ error: { code: err.code, message: err.message } })
 
 export async function execute(key: Operation, raw: unknown, open = () => AgentReader.open()) {
+  return readSnapshot(() => executeSnapshot(key, raw, open))
+}
+async function executeSnapshot(key: Operation, raw: unknown, open: () => Promise<AgentReader>) {
   // Reject malformed inputs before any remote I/O. Keep caller data out of logs and exception text.
   switch (key) {
     case 'contract':

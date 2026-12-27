@@ -48,7 +48,8 @@ async function attach(page: Page, node: Local) {
     action?: Action
     fault?: 'reject' | 'missingHash' | 'calldata' | 'network'
     calls: number
-  } = { calls: 0 }
+    transientReceiptFailures: number
+  } = { calls: 0, transientReceiptFailures: 0 }
   const failures: string[] = []
   page.on('pageerror', (e) => failures.push(e.message))
   const wallet = await setupWallet(page, {
@@ -144,6 +145,13 @@ async function attach(page: Page, node: Local) {
     if (!batch.length || batch.length > 5 || batch.some(({ method }) => !allowed.has(method))) {
       failures.push('Blocked unsupported RPC')
       return route.abort()
+    }
+    if (
+      controls.transientReceiptFailures &&
+      batch.some(({ method }) => method === 'eth_getTransactionReceipt')
+    ) {
+      controls.transientReceiptFailures--
+      return route.fulfill({ headers, status: 503, body: 'Temporary RPC failure' })
     }
     // Reverse responses to ensure the transport matches IDs and never relies on array order.
     const responses = await Promise.all(
@@ -307,9 +315,15 @@ test('wallet signs local ETH orders, reloads receipts, sells, settles, claims an
       'openRound',
     ])
     expect(controls.calls).toBe(6)
+    // Both attempts at the HTTP transport fail. Only the independent RPC
+    // read can restart. The wallet has already signed all six transactions.
+    controls.transientReceiptFailures = 2
     await page.locator('.et-record').last().getByRole('link').click()
     await expect(page.locator('.et-found')).toContainText(sent[0].hash)
     await expect(page.locator('.et-found')).toContainText('差额退回')
+    expect(controls.transientReceiptFailures).toBe(0)
+    expect(controls.calls).toBe(6)
+    expect(sent).toHaveLength(6)
     await fits(page)
   })
 })

@@ -1,0 +1,322 @@
+{
+  "chainId": 84538453,
+  "address": "0xCb7635CA0102fD1b46A8089BF0046001cf6d2DAa",
+  "oracle": "0xD8d399a8f1860Ae282DAde9506Ac94CE049117FD",
+  "signer": "0x3570c23025E12f398dA394965E5Ba4661BaD8F18",
+  "oracleRuntimeHash": "0x81551478af96480fc5c55ffdace61adee663329915df8f32541dd4f197490254",
+  "runtimeHash": "0x56ab5599e4b15ad990f4d19bb23a9dc0bb8fc941bc38dfa8e2ade13c0e34f72e",
+  "opening": 1798344934,
+  "priceReferences": [
+    {
+      "asset": "BTC",
+      "closesAt": 1798344600,
+      "observedAt": 1798344660,
+      "pricesE8": [
+        "4934646000000",
+        "4934569000000",
+        "4935418000000"
+      ],
+      "priceE8": "4934646000000"
+    },
+    {
+      "asset": "ETH",
+      "closesAt": 1798344600,
+      "observedAt": 1798344660,
+      "pricesE8": [
+        "158028000000",
+        "158024000000",
+        "158072000000"
+      ],
+      "priceE8": "158028000000"
+    },
+    {
+      "asset": "SOL",
+      "closesAt": 1798344600,
+      "observedAt": 1798344660,
+      "pricesE8": [
+        "5999000000",
+        "5998000000",
+        "5999000000"
+      ],
+      "priceE8": "5999000000"
+    },
+    {
+      "asset": "XRP",
+      "closesAt": 1798344600,
+      "observedAt": 1798344660,
+      "pricesE8": [
+        "80450000",
+        "80445000",
+        "80460000"
+      ],
+      "priceE8": "80450000"
+    },
+    {
+      "asset": "LINK",
+      "closesAt": 1798344600,
+      "observedAt": 1798344660,
+      "pricesE8": [
+        "779000000",
+        "779320000",
+        "779200000"
+      ],
+      "priceE8": "779200000"
+    },
+    {
+      "asset": "ADA",
+      "closesAt": 1798344600,
+      "observedAt": 1798344660,
+      "pricesE8": [
+        "12675000",
+        "12680000",
+        "12677000"
+      ],
+      "priceE8": "12677000"
+    },
+    {
+      "asset": "DOGE",
+      "closesAt": 1798344600,
+      "observedAt": 1798344660,
+      "pricesE8": [
+        "4850000",
+        "4850200",
+        "4852600"
+      ],
+      "priceE8": "4850200"
+    },
+    {
+      "asset": "LTC",
+      "closesAt": 1798344600,
+      "observedAt": 1798344660,
+      "pricesE8": [
+        "4189800000",
+        "4179500000",
+        "4193000000"
+      ],
+      "priceE8": "4189800000"
+    }
+  ],
+  "catalogue": [
+    {
+      "asset": "BTC",
+      "targetE8": "4861000000000",
+      "closesAt": 1798346700
+    },
+    {
+      "asset": "BTC",
+      "targetE8": "5009000000000",
+      "closesAt": 1798346700
+    },
+    {
+      "asset": "BTC",
+      "targetE8": "4959000000000",
+      "closesAt": 1798434000
+    },
+    {
+      "asset": "ETH",
+      "targetE8": "157200000000",
+      "closesAt": 1798434000
+    },
+    {
+      "asset": "SOL",
+      "targetE8": "6029000000",
+      "closesAt": 1798434000
+    },
+    {
+      "asset": "XRP",
+      "targetE8": "80050000",
+      "closesAt": 1798434000
+    },
+    {
+      "asset": "LINK",
+      "targetE8": "783100000",
+      "closesAt": 1798434000
+    },
+    {
+      "asset": "ADA",
+      "targetE8": "12610000",
+      "closesAt": 1798434000
+    },
+    {
+      "asset": "DOGE",
+      "targetE8": "4874000",
+      "closesAt": 1798434000
+    },
+    {
+      "asset": "LTC",
+      "targetE8": "4169000000",
+      "closesAt": 1798434000
+    },
+    {
+      "asset": "BTC",
+      "targetE8": "4836000000000",
+      "closesAt": 1798952400
+    },
+    {
+      "asset": "ETH",
+      "targetE8": "161200000000",
+      "closesAt": 1798952400
+    },
+    {
+      "asset": "SOL",
+      "targetE8": "5879000000",
+      "closesAt": 1798952400
+    },
+    {
+      "asset": "XRP",
+      "targetE8": "82060000",
+      "closesAt": 1798952400
+    },
+    {
+      "asset": "LINK",
+      "targetE8": "763600000",
+      "closesAt": 1798952400
+    },
+    {
+      "asset": "ADA",
+      "targetE8": "12930000",
+      "closesAt": 1798952400
+    },
+    {
+      "asset": "DOGE",
+      "targetE8": "4753000",
+      "closesAt": 1798952400
+    },
+    {
+      "asset": "LTC",
+      "targetE8": "4274000000",
+      "closesAt": 1798952400
+    },
+    {
+      "asset": "BTC",
+      "targetE8": "5181000000000",
+      "closesAt": 1800939600
+    },
+    {
+      "asset": "ETH",
+      "targetE8": "150100000000",
+      "closesAt": 1800939600
+    },
+    {
+      "asset": "SOL",
+      "targetE8": "6299000000",
+      "closesAt": 1800939600
+    },
+    {
+      "asset": "XRP",
+      "targetE8": "76430000",
+      "closesAt": 1800939600
+    },
+    {
+      "asset": "LINK",
+      "targetE8": "818200000",
+      "closesAt": 1800939600
+    },
+    {
+      "asset": "ADA",
+      "targetE8": "12040000",
+      "closesAt": 1800939600
+    },
+    {
+      "asset": "DOGE",
+      "targetE8": "5093000",
+      "closesAt": 1800939600
+    },
+    {
+      "asset": "LTC",
+      "targetE8": "3980000000",
+      "closesAt": 1800939600
+    },
+    {
+      "asset": "BTC",
+      "targetE8": "4441000000000",
+      "closesAt": 1806123600
+    },
+    {
+      "asset": "ETH",
+      "targetE8": "173800000000",
+      "closesAt": 1806123600
+    },
+    {
+      "asset": "SOL",
+      "targetE8": "5399000000",
+      "closesAt": 1806123600
+    },
+    {
+      "asset": "XRP",
+      "targetE8": "88500000",
+      "closesAt": 1806123600
+    },
+    {
+      "asset": "LINK",
+      "targetE8": "701300000",
+      "closesAt": 1806123600
+    },
+    {
+      "asset": "ADA",
+      "targetE8": "13940000",
+      "closesAt": 1806123600
+    },
+    {
+      "asset": "DOGE",
+      "targetE8": "4365000",
+      "closesAt": 1806123600
+    },
+    {
+      "asset": "LTC",
+      "targetE8": "4609000000",
+      "closesAt": 1806123600
+    }
+  ],
+  "deployer": "0xc5874e8630d11Bc5B12029eEE72325248ca399f0",
+  "transactions": [
+    {
+      "action": "deployOracle",
+      "hash": "0x92483b85b0f702f425b4a0bd497c3f248f78407c7076ef024393d5bdf83cf2a8",
+      "block": "3708493",
+      "gasUsed": "368841"
+    },
+    {
+      "action": "deployMarkets",
+      "hash": "0xd81430c4a0093095b0c4d6d560c62ffffef60f4368035bb11ad4805e000f0d94",
+      "block": "3708506",
+      "gasUsed": "5706371"
+    },
+    {
+      "action": "faucet",
+      "hash": "0x6fd061dd1f8575243265ea041d92276703927f76a1b64441efa5ad2754fae00a",
+      "block": "3708522",
+      "gasUsed": "90457"
+    },
+    {
+      "action": "buy",
+      "hash": "0x4908eab80331dc77dcb1e17f229aceed356e52be4756c520ba7201eb2a01eed3",
+      "block": "3708537",
+      "gasUsed": "153570"
+    },
+    {
+      "action": "sell",
+      "hash": "0x576f83053b4c5173c42786e343b15f5b3513f6445dd515345b436a34119bcc51",
+      "block": "3708551",
+      "gasUsed": "98712"
+    },
+    {
+      "action": "settle",
+      "hash": "0xa9b06772061f7e16a3dbc463686650537281e22101929998dab6a2b7626287da",
+      "block": "3717872",
+      "gasUsed": "185917"
+    },
+    {
+      "action": "settleShared",
+      "hash": "0xba479e1f9569002213b5b8b1c6cf6396104c517efee5f0342f772e2d0c9548e1",
+      "block": "3717885",
+      "gasUsed": "78093"
+    },
+    {
+      "action": "claim",
+      "hash": "0xf0870f8c0f8382703aad4a7b519aa60f330fff17d6638251cf4f154917d34918",
+      "block": "3717899",
+      "gasUsed": "109805"
+    }
+  ]
+}

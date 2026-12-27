@@ -21,10 +21,27 @@ test('Sites archives only the checked Worker, D1 migrations and MCP metadata', a
   const cwd = await mkdtemp(join(tmpdir(), 'px-release-'))
   t.after(() => rm(cwd, { recursive: true, force: true }))
   await symlink(resolve('node_modules'), join(cwd, 'node_modules'), 'dir')
-  for (const dir of ['out', 'drizzle', 'worker', 'src'])
+  for (const dir of [
+    'out',
+    'drizzle',
+    'worker',
+    'src',
+    'packages/agent-client',
+    'docs/evidence',
+    'tsconfig.json',
+    'package.json',
+    'package-lock.json',
+    'next.config.ts',
+    'postcss.config.mjs',
+  ])
     await cp(dir, join(cwd, dir), { recursive: true })
   await mkdir(join(cwd, 'scripts'))
-  for (const script of ['scripts/build-worker.mjs', 'scripts/package-site.mjs'])
+  for (const script of [
+    'scripts/build-worker.mjs',
+    'scripts/package-site.mjs',
+    'scripts/build-sdk.mjs',
+    'scripts/release-inputs.mjs',
+  ])
     await cp(script, join(cwd, script))
 
   const site = 'appgprj_test123456789012'
@@ -40,6 +57,7 @@ test('Sites archives only the checked Worker, D1 migrations and MCP metadata', a
     'backup.txt',
     'web3/extra.html',
     'credits.txt',
+    'sdk/other.mjs',
     'markets/ai.jpg',
     'admin/index.html',
     'demo/index.txt',
@@ -59,6 +77,11 @@ test('Sites archives only the checked Worker, D1 migrations and MCP metadata', a
   await appendFile(page, '<script src="/unlisted.js"></script>')
   assert.throws(() => run('build-worker'), /Missing or external script/)
   await writeFile(page, html)
+  const sdk = join(cwd, 'out/sdk/v3.mjs')
+  const original = await readFile(sdk)
+  await appendFile(sdk, '\n// stale')
+  assert.throws(() => run('build-worker'), /Stale or invalid SDK asset/)
+  await writeFile(sdk, original)
   run('build-worker')
   await writeFile(join(cwd, 'dist/server/debug.txt'), 'not for release')
   const worker = 'dist/server/index.js'
@@ -86,6 +109,21 @@ test('Sites archives only the checked Worker, D1 migrations and MCP metadata', a
   assert.throws(() => run('package-site'), /Rebuild after changing src\/eth\/deployment\.ts/)
   await writeFile(deployment, release)
 
+  for (const name of [
+    'src/components/v3/account.tsx',
+    'src/eth/checkout.ts',
+    'docs/evidence/btc-recheck.json',
+    'worker/index.ts',
+  ]) {
+    const file = join(cwd, name)
+    const original = await readFile(file)
+    await appendFile(file, '\n')
+    assert.throws(() => run('package-site'), /Rebuild after changing/)
+    await writeFile(file, original)
+  }
+  await symlink(join(cwd, 'package.json'), join(cwd, 'src/linked.ts'))
+  assert.throws(() => run('package-site'), /Expected a regular source file/)
+  await unlink(join(cwd, 'src/linked.ts'))
   const migration = join(cwd, sql)
   await rename(migration, migration + '.original')
   await symlink(migration + '.original', migration)

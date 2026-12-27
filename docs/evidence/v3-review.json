@@ -1,0 +1,242 @@
+{
+  "mode": "complete settlement replay",
+  "chainId": 84538453,
+  "contract": "0xCb7635CA0102fD1b46A8089BF0046001cf6d2DAa",
+  "oracle": "0xD8d399a8f1860Ae282DAde9506Ac94CE049117FD",
+  "signer": "0x3570c23025E12f398dA394965E5Ba4661BaD8F18",
+  "checkedBlock": {
+    "height": "3721889",
+    "time": 1798347616,
+    "hash": "0x8613c71a50d9c8d04240dc57ad47b13f19ec725b0f4e3c44a5d6e41709dda349"
+  },
+  "marketCount": 34,
+  "totalCollateralMicro": "320000000000",
+  "referenceCandles": 24,
+  "referenceChecks": [
+    {
+      "asset": "BTC",
+      "closesAt": 1798344600,
+      "exactMatch": true
+    },
+    {
+      "asset": "ETH",
+      "closesAt": 1798344600,
+      "exactMatch": true
+    },
+    {
+      "asset": "SOL",
+      "closesAt": 1798344600,
+      "exactMatch": true
+    },
+    {
+      "asset": "XRP",
+      "closesAt": 1798344600,
+      "exactMatch": true
+    },
+    {
+      "asset": "LINK",
+      "closesAt": 1798344600,
+      "exactMatch": true
+    },
+    {
+      "asset": "ADA",
+      "closesAt": 1798344600,
+      "exactMatch": true
+    },
+    {
+      "asset": "DOGE",
+      "closesAt": 1798344600,
+      "exactMatch": true
+    },
+    {
+      "asset": "LTC",
+      "closesAt": 1798344600,
+      "exactMatch": true
+    }
+  ],
+  "receipts": [
+    {
+      "action": "deployOracle",
+      "hash": "0x92483b85b0f702f425b4a0bd497c3f248f78407c7076ef024393d5bdf83cf2a8",
+      "block": "3708493"
+    },
+    {
+      "action": "deployMarkets",
+      "hash": "0xd81430c4a0093095b0c4d6d560c62ffffef60f4368035bb11ad4805e000f0d94",
+      "block": "3708506"
+    },
+    {
+      "action": "faucet",
+      "hash": "0x6fd061dd1f8575243265ea041d92276703927f76a1b64441efa5ad2754fae00a",
+      "block": "3708522"
+    },
+    {
+      "action": "buy",
+      "hash": "0x4908eab80331dc77dcb1e17f229aceed356e52be4756c520ba7201eb2a01eed3",
+      "block": "3708537"
+    },
+    {
+      "action": "sell",
+      "hash": "0x576f83053b4c5173c42786e343b15f5b3513f6445dd515345b436a34119bcc51",
+      "block": "3708551"
+    },
+    {
+      "action": "settle",
+      "hash": "0xa9b06772061f7e16a3dbc463686650537281e22101929998dab6a2b7626287da",
+      "block": "3717872"
+    },
+    {
+      "action": "settleShared",
+      "hash": "0xba479e1f9569002213b5b8b1c6cf6396104c517efee5f0342f772e2d0c9548e1",
+      "block": "3717885"
+    },
+    {
+      "action": "claim",
+      "hash": "0xf0870f8c0f8382703aad4a7b519aa60f330fff17d6638251cf4f154917d34918",
+      "block": "3717899"
+    }
+  ],
+  "gasPaidWei": "6798557766000000",
+  "buyMicro": "25031250",
+  "sellMicro": "5011249",
+  "claimMicro": "40000000",
+  "balanceMicro": "10019979999",
+  "position": {
+    "marketId": 1,
+    "yes": "40",
+    "no": "0",
+    "claimed": true,
+    "payoutMicro": "40000000"
+  },
+  "firstSettlement": {
+    "mode": "settlement and independent historical replay",
+    "chainId": 84538453,
+    "hash": "0xa9b06772061f7e16a3dbc463686650537281e22101929998dab6a2b7626287da",
+    "block": "3717872",
+    "blockHash": "0x769e69bf88cd832bb758ce199dcfd261d686b6beb685c095f894b6c42c225b52",
+    "contract": "0xCb7635CA0102fD1b46A8089BF0046001cf6d2DAa",
+    "oracle": "0xD8d399a8f1860Ae282DAde9506Ac94CE049117FD",
+    "signer": "0x3570c23025E12f398dA394965E5Ba4661BaD8F18",
+    "proofHash": "0x2cd95ef5de4cb5a375c9983faa14f202814ea7427e60e2bca48d3e96503a3b4a",
+    "marketId": 1,
+    "result": "YES",
+    "targetE8": "4861000000000",
+    "asset": "BTC",
+    "closesAt": 1798346700,
+    "observedAt": 1798346760,
+    "pricesE8": [
+      "4920778000000",
+      "4917182000000",
+      "4917693000000"
+    ],
+    "priceE8": "4917693000000",
+    "startsUTC": "2026-12-27T04:45:00.000Z",
+    "endsUTC": "2026-12-27T04:46:00.000Z",
+    "sources": [
+      {
+        "name": "Coinbase Exchange",
+        "url": "https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=60&start=1798346700&end=1798346760",
+        "closeUsdE8": "4920778000000"
+      },
+      {
+        "name": "Bitstamp",
+        "url": "https://www.bitstamp.net/api/v2/ohlc/btcusd/?step=60&limit=2&start=1798346700&end=1798346760&exclude_current_candle=true",
+        "closeUsdE8": "4917182000000"
+      },
+      {
+        "name": "Crypto.com Exchange",
+        "url": "https://api.crypto.com/exchange/v1/public/get-candlestick?instrument_name=BTC_USD&timeframe=1m&start_ts=1798346700000&end_ts=1798346760000",
+        "closeUsdE8": "4917693000000"
+      }
+    ],
+    "checks": {
+      "signatureVerified": true,
+      "oracleCallVerified": true,
+      "canonicalReceiptVerified": true,
+      "burnVerified": true,
+      "groupBlock": {
+        "height": "3721905",
+        "time": 1798347620,
+        "hash": "0x314940a620a153af50f72b9ffa08eb9db62beb37bf92c48a15234ebcc324e19f"
+      }
+    },
+    "comparison": {
+      "checkedAtUTC": "2026-12-27T05:00:20.892Z",
+      "asset": "BTC",
+      "closesAt": 1798346700,
+      "observedAt": 1798346760,
+      "baseline": "signed settlement",
+      "sources": [
+        {
+          "name": "Coinbase Exchange",
+          "url": "https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=60&start=1798346700&end=1798346760",
+          "originalE8": "4920778000000",
+          "currentE8": "4917028000000",
+          "deltaE8": "-3750000000",
+          "originalUSD": "49207.78",
+          "currentUSD": "49170.28",
+          "deltaUSD": "-37.5"
+        },
+        {
+          "name": "Bitstamp",
+          "url": "https://www.bitstamp.net/api/v2/ohlc/btcusd/?step=60&limit=2&start=1798346700&end=1798346760&exclude_current_candle=true",
+          "originalE8": "4917182000000",
+          "currentE8": "4917182000000",
+          "deltaE8": "0",
+          "originalUSD": "49171.82",
+          "currentUSD": "49171.82",
+          "deltaUSD": "0"
+        },
+        {
+          "name": "Crypto.com Exchange",
+          "url": "https://api.crypto.com/exchange/v1/public/get-candlestick?instrument_name=BTC_USD&timeframe=1m&start_ts=1798346700000&end_ts=1798346760000",
+          "originalE8": "4917693000000",
+          "currentE8": "4917693000000",
+          "deltaE8": "0",
+          "originalUSD": "49176.93",
+          "currentUSD": "49176.93",
+          "deltaUSD": "0"
+        }
+      ],
+      "median": {
+        "originalE8": "4917693000000",
+        "currentE8": "4917182000000",
+        "deltaE8": "-511000000",
+        "originalUSD": "49176.93",
+        "currentUSD": "49171.82",
+        "deltaUSD": "-5.11"
+      },
+      "markets": [
+        {
+          "marketId": 1,
+          "targetE8": "4861000000000",
+          "onChainResult": "YES",
+          "signedDecision": "YES",
+          "currentDecision": "YES",
+          "changed": false
+        },
+        {
+          "marketId": 2,
+          "targetE8": "5009000000000",
+          "onChainResult": "NO",
+          "signedDecision": "NO",
+          "currentDecision": "NO",
+          "changed": false
+        }
+      ],
+      "revised": true,
+      "outcomeChanged": false
+    }
+  },
+  "sharedResult": "NO",
+  "audit": {
+    "policy": "audit-revisions",
+    "status": "REVISION_OBSERVED",
+    "exactMatch": false,
+    "changedOutcomes": [],
+    "changedReferences": [],
+    "warnings": [
+      "[WARNING] Historical price revision. Coinbase Exchange 49207.78 -> 49170.28 USD. Median 49176.93 -> 49171.82 USD. The on-chain price has not been rewritten."
+    ]
+  }
+}

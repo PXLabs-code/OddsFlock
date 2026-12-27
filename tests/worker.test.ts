@@ -7,6 +7,8 @@ import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
 import { privateKeyToAccount, generatePrivateKey } from 'viem/accounts'
 import { abi, runtimeHash } from '../src/eth/contract'
+import { publicV3 } from '../src/v3/config'
+import { catalogue } from '../src/v3/catalogue'
 import { vibenet } from '../src/eth/deployment'
 import { localDatabase } from '../src/web3/auth/local'
 import type worker from '../worker/index'
@@ -25,7 +27,17 @@ test('Packaged migration matches the tested schema and static routes serve their
     await readFile('dist/drizzle/0000_wallet.sql', 'utf8'),
     await readFile('drizzle/0000_wallet.sql', 'utf8'),
   )
+  assert.equal(
+    await readFile('dist/drizzle/0001_observations.sql', 'utf8'),
+    await readFile('drizzle/0001_observations.sql', 'utf8'),
+  )
   for (const path of [
+    '/positions/',
+    '/en/positions/',
+    '/verify/',
+    '/en/verify/',
+    '/eth/',
+    '/en/eth/',
     '/',
     '/en/',
     '/docs/',
@@ -127,7 +139,14 @@ test('Worker serves Next route data and redirects only to known local routes', a
 })
 test('Public discovery and MCP are served without redirects or wallet credentials', async () => {
   const headers = { Origin: 'https://client.example', Cookie: 'session=unrelated' }
-  for (const path of ['/llms.txt', '/openapi.json', '/.well-known/api-catalog', '/api/v1/']) {
+  for (const path of [
+    '/evidence/v3.json',
+    '/llms.txt',
+    '/openapi.json',
+    '/.well-known/api-catalog',
+    '/api/v3/',
+    '/api/v1/',
+  ]) {
     const response = await get(path, { headers })
     assert.equal(response.status, 200)
     assert.equal(response.headers.get('access-control-allow-origin'), '*')
@@ -136,6 +155,24 @@ test('Public discovery and MCP are served without redirects or wallet credential
     assert(!response.headers.has('set-cookie'))
     assert((await response.text()).includes(origin))
   }
+  for (const v of ['v3', 'v2']) {
+    const name = v + '.mjs'
+    const file = await get('/sdk/' + name)
+    assert.equal(file.status, 200)
+    assert.match(file.headers.get('content-type')!, /^text\/javascript/)
+    assert.match(file.headers.get('content-disposition')!, /^attachment/)
+    const hash = createHash('sha256')
+      .update(await file.text())
+      .digest('hex')
+    assert.equal(await (await get('/sdk/' + name + '.sha256')).text(), hash + '  ' + name + '\n')
+  }
+  const v3 = await (await get('/api/v3/contract/')).json()
+  assert.equal(v3.contract, publicV3.address)
+  assert.equal(v3.oracle, publicV3.oracle)
+  assert.equal(v3.currency, 'pxUSDC')
+  assert(catalogue.length >= 20)
+  assert.equal((await get('/api/v3/history/?asset=UNSUPPORTED&range=1D')).status, 400)
+  assert.equal((await get('/api/v3/prepare/')).status, 405)
   const contract = await (await get('/api/v1/contract/')).json()
   assert.equal(contract.currency, 'ETH')
   assert.equal(contract.chainId, 84538453)

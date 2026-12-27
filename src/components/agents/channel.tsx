@@ -1,7 +1,8 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { CircleAlert, CircleCheck, FileJson2, LoaderCircle, Play, Terminal, Unplug } from 'lucide-react'
-import { apiRoot, isRecord, mcpPath, mcpVersion, operations } from '@/agents/protocol'
+import { prefix as apiRoot, v3Operations } from '@/v3/protocol'
+import { version, isRecord, mcpPath, mcpVersion, operations } from '@/agents/protocol'
 import { Code, CopyValue, language, navigate, useEndpoint, type PageProps } from './common'
 
 export function config(host: string) {
@@ -29,7 +30,7 @@ export async function inspect(host: string, signal: AbortSignal) {
           _meta: {
             'io.modelcontextprotocol/protocolVersion': mcpVersion,
             'io.modelcontextprotocol/clientCapabilities': {},
-            'io.modelcontextprotocol/clientInfo': { name: 'predictx-web', version: '2.0.0' },
+            'io.modelcontextprotocol/clientInfo': { name: 'predictx-web', version },
           },
         },
       }),
@@ -43,7 +44,10 @@ export async function inspect(host: string, signal: AbortSignal) {
   if (!Array.isArray(server.supportedVersions) || !server.supportedVersions.includes(mcpVersion))
     throw Error('Protocol')
   const { tools } = await call('tools/list', 2)
-  if (!Array.isArray(tools) || !operations.every((op) => tools.some((t) => t.name === op.name)))
+  if (
+    !Array.isArray(tools) ||
+    ![...v3Operations, ...operations].every((op) => tools.some((t) => t.name === op.name))
+  )
     throw Error('Tools')
   return tools.map((t) => String(t.name))
 }

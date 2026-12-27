@@ -215,7 +215,10 @@ test('two tabs with the same wallet RDNS cannot revoke the newer account from th
 }, info) => {
   // A single two-tab run keeps the default desktop + mobile suite within
   // the local server's 12-challenge/minute cap, without weakening the limiter.
-  test.skip(info.project.name !== 'desktop', 'Shared-session regression runs once per suite')
+  test.skip(
+    info.project.name !== 'desktop' && process.env.PX_CROSS_TAB !== '1',
+    'Shared-session regression runs once per suite',
+  )
   if (!baseURL || !loopback(baseURL)) throw Error('Local app required')
   const next = await context.newPage()
   // setupWallet advertises test.predictx.wallet in both tabs, but each setup

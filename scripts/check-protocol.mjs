@@ -4,12 +4,19 @@
  *
  *   npm install --prefix scripts/protocol-check --no-save --no-package-lock --ignore-scripts \
  *     @modelcontextprotocol/sdk@1.32.3 @apidevtools/swagger-parser@12.1.0 ajv@8.21.0 ajv-formats@3.0.1
+ *   node scripts/check-protocol.mjs --offline
  *   node scripts/check-protocol.mjs
+ *
+ * --offline runs in-memory discovery, both contract schemas, V2 replay and the
+ * saved local V3 receipt schema checks. No servers, wallets or network needed.
+ * For live reads, PX_V3_FROM can select an existing test EOA with gas.
+ * PX_V3_RECEIPT optionally overrides the public release's V3 buy receipt.
  *
  * TARGET defaults to http://127.0.0.1:3517. Set it to your own HTTPS site origin to test a release.
  * PX_PROTOCOL_TOOLS can point at a different isolated npm prefix.
  */
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { require as load } from 'tsx/cjs/api'
@@ -23,14 +30,38 @@ const Swagger = tools('@apidevtools/swagger-parser')
 const Ajv = tools('ajv/dist/2020.js')
 const addFormats = tools('ajv-formats')
 const { createAgentClient, verifyIntent } = load('../packages/agent-client/index.ts', import.meta.url)
-const { operations, mcpPath, version } = load('../src/agents/protocol.ts', import.meta.url)
+const { operations: v2Operations, mcpPath, version } = load('../src/agents/protocol.ts', import.meta.url)
+const { v3Operations } = load('../src/v3/protocol.ts', import.meta.url)
+const { createV3Client, publicV3, verifyV3Intent } = load(
+  '../packages/agent-client/v3.ts',
+  import.meta.url,
+)
+const operations = [...v3Operations, ...v2Operations]
+const offline = process.argv.length === 3 && process.argv[2] === '--offline'
+assert(offline || process.argv.length === 2, 'Use no arguments or --offline')
+const localHandler = offline ? load('../src/agents/server.ts', import.meta.url).handleAgentRequest : null
 const { vibenet } = load('../src/eth/deployment.ts', import.meta.url)
+const { examples } = load('../src/v3/examples.ts', import.meta.url)
 const from = '0xfd729F7c81C21Ad7D7CbC6FEEa968Be8dFDc3CA8' // Public liquidity provider.
-const target = process.env.TARGET || 'http://127.0.0.1:3517'
+const target = offline ? 'http://127.0.0.1:3517' : process.env.TARGET || 'http://127.0.0.1:3517'
 const { origin } = new URL(target)
+// Public deployment pins are mandatory in live mode. The offline contract
+// route returns synthetic loopback identifiers without a deployed ledger.
+const network = offline
+  ? {
+      ...publicV3,
+      chainId: 31337,
+      address: '0x1111111111111111111111111111111111111111',
+      oracle: '0x2222222222222222222222222222222222222222',
+      signer: '0x3333333333333333333333333333333333333333',
+      block: 2n,
+      rpc: origin,
+    }
+  : publicV3
 const request = (input, init = {}) => {
   const url = new URL(input instanceof Request ? input.url : input)
   assert.equal(url.origin, origin)
+  if (offline) return localHandler(new Request(input, init), origin, network)
   const timeout = AbortSignal.timeout(30000)
   return fetch(input, {
     ...init,
@@ -43,6 +74,7 @@ const request = (input, init = {}) => {
 
 // Validate the origin using the SDK before any network requests.
 const rest = createAgentClient({ origin: target, fetch: request })
+const rest3 = createV3Client({ origin: target, network, fetch: request })
 const mcp = new Client({ name: 'predictx-protocol-check', version })
 const ajv = new Ajv({ strict: false })
 addFormats(ajv)
@@ -59,7 +91,16 @@ async function checkSchemas() {
   await mcp.connect(transport)
   assert.equal(mcp.getServerVersion()?.version, version)
   const { tools } = await mcp.listTools()
-  assert.equal(operations.length, 7)
+  assert.equal(spec.info.version, version)
+  assert.equal(operations.length, 15)
+  const names = operations.map((o) => o.name)
+  assert.deepEqual(
+    tools.map((t) => t.name),
+    names,
+  )
+  const wellKnown = await (await request(origin + '/.well-known/mcp.json')).json()
+  assert.deepEqual(wellKnown.tools, names)
+  assert.equal(wellKnown.version, version)
   assert.equal(tools.length, operations.length)
   assert.equal(Object.keys(spec.paths).length, operations.length)
   const schemas = new Map()
@@ -85,17 +126,19 @@ async function checkSchemas() {
       )
     const schema = entry.responses['200'].content['application/json'].schema
     assert.deepEqual(tool.outputSchema, schema)
-    schemas.set(key, { name, validate: ajv.compile(schema) })
+    const family = name.startsWith('v3_') ? 'v3' : 'v2'
+    schemas.set(family + '/' + key, { name, validate: ajv.compile(schema) })
   }
-  console.log('MCP', transport.protocolVersion, 'and REST agree on all seven tool schemas')
+  console.log('MCP', transport.protocolVersion, 'and REST agree on all 15 tool schemas')
   return schemas
 }
 
-async function exercise(channel, schemas) {
-  const call = async (key, args = {}) => {
-    const { name, validate } = schemas.get(key)
+function caller(channel, schemas, family) {
+  const sdk = family === 'v3' ? rest3 : rest
+  return async (key, args = {}) => {
+    const { name, validate } = schemas.get(family + '/' + key)
     let data
-    if (channel === 'REST') data = await rest[key](args)
+    if (channel === 'REST') data = await sdk[key](args)
     else {
       const result = await mcp.callTool({ name, arguments: args })
       const text = JSON.parse(result.content[0].text)
@@ -103,13 +146,19 @@ async function exercise(channel, schemas) {
       data = result.structuredContent
       assert.deepEqual(data, text)
       // Reuse the SDK's local verification without a second RPC or comparing different blocks.
-      const checker = createAgentClient({ origin, fetch: async () => Response.json(data) })
+      const transport = { origin, fetch: async () => Response.json(data) }
+      const checker =
+        family === 'v3' ? createV3Client({ ...transport, network }) : createAgentClient(transport)
       assert.deepEqual(await checker[key](args), data)
     }
     assert(validate(data), channel + ' ' + name + ' ' + ajv.errorsText(validate.errors))
     console.log(channel, name, 'OK')
     return data
   }
+}
+
+async function exerciseV2(channel, schemas) {
+  const call = caller(channel, schemas, 'v2')
   const contract = await call('contract')
   assert.equal(contract.chainId, 84538453)
   assert.equal(contract.contract, vibenet.address)
@@ -119,6 +168,7 @@ async function exercise(channel, schemas) {
   assert.equal(simulation.ifYes.payoutWei, '100000000000000')
   assert.equal(BigInt(simulation.ifYes.pnlWei), 100000000000000n - BigInt(simulation.netCostWei))
   assert.equal(BigInt(simulation.ifNo.pnlWei), -BigInt(simulation.netCostWei))
+  if (offline) return
   const receipt = await call('receipt', { hash: vibenet.rounds[0] })
   assert.equal(receipt.status, 'confirmed')
   assert.equal(receipt.action, 'openRound')
@@ -147,10 +197,96 @@ async function exercise(channel, schemas) {
   console.log(channel, 'unsigned buy verified', { marketId, amountWei, broadcast: result.broadcast })
 }
 
+async function exerciseV3(channel, schemas) {
+  const call = caller(channel, schemas, 'v3')
+  const contract = await call('contract')
+  assert.equal(contract.contract, network.address)
+  assert.equal(contract.chainId, network.chainId)
+  assert.equal(contract.currency, 'pxUSDC')
+  assert.equal(contract.decimals, 6)
+  if (offline) return
+  // Use only a public example hash as a source of an existing test address.
+  // The full live check never has access to the caller's private key.
+  const published = examples.find((tx) => tx.action === 'buy') ?? examples[0]
+  const hash = process.env.PX_V3_RECEIPT || published?.hash
+  const receipt = hash ? await call('receipt', { hash }) : undefined
+  if (receipt) {
+    assert.equal(receipt.status, 'confirmed')
+    if (!process.env.PX_V3_RECEIPT) assert.equal(receipt.action, published.action)
+  }
+  const walletAddress = process.env.PX_V3_FROM || receipt?.from || from
+  const book = await call('markets')
+  const resolved = book.markets.find((m) => m.status === 'resolved')
+  if (resolved && network.chainId === 84538453) {
+    const review = await call('recheck', { marketId: resolved.marketId })
+    assert.equal(review.proofHash, resolved.proofHash)
+    assert.equal(review.result, resolved.result)
+    assert.equal(review.priceE8, resolved.priceE8)
+    console.log(
+      channel,
+      'Historical exchange comparison',
+      review.status,
+      'outcome changed',
+      review.resultChanged,
+    )
+  }
+  const active = book.markets.find((m) => m.status === 'open' && m.closesAt > book.block.time + 30)
+  assert(
+    active,
+    'No active V3 market with at least 30 seconds left. Quote and prepare were not verified.',
+  )
+  const { marketId } = active
+  const info = await call('oracle', { marketId })
+  assert.equal(info.asset, active.asset)
+  assert.equal(info.sources.length, 3)
+  const wallet = await call('portfolio', { from: walletAddress, marketId })
+  const order = { marketId, action: 'buy', side: 'YES', shares: 2 }
+  const quote = await call('quote', order)
+  const intent = wallet.faucetClaimed
+    ? {
+        ...order,
+        from: walletAddress,
+        expectedNonce: wallet.nonce,
+        expectedMicro: quote.amountMicro,
+        limitMicro: quote.amountMicro,
+      }
+    : { from: walletAddress, action: 'faucet' }
+  const plan = await call('prepare', intent)
+  assert.equal(plan.transaction.value, '0x0')
+  assert.equal(plan.broadcast, false)
+  assert.deepEqual(verifyV3Intent(intent, plan, network), plan.transaction)
+  if (!receipt) {
+    await assert.rejects(
+      () => call('receipt', { hash: vibenet.rounds[0] }),
+      (e) => e.code === 'RECEIPT_MISMATCH' || e.message === 'v3_get_receipt failed: RECEIPT_MISMATCH',
+    )
+    console.log(
+      channel,
+      'V3 refused the V2 transaction hash. Set PX_V3_RECEIPT for a positive V3 receipt check.',
+    )
+  }
+}
+
 try {
+  if (offline)
+    globalThis.fetch = async () => {
+      throw Error('Unexpected network access')
+    }
   const schemas = await checkSchemas()
-  await exercise('REST', schemas)
-  await exercise('MCP', schemas)
+  if (offline) {
+    const { validate } = schemas.get('v3/receipt')
+    for (const id of ['delta', 'atlas', 'nova']) {
+      const path = new URL('../docs/evidence/agent-' + id + '.json', import.meta.url)
+      const { receipts } = JSON.parse(readFileSync(path, 'utf8'))
+      assert.equal(receipts.length, 5)
+      for (const receipt of receipts) assert(validate(receipt), ajv.errorsText(validate.errors))
+    }
+    console.log('15 isolated V3 receipt records match the published schema')
+  }
+  for (const channel of ['REST', 'MCP']) {
+    await exerciseV3(channel, schemas)
+    await exerciseV2(channel, schemas)
+  }
 } finally {
   await mcp.close()
 }

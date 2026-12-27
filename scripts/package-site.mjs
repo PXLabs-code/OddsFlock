@@ -1,5 +1,6 @@
 // Validate the paths consumed by Sites, and archive only the compiled
 // Worker and the deployment metadata. Nothing is published by this command.
+import { releaseInputs } from './release-inputs.mjs'
 import { strict as assert } from 'node:assert'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -39,6 +40,15 @@ const journalBytes = await regularFile(journalPath)
 const journal = JSON.parse(journalBytes.toString('utf8'))
 assert.equal(journal.dialect, 'sqlite')
 assert.equal(journal.entries[0]?.tag, '0000_wallet')
+assert.equal(journal.entries[1]?.tag, '0001_observations')
+const releaseText = (await regularFile('src/v3/release.ts')).toString('utf8')
+assert(
+  /block:\s*[1-9][0-9]*n/.test(releaseText) && /count:\s*(?:[2-5]\d|6[0-4])[,\s]/.test(releaseText),
+  'Publish the verified Vibenet market catalogue before packaging',
+)
+for (const match of releaseText.matchAll(/(?:address|signer|oracle):\s*['"](0x[\da-fA-F]{40})['"]/g)) {
+  assert(code.includes(match[1]), 'Deployment is missing from site build')
+}
 for (const [index, { idx, tag }] of journal.entries.entries()) {
   assert.equal(idx, index)
   assert(/^\d{4}_[\w-]+$/.test(tag))
@@ -48,7 +58,7 @@ for (const [index, { idx, tag }] of journal.entries.entries()) {
 }
 files.set(journalPath, journalBytes)
 const sha256 = {}
-for (const path of ['src/eth/contract.ts', 'src/eth/deployment.ts', 'src/web3/networks.ts']) {
+for (const path of await releaseInputs(root)) {
   sha256[path] = createHash('sha256')
     .update(await regularFile(path))
     .digest('base64')

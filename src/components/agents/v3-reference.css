@@ -1,0 +1,323 @@
+.ax .v3-docs {
+  font-variant-numeric: tabular-nums;
+}
+.ax .v3-docs aside {
+  scrollbar-width: thin;
+  scrollbar-color: var(--darkline) transparent;
+  padding: 4px;
+}
+.v3-docs nav a[aria-current] {
+  color: var(--blue);
+  background: var(--blue-pale);
+  font-weight: 620;
+}
+.ax .v3-docs .v3-nav-compact {
+  display: none;
+}
+.v3-docs .v3-nav-legacy {
+  margin-top: 14px;
+}
+.v3-docs .v3-nav-legacy-tools summary {
+  color: var(--secondary);
+  font-weight: 500;
+  padding: 8px 9px;
+}
+.v3-docs .v3-nav-legacy-tools summary:hover {
+  color: var(--blue);
+}
+.ax .v3-docs .ax-title {
+  flex-wrap: wrap;
+}
+.ax .v3-docs .v3-sample {
+  display: block;
+  margin: 20px 0 10px;
+}
+.ax .v3-docs .v3-sample pre {
+  min-height: 0;
+  font-size: 13px;
+  line-height: 1.62;
+  padding: 15px 18px 18px;
+}
+.ax .v3-docs .v3-note {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--secondary);
+}
+.v3-docs .ax-doc-actions {
+  margin-block: 15px 14px;
+}
+.v3-docs .ax-doc-actions a,
+.v3-docs .ax-doc-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.v3-docs [role='status'] svg {
+  flex-shrink: 0;
+}
+.v3-docs .v3-data {
+  margin-top: 10px;
+}
+.v3-docs :is(.v3-data, .v3-route) details > pre,
+.v3-docs .v3-data > pre {
+  max-height: 275px;
+  max-height: min(42dvh, 375px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ax .v3-docs details .ax-example pre {
+  background: var(--code-bg);
+  margin-top: 0;
+}
+.v3-docs .v3-units {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--soft);
+  border-radius: 10px;
+  margin-top: 23px;
+  padding: 15px 0;
+}
+.v3-docs .v3-units div {
+  display: grid;
+  gap: 4px;
+  padding-inline: clamp(12px, 2vw, 22px);
+}
+.v3-docs .v3-units div + div {
+  border-left: 1px solid var(--darkline);
+}
+.v3-docs .v3-units b {
+  font-weight: 650;
+}
+.v3-docs .v3-units code {
+  color: var(--secondary);
+  font-size: 12px;
+  font-family: var(--matrix);
+}
+.ax .v3-docs .v3-steps {
+  padding: 0;
+  list-style: none;
+  counter-reset: stage;
+}
+.v3-docs .v3-steps li {
+  position: relative;
+  counter-increment: stage;
+  padding-left: 38px;
+  margin-block: 16px;
+}
+.v3-docs .v3-steps li:before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  content: counter(stage);
+  width: 25px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--blue-pale);
+  color: var(--blue);
+  font-weight: 640;
+  font-size: 12px;
+}
+.v3-docs .v3-steps li div {
+  display: flex;
+  gap: 0 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.v3-docs .v3-steps strong {
+  color: var(--ink);
+  font-weight: 630;
+}
+.ax .v3-docs .v3-steps p {
+  margin: 2px 0;
+  line-height: 1.7;
+}
+.v3-docs .v3-steps a {
+  color: var(--blue);
+  font: 12px/1.8 var(--matrix);
+}
+.v3-docs .v3-steps a:hover {
+  text-decoration: underline;
+}
+.v3-docs .v3-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-block: 14px;
+}
+.v3-docs .v3-sources span {
+  font-size: 12px;
+  color: var(--secondary);
+  font-weight: 550;
+  background: var(--soft);
+  padding: 5px 9px;
+  border-radius: 6px;
+}
+.v3-docs dl dd {
+  min-width: 0;
+}
+.ax .v3-docs .v3-pins > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 100px minmax(0, 1fr);
+}
+.v3-docs .v3-pins dd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+.v3-docs .v3-pins code {
+  word-break: break-all;
+  text-wrap: balance;
+  font: 12px/1.65 var(--matrix);
+  overflow-wrap: anywhere;
+}
+.v3-docs .v3-pending {
+  padding: 11px 15px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.ax .v3-docs section.v3-route h2 {
+  font: 610 18px/1.45 var(--matrix);
+  letter-spacing: -0.025em;
+  display: block;
+}
+.v3-docs .ax-doc-path {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.ax .v3-docs .v3-route details summary {
+  padding: 6px 0;
+}
+@media (max-width: 1010px) {
+  .ax .v3-docs nav a {
+    font-size: 12px;
+    gap: 6px;
+    padding-inline: 5px;
+  }
+  .ax .v3-docs .v3-units code {
+    font-size: 11px;
+  }
+}
+@media (max-width: 780px) {
+  .ax .v3-docs aside {
+    padding: 0;
+  }
+  .ax .v3-docs aside nav {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .ax .v3-docs aside nav a[href='#connect'] {
+    display: none;
+  }
+  .ax .v3-docs aside nav a {
+    justify-content: center;
+    min-height: 37px;
+    margin: 0;
+    padding: 7px 9px;
+  }
+  .ax .v3-docs aside nav a[aria-current] {
+    color: var(--blue);
+    background: var(--blue-pale);
+  }
+  .ax .v3-docs aside .v3-nav-compact {
+    display: flex;
+  }
+  .ax .v3-docs aside :is(.v3-nav-legacy-tools, .v3-nav-file) {
+    display: none;
+  }
+  .ax .v3-docs .v3-sample pre {
+    font-size: 12px;
+    padding: 13px;
+  }
+  .ax .v3-docs .ax-code-head > div {
+    gap: 14px;
+  }
+  .ax .v3-docs .ax-code-head {
+    padding-left: 13px;
+  }
+  .ax .v3-docs .v3-pins > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .ax .v3-docs .ax-title {
+    gap: 8px;
+  }
+  .ax .v3-docs .ax-title > span {
+    font-size: 11px;
+  }
+}
+@media (max-width: 620px) {
+  .ax .v3-docs aside nav {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 550px) {
+  .v3-docs .v3-units {
+    display: block;
+    padding: 4px 13px;
+  }
+  .v3-docs .v3-units div {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 8px 0;
+    font-size: 13px;
+  }
+  .v3-docs .v3-units div + div {
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+  .ax .v3-docs .v3-units code {
+    font-size: 12px;
+  }
+  .ax .v3-docs .v3-steps li {
+    padding-left: 31px;
+  }
+  .ax .v3-docs .v3-route h2 {
+    font-size: 16px;
+  }
+  .ax .v3-docs article dl:not(.v3-pins) dt {
+    min-width: 68px;
+    font-size: 12px;
+  }
+  .ax .v3-docs .ax-doc-path {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .ax .v3-docs .ax-doc-actions a {
+    padding-inline: 2px;
+  }
+  .ax .v3-docs .ax-doc-actions :is(a, button) {
+    min-height: 40px;
+  }
+  .ax .v3-docs .ax-code-head > div {
+    gap: 10px;
+  }
+}
+@media (max-width: 375px) {
+  .ax .v3-docs .ax-code-head {
+    padding-left: 9px;
+    padding-right: 3px;
+    font-size: 11px;
+  }
+  .ax .v3-docs .ax-code-head > div {
+    gap: 8px;
+  }
+  .ax .v3-docs .v3-sample pre {
+    font-size: 11px;
+  }
+  .ax .v3-docs .ax-title > span {
+    font-size: 10px;
+  }
+  .ax .v3-docs .ax-doc-actions button {
+    padding-inline: 9px;
+    gap: 5px;
+  }
+}

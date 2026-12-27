@@ -2,6 +2,8 @@
 import { WalletButton } from '../wallet'
 import { useEffect, useState } from 'react'
 import { BookOpen, CandlestickChart, Files, WalletCards, Globe, Moon, Sun, Workflow } from 'lucide-react'
+import { v3Operations, v3Tools, parseV3 } from '@/v3/protocol'
+import { apiV3 } from '@/v3/checkout'
 import { operations, tools } from '@/agents/protocol'
 import { callTool, language, navigate, pathPrefix } from './common'
 
@@ -21,9 +23,16 @@ function usePageTools() {
     const context = (document as Document & { modelContext?: Registry }).modelContext
     if (typeof context?.registerTool !== 'function') return
     const controller = new AbortController()
-    for (const [i, tool] of tools.entries()) {
+    for (const [i, tool] of [...v3Tools, ...tools].entries()) {
       // Browser agents and the interface use the exact same public, credential-free operations.
-      const execute = async (args: unknown) => callTool(operations[i].key, args, controller.signal)
+      const execute = async (args: unknown) => {
+        if (i >= v3Tools.length)
+          return callTool(operations[i - v3Tools.length].key, args, controller.signal)
+        const { key } = v3Operations[i]
+        const input = parseV3(key, args)
+        const client = apiV3()
+        return (client[key] as (input: unknown) => Promise<unknown>)(input)
+      }
       try {
         void Promise.resolve(
           context.registerTool({ ...tool, execute }, { signal: controller.signal }),
@@ -37,9 +46,11 @@ export function AgentNav({
   en,
   docs,
   view,
+  page = 'markets',
 }: {
   en: boolean
   docs: boolean
+  page?: 'markets' | 'verify' | 'positions' | 'eth'
   view?: 'trade' | 'receipts' | 'portfolio'
 }) {
   const t = language(en)
@@ -68,33 +79,62 @@ export function AgentNav({
       localStorage.setItem(key, value)
     } catch {}
   }
-  const menu = [
-    {
-      url: navigate(en),
-      title: t('预测市场', 'Markets'),
-      Icon: CandlestickChart,
-      current: !docs && !view,
-    },
-    { url: navigate(en, true), title: t('API 文档', 'API docs'), Icon: BookOpen, current: docs },
-    {
-      url: pathPrefix + '/web3/?lang=' + (en ? 'en' : 'zh'),
-      title: t('链上交易', 'Trading'),
-      Icon: Workflow,
-      current: view === 'trade',
-    },
-    {
-      url: pathPrefix + '/web3/receipts/?lang=' + (en ? 'en' : 'zh'),
-      title: t('交易核验', 'Receipts'),
-      Icon: Files,
-      current: view === 'receipts',
-    },
-    {
-      url: pathPrefix + '/portfolio/?lang=' + (en ? 'en' : 'zh'),
-      title: t('持仓', 'Portfolio'),
-      Icon: WalletCards,
-      current: view === 'portfolio',
-    },
-  ]
+  const menu =
+    view || page === 'eth'
+      ? [
+          {
+            url: navigate(en),
+            title: t('预测市场', 'Markets'),
+            Icon: CandlestickChart,
+            current: false,
+          },
+          {
+            url: navigate(en) + 'eth/',
+            title: t('ETH 市场', 'ETH markets'),
+            Icon: BookOpen,
+            current: page === 'eth',
+          },
+          {
+            url: pathPrefix + '/web3/?lang=' + (en ? 'en' : 'zh'),
+            title: t('链上交易', 'Trading'),
+            Icon: Workflow,
+            current: view === 'trade',
+          },
+          {
+            url: pathPrefix + '/web3/receipts/?lang=' + (en ? 'en' : 'zh'),
+            title: t('交易核验', 'Receipts'),
+            Icon: Files,
+            current: view === 'receipts',
+          },
+          {
+            url: pathPrefix + '/portfolio/?lang=' + (en ? 'en' : 'zh'),
+            title: t('持仓', 'Portfolio'),
+            Icon: WalletCards,
+            current: view === 'portfolio',
+          },
+        ]
+      : [
+          {
+            url: navigate(en),
+            title: t('预测市场', 'Markets'),
+            Icon: CandlestickChart,
+            current: !docs && page === 'markets',
+          },
+          {
+            url: navigate(en) + 'positions/',
+            title: t('我的持仓', 'Portfolio'),
+            Icon: WalletCards,
+            current: page === 'positions',
+          },
+          {
+            url: navigate(en) + 'verify/',
+            title: t('交易核验', 'Verify'),
+            Icon: Files,
+            current: page === 'verify',
+          },
+          { url: navigate(en, true), title: t('接入文档', 'API docs'), Icon: BookOpen, current: docs },
+          { url: navigate(en) + 'eth/', title: t('ETH 市场', 'ETH'), Icon: Workflow, current: false },
+        ]
   return (
     <header className="ax-head">
       <a className="ax-skip" href="#agent-main">
@@ -121,10 +161,17 @@ export function AgentNav({
         <div className="ax-prefs">
           <a
             className="ax-language"
-            href={view ? '?lang=' + (en ? 'zh' : 'en') : navigate(!en, docs)}
+            href={
+              view
+                ? '?lang=' + (en ? 'zh' : 'en')
+                : navigate(!en, docs) + (page === 'markets' ? '' : page + '/')
+            }
             hrefLang={en ? 'zh-CN' : 'en'}
             aria-label={en ? '中文 · 切换成中文' : 'EN · Switch to English'}
-            onClick={() => remember('px-lang', en ? 'zh' : 'en')}
+            onClick={(event) => {
+              remember('px-lang', en ? 'zh' : 'en')
+              if (!view) event.currentTarget.search = window.location.search
+            }}
           >
             <Globe size={17} />
             {en ? '中文' : 'EN'}

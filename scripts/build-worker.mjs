@@ -1,6 +1,8 @@
 // Only the public Next export and the wallet and agent handlers are bundled.
 // Never copy the project tree or .env files.
+import { releaseInputs } from './release-inputs.mjs'
 import { build } from 'esbuild'
+import { verifySdk } from './build-sdk.mjs'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, writeFile, readdir, rename, lstat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -28,6 +30,8 @@ if (!process.env.WALLET_ORIGIN)
   console.warn('Local build only: public sign-in disabled. Set WALLET_ORIGIN for deployment.')
 const hash = (data) => createHash('sha256').update(data).digest('base64')
 const types = {
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.sha256': 'text/plain; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
@@ -38,10 +42,25 @@ const types = {
 
 // The CSP permits self-hosted scripts. Only ship Next's generated assets,
 // the ETH pages and their RSC payloads, the brand mark and local fonts.
-const routes = ['.', 'en', 'docs', 'en/docs', 'portfolio', 'web3', 'web3/receipts']
+const routes = [
+  '.',
+  'en',
+  'docs',
+  'en/docs',
+  'positions',
+  'en/positions',
+  'verify',
+  'en/verify',
+  'eth',
+  'en/eth',
+  'portfolio',
+  'web3',
+  'web3/receipts',
+]
 const pages = new Set([...routes, '404', '_not-found'])
 function isPublicAsset(path) {
   if (path.split('/').some((p) => p.startsWith('.'))) return false
+  if (/^sdk\/v[23]\.mjs(?:\.sha256)?$/.test(path)) return true
   if (path === '404.html' || path === 'mark.svg') return true
   const file = basename(path)
   const dir = dirname(path)
@@ -121,11 +140,12 @@ for (const path of paths) {
 }
 for (const route of ['/404.html', '/mark.svg', ...routes.map((dir) => join('/', dir, 'index.html'))])
   assert(assets[route], route + ' missing')
+await verifySdk(join(input, 'sdk'))
 // Contracts and networks may change between a local build and packaging.
 // Freeze these inputs before esbuild reads them so an older release cannot
 // be packaged using new deployment coordinates.
 const sha256 = {}
-for (const path of ['src/eth/contract.ts', 'src/eth/deployment.ts', 'src/web3/networks.ts']) {
+for (const path of await releaseInputs(root)) {
   const source = join(root, path)
   assert((await lstat(source)).isFile(), 'Expected a regular release input: ' + path)
   sha256[path] = hash(await readFile(source))
@@ -159,12 +179,19 @@ const journalBytes = await readFile(join(root, journalPath))
 const journal = JSON.parse(journalBytes.toString('utf8'))
 assert.equal(journal.dialect, 'sqlite')
 assert.equal(journal.entries[0]?.tag, '0000_wallet')
+assert.equal(journal.entries[1]?.tag, '0001_observations')
 for (const [index, entry] of journal.entries.entries()) {
   assert.equal(entry.idx, index)
   assert(/^\d{4}_[\w-]+$/.test(entry.tag))
   const path = 'drizzle/' + entry.tag + '.sql'
   assert(!files.has(path) && (await lstat(join(root, path))).isFile(), 'Unexpected migration: ' + path)
   const sql = await readFile(join(root, path))
+  if (index === 1)
+    assert.equal(
+      createHash('sha256').update(sql).digest('hex'),
+      '11f45e3711fb0749507f10562304c31bc9786dd80a21a93504a4188004dc3bc4',
+      'Never change the applied oracle observation migration',
+    )
   if (!index)
     assert.equal(
       createHash('sha256').update(sql).digest('hex'),

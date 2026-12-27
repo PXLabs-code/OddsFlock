@@ -1,4 +1,4 @@
-// PredictXETH.sol uses whole shares and integer wei. Keep all transfers in bigint.
+// Shared binary AMM. ETH amounts are wei. V3 passes 1_000_000 for micro-pxUSDC.
 type Reserves = Readonly<{ yesReserve: bigint; noReserve: bigint }>
 
 export const UNIT = 1_000_000_000_000n
@@ -11,19 +11,32 @@ function validPool({ yesReserve, noReserve }: Reserves) {
   return yesReserve > 0n && yesReserve <= MAX_RESERVE && noReserve > 0n && noReserve <= MAX_RESERVE
 }
 
-function nextPool(m: Reserves, yes: boolean, buy: boolean, shares: bigint, amount: bigint): Reserves {
+function nextPool(
+  m: Reserves,
+  yes: boolean,
+  buy: boolean,
+  shares: bigint,
+  amount: bigint,
+  unit: bigint,
+): Reserves {
   const pairs = buy ? amount : -amount
-  const units = (buy ? shares : -shares) * UNIT
+  const units = (buy ? shares : -shares) * unit
   return {
     yesReserve: m.yesReserve + pairs - (yes ? units : 0n),
     noReserve: m.noReserve + pairs - (yes ? 0n : units),
   }
 }
 
-/** Executable curve amount in wei. Balances, positions and trading status are checked separately. */
-export function curveQuote(m: Reserves, yes: boolean, buy: boolean, shares: bigint): bigint | undefined {
-  if (shares <= 0n || shares > MAX_SHARES || !validPool(m)) return undefined
-  const q = shares * UNIT
+/** Executable cost in integer base units. Balances, positions and trading status are checked separately. */
+export function curveQuote(
+  m: Reserves,
+  yes: boolean,
+  buy: boolean,
+  shares: bigint,
+  unit = UNIT,
+): bigint | undefined {
+  if (unit <= 0n || shares <= 0n || shares > MAX_SHARES || !validPool(m)) return undefined
+  const q = shares * unit
   const a = yes ? m.yesReserve : m.noReserve
   const b = yes ? m.noReserve : m.yesReserve
   const k = a * b
@@ -50,7 +63,7 @@ export function curveQuote(m: Reserves, yes: boolean, buy: boolean, shares: bigi
     if (low === 0n) return undefined
   }
   // Solidity checks this cap when executing the trade, after its read-only quote.
-  return validPool(nextPool(m, yes, buy, shares, low)) ? low : undefined
+  return validPool(nextPool(m, yes, buy, shares, low, unit)) ? low : undefined
 }
 
 /** YES price in basis points after executing a valid quote against the same reserve snapshot. */
@@ -60,11 +73,12 @@ export function afterTradeBps(
   buy: boolean,
   shares: bigint,
   amount: bigint,
+  unit = UNIT,
 ): bigint {
-  if (!validPool(m) || shares <= 0n || shares > MAX_SHARES || amount <= 0n || amount > shares * UNIT) {
+  if (!validPool(m) || shares <= 0n || shares > MAX_SHARES || amount <= 0n || amount > shares * unit) {
     throw new RangeError('Invalid trade')
   }
-  const next = nextPool(m, yes, buy, shares, amount)
+  const next = nextPool(m, yes, buy, shares, amount, unit)
   if (!validPool(next)) throw new RangeError('Invalid reserves after trade')
   const total = next.yesReserve + next.noReserve
   const bps = (next.noReserve * BPS + total / 2n) / total
