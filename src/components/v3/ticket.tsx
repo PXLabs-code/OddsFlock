@@ -385,7 +385,7 @@ export function TicketPanel({ m, en, selection, portfolio, evidence, now, stale,
           {blocked
             ? t('仅供模拟估算 · 测试币无现金价值', 'Estimates only · Test tokens have no cash value')
             : t('无现金价值 · 另付测试 Gas', 'No cash value · gas extra')}
-          {!!session && <GasLink en={en} />}
+          {!blocked && !!session && <GasLink en={en} />}
         </div>
       </div>
       <Rules m={m} en={en} evidence={evidence} />

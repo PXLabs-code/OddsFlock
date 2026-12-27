@@ -21,13 +21,10 @@ const info = {
     ],
   ],
   delegate: [
+    ['Agent 钱包查询', '查询 Base Vibenet 上的合约钱包余额、持仓、授权范围和有效期。公开数据无需登录。'],
     [
-      'Agent 授权钱包',
-      '在 Base Vibenet 为委托交易设置可交易市场、额度、滑点与有效期。钱包持有者可随时撤销。',
-    ],
-    [
-      'Agent wallet',
-      'Manage a bounded trading wallet on Base Vibenet. Review exposure, allowed markets, prices, session expiry and revocation.',
+      'Agent wallet lookup',
+      'Inspect testnet contract balances, positions and permissions on Base Vibenet without signing in.',
     ],
   ],
   status: [
@@ -108,7 +105,8 @@ export function HubPageShell({
       <footer className="ax-foot">
         <div className="ax-bound">
           <span>
-            OddsFlock v{version} · {en ? 'Base Vibenet · Test tokens only' : 'Base Vibenet · 仅限测试代币'}
+            OddsFlock v{version} ·{' '}
+            {en ? 'Base Vibenet · Test tokens only' : 'Base Vibenet · 仅限测试代币'}
           </span>
           <nav aria-label={en ? 'Developer resources' : '开发资源'}>
             <a href={origin + '/api/v31/'}>REST API</a>

@@ -21,6 +21,7 @@ import { Impact } from './impact'
 import { closeLabel, compact, Glyph, percent, price, products } from './products'
 import { Ticket, type Payment } from './ticket'
 import { simulate } from '@/agents/simulate'
+import { useWallet } from '../wallet'
 
 type WorkspaceProps = PageProps & {
   pay?: Payment
@@ -29,6 +30,7 @@ type WorkspaceProps = PageProps & {
 }
 export function Workspace({ en, origin, pay, below, initial }: WorkspaceProps) {
   const t = language(en)
+  const { blocked } = useWallet()
   const { feed, status, refresh, refreshing } = useFeed()
   const [selection, pickMarket] = useState<number | undefined>(initial?.market)
   const [side, pick] = useState<Side>(initial?.no ? 'NO' : 'YES')
@@ -56,7 +58,9 @@ export function Workspace({ en, origin, pay, below, initial }: WorkspaceProps) {
   const current = market ? products[market.kind - 1] : undefined
   const open = feed?.markets.filter((m) => m.status === 'open').length ?? 0
   const title = pay
-    ? t('链上交易', 'On-chain trading')
+    ? blocked
+      ? t('ETH 滑点试算', 'ETH slippage preview')
+      : t('链上交易', 'On-chain trading')
     : t('AI Agent 预测市场', 'AI agent prediction markets')
   const previous = history.length && paper ? simulate(history) : undefined
   return (
@@ -68,15 +72,25 @@ export function Workspace({ en, origin, pay, below, initial }: WorkspaceProps) {
             <span>{t('ETH 开发网', 'Test ETH')}</span>
           </div>
           <p>
-            {pay
-              ? t(
-                  '用原生测试 ETH 买卖 YES / NO 份额，订单由你的钱包签名。',
-                  'Trade YES and NO with native test ETH. Keep control of your wallet.',
-                )
-              : t(
-                  '用 MCP 或 REST API 查询行情，用钱包签署 ETH 订单。',
-                  'Discover markets and quote ETH orders via MCP or REST. Sign with your own wallet.',
-                )}
+            {blocked
+              ? pay
+                ? t(
+                    '调整份额和滑点，查看报价上限或下限。不会发送交易。',
+                    'Adjust shares and slippage to estimate price limits without sending a transaction.',
+                  )
+                : t(
+                    '查询测试 ETH 市场，获取报价或回放策略。无需连接钱包。',
+                    'Explore test ETH markets, quotes and replays without a wallet.',
+                  )
+              : pay
+                ? t(
+                    '用原生测试 ETH 买卖 YES / NO 份额，订单由你的钱包签名。',
+                    'Trade YES and NO with native test ETH. Keep control of your wallet.',
+                  )
+                : t(
+                    '用 MCP 或 REST API 查询行情，用钱包签署 ETH 订单。',
+                    'Discover markets and quote ETH orders via MCP or REST. Sign with your own wallet.',
+                  )}
           </p>
         </div>
         <div className="ax-network">
@@ -115,20 +129,25 @@ export function Workspace({ en, origin, pay, below, initial }: WorkspaceProps) {
         <div role="alert" className="ax-notice">
           <TriangleAlert size={17} />
           {t(
-            '选中的轮次已不在当前市场，查看持仓或重新选择。',
-            'The selected round is no longer current. Check Portfolio or select another market.',
+            '当前市场已不含该轮次，请重新选择。',
+            'This round is no longer listed. Select another market.',
           )}
         </div>
       )}
       {feed && !open && !offline && (
         <div role="status" className="ax-notice">
           <Clock3 size={17} />
-          {t(
-            '当前轮次均已到期。可先结算，再为新一轮提供流动性。',
-            'All current rounds have closed. Settle one, then fund a new round.',
-          )}{' '}
-          <a className="ax-go-trade" href={pathPrefix + '/portfolio/?lang=' + (en ? 'en' : 'zh')}>
-            {t('前往结算', 'Settle a round')} ↗
+          {blocked
+            ? t('当前轮次已到期。', 'All current rounds have closed.')
+            : t(
+                '当前轮次均已到期。可先结算，再为新一轮提供流动性。',
+                'All current rounds have closed. Settle one, then fund a new round.',
+              )}{' '}
+          <a
+            className="ax-go-trade"
+            href={blocked ? navigate(en) : pathPrefix + '/portfolio/?lang=' + (en ? 'en' : 'zh')}
+          >
+            {blocked ? t('查看其他市场', 'Browse markets') : t('前往结算', 'Settle a round')} ↗
           </a>
         </div>
       )}
@@ -360,7 +379,7 @@ export function Workspace({ en, origin, pay, below, initial }: WorkspaceProps) {
               <span>
                 {t('剩余抵押', 'Remaining backing')} <b>{compact(market.collateralWei, 8)} ETH</b>
               </span>
-              {market.status !== 'open' && (
+              {market.status !== 'open' && !blocked && (
                 <a
                   href={
                     pathPrefix + '/portfolio/?lang=' + (en ? 'en' : 'zh') + '#round-' + market.marketId

@@ -8,6 +8,7 @@ import { curveQuote, UNIT } from '@/eth/pricing'
 import { browserClient } from '@/agents/browser'
 import { Code, CopyValue, language, pathPrefix } from './common'
 import { number, price, compact } from './products'
+import { useWallet } from '../wallet'
 
 export type Payment = (
   order?: Leg & { marketId: number; expectedWei: string },
@@ -62,6 +63,7 @@ export function Ticket({
   pay,
 }: Props) {
   const t = language(en)
+  const { blocked } = useWallet()
   const shares = Number(qty)
   const invalid = !Number.isInteger(shares) || shares < 1 || shares > 10000
   const leg: Leg = { action: buy ? 'buy' : 'sell', side, shares }
@@ -93,7 +95,9 @@ export function Ticket({
       : t('实时数据暂不可用，请改用策略回放。', 'Feed unavailable. Try replay.')
   else if (market && market.status !== 'open')
     warning = pay
-      ? t('本轮已截止，前往持仓页结算。', 'Round closed. Visit Portfolio for settlement.')
+      ? blocked
+        ? t('本轮已截止，无法继续试算。', 'This round is closed. Quotes are no longer available.')
+        : t('本轮已截止，前往持仓页结算。', 'Round closed. Visit Portfolio for settlement.')
       : t('本轮已停止交易，可使用策略回放。', 'Trading closed. Try replay.')
   else if (market) {
     const quote = curveQuote(
@@ -134,8 +138,10 @@ export function Ticket({
     <section className="ax-ticket ax-pane" id="agent-order">
       {pay ? (
         <div className="ax-section-title et-order-title">
-          <h2>{t('交易委托', 'Order ticket')}</h2>
-          <span className="ax-secondary-label">{t('钱包签名', 'Wallet signature')}</span>
+          <h2>{blocked ? t('报价试算', 'Quote preview') : t('交易委托', 'Order ticket')}</h2>
+          <span className="ax-secondary-label">
+            {blocked ? t('仅供浏览', 'Read only') : t('钱包签名', 'Wallet signature')}
+          </span>
         </div>
       ) : (
         <div className="ax-switchline">
@@ -363,7 +369,10 @@ export function Ticket({
                       '#agent-order'
                     }
                   >
-                    {t('用钱包交易', 'Trade with wallet')} ↗
+                    {blocked
+                      ? t('查看滑点试算', 'Preview slippage')
+                      : t('用钱包交易', 'Trade with wallet')}{' '}
+                    ↗
                   </a>
                 )}
               </>
@@ -383,10 +392,15 @@ export function Ticket({
           </button>
         </div>
         <p>
-          {t(
-            '以返回区块为准。准备交易前重新询价，核对限价和截止时间。',
-            'Snapshot only. Request a fresh quote and verify the price limit and expiry before signing.',
-          )}
+          {blocked
+            ? t(
+                '报价以返回区块为准。试算不需要签名，也不会提交交易。',
+                'Prices reflect the returned block. This preview requires no signature and sends no transaction.',
+              )
+            : t(
+                '以返回区块为准。准备交易前重新询价，核对限价和截止时间。',
+                'Snapshot only. Request a fresh quote and verify the price limit and expiry before signing.',
+              )}
         </p>
         <pre>
           <Code text={result || ''} />
