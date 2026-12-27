@@ -101,7 +101,7 @@ test('Discovery documents, skill digest, OpenAPI and tool directory describe one
     v3.tools.map((o: { name: string }) => o.name),
     v3Tools,
   )
-  assert.equal(v3.version, '3.1.0')
+  assert.equal(v3.version, '3.2.0')
   assert.equal(v3.asset, 'pxUSDC')
   assert.equal(v3.chainId, 84538453)
   assert.equal(v3.testnet, true)
@@ -124,7 +124,7 @@ test('Discovery documents, skill digest, OpenAPI and tool directory describe one
   assert.deepEqual(spec.servers, [{ url: origin }])
   assert.equal(Object.keys(spec.paths).length, tools.length)
   assert.equal(spec.info.version, version)
-  assert.equal(version, '3.1.0')
+  assert.equal(version, '3.2.0')
   assert.equal(tools.length, 20)
   const hub = await json('/api/v31/')
   assert.deepEqual(

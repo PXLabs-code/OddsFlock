@@ -9,8 +9,7 @@ import type { V3Book, V3Market } from '../src/v3/types'
 import { keeperSnapshot } from '../src/v31/keeper/status'
 import { loopback } from './wallet-fixture'
 
-function book(s: MarketSeries): V3Book {
-  const time = Math.floor(Date.now() / 1000)
+function book(s: MarketSeries, time = Math.floor(Date.now() / 1000)): V3Book {
   const terms = s.catalogue.map((m, i): V3Market => ({
     ...m,
     marketId: i + 1,
@@ -224,5 +223,41 @@ test('ambiguous order links and unpublished addresses cannot select a fallback t
     await expect(page.locator('main [role=alert]')).toBeVisible()
     await expect(page.locator('#order')).toHaveCount(0)
   }
+  expect(issues).toEqual([])
+})
+test('settlement window shows both dates and waits for a fresh block before changing phase', async ({
+  page,
+  baseURL,
+}) => {
+  const { issues } = await stub(page, baseURL!)
+  const s = seriesBySlug('btc-hour-a')!
+  const due = s.catalogue[0].closesAt
+  let time = due - 1
+  await page.clock.setFixedTime(new Date(time * 1000))
+  await page.route('**/api/v31/status/**', (r) =>
+    r.fulfill({ json: { series: s.slug, ...keeperSnapshot(book(s, time)) } }),
+  )
+  await page.goto('./status/?series=btc-hour-a')
+  const window = page.locator('.hx-next-window')
+  await expect(window).toContainText('交易中')
+  await expect(window.locator('time')).toHaveText(['12-27 18:00', '12-27 18:11'])
+  await expect(window.locator('dd span')).toHaveText(['12-27 10:00 UTC', '12-27 10:11 UTC'])
+  await expect(window).toContainText('0/5')
+  await fits(page)
+
+  time = due + 60
+  await page.clock.setFixedTime(new Date(time * 1000))
+  await expect(window).toContainText('交易中')
+  await page.getByRole('button', { name: '刷新', exact: true }).click()
+  await expect(window).toContainText('等待核价')
+  time = due + 660
+  await page.clock.setFixedTime(new Date(time * 1000))
+  await page.getByRole('button', { name: '刷新', exact: true }).click()
+  await expect(window).toContainText('可核验价格')
+  await expect(window).toContainText('0/5')
+  await window.getByRole('link', { name: /版本回执/ }).click()
+  await expect(page).toHaveURL(/series=btc-hour-a#settlement-archive$/)
+  await expect(page.locator('#settlement-archive')).toBeInViewport()
+  await fits(page)
   expect(issues).toEqual([])
 })

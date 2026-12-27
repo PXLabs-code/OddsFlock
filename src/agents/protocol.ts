@@ -1,6 +1,6 @@
 /** One contract for MCP, REST, browser tools and documentation. Keep this module browser-safe. */
 export const serviceName = 'PredictX'
-export const version = '3.1.0'
+export const version = '3.2.0'
 export const mcpVersion = '2026-07-28'
 export const legacyVersions = ['2025-11-25', '2025-06-18', '2025-03-26']
 export const apiRoot = '/api/v1/'

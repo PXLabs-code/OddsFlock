@@ -54,6 +54,8 @@ const routes = [
   'en/delegate',
   'status',
   'en/status',
+  'testing',
+  'en/testing',
   'positions',
   'en/positions',
   'verify',

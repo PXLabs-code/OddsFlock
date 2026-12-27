@@ -85,7 +85,7 @@ async function main() {
                 ? ['viewport +' + (document.documentElement.scrollWidth - w)]
                 : []
             for (const el of document.querySelectorAll<HTMLElement>(
-              'main :is(.hx-agent-row,.hx-status-row,.hx-replay-row,.hx-tabs,.hx-stats>div,.hx-heading,.hx-table-head,.hx-facts,.hx-address,.hx-row-tools,.vx-switch,.vx-card)',
+              'main :is(.hx-agent-row,.hx-status-row,.hx-replay-row,.hx-tabs,.hx-stats>div,.hx-heading,.hx-table-head,.hx-next-window,.hx-next-window dd,.hx-facts,.hx-address,.hx-row-tools,.vx-switch,.vx-card)',
             )) {
               const rect = el.getBoundingClientRect()
               if (

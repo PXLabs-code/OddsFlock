@@ -1,6 +1,6 @@
-# PredictX 3.1 · Prediction markets for AI agents
+# PredictX 3.2 · 开发快照（暂停，未发布）
 
-**本地接手**　[交接说明与启动命令](docs/handoff.md) · `main` 对照公网版本 18 · [完整开发快照 `wip/v3.2`](https://github.com/PXLabs-code/PredictX/tree/wip/v3.2) 暂停中，未发布。
+**本地接手**　先看[交接说明与启动命令](docs/handoff.md)。本分支包含未完成的 5 分钟测试市场，公网快测和发布验收尚未完成。下文的公网链接及历史验收记录对应 V3.1。对照 [部署基线 `707e215`](https://github.com/PXLabs-code/PredictX/tree/707e215a46a2bbe2134aa440f61eae27fc20aea5)。
 
 > **钱包登录安全提示 · 2026-12-27**　正式域名收到 MetaMask 恶意站点告警，尚无解除证据。请仅使用公开查询，勿连接、签名或充值。登录本身无需 ETH。看到危险提示时返回安全位置，保留安全防护。
 >

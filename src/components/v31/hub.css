@@ -1673,3 +1673,83 @@
   background: var(--blue);
   border-radius: 6px;
 }
+/* The status strip follows the selected series and the last verified block. */
+.hx-next-window {
+  margin: 0 var(--hx-pad) 14px;
+  padding: 10px 14px 12px;
+  background: var(--vx-soft);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--hx-control);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.hx-next-window .hx-between,
+.hx-next-window strong,
+.hx-next-window dd {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 9px;
+}
+.hx-next-window strong svg {
+  color: var(--blue);
+}
+.hx-next-window .vx-textlink {
+  font-size: 12px;
+  min-height: 26px;
+  gap: 4px;
+}
+.hx-next-window dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 6px;
+}
+.hx-next-window dt,
+.hx-next-window span {
+  font-weight: 450;
+  color: var(--muted);
+}
+.hx-next-window dd {
+  margin-top: 3px;
+  row-gap: 1px;
+}
+.hx-next-window time {
+  font-size: 14px;
+  font-weight: 610;
+}
+.hx-next-window :is(time, dd span) {
+  white-space: nowrap;
+}
+#settlement-archive {
+  scroll-margin-top: 88px;
+}
+#settlement-archive:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+@media (max-width: 550px) {
+  .hx-next-window {
+    margin-inline: 10px;
+    padding: 8px 11px 12px;
+  }
+  .hx-next-window .hx-between {
+    gap: 0 6px;
+  }
+  .hx-next-window strong {
+    gap: 5px;
+  }
+  .hx-next-window dd {
+    flex-direction: column;
+    align-items: start;
+  }
+}
+@media (max-width: 358px) {
+  .hx-next-window strong svg {
+    display: none;
+  }
+  .hx-next-window dd span {
+    font-size: 11px;
+  }
+}

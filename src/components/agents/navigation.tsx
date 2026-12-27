@@ -70,7 +70,7 @@ export function AgentNav({
 }: {
   en: boolean
   docs: boolean
-  page?: 'markets' | 'verify' | 'positions' | 'eth' | 'agents' | 'delegate' | 'status'
+  page?: 'markets' | 'verify' | 'positions' | 'eth' | 'agents' | 'delegate' | 'status' | 'testing'
   view?: 'trade' | 'receipts' | 'portfolio'
 }) {
   const t = language(en)
@@ -144,7 +144,7 @@ export function AgentNav({
             url: navigate(en) + 'agents/',
             title: t('Agent 榜', 'Agents'),
             Icon: Radar,
-            current: page === 'agents' || page === 'delegate' || page === 'status',
+            current: page === 'agents' || page === 'delegate' || page === 'status' || page === 'testing',
           },
           {
             url: navigate(en) + 'positions/',

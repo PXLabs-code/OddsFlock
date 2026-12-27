@@ -51,7 +51,7 @@ test('V3 routes expose fixed metadata and fail closed before an RPC for malforme
   const req = (suffix: string, init?: RequestInit) =>
     handleAgentRequest(new Request('https://predictx.example/api/v3/' + suffix, init))
   const root = await (await req('')).json()
-  assert.equal(root.version, '3.1.0')
+  assert.equal(root.version, '3.2.0')
   assert.equal(root.tools.length, 8)
   assert.equal(root.tools.at(-1).name, 'v3_recheck_prices')
   assert.equal(root.chainId, 84538453)

@@ -5,6 +5,7 @@ import { archiveState, settlementMetrics } from '@/v31/verified/metrics'
 import type { V3Block } from '@/v3/types'
 import {
   Activity,
+  ArrowDown,
   ArrowUpRight,
   Blocks,
   CalendarClock,
@@ -17,6 +18,7 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { seriesBook, seriesBySlug, seriesPath, type MarketSeries } from '@/v31/series/registry'
+import { pendingWindow } from '@/v31/keeper/window'
 import type { KeeperMarket, KeeperStage } from '@/v31/keeper/status'
 import { short } from '@/web3/client'
 import { CopyValue, language, navigate, pathPrefix } from '../agents/common'
@@ -42,6 +44,61 @@ const archiveLabels = {
   voided: ['已核实作废', 'Void confirmed'],
   mismatch: ['与当前区块不符', 'Block mismatch'],
 } as const
+function WindowTime({ time, label }: { time: number; label: string }) {
+  // This component renders only after the verified client read. Keep both
+  // calendar dates visible even when they straddle a local day boundary.
+  const d = new Date(time * 1000)
+  const two = (n: number) => String(n).padStart(2, '0')
+  const local =
+    two(d.getMonth() + 1) + '-' + two(d.getDate()) + ' ' + two(d.getHours()) + ':' + two(d.getMinutes())
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>
+        <time dateTime={d.toISOString()}>{local}</time>
+        <span>{utc(time)} UTC</span>
+      </dd>
+    </div>
+  )
+}
+function WindowSummary({ markets, en }: { markets: KeeperMarket[]; en: boolean }) {
+  const t = language(en)
+  const w = pendingWindow(markets)
+  const totals = verifiedSnapshot.totals
+  const stage = !w
+    ? t('本系列已结束', 'Series ended')
+    : w.state === 'mixed'
+      ? t('待处理', 'Pending')
+      : w.state === 'waiting'
+        ? t('等待核价', 'Waiting for prices')
+        : labels[w.state][Number(en)]
+  return (
+    <div className="hx-next-window">
+      <div className="hx-between">
+        <strong>
+          <CalendarClock size={15} />
+          {stage}
+          {w && (
+            <span>
+              {t('本批已结束 ', 'Final ')}
+              {w.ended}/{w.total}
+            </span>
+          )}
+        </strong>
+        <a className="vx-textlink" href="#settlement-archive">
+          {t('版本回执', 'Archive')} {totals.confirmed}/{totals.expected}
+          <ArrowDown size={13} />
+        </a>
+      </div>
+      {w && (
+        <dl>
+          <WindowTime time={w.closesAt} label={t('交易截止 · 本地', 'Cutoff · local')} />
+          <WindowTime time={w.eligibleAt} label={t('最早核价 · 本地', 'First check · local')} />
+        </dl>
+      )}
+    </div>
+  )
+}
 function MarketStatus({
   en,
   slug,
@@ -275,7 +332,7 @@ function AuditRecord({ en }: { en: boolean }) {
   const { totals: x, asOf, rolls } = verifiedSnapshot
   const latency = settlementMetrics(verifiedSnapshot)
   return (
-    <section className="vx-card hx-card hx-explain">
+    <section id="settlement-archive" tabIndex={-1} className="vx-card hx-card hx-explain">
       <div className="hx-between">
         <h2>
           <CircleCheck size={17} />
@@ -423,6 +480,7 @@ function StatusList({ en, series }: { en: boolean; series: MarketSeries }) {
                 {t('刷新', 'Refresh')}
               </button>
             </div>
+            <WindowSummary en={en} markets={markets} />
             <div className="hx-row-tools hx-status-tabs">
               {choices.map(([value, label]) => (
                 <button
@@ -558,6 +616,9 @@ export function SettlementStatus({ en }: { en: boolean }) {
             {seriesBook.reduce((n, s) => n + s.catalogue.length, 0)}{' '}
             {t('个已发布市场', 'published markets')}
           </p>
+          <a className="vx-textlink" href={navigate(en) + 'testing/'}>
+            {t('5 分钟测试控制台', '5-minute test console')} <ChevronRight size={14} />
+          </a>
         </div>
         <ChooseSeries en={en} slug={series.slug} />
       </div>

@@ -21,6 +21,9 @@ export async function releaseInputs(root) {
     'docs/evidence/v31-publication.json',
     'docs/evidence/v31-board.json',
     'docs/evidence/v31-details.json',
+    'docs/evidence/v32-fast.json',
+    'docs/evidence/v32-local.json',
+    'scripts/v32-contracts/artifacts.ts',
     'scripts/package-site.mjs',
     'scripts/release-inputs.mjs',
     ...['btc-vibenet', 'btc-recheck', 'v3-summary', 'agent-atlas', 'agent-delta', 'agent-nova'].map(

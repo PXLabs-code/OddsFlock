@@ -1,6 +1,6 @@
 {
   "name": "predictx",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "private": true,
   "engines": {
     "node": ">=22.13"
@@ -15,9 +15,9 @@
     "build": "next build --webpack",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "npm run test:wallet && npm run test:contract && npm run test:agents && npm run test:v3 && npm run test:v31",
+    "test": "npm run test:wallet && npm run test:contract && npm run test:agents && npm run test:v3 && npm run test:v31 && npm run test:v32",
     "lint": "eslint src tests worker scripts packages/agent-client",
-    "check": "npm run typecheck && npm run lint && npm run contract:check && npm run contract:v3 && npm run contract:v31 && npm test",
+    "check": "npm run typecheck && npm run lint && npm run contract:check && npm run contract:v3 && npm run contract:v31 && npm run contract:v32 && npm test",
     "e2e": "playwright test",
     "build:static": "PX_EXPORT=1 next build --webpack",
     "contract:build": "node scripts/build-eth.mjs",
@@ -80,7 +80,15 @@
     "testnet:v31:index": "node --import tsx scripts/v31-index/index.ts",
     "testnet:v31:wallet": "node --import tsx scripts/v31-wallet-drill/index.ts",
     "e2e:v31": "playwright test tests/v31-*.spec.ts --workers=2",
-    "check:v31:browser": "node --import tsx scripts/check-v31-browser.ts"
+    "check:v31:browser": "node --import tsx scripts/check-v31-browser.ts",
+    "contract:v32": "node scripts/v32-contracts/build.mjs --check",
+    "contract:v32:build": "node scripts/v32-contracts/build.mjs",
+    "test:v32": "node --import tsx --test --test-concurrency=2 tests/v32-*/*.test.ts",
+    "e2e:v32": "playwright test tests/v32-*.spec.ts --workers=2",
+    "capture:v32:replay": "node --import tsx scripts/v32-replay/index.ts --write",
+    "verify:v32:replay": "node --import tsx scripts/v32-replay/index.ts --check",
+    "testnet:v32": "node --import tsx scripts/v32-run/index.ts",
+    "verify:v32:site": "node --import tsx scripts/v32-site.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5",
