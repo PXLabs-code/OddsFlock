@@ -4,7 +4,7 @@
 
 ## 01　先验收用户第一步，再验证后续功能
 
-> **发布规则**　存在危险告警、签名超出登录范围、关键路径失败或缺少真实环境证据时，不得开放钱包功能。当前网页、Next 和 Worker 对非回环来源固定只读。`npm run check:wallet-release` 执行离线签核材料检查。当前未接入外部部署系统，未部署此改动。详见[第一阶段验收](incidents/2026-12-27-wallet-auth-acceptance.md)。
+> **发布规则**　存在危险告警、签名超出登录范围、关键路径失败或缺少真实环境证据时，不得开放钱包功能。当前网页、Next 和 Worker 对非回环来源固定只读。`npm run check:wallet-release` 执行离线签核材料检查。[Sites 22 公开只读验收](incidents/2026-12-27-public-readonly-22.md)与钱包放行分别记录。保留[第一阶段验收](incidents/2026-12-27-wallet-auth-acceptance.md)。
 
 ### Windows 与 macOS 共用开发流程
 
@@ -125,6 +125,28 @@ npm run e2e:wallet
 # 如需定位个别失败，可单独复测。此命令不能代替全矩阵。
 npm run e2e:wallet -- --project=desktop --spec=wallet-failures
 ```
+
+### 公开只读回归
+
+在与候选版本相同的检出目录用正式来源构建 Worker。对照[发布记录](incidents/2026-12-27-public-readonly-22.md)核对构建摘要。浏览器检查使用独立的临时配置，不加载扩展。在线对照仅用于已经部署到正式来源的产物，需联网及对应的 Playwright 浏览器。
+
+在独立的本机生产构建上先运行 `npm run e2e -- tests/v31-public-inputs.spec.ts`。这组测试暂缓脚本和匿名会话响应，检查页面首次加载时的输入行为。仅在回环地址运行。
+
+```sh
+npm run verify:public
+npm run verify:public -- --live
+npm run check:public:flow -- --live
+npm run check:public:browse -- --live
+npm run check:public:guide -- --live
+npm run verify:v31:site -- --all-receipts
+```
+
+- `verify:public` 在本地检查写入阻断和私有路由隔离。加 `--live` 后对照公开页面、脚本、样式、响应策略、接入指引与预测发布状态。该命令唯一的在线 POST 是匿名会话读取。若刚发布时收到旧版安全策略，先核对部署状态及新旧摘要。等全部资源与候选匹配后，再用新会话执行浏览器检查。首轮异常单独记录。
+- `check:public:flow` 限同源，检查搜索、收藏、策略回放、列表返回、试算、结算与旧链接。收藏只写入一次性浏览器配置。
+- `check:public:browse` 额外允许固定测试网 RPC 的只读方法。只使用项目公开样例，先在浏览器拦截查询模拟断网，再允许重试，验证交易核验页跳转、滑点和回执。
+- `check:public:guide` 只允许同源查询、匿名会话读取和 MCP 发现及只读报价。检查接入面板的四种方式、同一系列的报价、语言切换和返回原市场。测试不会执行下载的示例代码。
+- 三个浏览器命令均支持 `PX_BROWSER=chromium`、`firefox` 和 `webkit`。
+- `verify:v31:site` 检查当时能读取的市场、价格证据与已归档回执，零条回执不代表结算或续期已完成。所有检查都不能替代官方钱包和真机复核。
 
 ### 发布前核对执行范围
 
