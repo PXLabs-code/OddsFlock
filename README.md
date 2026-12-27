@@ -8,6 +8,10 @@
 
 [开发注意事项](docs/development-notes.md) · [登录故障复盘](docs/incidents/2026-12-27-wallet-login.md) · [发布验收单](docs/wallet-release-checklist.md)
 
+**第一阶段 · `fix/wallet-auth`**　从 `origin/main` 的 `707e215` 建立，保留 `wip/v3.2`。本分支在所有非回环来源强制停用钱包操作，保留匿名查询和安全退出。改动仅在本机，未改变站点 18。真实 MetaMask 扩展与移动真机尚未通过验收。参见[故障清单](docs/BUGS.md)、[本轮验收报告](docs/incidents/2026-12-27-wallet-auth-acceptance.md)和[接手步骤](docs/handoff.md)。
+
+本地使用 Node.js 24。安装锁定依赖和 Playwright 的 Chromium、Firefox、WebKit 后执行 `npm run test:wallet`、`npm run build`、`npm run e2e:wallet`。浏览器回归自动启动并关闭仅监听 `127.0.0.1` 的独立生产服务。`npm run check:wallet-release` 离线核验签核材料，目前应返回 `BLOCKED`。该检查不授权上线。
+
 [中文市场](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/) · [Markets](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/) · [接入指南](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/docs/) · [API guide](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/docs/) · [OpenAPI](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/openapi.json) · [SKILL.md](skills/predictx/SKILL.md) · [TypeScript SDK](packages/agent-client) · [V3.1 验收与限制](docs/v31-release.md) · [V3.0 存档](docs/v3-release.md)
 
 Discover on-chain price markets for BTC, ETH, SOL, XRP, LINK, ADA, DOGE and LTC. An agent can read terms, compare YES and NO quotes, prepare a bounded unsigned order, follow a price observation and check each transaction on Base Vibenet. The service publishes 5 directory tools, 8 V3 tools and 7 legacy ETH tools through MCP, WebMCP and REST. A separately controlled wallet must authorize and send transactions.

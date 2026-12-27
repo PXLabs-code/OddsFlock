@@ -1,0 +1,128 @@
+{
+  "kind": "PredictX local login regression only",
+  "authentication": "ephemeral EOA, injected EIP-6963 provider",
+  "deviceAcceptance": "BLOCKED: no official extension, iOS device, Android device or published-origin session",
+  "build": "lK0eNdY0fcaln238Wcr9A",
+  "testsSha256": "1ddedee2e842967c267a2110d8613fc7846e8bb3e1c0b0f7945381bbb845d3c2",
+  "workerOrigin": "https://predictx.invalid",
+  "workerSha256": "95e7c5a183e7f78c442fbb771a149ee88ca26c34a4cb84020ca6b76c62f0eb2a",
+  "suites": [
+    "signin",
+    "wallet-review",
+    "wallet-failures",
+    "wallet-interruptions",
+    "wallet-safety",
+    "wallet-session-sync",
+    "wallet-readonly",
+    "wallet-recovery"
+  ],
+  "projects": {
+    "desktop": {
+      "startUTC": "2026-12-27T11:52:33.8129641Z",
+      "endUTC": "2026-12-27T11:56:20.5485146Z",
+      "passedBySuite": [
+        12,
+        4,
+        13,
+        11,
+        12,
+        9,
+        3,
+        8
+      ],
+      "passed": 72,
+      "failed": 0,
+      "skipped": 0
+    },
+    "mobile": {
+      "startUTC": "2026-12-27T11:52:33.8129641Z",
+      "endUTC": "2026-12-27T11:56:20.5485146Z",
+      "passedBySuite": [
+        12,
+        4,
+        13,
+        11,
+        12,
+        9,
+        3,
+        8
+      ],
+      "passed": 72,
+      "failed": 0,
+      "skipped": 0
+    },
+    "iPhone": {
+      "startUTC": "2026-12-27T11:52:12.2528087Z",
+      "endUTC": "2026-12-27T11:56:43.1996868Z",
+      "passedBySuite": [
+        12,
+        4,
+        13,
+        11,
+        12,
+        9,
+        3,
+        8
+      ],
+      "passed": 72,
+      "failed": 0,
+      "skipped": 0
+    },
+    "iPad": {
+      "startUTC": "2026-12-27T11:52:23.0362409Z",
+      "endUTC": "2026-12-27T11:57:06.9942530Z",
+      "passedBySuite": [
+        12,
+        4,
+        13,
+        11,
+        12,
+        9,
+        3,
+        8
+      ],
+      "passed": 72,
+      "failed": 0,
+      "skipped": 0
+    },
+    "Firefox": {
+      "startUTC": "2026-12-27T11:52:48.4278667Z",
+      "endUTC": "2026-12-27T11:55:29.5377742Z",
+      "passedBySuite": [
+        12,
+        4,
+        13,
+        11,
+        12,
+        9,
+        3,
+        8
+      ],
+      "passed": 72,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "passed": 360,
+  "failed": 0,
+  "skipped": 0,
+  "unit": {
+    "suites": [
+      "wallet-auth",
+      "wallet-client",
+      "wallet-login",
+      "wallet-policy",
+      "wallet-acceptance"
+    ],
+    "passedBySuite": [
+      29,
+      13,
+      45,
+      4,
+      5
+    ],
+    "passed": 96,
+    "failed": 0,
+    "skipped": 0
+  }
+}
