@@ -1,4 +1,4 @@
-# PredictX V3 测试币与外部价格市场
+# OddsFlock V3 测试币与外部价格市场
 
 [市场合约](../contracts/v3/PredictXMarkets.sol) · [价格验证器](../contracts/v3/PredictXOracle.sol) · [ABI 与运行时代码哈希](../src/v3/contract.ts) · [部署记录](../src/v3/release.ts) · [本机验收](../tests/v3-contract.test.ts)
 
@@ -95,8 +95,8 @@ balanceOf(市场合约) = totalCollateral = 各池剩余抵押之和
 npm ci
 node scripts/build-v3.mjs --check
 node --import tsx tests/v3-contract.test.ts
-node scripts/build-v3.mjs --standard-json > /tmp/PredictX-v3-input.json
-node scripts/build-v3.mjs --release-bundle > /tmp/PredictX-v3-bundle.json
+node scripts/build-v3.mjs --standard-json > /tmp/OddsFlock-v3-input.json
+node scripts/build-v3.mjs --release-bundle > /tmp/OddsFlock-v3-bundle.json
 ```
 
 构建固定 solc 0.8.34、Paris、viaIR、优化器 200 runs。`--check` 重新编译并比对两个合约的 ABI、创建字节码和运行时代码哈希。`--release-bundle` 也检查生成文件并导出标准编译输入和两个合约的代码、元数据与 ABI。只有主动修改 Solidity 后才需要调用无参数的 `node scripts/build-v3.mjs` 更新生成文件。

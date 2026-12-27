@@ -11,7 +11,7 @@ import { seriesBook, seriesDirectory } from '../../src/v31/series/registry'
 
 const args = process.argv.slice(2)
 assert(args.length === 0 || (args.length === 1 && args[0] === '--check'))
-const file = 'packages/python/predictx.py'
+const file = 'packages/python/oddsflock.py'
 const initial = readFileSync(file, 'utf8')
 const dir = seriesDirectory()
 const selectors = Object.fromEntries(
@@ -48,7 +48,7 @@ if (args[0] === '--check')
   )
 else if (initial !== updated) writeFileSync(file, updated)
 console.log(
-  'PredictX Python release registry',
+  'OddsFlock Python release registry',
   dir.length,
   'series,',
   dir.reduce((n, d) => n + d.count, 0),

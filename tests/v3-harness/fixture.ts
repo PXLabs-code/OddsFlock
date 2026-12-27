@@ -18,7 +18,7 @@ import {
 import { post, validateEnvelope, maxGasPrice, type Entry } from './envelope'
 import { serve } from './service'
 
-/** A fresh isolated chain and the actual PredictX HTTP handlers. This never
+/** A fresh isolated chain and the actual OddsFlock HTTP handlers. This never
  * accepts RPC or signing key arguments. Only signed local transactions leave
  * this closure. The fixture reporter can attest its bundled observations only.
  */

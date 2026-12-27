@@ -520,7 +520,7 @@ test('SDK rejects unsafe origins, malformed input, redirects, false confirmation
     await assert.rejects(api.quote(buy), {
       code: 'QUOTE_CHANGED',
       status: 409,
-      message: 'PredictX request failed. Check any existing transaction in your wallet before retrying.',
+      message: 'OddsFlock request failed. Check any existing transaction in your wallet before retrying.',
     })
   }
   let requests = 0

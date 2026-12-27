@@ -22,7 +22,7 @@ export async function spawnChain(genesis: number) {
     socket.close((error) => (error ? reject(error) : resolve())),
   )
   const rpc = 'http://' + host + ':' + port
-  const home = await mkdtemp(join(tmpdir(), 'predictx-v31-anvil-'))
+  const home = await mkdtemp(join(tmpdir(), 'oddsflock-v31-anvil-'))
   const node = spawn(
     process.execPath,
     [

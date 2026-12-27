@@ -534,7 +534,7 @@ export function Verification({ en, initial, ready }: { en: boolean; initial: str
         <p>
           {t(
             '输入 V3 测试 pxUSDC 交易哈希，无需登录或签名。',
-            'Enter a PredictX V3 test pxUSDC transaction hash. No login or signature needed.',
+            'Enter a OddsFlock V3 test pxUSDC transaction hash. No login or signature needed.',
           )}
         </p>
         <form

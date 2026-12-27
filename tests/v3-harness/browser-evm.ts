@@ -216,7 +216,7 @@ function anvil(rpc: string) {
     pollingInterval: 10,
     chain: defineChain({
       id: chainId,
-      name: 'PredictX isolated browser fixture',
+      name: 'OddsFlock isolated browser fixture',
       nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
       rpcUrls: { default: { http: [rpc] } },
     }),

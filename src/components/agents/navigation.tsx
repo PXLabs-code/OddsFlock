@@ -166,9 +166,9 @@ export function AgentNav({
         {t('跳到主要内容', 'Skip to content')}
       </a>
       <div className="ax-bound ax-navrow">
-        <a className="wordmark" href={navigate(en)} aria-label="PredictX">
+        <a className="wordmark" href={navigate(en)} aria-label="OddsFlock">
           <img src={pathPrefix + '/mark.svg'} width="34" height="34" alt="" />
-          Predict<span>X</span>
+          Odds<span>Flock</span>
         </a>
         <nav aria-label={t('主菜单', 'Main')} className="ax-menu">
           {menu.map(({ url, title, Icon, current }) => (

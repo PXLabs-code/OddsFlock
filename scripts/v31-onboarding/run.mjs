@@ -131,7 +131,7 @@ async function python(trusted, stage, first, offline) {
   const lines = createInterface({ input: child.stdout })
   const emit = (x) => child.stdin.write(JSON.stringify(x) + '\n')
   emit({
-    digest: sha(trusted['predictx.py']),
+    digest: sha(trusted['oddsflock.py']),
     publisher,
     v3Tester,
     now: offline ? Math.floor(Date.now() / 1000) : null,

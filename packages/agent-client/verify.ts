@@ -14,7 +14,7 @@ export function check(ok: unknown): asserts ok {
   if (!ok)
     throw new ServiceError(
       'UNVERIFIED_RESPONSE',
-      'PredictX response failed local checks. Do not sign.',
+      'OddsFlock response failed local checks. Do not sign.',
       502,
     )
 }

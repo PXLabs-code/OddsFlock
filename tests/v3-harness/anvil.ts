@@ -25,7 +25,7 @@ export function localClient(rpc: string) {
     mode: 'anvil',
     chain: defineChain({
       id: localChainId,
-      name: 'PredictX V3 isolated Anvil',
+      name: 'OddsFlock V3 isolated Anvil',
       nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
       rpcUrls: { default: { http: [rpc] } },
     }),

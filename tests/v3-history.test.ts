@@ -81,7 +81,7 @@ test('All three ranges use complete candles, ascending close seconds and precise
     assert.equal(init?.referrerPolicy, 'no-referrer')
     assert.deepEqual(init?.headers, {
       accept: 'application/json',
-      'user-agent': 'PredictX/3.0 (public test market data)',
+      'user-agent': 'OddsFlock/3.0 (public test market data)',
     })
     assert.equal(init?.signal?.aborted, false)
     return Response.json(fixture(boundary, step, n).coinbase)

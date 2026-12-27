@@ -5,7 +5,7 @@ import { skill } from '../src/agents/discovery'
 import { published } from '../src/agents/protocol'
 
 async function generate() {
-  const folder = new URL('../skills/predictx/', import.meta.url)
+  const folder = new URL('../skills/oddsflock/', import.meta.url)
   await mkdir(folder, { recursive: true })
   const document = skill(published)
   for (const op of v3Operations)

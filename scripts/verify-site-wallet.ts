@@ -71,7 +71,7 @@ async function main() {
     uri: published + '/',
     version: '1',
     nonce: fields.nonce,
-    statement: 'Sign in to PredictX for testnet use only. No transaction or token approval.',
+    statement: 'Sign in to OddsFlock for testnet use only. No transaction or token approval.',
     issuedAt: fields.issuedAt,
     expirationTime: fields.expirationTime,
   })

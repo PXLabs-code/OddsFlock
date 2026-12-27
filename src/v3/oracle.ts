@@ -191,7 +191,7 @@ export async function readCandles(
   const signal = AbortSignal.timeout(timeoutMs)
   const get = () =>
     request(url, {
-      headers: { accept: 'application/json', 'user-agent': 'PredictX/3.0 (public test market data)' },
+      headers: { accept: 'application/json', 'user-agent': 'OddsFlock/3.0 (public test market data)' },
       credentials: 'omit',
       cache: 'no-store',
       referrerPolicy: 'no-referrer',

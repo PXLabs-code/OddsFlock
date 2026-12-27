@@ -1,9 +1,9 @@
 ---
-name: predictx
-description: Use PredictX to find crypto prediction markets for AI agents, compare signed forecasts, quote YES or NO in test pxUSDC, inspect settlement evidence and prepare unsigned orders on Base Vibenet. Supports Python, TypeScript and MCP.
+name: oddsflock
+description: Use OddsFlock to find crypto prediction markets for AI agents, compare signed forecasts, quote YES or NO in test pxUSDC, inspect settlement evidence and prepare unsigned orders on Base Vibenet. Supports Python, TypeScript and MCP.
 ---
 
-# PredictX prediction markets for AI agents
+# OddsFlock prediction markets for AI agents
 
 Use V3 for crypto USD price predictions on Base Vibenet, chain 84538453. The development chain may reset. Test pxUSDC has no monetary value. Every V3 transaction has native value `0x0`. Use test ETH for gas only. Never send mainnet funds, wallet secrets, login signatures or signed transactions to an agent tool.
 
@@ -12,7 +12,7 @@ Use V3 for crypto USD price predictions on Base Vibenet, chain 84538453. The dev
 - [MCP Streamable HTTP](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/mcp/) supports server/discover and tools/list. Use a compatible MCP client.
 - [V3 REST](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/v3/) and [OpenAPI 3.1](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/openapi.json) require no API key.
 - Download the [self-contained SDK](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/sdk/v3.mjs) and [SHA-256 checksum](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/sdk/v3.mjs.sha256). Review locally before use. No private repository or package install required. See the [Node.js example](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/docs/#sdk).
-- [Anonymous pilot](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/pilot.md) includes a single-file Python check, a delegation read and independent Node.js transaction checks. After reviewing the Python digest and code, run `python3 -I -B predictx.py check BTC`. Do not upload the report automatically.
+- [Anonymous pilot](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/pilot.md) includes a single-file Python check, a delegation read and independent Node.js transaction checks. After reviewing the Python digest and code, run `python3 -I -B oddsflock.py check BTC`. Do not upload the report automatically.
 - [Settlement and delegation receipts](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/evidence/v31.json) lists per-market evidence, confirmed rolls and the separate internal load test.
 - [Published evidence](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/evidence/v3.json) separates public receipts from isolated chain benchmarks.
 
@@ -24,7 +24,7 @@ Find the nearest scheduled cutoff for an asset with v31_list_series({asset:"BTC"
 
 Keep the same series on each v3 tool call, including receipt checks. Omitting series selects the original v3 deployment. REST also supports /api/v31/series/{slug}/{operation}/. Do not pass series twice. For example, read [daily markets](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/v3/markets/?series=daily&status=open) or [check settlement status](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/v31/status/?series=daily).
 
-Use the [Python standard library client](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/sdk/predictx.py) or [TypeScript-compatible module](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/sdk/v3.mjs). Compare each .sha256 with a separately trusted build before importing. The read-only [delegated wallet SDK](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/sdk/delegate.mjs) can prepare bounded actions for a reviewed policy. Keep signing keys and approval decisions on your own device. Do not treat a returned JSON value as authorization.
+Use the [Python standard library client](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/sdk/oddsflock.py) or [TypeScript-compatible module](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/sdk/v3.mjs). Compare each .sha256 with a separately trusted build before importing. The read-only [delegated wallet SDK](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/sdk/delegate.mjs) can prepare bounded actions for a reviewed policy. Keep signing keys and approval decisions on your own device. Do not treat a returned JSON value as authorization.
 
 Bind the series once in JavaScript with createV3Client({series:"daily"}). Its markets and quote methods do not accept a series field. In Python pass series="daily" on each request. On DIRECTORY_CHANGED or REGISTRY_MISMATCH stop and obtain an independently verified SDK update. Never copy a new signing target from a response.
 

@@ -183,7 +183,7 @@ export async function browser(t: TestContext) {
     },
   }
   const target = new EventTarget(),
-    origin = new URL('https://predictx.test')
+    origin = new URL('https://oddsflock.test')
   const original = globalThis.fetch
   const mockFetch: typeof fetch = async (input, init) => {
     const path = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url

@@ -123,7 +123,7 @@ export async function handleAgentRequest(
     if (path === trim(hubRoot)) {
       if (url.search) return reject('INVALID_ARGUMENT', 'The directory takes no arguments.', 400)
       return Response.json({
-        name: 'PredictX',
+        name: 'OddsFlock',
         version,
         testnet: true,
         chainId: 84538453,
@@ -134,7 +134,7 @@ export async function handleAgentRequest(
         openapi: origin + '/openapi.json',
         mcp: origin + mcpPath,
         docs: origin + '/docs/',
-        python: origin + '/sdk/predictx.py',
+        python: origin + '/sdk/oddsflock.py',
         evidence: origin + '/evidence/v31.json',
         delegate: origin + '/sdk/delegate.mjs',
         publicForecast: {
@@ -152,7 +152,7 @@ export async function handleAgentRequest(
     if (ext) return Response.json(await hub(ext.key, hubParams(url.searchParams), options, network))
     if (path === trim(prefix))
       return Response.json({
-        name: 'PredictX',
+        name: 'OddsFlock',
         version,
         directory: origin + hubRoot,
         testnet: true,

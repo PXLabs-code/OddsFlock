@@ -101,7 +101,7 @@ node --import tsx scripts/v3-oracle-check.ts --asset BTC 1798341900
 node --import tsx scripts/v3-oracle-check.ts --transaction "$SETTLEMENT_HASH"
 ```
 
-[核验脚本](../scripts/v3-oracle-check.ts) 直接读取官方测试网 RPC 与三家交易所，无需 PredictX 的价格 API。在交易模式下，它核对链 ID、固定合约地址与代码、预言机与签发者、交易包含区块、调用数据、价格锁定事件、市场结果与证明哈希。它独立恢复签发者，使用指定区块做只读合约校验，并将每家历史收盘价与签名中的金额逐一比较。复用价格的后续结算请追溯同组 `sourceMarketId` 的首次结算。RPC 若已裁剪历史状态，需要可靠的历史存档或归档节点才能完整重查。
+[核验脚本](../scripts/v3-oracle-check.ts) 直接读取官方测试网 RPC 与三家交易所，无需 OddsFlock 的价格 API。在交易模式下，它核对链 ID、固定合约地址与代码、预言机与签发者、交易包含区块、调用数据、价格锁定事件、市场结果与证明哈希。它独立恢复签发者，使用指定区块做只读合约校验，并将每家历史收盘价与签名中的金额逐一比较。复用价格的后续结算请追溯同组 `sourceMarketId` 的首次结算。RPC 若已裁剪历史状态，需要可靠的历史存档或归档节点才能完整重查。
 
 ## 验证发布记录
 

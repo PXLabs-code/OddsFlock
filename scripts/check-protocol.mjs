@@ -1,5 +1,5 @@
 /**
- * Live, read-only PredictX protocol check. No private key, signer or direct RPC client.
+ * Live, read-only OddsFlock protocol check. No private key, signer or direct RPC client.
  * Run from a checkout after npm ci. Keep the official test tools outside the app bundle.
  *
  *   npm install --prefix scripts/protocol-check --no-save --no-package-lock --ignore-scripts \
@@ -77,7 +77,7 @@ const request = (input, init = {}) => {
 // Validate the origin using the SDK before any network requests.
 const rest = createAgentClient({ origin: target, fetch: request })
 const rest3 = createV3Client({ origin: target, network, fetch: request })
-const mcp = new Client({ name: 'predictx-protocol-check', version })
+const mcp = new Client({ name: 'oddsflock-protocol-check', version })
 const ajv = new Ajv({ strict: false })
 addFormats(ajv)
 

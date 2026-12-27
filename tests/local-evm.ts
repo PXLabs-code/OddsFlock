@@ -46,7 +46,7 @@ export async function startLocalEVM(
   lockHost?.(url)
   const chain = defineChain({
     id: chainId,
-    name: 'Local PredictX fixture',
+    name: 'Local OddsFlock fixture',
     nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
     rpcUrls: { default: { http: [url] } },
   })

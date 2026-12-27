@@ -100,7 +100,7 @@ function siwe(url: URL, challenge: Challenge) {
     nonce,
     issuedAt: new Date(issuedAt),
     expirationTime: new Date(expiresAt),
-    statement: 'Sign in to PredictX for testnet use only. No transaction or token approval.',
+    statement: 'Sign in to OddsFlock for testnet use only. No transaction or token approval.',
   })
 }
 

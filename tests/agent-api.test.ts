@@ -14,7 +14,7 @@ import { handleAgentRequest, isAgentPath } from '../src/agents/server'
 import { vibenet } from '../src/eth/deployment'
 
 test('GitHub agent instructions exactly match the public discovery document', async () => {
-  const source = await readFile(new URL('../skills/predictx/SKILL.md', import.meta.url), 'utf8')
+  const source = await readFile(new URL('../skills/oddsflock/SKILL.md', import.meta.url), 'utf8')
   const live = await handleAgentRequest(new Request(published + '/skill.md'), published)
   assert.equal(live.status, 200)
   assert.equal(source, await live.text())
@@ -175,8 +175,8 @@ test('Discovery documents, skill digest, OpenAPI and tool directory describe one
       assert(skill.includes(pin))
   } else assert.match(skill, /pending/i)
   assert.equal(index.skills[0].digest, 'sha256:' + createHash('sha256').update(skill).digest('hex'))
-  assert.equal((await json('/.well-known/skills/index.json')).skills[0].name, 'predictx')
-  for (const path of ['/skill.md', '/SKILL.md', '/.well-known/skills/predictx/SKILL.md'])
+  assert.equal((await json('/.well-known/skills/index.json')).skills[0].name, 'oddsflock')
+  for (const path of ['/skill.md', '/SKILL.md', '/.well-known/skills/oddsflock/SKILL.md'])
     assert.equal(await (await call(path)).text(), skill)
   for (const path of ['/robots.txt', '/sitemap.xml', '/llms.txt', '/llms-full.txt']) {
     const document = await call(path)

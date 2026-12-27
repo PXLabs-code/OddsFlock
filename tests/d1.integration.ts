@@ -115,7 +115,7 @@ test('packaged Worker and fresh D1 enforce SIWE, the bookmark limit and guarded 
     page.headers.get('content-security-policy')?.match(/connect-src ([^;]+)/)?.[1],
     "'self' https://rpc.vibes.base.org",
   )
-  assert((await page.text()).includes('PredictX'))
+  assert((await page.text()).includes('OddsFlock'))
   assert.equal((await post(challenge)).status, 503)
   await migrate(db)
   assert.equal((await post(challenge, '', 'https://localhost:3528')).status, 403)

@@ -5,7 +5,7 @@ import { walletLanguage } from '../src/components/wallet-ui'
 import { inspectWallet, loginCode, switchTestnet, type Provider } from '../src/web3/client'
 import { allowedChain, networks, type NetworkId } from '../src/web3/networks'
 
-const origin = 'https://predictx.example'
+const origin = 'https://oddsflock.example'
 Object.defineProperty(globalThis, 'location', { value: new URL(origin), configurable: true })
 const address = getAddress('0x1234567890abcdef1234567890abcdef12345678')
 

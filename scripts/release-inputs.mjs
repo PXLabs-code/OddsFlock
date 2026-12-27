@@ -14,7 +14,7 @@ export async function releaseInputs(root) {
     'scripts/build-worker.mjs',
     'scripts/build-static.mjs',
     'scripts/build-sdk.mjs',
-    'packages/python/predictx.py',
+    'packages/python/oddsflock.py',
     'packages/agent-client/replay-pins.json',
     'src/v31/series/published.json',
     'src/v31/verified/snapshot.json',

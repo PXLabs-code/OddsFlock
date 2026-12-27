@@ -1,14 +1,14 @@
-"""Anonymous, read-only PredictX example. Run with Python 3.10+ in this directory."""
+"""Anonymous, read-only OddsFlock example. Run with Python 3.10+ in this directory."""
 
 import json
 import sys
 import time
 
-from predictx import PredictX, PredictXError
+from oddsflock import OddsFlock, OddsFlockError
 
 
 def main():
-    client = PredictX()
+    client = OddsFlock()
     info = client.discover()
     registry = client.series()
     board = client.agents("public")
@@ -47,7 +47,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except PredictXError as error:
+    except OddsFlockError as error:
         print(json.dumps({"code": error.code, "http": error.status,
                           "retryAfterSeconds": error.retry_after}), file=sys.stderr)
         sys.exit(1)

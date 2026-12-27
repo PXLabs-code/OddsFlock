@@ -1,4 +1,4 @@
-# 在 Windows 和 macOS 上开发 PredictX
+# 在 Windows 和 macOS 上开发 OddsFlock
 
 日常开发使用 Docker Desktop 的 Linux 容器和 Git。Windows 可在 PowerShell 或 WSL 中使用，macOS 可在终端中使用。两边使用同一份 [Compose 配置](../compose.yaml)和[开发镜像](../Dockerfile.dev)。无需在宿主机安装 Node、Python、Anvil、Playwright 或数据库。
 
@@ -9,8 +9,8 @@
 已有仓库直接进入仓库根目录。新设备先使用有仓库读取权限的 GitHub 账号克隆。
 
 ```sh
-git clone https://github.com/PXLabs-code/PredictX.git
-cd PredictX
+git clone https://github.com/PXLabs-code/OddsFlock.git
+cd OddsFlock
 docker compose up --build --watch
 ```
 

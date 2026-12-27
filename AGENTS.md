@@ -1,4 +1,4 @@
-## PredictX 开发和发布前必读
+## OddsFlock 开发和发布前必读
 
 开始前阅读 [开发注意事项](docs/development-notes.md)。先检查已知安全事故和用户首次进入的关键路径，再检查下游业务。涉及钱包或发布时，逐项填写[钱包登录验收单](docs/wallet-release-checklist.md)，分别汇报模拟、接口、真实扩展和移动真机结果。
 

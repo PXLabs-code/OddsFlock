@@ -19,7 +19,7 @@ test('only an exact loopback origin can use the isolated wallet lab', () => {
     for (const stop of ['1', 'true', 'invalid', ' ']) assert(walletReadOnly(origin, stop))
   }
   for (const origin of [
-    'https://predictx.invalid',
+    'https://oddsflock.invalid',
     'https://localhost.example',
     'https://localhost@site.invalid',
     'https://site.invalid@localhost',
@@ -37,7 +37,7 @@ test('only an exact loopback origin can use the isolated wallet lab', () => {
 })
 
 test('a loopback Origin and Host cannot authorize a non-loopback Next request', async () => {
-  for (const url of ['https://predictx.invalid', 'https://localhost:8888', 'http://localhost']) {
+  for (const url of ['https://oddsflock.invalid', 'https://localhost:8888', 'http://localhost']) {
     const response = await POST(
       new Request(url + '/api/wallet/', {
         method: 'POST',
@@ -51,7 +51,7 @@ test('a loopback Origin and Host cannot authorize a non-loopback Next request', 
 })
 
 test('the safety stop blocks forecast writes and preserves anonymous directory reads', async () => {
-  const origin = 'https://predictx.invalid'
+  const origin = 'https://oddsflock.invalid'
   for (const path of ['/api/v31/forecasts', '/api/v31/forecasts/']) {
     const response = await handleAgentRequest(
       new Request(origin + path, {

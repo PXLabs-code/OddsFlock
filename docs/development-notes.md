@@ -1,4 +1,4 @@
-# PredictX 开发注意事项
+# OddsFlock 开发注意事项
 
 适用于网站、钱包、Agent 接口和发布流程。首次整理于 2026-12-27。开始工作前阅读本页，提测前复制[验收单](wallet-release-checklist.md)。背景见[钱包登录事故复盘](incidents/2026-12-27-wallet-login.md)。
 

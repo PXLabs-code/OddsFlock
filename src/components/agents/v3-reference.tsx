@@ -344,8 +344,8 @@ function nodeQuote(host: string, series: string) {
 
 function pythonQuote(series: string) {
   return [
-    'from predictx import PredictX',
-    'api = PredictX()',
+    'from oddsflock import OddsFlock',
+    'api = OddsFlock()',
     'api.series()',
     'series = ' + JSON.stringify(series),
     'book = api.markets(series=series, status="open")',
@@ -375,7 +375,7 @@ const verifyFiles = [
   "python3 -I - <<'PY'",
   'from pathlib import Path',
   'from hashlib import sha256',
-  'for name in ("predictx.py", "delegate.mjs"):',
+  'for name in ("oddsflock.py", "delegate.mjs"):',
   '    if not Path(name).is_file():',
   '        continue',
   '    digest = sha256(Path(name).read_bytes()).hexdigest()',
@@ -431,8 +431,8 @@ function SeriesGuide({ en, host, series, quote }: Props & { series: string; quot
           <dt>Python</dt>
           <dd>
             {t(
-              '每次调用 markets 和 quote 均传 series。示例保存为 quote.py，放在已核验的 predictx.py 旁，用 python3 quote.py 运行。',
-              'Pass series to both markets and quote. Save the Python example as quote.py beside the verified predictx.py and run python3 quote.py.',
+              '每次调用 markets 和 quote 均传 series。示例保存为 quote.py，放在已核验的 oddsflock.py 旁，用 python3 quote.py 运行。',
+              'Pass series to both markets and quote. Save the Python example as quote.py beside the verified oddsflock.py and run python3 quote.py.',
             )}
           </dd>
         </div>
@@ -490,7 +490,7 @@ function SeriesGuide({ en, host, series, quote }: Props & { series: string; quot
         />
       </details>
       <div className="v3-downloads">
-        {['predictx.py', 'delegate.mjs'].map((file) => (
+        {['oddsflock.py', 'delegate.mjs'].map((file) => (
           <div key={file} className="ax-doc-links">
             {[file, file + '.sha256'].map((name) => (
               <a key={name} href={pathPrefix + '/sdk/' + name} download={name}>
@@ -533,7 +533,7 @@ function SeriesGuide({ en, host, series, quote }: Props & { series: string; quot
           )}{' '}
           <a href={pathPrefix + pilotPath}>{t('查看完整步骤', 'Full instructions')}</a>
         </p>
-        <Example en={en} code={pilotCommand} title="Python 3.10+ · predictx.py" />
+        <Example en={en} code={pilotCommand} title="Python 3.10+ · oddsflock.py" />
         <details>
           <summary>{t('查询已撤销授权的测试钱包', 'Read a revoked test wallet')}</summary>
           <p className="v3-note">
@@ -585,8 +585,8 @@ function Quickstart({ en, host, series, choose }: SeriesProps & { choose: (slug:
       'JavaScript ESM · Node.js 22+. Download, verify and review the SDK before running locally.',
     ),
     t(
-      'Python 3.10+，仅需标准库和已验证的 predictx.py。浏览器只核对等价的请求。',
-      'Python 3.10+ and a verified predictx.py. The browser checks the equivalent read-only request.',
+      'Python 3.10+，仅需标准库和已验证的 oddsflock.py。浏览器只核对等价的请求。',
+      'Python 3.10+ and a verified oddsflock.py. The browser checks the equivalent read-only request.',
     ),
   ]
   const code = snippets[tab]

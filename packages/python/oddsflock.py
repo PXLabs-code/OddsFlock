@@ -1,6 +1,6 @@
-"""PredictX public testnet client for Python 3.10+, standard library only.
+"""OddsFlock public testnet client for Python 3.10+, standard library only.
 
-After independently verifying this file, try python3 -I -B predictx.py check BTC.
+After independently verifying this file, try python3 -I -B oddsflock.py check BTC.
 The command performs only anonymous reads and prints one local JSON report.
 
 This module has no wallet, signing, token approval, transaction submission, or
@@ -21,7 +21,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-__all__ = ["PredictX", "PredictXError"]
+__all__ = ["OddsFlock", "OddsFlockError"]
 
 # Maintainers run node --import tsx packages/python/update-pins.ts --check.
 # BEGIN PINNED RELEASE
@@ -214,7 +214,7 @@ _GET.update(s["path"] + k + "/" for s in _DIRECTORY for k in _READS)
 _POST = {s["path"] + k + "/" for s in _DIRECTORY for k in ("portfolio", "prepare")}
 
 
-class PredictXError(Exception):
+class OddsFlockError(Exception):
     """A stable local error code, HTTP status if present, and optional retry delay."""
 
     def __init__(self, code: str, status: int = 0, retry_after: int | None = None):
@@ -226,7 +226,7 @@ class PredictXError(Exception):
 
 def _check(condition, code="UNVERIFIED_RESPONSE"):
     if not condition:
-        raise PredictXError(code)
+        raise OddsFlockError(code)
 
 
 def _obj(x):
@@ -280,11 +280,11 @@ def _fields(data, template):
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         fp.close()
-        raise PredictXError("REDIRECT_REJECTED", code)
+        raise OddsFlockError("REDIRECT_REJECTED", code)
 
 
 def _reject_number(_value):
-    raise PredictXError("INVALID_JSON")
+    raise OddsFlockError("INVALID_JSON")
 
 
 def _unique(pairs):
@@ -301,7 +301,7 @@ def _decode(payload):
                           parse_float=_reject_number, parse_constant=_reject_number)
         return _obj(data)
     except (ValueError, RecursionError):
-        raise PredictXError("INVALID_JSON") from None
+        raise OddsFlockError("INVALID_JSON") from None
 
 
 def _request(path, params=None, *, body=None):
@@ -311,7 +311,7 @@ def _request(path, params=None, *, body=None):
     _check(path in (_POST if body is not None else _GET), "UNSUPPORTED_PATH")
     url = _ORIGIN + path + ("?" + urllib.parse.urlencode(params) if params else "")
     headers = {"Accept": "application/json", "Accept-Encoding": "identity",
-               "Cache-Control": "no-store", "User-Agent": "PredictX-Python/" + _RELEASE["version"]}
+               "Cache-Control": "no-store", "User-Agent": "OddsFlock-Python/" + _RELEASE["version"]}
     payload = None
     if body is not None:
         payload = json.dumps(body, separators=(",", ":")).encode("ascii")
@@ -335,7 +335,7 @@ def _request(path, params=None, *, body=None):
             status = res.getcode()
             _check(res.geturl() == url and not 300 <= status < 400, "REDIRECT_REJECTED")
             if res.headers.get_content_type() != "application/json":
-                raise PredictXError("BAD_CONTENT_TYPE", status)
+                raise OddsFlockError("BAD_CONTENT_TYPE", status)
             _check(res.headers.get("Content-Encoding", "identity").lower() == "identity", "BAD_ENCODING")
             length = res.headers.get("Content-Length")
             if length is not None:
@@ -348,11 +348,11 @@ def _request(path, params=None, *, body=None):
                 code = _obj(data.get("error", {})).get("code")
                 retry = res.headers.get("Retry-After", "")
                 safe = type(code) is str and re.fullmatch(r"[A-Z][A-Z0-9_]{0,62}", code)
-                raise PredictXError(code if safe else "HTTP_ERROR", status,
+                raise OddsFlockError(code if safe else "HTTP_ERROR", status,
                                     int(retry) if re.fullmatch(r"[0-9]{1,4}", retry) else None)
             return data
     except (OSError, http.client.HTTPException, ValueError):
-        raise PredictXError("NETWORK_UNAVAILABLE") from None
+        raise OddsFlockError("NETWORK_UNAVAILABLE") from None
 
 
 def _pin(series):
@@ -546,7 +546,7 @@ def _series_of(data):
     for slug, pin in _PINS.items():
         if data["contract"] == pin["contract"]:
             return slug
-    raise PredictXError("UNKNOWN_SERIES")
+    raise OddsFlockError("UNKNOWN_SERIES")
 
 
 def _agent(row, scope):
@@ -586,16 +586,16 @@ def _account(value):
     return address
 
 
-class PredictX:
+class OddsFlock:
     """Read pinned deployments anonymously and prepare unsigned trade drafts."""
 
     def discover(self):
         data = _request(_ROOT)
-        _fields(data, {"name": "PredictX", "version": _RELEASE["version"],
+        _fields(data, {"name": "OddsFlock", "version": _RELEASE["version"],
                        "chainId": _CHAIN, "testnet": True, "broadcast": False,
                        "signing": "external-only", "v3": _ORIGIN + "/api/v3/",
                        "mcp": _ORIGIN + "/api/mcp/", "docs": _ORIGIN + "/docs/",
-                       "openapi": _ORIGIN + "/openapi.json", "python": _ORIGIN + "/sdk/predictx.py"})
+                       "openapi": _ORIGIN + "/openapi.json", "python": _ORIGIN + "/sdk/oddsflock.py"})
         tools = _array(data.get("tools"))
         expected = {name: _ORIGIN + _ROOT + key + "/" for key, name in _HUB.items()}
         _check(len(tools) == len(expected))
@@ -1032,7 +1032,7 @@ _TRIAL_PATHS.update(p["path"] + op for p in _DIRECTORY for op in ("markets/", "q
 def _trial_error(error):
     # Even well-formed server error codes could contain identifiers. Only
     # report fixed local categories, never an exception string or headers.
-    if not isinstance(error, PredictXError):
+    if not isinstance(error, OddsFlockError):
         return "CHECK_FAILED"
     if 300 <= error.status < 400:
         return "REDIRECT_REJECTED"
@@ -1078,7 +1078,7 @@ def _trial(args):
         _check(len(args) == 2 and args[0] == "check" and
                any(args[1] in p["assets"] for p in _DIRECTORY), "USAGE")
         asset = args[1]
-        api = PredictX()
+        api = OddsFlock()
         stage = "discover"
         api.discover()
         stage = "upcoming"
@@ -1108,7 +1108,7 @@ def _trial(args):
     if quoted and not under:
         error = "TARGET_MISSED"
     return {
-        "schema": "predictx.first-quote.v1", "sdkSha256": digest,
+        "schema": "oddsflock.first-quote.v1", "sdkSha256": digest,
         "chainId": _CHAIN, "testnet": True, "stage": stage,
         "elapsedMs": elapsed, "firstQuoteMs": elapsed if quoted else None,
         "quoted": quoted, "under300s": under, "ok": quoted and under,

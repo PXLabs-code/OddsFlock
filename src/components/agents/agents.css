@@ -1,4 +1,4 @@
-/* PredictX agent terminal. Use existing theme tokens for balances, outcomes and interactive states. */
+/* OddsFlock agent terminal. Use existing theme tokens for balances, outcomes and interactive states. */
 .ax {
   --code-bg: #101b30;
   --code-fg: #d4e4ff;

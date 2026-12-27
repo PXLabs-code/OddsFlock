@@ -1,21 +1,23 @@
 # Python 读取与订单草稿
 
-Python 3.10 及以上，客户端只有 `predictx.py` 一个文件，仅使用标准库。固定连接 PredictX 的 Base Vibenet 测试服务，链 ID 为 `84538453`。每个系列拥有独立的测试 pxUSDC、市场编号、余额和订单 nonce。1 测试 pxUSDC 等于 1,000,000 微单位，没有兑换承诺。
+Python 3.10 及以上，客户端只有 `oddsflock.py` 一个文件，仅使用标准库。固定连接 OddsFlock 的 Base Vibenet 测试服务，链 ID 为 `84538453`。每个系列拥有独立的测试 pxUSDC、市场编号、余额和订单 nonce。1 测试 pxUSDC 等于 1,000,000 微单位，没有兑换承诺。
 
 ## 获取与检查
+
+站点更新前，请直接使用仓库中的 `packages/python/oddsflock.py`。以下下载命令仅适用于已发布新 SDK 的站点。
 
 在空目录执行以下命令。下载过程不会导入远端文件。
 
 ```sh
 origin=https://predictx-sim-26381.bubblymyrtle512.chatgpt.site
-curl --fail --silent --show-error --proto '=https' "$origin/sdk/predictx.py" -o predictx.py
-curl --fail --silent --show-error --proto '=https' "$origin/sdk/predictx.py.sha256" -o predictx.py.sha256
+curl --fail --silent --show-error --proto '=https' "$origin/sdk/oddsflock.py" -o oddsflock.py
+curl --fail --silent --show-error --proto '=https' "$origin/sdk/oddsflock.py.sha256" -o oddsflock.py.sha256
 python3 -I - <<'PY'
 from pathlib import Path
 from hashlib import sha256
 
-digest = sha256(Path("predictx.py").read_bytes()).hexdigest()
-if Path("predictx.py.sha256").read_bytes() != (digest + "  predictx.py\n").encode("ascii"):
+digest = sha256(Path("oddsflock.py").read_bytes()).hexdigest()
+if Path("oddsflock.py.sha256").read_bytes() != (digest + "  oddsflock.py\n").encode("ascii"):
     raise SystemExit("Unexpected SHA-256")
 print(digest)
 PY
@@ -28,7 +30,7 @@ PY
 独立核验上述文件后即可运行以下命令。无需克隆仓库、安装依赖、注册账户或连接钱包。
 
 ```sh
-python3 -I -B predictx.py check BTC
+python3 -I -B oddsflock.py check BTC
 ```
 
 `-I` 隔离本地 Python 包和用户环境设置，`-B` 禁止写入字节码缓存。可将 `BTC` 替换成 `ETH`、`SOL`、`XRP`、`LINK`、`ADA`、`DOGE` 或 `LTC`。仅接受一个大写标的。不要添加 URL、地址、密钥、令牌或输出路径。
@@ -52,7 +54,7 @@ python3 -I -B predictx.py check BTC
 
 | 字段                        | 语义                                                                                                                                      |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `schema`、`sdkSha256`       | 固定版本 `predictx.first-quote.v1` 和本地文件的 64 位小写十六进制 SHA-256。文件无法读取时摘要为 null                                      |
+| `schema`、`sdkSha256`       | 固定版本 `oddsflock.first-quote.v1` 和本地文件的 64 位小写十六进制 SHA-256。文件无法读取时摘要为 null                                      |
 | `chainId`、`testnet`        | 固定测试链 `84538453` 和 `true`                                                                                                           |
 | `stage`、`error`            | 最后阶段和限定错误码。阶段依次为 `sdk`、`input`、`discover`、`upcoming`、`markets`、`quote`、`validate`、`complete`。达标时错误码为 null  |
 | `elapsedMs`、`firstQuoteMs` | 整数毫秒，向下取整。取得报价时两者相同                                                                                                    |
@@ -69,9 +71,9 @@ python3 -I -B predictx.py check BTC
 在已审核客户端所在目录执行。只取目录及市场，报价不会改变仓位。
 
 ```python
-from predictx import PredictX
+from oddsflock import OddsFlock
 
-client = PredictX()
+client = OddsFlock()
 print(client.discover()["version"])
 print(client.series()["marketCount"])
 print(client.upcoming("BTC"))  # 跨系列找三分钟后最近一期的全部阈值
@@ -101,7 +103,7 @@ else:
 | `client.oracle(1, series="v3")`、`client.recheck(1, series="v3")`   | 查看已报告的三源价格与历史修订。重新查询的价格不会改变链上锁价                                                                                         |
 | `client.receipt(public_tx_hash, series="v3")`                       | 检查接口报告的交易、区块和金额字段是否一致                                                                                                             |
 
-除目录和榜单外，系列参数默认使用原始 `v3`。同一个市场流程必须固定系列。预测概率与时间戳均为整数，时间按 UTC Unix 秒表示。每次调用最多接收 1 MiB 的 JSON，不访问响应里的链接，不自动重试。若抛出 `PredictXError`，可读取 `code`、`status`、`retry_after`。请求失败或报价变化后请重新查询、核定预算，无需重复发单。
+除目录和榜单外，系列参数默认使用原始 `v3`。同一个市场流程必须固定系列。预测概率与时间戳均为整数，时间按 UTC Unix 秒表示。每次调用最多接收 1 MiB 的 JSON，不访问响应里的链接，不自动重试。若抛出 `OddsFlockError`，可读取 `code`、`status`、`retry_after`。请求失败或报价变化后请重新查询、核定预算，无需重复发单。
 
 ## 订单草稿
 

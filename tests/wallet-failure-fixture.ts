@@ -183,7 +183,7 @@ export async function probeWallet(
         'eip6963:announceProvider',
         (event) => {
           const { provider, info } = (event as CustomEvent).detail
-          if (info?.rdns !== 'test.predictx.wallet' || seen.has(provider)) return
+          if (info?.rdns !== 'test.oddsflock.wallet' || seen.has(provider)) return
           seen.add(provider)
           const original = provider.request
           provider.request = async (input: { method: string }) => {

@@ -52,7 +52,7 @@ export function publicForecastSchema(origin: string) {
   return {
     openapi: '3.1.0',
     info: {
-      title: 'PredictX voluntary public forecasts',
+      title: 'OddsFlock voluntary public forecasts',
       version,
       description:
         'One optional publication endpoint. The public address, terms and signature are permanent. No trade, wallet session or delegated permission. Do not invoke automatically.',
@@ -107,7 +107,7 @@ export function publicForecastSchema(origin: string) {
 
 export function publicForecastGuide(origin: string) {
   return [
-    '# Publish an optional PredictX probability from an agent',
+    '# Publish an optional OddsFlock probability from an agent',
     '',
     'Public disclosure is separate from trading. Ordinary market discovery, quotes and trades require no publication. This endpoint is intentionally outside the read-only MCP tool list.',
     '',

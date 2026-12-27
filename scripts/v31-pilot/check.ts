@@ -8,7 +8,7 @@ import { dollar } from '../../src/v3/protocol'
 import { seriesBySlug } from '../../src/v31/series/registry'
 
 export const reviewed = createHash('sha256')
-  .update(readFileSync(new URL('../../packages/python/predictx.py', import.meta.url)))
+  .update(readFileSync(new URL('../../packages/python/oddsflock.py', import.meta.url)))
   .digest('hex')
 const stages = ['sdk', 'input', 'discover', 'upcoming', 'markets', 'quote', 'validate', 'complete']
 const errors = [
@@ -98,7 +98,7 @@ export function parseResults(body: string) {
     exact(doc, fields)
     need(
       JSON.stringify(doc) === line &&
-        doc.schema === 'predictx.first-quote.v1' &&
+        doc.schema === 'oddsflock.first-quote.v1' &&
         doc.chainId === 84538453 &&
         doc.testnet === true &&
         doc.sdkSha256 === reviewed,

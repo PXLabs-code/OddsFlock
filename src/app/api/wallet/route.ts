@@ -5,7 +5,7 @@ import { walletReadOnly } from '@/web3/wallet-policy'
 
 // Next dev recompiles routes as users navigate. Keep the same in-memory
 // database until the dev process exits, without sharing it in production.
-type LocalScope = { __predictxWalletLocalV1?: WalletDatabase }
+type LocalScope = { __oddsflockWalletLocalV1?: WalletDatabase }
 const local = process.env.NODE_ENV === 'development' ? (globalThis as LocalScope) : ({} as LocalScope)
 
 // Next.js dev/start only. Never fall back to per-instance sessions on a public host.
@@ -23,11 +23,11 @@ export async function POST(request: Request) {
       url.host !== request.headers.get('host')
     )
       return forbidden()
-    local.__predictxWalletLocalV1 ??= localDatabase()
+    local.__oddsflockWalletLocalV1 ??= localDatabase()
     return serveWallet(
       request,
       url,
-      local.__predictxWalletLocalV1,
+      local.__oddsflockWalletLocalV1,
       'loopback',
       Date.now,
       walletReadOnly(url.origin, process.env.WALLET_READ_ONLY),

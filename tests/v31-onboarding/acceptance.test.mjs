@@ -149,7 +149,7 @@ function fixture(change) {
     if (path.startsWith('/sdk/')) {
       const name = path.slice('/sdk/'.length)
       return new Response(
-        change === 'sdk' && name === 'predictx.py' ? Buffer.from('untrusted') : trusted[name],
+        change === 'sdk' && name === 'oddsflock.py' ? Buffer.from('untrusted') : trusted[name],
       )
     }
     if (change === 'links' && path === '/llms.txt')
@@ -254,7 +254,7 @@ test('All client paths discover 20 tools, validate four local builds and test bo
 for (const [change, path, step] of [
   ['links', 'node', 'llms'],
   ['manifest', 'mcp', 'mcp'],
-  ['sdk', 'python', 'download:predictx.py'],
+  ['sdk', 'python', 'download:oddsflock.py'],
   ['quote', 'mcp', 'quote'],
   ['balance', 'node', 'portfolio'],
   ['calldata', 'python', 'faucet-simulation'],

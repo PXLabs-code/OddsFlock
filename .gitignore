@@ -21,6 +21,6 @@ dist
 *.bundle
 .wrangler
 *.sqlite*
-PredictX.release.json
-PredictX.standard.json
+OddsFlock.release.json
+OddsFlock.standard.json
 /.px-lab/

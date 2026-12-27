@@ -90,7 +90,7 @@ async function main() {
         uri: target.origin + '/',
         version: '1',
         nonce: fields.nonce,
-        statement: 'Sign in to PredictX for testnet use only. No transaction or token approval.',
+        statement: 'Sign in to OddsFlock for testnet use only. No transaction or token approval.',
         issuedAt: fields.issuedAt,
         expirationTime: fields.expirationTime,
       })
@@ -105,7 +105,7 @@ async function main() {
       (function(){
         if(window!==window.top||location.origin!==${JSON.stringify(target.origin)})return
         const provider={request:p=>window.pxReleaseIdentity(p.method,p.params)}
-        const info={uuid:crypto.randomUUID(),rdns:'test.predictx.siwe',name:'SIWE Test Identity',icon:'data:,'}
+        const info={uuid:crypto.randomUUID(),rdns:'test.oddsflock.siwe',name:'SIWE Test Identity',icon:'data:,'}
         const announce=()=>window.dispatchEvent(new CustomEvent('eip6963:announceProvider',{detail:{info,provider}}))
         window.addEventListener('eip6963:requestProvider',announce)
         announce()

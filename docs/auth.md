@@ -1,4 +1,4 @@
-# PredictX 钱包身份与合约收藏
+# OddsFlock 钱包身份与合约收藏
 
 > **AUTH-01 仍阻断发布。** 正式域名的 MetaMask 告警尚无解除证据。仅使用匿名查询，禁止连接或签名。本页说明当前主线的身份协议。Sites 18 未同步这些改动。请先阅读[事故复盘](incidents/2026-12-27-wallet-login.md)、[本轮验收](incidents/2026-12-27-wallet-auth-acceptance.md)和[验收单](wallet-release-checklist.md)。
 
@@ -24,7 +24,7 @@
 
 1. 构建 Next.js 静态资源。Worker 从 `src/web3/auth/worker.ts` 导入 `handleWallet`，优先处理 `/api/wallet/`（部署在子路径时加上相同前缀），其余路由按站点配置返回资源。
 2. 为新库依次应用 `drizzle/0000_wallet.sql`、`drizzle/0001_observations.sql` 和 `drizzle/0002_agent_forecasts.sql`，已有库仅执行未应用的迁移。数据库绑定命名为 `DB`。迁移只含建表和索引。上线后请新增迁移，保留已应用版本。开发环境和生产环境使用不同数据库。
-3. 传递服务端固定值 `WALLET_ORIGIN`，例如 `https://predictx.example`。请填实际公开来源，不带路径、尾斜杠、查询或凭据。禁止直接把请求中的 Host 或转发头当作可信配置。若站点更换域名，须同时更新该值。
+3. 传递服务端固定值 `WALLET_ORIGIN`，例如 `https://oddsflock.example`。请填实际公开来源，不带路径、尾斜杠、查询或凭据。禁止直接把请求中的 Host 或转发头当作可信配置。若站点更换域名，须同时更新该值。
 4. 网关必须将浏览器的同源 POST 路由到 Worker，保留请求 Origin、Cookie 和响应 Set-Cookie，禁用该路径所有缓存。跨源的独立 API 地址无法使用该登录协议。请在边缘配置每客户端请求频率和体积上限，禁止记录请求体、Cookie 和签名。
 
 Worker 的标准接入方式如下。

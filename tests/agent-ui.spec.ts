@@ -144,7 +144,7 @@ test.describe('Static agent discovery', () => {
         expect(data['@context']).toBe('https://schema.org')
         expect(data['@graph']).toEqual(
           expect.arrayContaining([
-            expect.objectContaining({ '@type': 'WebSite', name: 'PredictX', url: host + '/' }),
+            expect.objectContaining({ '@type': 'WebSite', name: 'OddsFlock', url: host + '/' }),
             expect.objectContaining({
               '@type': 'WebAPI',
               url: host + '/api/v3/',
@@ -178,8 +178,8 @@ test.describe('Static agent discovery', () => {
             'v3.mjs',
             'v3.mjs.sha256',
             'v2.mjs',
-            'predictx.py',
-            'predictx.py.sha256',
+            'oddsflock.py',
+            'oddsflock.py.sha256',
             'delegate.mjs',
             'delegate.mjs.sha256',
           ]) {

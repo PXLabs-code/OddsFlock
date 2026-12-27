@@ -1,4 +1,4 @@
-# PredictX V3.1 公开结算证据索引
+# OddsFlock V3.1 公开结算证据索引
 
 站点从 `src/v31/verified/index.ts` 读取 `verifiedSnapshot`。公开地址常量 `evidencePath` 为 `/evidence/v31.json`。快照是离线构建的只读结果，按市场编号和已核验批次排序。生成器没有签发、水龙头、交易发送、修改市场白名单或部署站点的功能。
 

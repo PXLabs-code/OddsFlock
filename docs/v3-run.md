@@ -1,4 +1,4 @@
-# PredictX V3 本地验收记录
+# OddsFlock V3 本地验收记录
 
 2026-12-27 UTC。在本机 Anvil 31337 运行 V3 合约、HTTP 服务和客户端，使用测试 pxUSDC。无用户钱包、公链、主网 USDC 或真实交易资金。每份命中合约兑付 1 pxUSDC，1 pxUSDC 等于 1,000,000 微单位。这里的 ETH 仅用于支付本机链模拟 gas。
 

@@ -264,7 +264,7 @@ async function run() {
       wallets: wallets.map((w) => w.address),
     }
     const bytes = compress({ header, rows })
-    const path = join(mkdtempSync(join(tmpdir(), 'predictx-v31-')), archiveName)
+    const path = join(mkdtempSync(join(tmpdir(), 'oddsflock-v31-')), archiveName)
     writeFileSync(path, bytes, { mode: 0o600, flag: 'wx' })
     console.log({
       status: 'captured, replay required',

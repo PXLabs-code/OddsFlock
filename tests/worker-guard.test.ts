@@ -53,7 +53,7 @@ test('Sites archives only the checked Worker, D1 migrations and MCP metadata', a
 
   const site = 'appgprj_test123456789012'
   const env = { PATH: process.env.PATH, NODE_ENV: 'test' } as const
-  const run = (script: string, origin = 'https://predictx.example') =>
+  const run = (script: string, origin = 'https://oddsflock.example') =>
     execFileSync(process.execPath, ['scripts/' + script + '.mjs'], {
       cwd,
       env: { ...env, WALLET_ORIGIN: origin, SITE_PROJECT_ID: site },
@@ -121,7 +121,7 @@ test('Sites archives only the checked Worker, D1 migrations and MCP metadata', a
     'src/components/v3/account.tsx',
     'src/eth/checkout.ts',
     'src/v31/verified/snapshot.json',
-    'packages/python/predictx.py',
+    'packages/python/oddsflock.py',
     'docs/evidence/btc-recheck.json',
     'worker/index.ts',
   ]) {

@@ -417,7 +417,7 @@ export function openapi(origin: string) {
   return {
     openapi: '3.1.0',
     info: {
-      title: 'PredictX · Prediction markets for AI agents',
+      title: 'OddsFlock · Prediction markets for AI agents',
       description: serviceDescription,
       version,
     },

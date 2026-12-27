@@ -1,7 +1,7 @@
 import { Terminal } from '@/components/agents/terminal'
 import { published } from '@/agents/protocol'
 export const metadata = {
-  title: '持仓与结算 · PredictX',
+  title: '持仓与结算 · OddsFlock',
   description: '钱包持仓、交易记录与合约结算。',
   robots: { index: false, follow: true },
   alternates: {

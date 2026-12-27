@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto'
 
 export const origin = 'https://predictx-sim-26381.bubblymyrtle512.chatgpt.site'
-export const sdkFiles = ['v3.mjs', 'predictx.py', 'delegate.mjs', 'v2.mjs']
+export const sdkFiles = ['v3.mjs', 'oddsflock.py', 'delegate.mjs', 'v2.mjs']
 export const sha = (b) => createHash('sha256').update(b).digest('hex')
 export const check = (ok, code) => {
   if (!ok) throw Error(code)
@@ -119,7 +119,7 @@ export function connect(send = globalThis.fetch) {
       '/api/v1/',
       '/api/v31/series/',
       '/sdk/v3.mjs',
-      '/sdk/predictx.py',
+      '/sdk/oddsflock.py',
       '/sdk/delegate.mjs',
     ]) {
       check(index.includes('(' + origin + path + ')'), 'DISCOVERY_LINK')
@@ -130,22 +130,22 @@ export function connect(send = globalThis.fetch) {
       get('/skill.md', 'text'),
       get('/.well-known/agent-skills/index.json'),
     ])
-    const entry = skills.skills?.find((s) => s.name === 'predictx')
+    const entry = skills.skills?.find((s) => s.name === 'oddsflock')
     check(
       skill === alias &&
-        entry?.url === '/.well-known/agent-skills/predictx/SKILL.md' &&
+        entry?.url === '/.well-known/agent-skills/oddsflock/SKILL.md' &&
         entry.digest === 'sha256:' + sha(skill),
       'SKILL_DIGEST',
     )
     for (const term of [
-      'name: predictx',
+      'name: oddsflock',
       'v31_list_series',
       'v3_get_quote',
       'v3_prepare_transaction',
       '84538453',
       origin + '/api/mcp/',
       origin + '/sdk/v3.mjs',
-      origin + '/sdk/predictx.py',
+      origin + '/sdk/oddsflock.py',
     ]) {
       check(skill.includes(term), 'SKILL_CONTENT')
     }
@@ -178,7 +178,7 @@ export function connect(send = globalThis.fetch) {
     }
     stage('mcp')
     check(
-      mcp.name === 'predictx' &&
+      mcp.name === 'oddsflock' &&
         mcp.url === origin + '/api/mcp/' &&
         mcp.authentication === 'none' &&
         mcp.protocolVersion === protocol &&

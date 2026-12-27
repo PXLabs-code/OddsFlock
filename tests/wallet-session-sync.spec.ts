@@ -209,7 +209,7 @@ test('a risk verdict during session restoration blocks every prompt but allows g
       'eip6963:announceProvider',
       (event) => {
         const { provider, info } = (event as CustomEvent).detail
-        if (info?.rdns !== 'test.predictx.wallet') return
+        if (info?.rdns !== 'test.oddsflock.wallet') return
         const request = provider.request
         provider.request = async (input: { method: string }) => {
           if (input.method === 'eth_accounts')

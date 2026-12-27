@@ -2,7 +2,7 @@ import { published } from '../../agents/protocol'
 
 export const pilotPath = '/pilot.md'
 export const walletPilot = '0xC977CEfeE019D52f67f64E8875b40EDa71deD058'
-export const pilotCommand = 'python3 -I -B predictx.py check BTC'
+export const pilotCommand = 'python3 -I -B oddsflock.py check BTC'
 export const walletExample = [
   "import { createDelegateClient } from './delegate.mjs'",
   "const sdk = createDelegateClient('btc-hour-a')",
@@ -45,7 +45,7 @@ export function pilotGuide(origin = published) {
     file +
     '.sha256)'
   return [
-    '# PredictX 3.1 · Agent connection test',
+    '# OddsFlock 3.1 · Agent connection test',
     '',
     'Read-only test on Base Vibenet, chain 84538453. No account, signing, funds, API key or repository access required. This network may reset. Test pxUSDC has no monetary value.',
     '',
@@ -59,13 +59,13 @@ export function pilotGuide(origin = published) {
     '',
     'Use a new empty folder. Download only the file you need and its checksum. Inspect the file and compare its digest with an independently trusted release before executing it. A checksum from this same server detects version drift or transfer errors only. Stop on any mismatch. No package installation is needed.',
     '',
-    sdk('predictx.py'),
+    sdk('oddsflock.py'),
     sdk('delegate.mjs'),
     sdk('v3.mjs'),
     '',
     '## 1. Fetch a verified one-share quote',
     '',
-    'Use Python 3.10+ and the reviewed predictx.py file. Run once from its directory.',
+    'Use Python 3.10+ and the reviewed oddsflock.py file. Run once from its directory.',
     '',
     '```sh',
     pilotCommand,

@@ -53,7 +53,7 @@ def test_faucet(px, slug, address, wallet):
 
 
 def path(px, pins):
-    client = px.PredictX()
+    client = px.OddsFlock()
     step("series")
     client.discover()
     options = [p["slug"] for p in client.series()["series"] if
@@ -105,11 +105,11 @@ def path(px, pins):
 
 def main():
     config = json.loads(input())
-    source = Path(__file__).resolve().parents[2] / "packages" / "python" / "predictx.py"
+    source = Path(__file__).resolve().parents[2] / "packages" / "python" / "oddsflock.py"
     need(not source.is_symlink() and sha256(source.read_bytes()).hexdigest() == config["digest"],
          "LOCAL_RELEASE_CHANGED")
     sys.path.insert(0, str(source.parent))
-    import predictx as px
+    import oddsflock as px
 
     need(Path(px.__file__).resolve() == source, "INVALID_IMPORT")
     if config["now"] is not None:
@@ -122,7 +122,7 @@ def main():
         px._request = offline
     try:
         emit(done=path(px, config))
-    except px.PredictXError as exc:
+    except px.OddsFlockError as exc:
         emit(error=exc.code)
         sys.exit(1)
 

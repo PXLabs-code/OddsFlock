@@ -1,5 +1,5 @@
 // Verify the included public test evidence without the original Anvil instance,
-// an Internet connection, account credentials or a running PredictX server.
+// an Internet connection, account credentials or a running OddsFlock server.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'

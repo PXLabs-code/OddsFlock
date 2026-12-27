@@ -93,7 +93,7 @@ async function read(response: Response) {
     // Keep arbitrary upstream text, URL parameters and wallet details out of errors.
     throw new ServiceError(
       typeof code === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(code) ? code : 'API_ERROR',
-      'PredictX request failed. Check any existing transaction in your wallet before retrying.',
+      'OddsFlock request failed. Check any existing transaction in your wallet before retrying.',
       response.status,
     )
   }
@@ -263,7 +263,7 @@ export function createAgentClient(options: Options = {}) {
           error instanceof ServiceError ? error.status : 503,
         )
       if (error instanceof ServiceError) throw error
-      throw new ServiceError('SERVICE_UNAVAILABLE', 'Could not read the PredictX response.', 503)
+      throw new ServiceError('SERVICE_UNAVAILABLE', 'Could not read the OddsFlock response.', 503)
     }
     if (key === 'prepare') {
       result.transaction = verifyIntent(input as Prepare, result)

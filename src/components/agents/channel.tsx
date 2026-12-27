@@ -8,7 +8,7 @@ import { version, isRecord, mcpPath, mcpVersion, operations } from '@/agents/pro
 import { Code, CopyValue, language, navigate, useEndpoint, type PageProps } from './common'
 
 export function config(host: string) {
-  return JSON.stringify({ mcpServers: { predictx: { type: 'http', url: host + mcpPath } } }, null, 2)
+  return JSON.stringify({ mcpServers: { oddsflock: { type: 'http', url: host + mcpPath } } }, null, 2)
 }
 export async function inspect(host: string, signal: AbortSignal) {
   const call = async (method: string, id: number) => {
@@ -32,7 +32,7 @@ export async function inspect(host: string, signal: AbortSignal) {
           _meta: {
             'io.modelcontextprotocol/protocolVersion': mcpVersion,
             'io.modelcontextprotocol/clientCapabilities': {},
-            'io.modelcontextprotocol/clientInfo': { name: 'predictx-web', version },
+            'io.modelcontextprotocol/clientInfo': { name: 'oddsflock-web', version },
           },
         },
       }),
@@ -59,9 +59,9 @@ function requestTimer() {
 }
 export function pythonBook(slug = 'v3') {
   return [
-    'from predictx import PredictX',
+    'from oddsflock import OddsFlock',
     '',
-    'api = PredictX()',
+    'api = OddsFlock()',
     'series = ' + JSON.stringify(slug),
     'book = api.markets(series, status="open")',
     'for row in book["markets"]:',

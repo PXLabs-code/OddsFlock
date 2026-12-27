@@ -1,5 +1,5 @@
 // Offline EIP-6963 fixture. Ephemeral keys remain in Playwright and may
-// sign only the local PredictX login message. An optional isolated EVM fixture
+// sign only the local OddsFlock login message. An optional isolated EVM fixture
 // handles the order path entirely on loopback, without the login signing key.
 import type { BrowserContext, Page } from '@playwright/test'
 import { hexToString, isHex, numberToHex } from 'viem'
@@ -46,12 +46,12 @@ export async function setupWallet(page: Page, options: Options = {}) {
   let rejectSign = !!options.rejectSign
   let origin = ''
   const calls: string[] = []
-  const name = options.name || 'PredictX Test Wallet'
+  const name = options.name || 'OddsFlock Test Wallet'
 
   async function emit(event: string, value: unknown) {
     await page.evaluate(
       ({ event, value }) => {
-        window.dispatchEvent(new CustomEvent('predictx:test-wallet-event', { detail: { event, value } }))
+        window.dispatchEvent(new CustomEvent('oddsflock:test-wallet-event', { detail: { event, value } }))
       },
       { event, value },
     )
@@ -94,7 +94,7 @@ export async function setupWallet(page: Page, options: Options = {}) {
         !fields.expirationTime ||
         fields.uri !== origin + '/' ||
         fields.statement !==
-          'Sign in to PredictX for testnet use only. No transaction or token approval.' ||
+          'Sign in to OddsFlock for testnet use only. No transaction or token approval.' ||
         !validateSiweMessage({
           message: fields,
           address: account.address,
@@ -147,14 +147,14 @@ export async function setupWallet(page: Page, options: Options = {}) {
           listeners.get(event)?.delete(listener)
         },
       }
-      window.addEventListener('predictx:test-wallet-event', (e) => {
+      window.addEventListener('oddsflock:test-wallet-event', (e) => {
         const { event, value } = (e as CustomEvent).detail
         listeners.get(event)?.forEach((listener) => listener(value))
       })
       const info = {
         uuid: crypto.randomUUID(),
         name,
-        rdns: 'test.predictx.wallet',
+        rdns: 'test.oddsflock.wallet',
         icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>',
       }
       const announce = () =>
@@ -163,7 +163,7 @@ export async function setupWallet(page: Page, options: Options = {}) {
         )
       if (delayedAnnouncement) {
         Object.defineProperty(window, 'ethereum', { value: provider })
-        if (delayedAnnouncement === 'manual') window.addEventListener('predictx:test-announce', announce)
+        if (delayedAnnouncement === 'manual') window.addEventListener('oddsflock:test-announce', announce)
         else window.addEventListener('eip6963:requestProvider', () => setTimeout(announce, 0))
       } else {
         window.addEventListener('eip6963:requestProvider', announce)

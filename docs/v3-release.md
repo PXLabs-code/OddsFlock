@@ -1,4 +1,4 @@
-# PredictX 3.0 验收与复查
+# OddsFlock 3.0 验收与复查
 
 2026-12-27 UTC · [市场](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/) · [机器可读验收索引](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/evidence/v3.json) · [接入文档](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/docs/) · [合约与凭证](v3-deployment.json)
 

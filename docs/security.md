@@ -1,4 +1,4 @@
-# PredictX 2.0 安全评审
+# OddsFlock 2.0 安全评审
 
 范围为本仓库的 ETH 版网页、登录 API、Agent 协议、客户端、Worker 和 [PredictXETH](../contracts/PredictXETH.sol)。这是开发团队的代码检查和功能验证，尚无第三方审计或主网安全背书。[链上证据](testnet.md) 以实际区块和回执为准。
 

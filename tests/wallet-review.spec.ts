@@ -15,7 +15,7 @@ test('same-provider metadata arriving only after login restores the checked acco
   })
   const wallet = await setupWallet(page, { delayedAnnouncement: 'manual' })
   const trigger = page.locator('.ax-head .top-wallet')
-  const announce = () => page.evaluate(() => window.dispatchEvent(new Event('predictx:test-announce')))
+  const announce = () => page.evaluate(() => window.dispatchEvent(new Event('oddsflock:test-announce')))
   await page.goto('./agents/?publish=1')
   await signInWallet(page)
   await expect(trigger).toHaveAttribute('data-wallet-ready', 'true')
@@ -24,7 +24,7 @@ test('same-provider metadata arriving only after login restores the checked acco
     .poll(() =>
       page.evaluate(
         () =>
-          localStorage.getItem('predictx.wallet.provider.v1')?.startsWith('test.predictx.wallet:') ===
+          localStorage.getItem('predictx.wallet.provider.v1')?.startsWith('test.oddsflock.wallet:') ===
           true,
       ),
     )

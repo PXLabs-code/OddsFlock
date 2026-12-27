@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.response import addinfourl
 
-import predictx as px
+import oddsflock as px
 
 SDK = Path(px.__file__).resolve()
 DIGEST = sha256(SDK.read_bytes()).hexdigest()
@@ -36,10 +36,10 @@ def samples(asset="BTC", now=NOW):
     next_close = min((s[0] for s in strikes), default=None)
     choices = [s[1] for s in strikes if s[0] == next_close]
     discover = {
-        "name": "PredictX", "version": px._RELEASE["version"], "chainId": 84538453,
+        "name": "OddsFlock", "version": px._RELEASE["version"], "chainId": 84538453,
         "testnet": True, "broadcast": False, "signing": "external-only",
         "v3": ORIGIN + "/api/v3/", "mcp": ORIGIN + "/api/mcp/", "docs": ORIGIN + "/docs/",
-        "openapi": ORIGIN + "/openapi.json", "python": ORIGIN + "/sdk/predictx.py",
+        "openapi": ORIGIN + "/openapi.json", "python": ORIGIN + "/sdk/oddsflock.py",
         "tools": [{"name": name, "url": ORIGIN + "/api/v31/" + key + "/"}
                   for key, name in px._HUB.items()],
     }
@@ -123,7 +123,7 @@ class Check(unittest.TestCase):
         self.assertNotIn(str(SDK), stdout.getvalue())
         result = json.loads(stdout.getvalue())
         self.assertEqual(set(result), TOP)
-        self.assertEqual(result["schema"], "predictx.first-quote.v1")
+        self.assertEqual(result["schema"], "oddsflock.first-quote.v1")
         self.assertEqual(result["sdkSha256"], DIGEST)
         self.assertEqual(result["chainId"], 84538453)
         self.assertIs(result["testnet"], True)

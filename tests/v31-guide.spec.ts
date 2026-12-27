@@ -170,7 +170,7 @@ test('the public pilot includes readable examples and does not run them in the b
   await page.goto('./en/docs/#wallet-sdk')
   const panel = page.locator('#wallet-sdk')
   await expect(panel).toBeVisible()
-  await expect(panel.locator('pre').first()).toHaveText('python3 -I -B predictx.py check BTC')
+  await expect(panel.locator('pre').first()).toHaveText('python3 -I -B oddsflock.py check BTC')
   await expect(panel.locator('a[href="/pilot.md"]')).toHaveText('Full instructions')
   await panel.locator('summary').first().click()
   await expect(panel.locator('pre').nth(1)).toContainText('createDelegateClient')
@@ -188,7 +188,7 @@ test('Anonymous MCP and SDK examples use one reviewed series, cost and expiry', 
   const fx = await fixture(page, baseURL!)
   await page.goto('./en/docs/')
   const guide = page.locator('#series')
-  for (const file of ['predictx.py', 'predictx.py.sha256', 'delegate.mjs', 'delegate.mjs.sha256']) {
+  for (const file of ['oddsflock.py', 'oddsflock.py.sha256', 'delegate.mjs', 'delegate.mjs.sha256']) {
     const link = guide.locator('a[href="/sdk/' + file + '"]')
     await expect(link).toHaveAttribute('download', file)
     await expect(link).toBeVisible()

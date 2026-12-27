@@ -6,8 +6,8 @@
 
 ## 试用者
 
-1. 不需要仓库、ChatGPT、交易所、API 密钥或钱包。准备 Python 3.10 或更高版本。在新目录按[下载说明](v31-python.md)保存并审阅 `predictx.py`，另从可信渠道比对该次发布的文件摘要和地址清单。不要直接执行网页返回的代码。
-2. 用自己正常的联网方式，运行 `python3 -I -B predictx.py check BTC` 一次。可换成 ETH、SOL、XRP、LINK、ADA、DOGE、LTC。询价固定为一份 YES，测试 pxUSDC 没有货币价值。软件无权签名、广播、提交公开预测或上传报告。
+1. 不需要仓库、ChatGPT、交易所、API 密钥或钱包。准备 Python 3.10 或更高版本。在新目录按[下载说明](v31-python.md)保存并审阅 `oddsflock.py`，另从可信渠道比对该次发布的文件摘要和地址清单。不要直接执行网页返回的代码。
+2. 用自己正常的联网方式，运行 `python3 -I -B oddsflock.py check BTC` 一次。可换成 ETH、SOL、XRP、LINK、ADA、DOGE、LTC。询价固定为一份 YES，测试 pxUSDC 没有货币价值。软件无权签名、广播、提交公开预测或上传报告。
 3. 命令仅输出一行 JSON。可自行核对 `quoted`、`stage`、`firstQuoteMs` 和 `error`。结果只在本机显示。如愿意反馈，核对这行 JSON 后手动交给邀请人。失败记录同样重要。不需要发送环境信息、访问凭据、个人资料、钱包地址或策略。
 4. 可选的 Node.js 钱包和结算示例使用公开演练合约进行只读查询。查询不影响授权。登出服务、关闭页面、切换账户都不会撤销已有链上权限。
 

@@ -103,10 +103,10 @@ test('an unresponsive provider can be stopped without prompting twice or verifyi
   await page.addInitScript(() => {
     const provider = {
       request() {
-        const key = 'predictx.test.request'
+        const key = 'oddsflock.test.request'
         sessionStorage.setItem(key, String(Number(sessionStorage.getItem(key)) + 1))
         return new Promise((resolve) => {
-          window.addEventListener('predictx:answer', () => resolve(['0x' + '1'.repeat(40)]), {
+          window.addEventListener('oddsflock:answer', () => resolve(['0x' + '1'.repeat(40)]), {
             once: true,
           })
         })
@@ -123,7 +123,7 @@ test('an unresponsive provider can be stopped without prompting twice or verifyi
   await choice.click()
   await expect(dialog.getByRole('status')).toContainText('请在钱包中核对连接请求')
   await expect(choice).toBeDisabled()
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('predictx.test.request'))).toBe('1')
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('oddsflock.test.request'))).toBe('1')
   await dialog.getByRole('button', { name: '关闭', exact: true }).click()
   await page.locator('.ax-head .top-wallet').click()
   await expect(choice).toBeDisabled()
@@ -131,8 +131,8 @@ test('an unresponsive provider can be stopped without prompting twice or verifyi
   await dialog.getByRole('button', { name: '停止本次登录', exact: true }).click()
   await expect(dialog.getByRole('alert')).toContainText('已停止本次登录')
   await expect(choice).toBeEnabled()
-  await page.evaluate(() => window.dispatchEvent(new Event('predictx:answer')))
-  expect(await page.evaluate(() => sessionStorage.getItem('predictx.test.request'))).toBe('1')
+  await page.evaluate(() => window.dispatchEvent(new Event('oddsflock:answer')))
+  expect(await page.evaluate(() => sessionStorage.getItem('oddsflock.test.request'))).toBe('1')
   expect(actions).not.toContain('challenge')
   expect(actions).not.toContain('verify')
 })
@@ -177,7 +177,7 @@ test('EIP-6963 sign-in, chain switch, refresh, HTTP-only session, explicit logou
   expect(wallet.calls).toEqual([])
   const dialog = await openWallet(page)
   await expect(dialog.locator('.wallet-choice')).toHaveCount(1)
-  await expect(dialog.locator('.wallet-choice')).toContainText('PredictX Test Wallet')
+  await expect(dialog.locator('.wallet-choice')).toContainText('OddsFlock Test Wallet')
   expect(wallet.calls).not.toContain('eth_requestAccounts')
   await assertFits(page)
   await dialog.locator('.wallet-choice').click()
@@ -220,7 +220,7 @@ test('two tabs with the same wallet RDNS cannot revoke the newer account from th
   )
   if (!baseURL || !loopback(baseURL)) throw Error('Local app required')
   const next = await context.newPage()
-  // setupWallet advertises test.predictx.wallet in both tabs, but each setup
+  // setupWallet advertises test.oddsflock.wallet in both tabs, but each setup
   // creates independent keys and provider event handlers.
   const first = await setupWallet(page)
   const second = await setupWallet(next)

@@ -15,7 +15,7 @@ import nova from '../../docs/evidence/agent-nova.json'
 
 export function releaseEvidence(origin: string) {
   return {
-    product: 'PredictX',
+    product: 'OddsFlock',
     version,
     limits:
       'Development network only. No cash value. One trusted test reporter. Benchmarks used an isolated local chain and are excluded from public trade volume.',

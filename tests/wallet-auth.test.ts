@@ -10,7 +10,7 @@ import { handleWallet } from '../src/web3/auth/worker'
 
 const signer = privateKeyToAccount(generatePrivateKey())
 const other = privateKeyToAccount(generatePrivateKey())
-const site = 'https://predictx.example'
+const site = 'https://oddsflock.example'
 const address = signer.address
 const chainId = 84538453
 const login = { action: 'challenge', address, chainId }
@@ -242,12 +242,12 @@ test('database failure after consumption returns a redacted error and prevents p
 test('even re-signed messages must match all server-generated fields exactly', async () => {
   const { call, challenge } = fixture()
   const mutations = [
-    (v: string) => v.replace('predictx.example', 'another.example'),
+    (v: string) => v.replace('oddsflock.example', 'another.example'),
     (v: string) => v.replace('URI: ' + site + '/', 'URI: ' + site + '/other'),
     (v: string) => v.replace(address, other.address),
     (v: string) => v.replace('Chain ID: ' + chainId, 'Chain ID: 11155111'),
     (v: string) => v.replace(/Nonce: \w+/, 'Nonce: 0123456789abcdef'),
-    (v: string) => v.replace('Sign in to PredictX', 'Agree to other terms'),
+    (v: string) => v.replace('Sign in to OddsFlock', 'Agree to other terms'),
     (v: string) => v.replace('Version: 1', 'Version: 2'),
     (v: string) => v.replace(/Issued At: .+/, 'Issued At: ' + new Date(start - 1).toISOString()),
     (v: string) =>

@@ -11,7 +11,7 @@ import { chromium, webkit, expect } from '@playwright/test'
 import { localDatabase } from '../src/web3/auth/local'
 import type worker from '../worker/index'
 
-const origin = 'https://predictx.invalid'
+const origin = 'https://oddsflock.invalid'
 const routes = ['/', '/agents/?publish=1', '/en/agents/?publish=1', '/positions/', '/delegate/']
 for (const engine of [chromium, webkit]) {
   test(

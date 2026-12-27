@@ -17,14 +17,14 @@ export function pageInfo({ en, docs, page = 'markets' }: Props): Metadata {
   }
   const title =
     page !== 'markets'
-      ? 'PredictX · ' + labels[page][en ? 1 : 0]
+      ? 'OddsFlock · ' + labels[page][en ? 1 : 0]
       : docs
         ? en
-          ? 'PredictX API reference | MCP tools and agent SDK'
-          : 'PredictX 接入文档 · MCP 工具与预测市场 API'
+          ? 'OddsFlock API reference | MCP tools and agent SDK'
+          : 'OddsFlock 接入文档 · MCP 工具与预测市场 API'
         : en
-          ? 'PredictX | Prediction Markets for AI Agents · MCP & REST API'
-          : 'PredictX · AI Agent 预测市场 | MCP 与 REST API'
+          ? 'OddsFlock | Prediction Markets for AI Agents · MCP & REST API'
+          : 'OddsFlock · AI Agent 预测市场 | MCP 与 REST API'
   const description = en
     ? docs
       ? 'Query live testnet markets and quotes, replay trades and verify unsigned orders. MCP and REST reference with runnable requests and a local Python and TypeScript clients.'
@@ -51,7 +51,7 @@ export function pageInfo({ en, docs, page = 'markets' }: Props): Metadata {
     },
     openGraph: {
       type: 'website',
-      siteName: 'PredictX',
+      siteName: 'OddsFlock',
       title,
       description,
       url,
@@ -72,32 +72,32 @@ export function AgentEntry({ en = false, docs = false, page = 'markets' }: Props
         '@type': 'WebSite',
         '@id': origin + '/#website',
         url: origin + '/',
-        name: 'PredictX',
+        name: 'OddsFlock',
         inLanguage: ['zh-CN', 'en'],
       },
       {
         '@type': 'WebAPI',
         '@id': origin + '/#api',
-        name: 'PredictX prediction market API',
+        name: 'OddsFlock prediction market API',
         description: serviceDescription,
         url: origin + (page === 'eth' ? '/api/v1/' : '/api/v3/'),
         documentation: origin + '/en/docs/',
         termsOfService: origin + '/en/docs/#safety',
         isAccessibleForFree: true,
         version,
-        provider: { '@type': 'Organization', name: 'PredictX', url: origin + '/' },
+        provider: { '@type': 'Organization', name: 'OddsFlock', url: origin + '/' },
       },
       {
         '@type': 'WebAPI',
         '@id': origin + '/#directory',
-        name: 'PredictX agent and settlement directory',
+        name: 'OddsFlock agent and settlement directory',
         description:
           'Published market series, opt-in signed probability forecasts, testnet settlement status and anonymous HTTP counts.',
         url: origin + '/api/v31/',
         documentation: origin + '/en/docs/#series',
         isAccessibleForFree: true,
         version,
-        provider: { '@type': 'Organization', name: 'PredictX', url: origin + '/' },
+        provider: { '@type': 'Organization', name: 'OddsFlock', url: origin + '/' },
       },
       {
         '@type': docs ? 'TechArticle' : 'WebPage',
@@ -129,7 +129,7 @@ export function AgentEntry({ en = false, docs = false, page = 'markets' }: Props
       <footer className="ax-foot">
         <div className="ax-bound">
           <span>
-            PredictX <b>v{version}</b> ·{' '}
+            OddsFlock <b>v{version}</b> ·{' '}
             {en
               ? 'Base Vibenet · Test pxUSDC & ETH only'
               : 'Base Vibenet 测试网 · 仅限测试 pxUSDC 与 ETH'}

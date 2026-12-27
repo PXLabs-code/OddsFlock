@@ -15,7 +15,7 @@ test('late EIP-6963 metadata replaces only the same legacy provider and survives
   const dialog = await openWallet(page)
   const choice = dialog.locator('.wallet-choice')
   await expect(choice).toHaveCount(1)
-  await expect(choice).toContainText('test.predictx.wallet')
+  await expect(choice).toContainText('test.oddsflock.wallet')
   expect(wallet.calls).toEqual([])
   await choice.click()
   await dialog.locator('.wallet-continue').click()
@@ -41,11 +41,11 @@ test('a late identifier collision cancels an active review without challenging o
   await expect(dialog.locator('.wallet-continue')).toBeVisible()
   await page.evaluate(() => {
     const detail = {
-      info: { name: 'Second wallet', rdns: 'test.predictx.wallet' },
+      info: { name: 'Second wallet', rdns: 'test.oddsflock.wallet' },
       provider: { request: async () => [] },
     }
     window.dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail }))
-    window.dispatchEvent(new Event('predictx:test-announce'))
+    window.dispatchEvent(new Event('oddsflock:test-announce'))
   })
   await expect(dialog.locator('[data-code="SESSION_CHANGED"]')).toBeVisible()
   await expect(dialog.locator('.wallet-choice:disabled')).toHaveCount(2)

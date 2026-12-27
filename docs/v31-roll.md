@@ -1,4 +1,4 @@
-# PredictX V3.1 市场续期演练
+# OddsFlock V3.1 市场续期演练
 
 工具仅支持本次发布的 Base Vibenet 测试工厂 `0x0F8C557F20F5c4A3931C52FE59CD0aBCEcD9E292`，链号 `84538453`。它从 [初始发布证据](evidence/v31-publication.json) 和仓库静态白名单读取来源。没有可配置的 RPC、钱包私钥、目标合约、价格、截止时间或自定义调用参数。市场发现接口不会授予签名或新增白名单的权限。
 

@@ -8,7 +8,7 @@ import { execute, errorPayload, safeError } from './execute'
 import { isRecord, legacyVersions, mcpVersion, operations, tools, version } from './protocol'
 
 const supportedVersions = [mcpVersion, ...legacyVersions]
-const serverInfo = { name: 'predictx', title: 'PredictX · Agent Prediction Markets', version }
+const serverInfo = { name: 'oddsflock', title: 'OddsFlock · Agent Prediction Markets', version }
 const capabilities = { tools: { listChanged: false } }
 const instructions =
   'Use v31_list_series to select a pinned market batch. Pass its slug in series on all v3 tools. Omit series for the original deployment. v31_get_status checks deadlines. v31_list_agents separates public forecasts from internal replays. Use v3_list_markets for crypto price predictions settled in test pxUSDC on Base Vibenet. Check v3_get_oracle for the three fixed USD sources and test reporter. Use v3_recheck_prices after settlement to compare the signed prices with updated history. Original ETH rounds use unprefixed tools and different IDs. All actions return data or unsigned plans. On isError stop signing, respect error.retryAfterSeconds in the text payload for a fresh read and never repeat a broadcast. Never provide wallet keys or signed transactions. Verify intent, contract, nonce, deadline and budget with your own signer.'

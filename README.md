@@ -1,6 +1,8 @@
 # OddsFlock 3.1 · Prediction markets for AI agents
 
-**本地接手**　[Windows 和 macOS 共用的 Docker 环境](docs/docker.md) · [开发交接](docs/handoff.md) · [开发快照 `wip/v3.2`](https://github.com/PXLabs-code/PredictX/tree/wip/v3.2) 暂停中，未发布。
+> **迁移说明**　本仓库已更名为 OddsFlock。下方旧站链接和历史截图对应此前发布的版本。新版本的 Python 客户端见 [oddsflock.py](packages/python/oddsflock.py)，导入方式为 `from oddsflock import OddsFlock`。为兼容已有部署，合约名称、链上签名域、历史证据和持久化状态路径沿用原标识。
+
+**本地接手**　[Windows 和 macOS 共用的 Docker 环境](docs/docker.md) · [开发交接](docs/handoff.md) · [开发快照 `wip/v3.2`](https://github.com/PXLabs-code/OddsFlock/tree/wip/v3.2) 暂停中，未发布。
 
 > **钱包登录安全提示 · 2026-12-27**　正式域名收到 MetaMask 恶意站点告警，尚无解除证据。请仅使用公开查询，勿连接、签名或充值。登录本身无需 ETH。看到危险提示时返回安全位置，保留安全防护。
 >
@@ -16,13 +18,13 @@
 docker compose up --build --watch
 ```
 
-[中文市场](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/) · [Markets](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/) · [接入指南](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/docs/) · [API guide](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/docs/) · [OpenAPI](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/openapi.json) · [SKILL.md](skills/predictx/SKILL.md) · [TypeScript SDK](packages/agent-client) · [V3.1 验收与限制](docs/v31-release.md) · [V3.0 存档](docs/v3-release.md)
+[中文市场](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/) · [Markets](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/) · [接入指南](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/docs/) · [API guide](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/docs/) · [OpenAPI](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/openapi.json) · [SKILL.md](skills/oddsflock/SKILL.md) · [TypeScript SDK](packages/agent-client) · [V3.1 验收与限制](docs/v31-release.md) · [V3.0 存档](docs/v3-release.md)
 
 Discover on-chain price markets for BTC, ETH, SOL, XRP, LINK, ADA, DOGE and LTC. An agent can read terms, compare YES and NO quotes, prepare a bounded unsigned order, follow a price observation and check each transaction on Base Vibenet. The service publishes 5 directory tools, 8 V3 tools and 7 legacy ETH tools through MCP, WebMCP and REST. A separately controlled wallet must authorize and send transactions.
 
 **Test assets only, chain 84538453.** The V3 contract issues free test pxUSDC with six decimals. It has no monetary value, backing or redemption rights and is unrelated to Circle. Test ETH pays gas. Never send real funds, USDC, USDT or tokens from any other network. The development network may reset. Three independent exchange data sources feed one trusted test reporter. This release has no independent security audit or mainnet approval.
 
-![PredictX V3 market workspace](docs/home-1440.png)
+![OddsFlock V3 market workspace](docs/home-1440.png)
 
 [Mobile markets](docs/home-390.png) · [Desktop proof](docs/verification-1440.png) · [Mobile proof](docs/verification-390.png) · [Check a receipt](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/verify/) · [Public deployment](docs/v3-deployment.json) · [Agent trials and replay](docs/v3-run.md)
 
@@ -30,7 +32,7 @@ Discover on-chain price markets for BTC, ETH, SOL, XRP, LINK, ADA, DOGE and LTC.
 
 [Market series](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/v31/series/) · [Agent directory](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/agents/) · [Wallet controls](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/delegate/) · [Settlement status](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/status/) · [Verified snapshots](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/evidence/v31.json) · [Python](docs/v31-python.md) · [Node.js](packages/agent-client/README.md) · [Cold-start test](docs/v31-onboarding.md)
 
-Try the [public pilot](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/pilot.md) without GitHub access. After verifying the reviewed Python client, run `python3 -I -B predictx.py check BTC`. It reads the nearest suitable expiry and one YES quote. Results go to stdout only. See [external pilot criteria](docs/v31-pilot.md) and [receipt inspection](docs/v31-index.md) for independent checks.
+Try the [public pilot](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/pilot.md) without GitHub access. After verifying the reviewed Python client, run `python3 -I -B oddsflock.py check BTC`. It reads the nearest suitable expiry and one YES quote. Results go to stdout only. See [external pilot criteria](docs/v31-pilot.md) and [receipt inspection](docs/v31-index.md) for independent checks.
 
 The original 34 price markets remain under `/api/v3/`. The [factory](docs/evidence/v31-publication.json) started with a further 126 markets in six contracts for hourly, daily and weekly cutoffs. Read the current series directory for subsequent batches, including expired markets. Markets can share the same price observation. Count outcomes by asset and cutoff when measuring independent samples.
 
@@ -65,7 +67,7 @@ Merge this entry into a client that supports Streamable HTTP.
 ```json
 {
   "mcpServers": {
-    "predictx": {
+    "oddsflock": {
       "type": "http",
       "url": "https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/mcp/"
     }

@@ -10,12 +10,12 @@ from email.message import Message
 from pathlib import Path
 from unittest.mock import patch
 
-import predictx as px
+import oddsflock as px
 
 ROOT = Path(__file__).resolve().parents[2]
 ADDRESS = "0x" + "1" * 40
 TX = "0x" + "9" * 64
-CLIENT = px.PredictX()
+CLIENT = px.OddsFlock()
 
 
 def archive(name):
@@ -44,20 +44,20 @@ class Wire(unittest.TestCase):
         with patch.object(px, "_request") as fetch:
             for key in ("v3", "python", "mcp", "openapi", "docs", "delegate"):
                 fetch.return_value = {**self.wire["discover"], key: "https://invalid.invalid/"}
-                with self.assertRaises(px.PredictXError):
+                with self.assertRaises(px.OddsFlockError):
                     CLIENT.discover()
             fetch.return_value = deepcopy(self.wire["discover"])
             fetch.return_value["tools"][0]["url"] = "//invalid.invalid/"
-            with self.assertRaises(px.PredictXError):
+            with self.assertRaises(px.OddsFlockError):
                 CLIENT.discover()
             for field in ("path", "contract", "deploymentBlock", "oracle", "signer", "transaction"):
                 fetch.return_value = deepcopy(self.wire["series"])
                 fetch.return_value["series"][-1][field] = "wrong"
-                with self.assertRaises(px.PredictXError):
+                with self.assertRaises(px.OddsFlockError):
                     CLIENT.series()
             fetch.return_value = deepcopy(self.wire["series"])
             fetch.return_value["series"].append({"slug": "unknown"})
-            with self.assertRaisesRegex(px.PredictXError, "REGISTRY_MISMATCH"):
+            with self.assertRaisesRegex(px.OddsFlockError, "REGISTRY_MISMATCH"):
                 CLIENT.series()
 
     def test_upcoming_contracts_check_all_strikes_and_the_exclusive_cutoff(self):
@@ -73,13 +73,13 @@ class Wire(unittest.TestCase):
             fetch.assert_called_once_with("/api/v31/series/", {"asset": "BTC", "after": close - 1})
             fetch.return_value = deepcopy(fetch.return_value)
             fetch.return_value["next"]["markets"][1]["targetE8"] = "1"
-            with self.assertRaises(px.PredictXError):
+            with self.assertRaises(px.OddsFlockError):
                 CLIENT.upcoming("BTC", close - 1)
-            with self.assertRaises(px.PredictXError):
+            with self.assertRaises(px.OddsFlockError):
                 CLIENT.upcoming("BTC", close)
             fetch.reset_mock()
             for asset, stamp in (("btc", close), ("BTC", False), ("BTC", 0), ("BTC", 2**48)):
-                with self.assertRaises(px.PredictXError):
+                with self.assertRaises(px.OddsFlockError):
                     CLIENT.upcoming(asset, stamp)
             fetch.assert_not_called()
 
@@ -130,21 +130,21 @@ class Wire(unittest.TestCase):
         for o in v["orders"]:
             amount = int(o["quote"]["amountMicro"])
             for limit in (amount * 2, amount // 2, 0, 0.5, True, "00", None):
-                with self.assertRaises(px.PredictXError):
+                with self.assertRaises(px.OddsFlockError):
                     self.draft(v, o, self.snapshots(v, o), limit_micro=limit)
-            with self.assertRaisesRegex(px.PredictXError, "FEE_LIMIT"):
+            with self.assertRaisesRegex(px.OddsFlockError, "FEE_LIMIT"):
                 self.draft(v, o, self.snapshots(v, o), max_fee_wei=10**9 - 1)
             for field, value in (("to", ADDRESS), ("from", px._PINS["v3"]["contract"]),
                                  ("chainId", 1), ("value", "0x1"), ("gas", "0x1"),
                                  ("authorizationList", []), ("data", "0x")):
                 s = self.snapshots(v, o)
                 s[3]["transaction"][field] = value
-                with self.subTest(field=field), self.assertRaises(px.PredictXError):
+                with self.subTest(field=field), self.assertRaises(px.OddsFlockError):
                     self.draft(v, o, s)
             for delta in (-1, 1):
                 s = self.snapshots(v, o)
                 s[2]["amountMicro"] = str(amount + delta)
-                with self.assertRaisesRegex(px.PredictXError, "INVALID_QUOTE"):
+                with self.assertRaisesRegex(px.OddsFlockError, "INVALID_QUOTE"):
                     self.draft(v, o, s)
             for index, field, value in (
                 (0, "chainId", 31337), (1, "from", "0x" + "e" * 40), (1, "nonce", "10"),
@@ -156,14 +156,14 @@ class Wire(unittest.TestCase):
             ):
                 s = self.snapshots(v, o)
                 s[index][field] = value
-                with self.subTest(index=index, field=field), self.assertRaises(px.PredictXError):
+                with self.subTest(index=index, field=field), self.assertRaises(px.OddsFlockError):
                     self.draft(v, o, s)
             s = self.snapshots(v, o)
             if o["intent"]["action"] == "buy":
                 s[1]["balanceMicro"] = str(amount - 1)
             else:
                 s[1]["positions"][0][o["intent"]["side"].lower()] = "16"
-            with self.assertRaisesRegex(px.PredictXError, "INSUFFICIENT"):
+            with self.assertRaisesRegex(px.OddsFlockError, "INSUFFICIENT"):
                 self.draft(v, o, s)
 
     def test_freshness_terms_and_reorg(self):
@@ -172,18 +172,18 @@ class Wire(unittest.TestCase):
         for field in ("marketId", "targetE8", "asset", "closesAt", "question", "volumeMicro"):
             s = self.snapshots(v, order)
             s[0]["markets"][0][field] = "unapproved"
-            with self.assertRaises(px.PredictXError):
+            with self.assertRaises(px.OddsFlockError):
                 self.draft(v, order, s)
         for key, value in (("time", v["book"]["block"]["time"] - 45),
                            ("time", v["book"]["block"]["time"] + 6),
                            ("height", "1"), ("hash", TX), ("hash", px._ZERO)):
             s = self.snapshots(v, order)
             s[1]["block"][key] = value
-            with self.assertRaises(px.PredictXError):
+            with self.assertRaises(px.OddsFlockError):
                 self.draft(v, order, s)
         s = self.snapshots(v, order)
         s[3]["quote"]["block"]["height"] = str(10**9)
-        with self.assertRaises(px.PredictXError):
+        with self.assertRaises(px.OddsFlockError):
             self.draft(v, order, s)
 
     def test_public_profile_scope(self):
@@ -199,10 +199,10 @@ class Wire(unittest.TestCase):
         }}
         with patch.object(px, "_request", return_value=profile):
             self.assertEqual(CLIENT.profile(ADDRESS), profile)
-            with self.assertRaises(px.PredictXError):
+            with self.assertRaises(px.OddsFlockError):
                 CLIENT.profile("s01", "internal")
             prediction["origin"] = "https://invalid.invalid"
-            with self.assertRaises(px.PredictXError):
+            with self.assertRaises(px.OddsFlockError):
                 CLIENT.profile(ADDRESS)
 
 
@@ -228,11 +228,11 @@ class Prices(unittest.TestCase):
             for field, value in (("proof", "0x"), ("deltaE8", "0"), ("resultChanged", True),
                                  ("medianChanged", False), ("result", "NO"), ("priceE8", "0")):
                 fetch.return_value = {**response, field: value}
-                with self.assertRaises(px.PredictXError):
+                with self.assertRaises(px.OddsFlockError):
                     CLIENT.recheck(1)
             fetch.return_value = response
             response["sources"][0]["url"] = "https://invalid.invalid"
-            with self.assertRaises(px.PredictXError):
+            with self.assertRaises(px.OddsFlockError):
                 CLIENT.recheck(1)
 
     def test_primary_and_shared_settlement_receipts(self):
@@ -248,12 +248,12 @@ class Prices(unittest.TestCase):
                 patch.object(px, "_request", return_value=rec):
             self.assertEqual(CLIENT.receipt(TX), rec)
             rec.update(marketId=2, result="NO")
-            with self.assertRaises(px.PredictXError):
+            with self.assertRaises(px.OddsFlockError):
                 CLIENT.receipt(TX)
             del rec["proof"]
             self.assertEqual(CLIENT.receipt(TX), rec)
             rec["confirmations"] = "2"
-            with self.assertRaises(px.PredictXError):
+            with self.assertRaises(px.OddsFlockError):
                 CLIENT.receipt(TX)
 
 
@@ -271,11 +271,11 @@ class Transport(unittest.TestCase):
                 lambda: CLIENT.recheck(999), lambda: CLIENT.profile("s01?x=y", "internal"),
             ]
             for call in bad:
-                with self.assertRaises(px.PredictXError):
+                with self.assertRaises(px.OddsFlockError):
                     call()
             fetch.assert_not_called()
         with self.assertRaises(TypeError):
-            px.PredictX(origin="https://invalid.invalid")
+            px.OddsFlock(origin="https://invalid.invalid")
         for name in ("sign", "broadcast", "send", "sign_message", "approve"):
             self.assertFalse(hasattr(CLIENT, name))
 
@@ -284,15 +284,15 @@ class Transport(unittest.TestCase):
             if payload == b"{}":
                 self.assertEqual(px._decode(payload), {})
             else:
-                with self.assertRaises(px.PredictXError):
+                with self.assertRaises(px.OddsFlockError):
                     px._decode(payload)
 
     def test_network_guard_and_retry(self):
-        with self.assertRaisesRegex(px.PredictXError, "UNSUPPORTED_PATH"):
+        with self.assertRaisesRegex(px.OddsFlockError, "UNSUPPORTED_PATH"):
             px._request("https://invalid.invalid")
-        with self.assertRaisesRegex(px.PredictXError, "UNSUPPORTED_PATH"):
+        with self.assertRaisesRegex(px.OddsFlockError, "UNSUPPORTED_PATH"):
             px._request("/api/v31/forecasts/", body={})
-        with self.assertRaisesRegex(px.PredictXError, "REDIRECT_REJECTED"):
+        with self.assertRaisesRegex(px.OddsFlockError, "REDIRECT_REJECTED"):
             px._NoRedirect().redirect_request(None, io.BytesIO(), 302, "", {}, "https://invalid.invalid")
         url = px._ORIGIN + px._ROOT
         with patch("urllib.request.build_opener") as build:
@@ -302,14 +302,14 @@ class Transport(unittest.TestCase):
             body = io.BytesIO(b'{"error":{"code":"SOURCE_UNAVAILABLE"}}')
             opener = build.return_value
             opener.open.side_effect = urllib.error.HTTPError(url, 503, "", headers, body)
-            with self.assertRaisesRegex(px.PredictXError, "SOURCE_UNAVAILABLE") as caught:
+            with self.assertRaisesRegex(px.OddsFlockError, "SOURCE_UNAVAILABLE") as caught:
                 CLIENT.discover()
             self.assertEqual((caught.exception.status, caught.exception.retry_after), (503, 10))
             self.assertEqual(opener.open.call_count, 1)
             self.assertEqual(opener.open.call_args.args[0].full_url, url)
             headers["Content-Length"] = str(px._LIMIT + 1)
             opener.open.side_effect = urllib.error.HTTPError(url, 200, "", headers, io.BytesIO())
-            with self.assertRaisesRegex(px.PredictXError, "PAYLOAD_TOO_LARGE"):
+            with self.assertRaisesRegex(px.OddsFlockError, "PAYLOAD_TOO_LARGE"):
                 CLIENT.discover()
 
 

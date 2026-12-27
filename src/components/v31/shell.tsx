@@ -40,7 +40,7 @@ const info = {
 }
 export function hubPageInfo(page: HubPage, en: boolean): Metadata {
   const [label, description] = info[page][Number(en)]
-  const title = label + ' · PredictX'
+  const title = label + ' · OddsFlock'
   const path = '/' + page + '/'
   const zh = origin + path,
     english = origin + '/en' + path,
@@ -61,7 +61,7 @@ export function hubPageInfo(page: HubPage, en: boolean): Metadata {
       title,
       description,
       url,
-      siteName: 'PredictX',
+      siteName: 'OddsFlock',
       type: 'website',
       locale: en ? 'en_US' : 'zh_CN',
     },
@@ -85,10 +85,10 @@ export function HubPageShell({
     description,
     url: origin + (en ? '/en/' : '/') + page + '/',
     inLanguage: lang,
-    isPartOf: { '@type': 'WebSite', name: 'PredictX', url: origin + '/' },
+    isPartOf: { '@type': 'WebSite', name: 'OddsFlock', url: origin + '/' },
     about: {
       '@type': 'WebAPI',
-      name: 'PredictX',
+      name: 'OddsFlock',
       url: origin + '/api/v31/',
       documentation: origin + '/en/docs/',
       version,
@@ -108,7 +108,7 @@ export function HubPageShell({
       <footer className="ax-foot">
         <div className="ax-bound">
           <span>
-            PredictX v{version} · {en ? 'Base Vibenet · Test tokens only' : 'Base Vibenet · 仅限测试代币'}
+            OddsFlock v{version} · {en ? 'Base Vibenet · Test tokens only' : 'Base Vibenet · 仅限测试代币'}
           </span>
           <nav aria-label={en ? 'Developer resources' : '开发资源'}>
             <a href={origin + '/api/v31/'}>REST API</a>

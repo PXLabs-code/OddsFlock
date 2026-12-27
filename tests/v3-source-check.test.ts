@@ -43,7 +43,7 @@ const success: typeof fetch = async (input, init) => {
   assert.equal(init?.cache, 'no-store')
   assert.deepEqual(init?.headers, {
     accept: 'application/json',
-    'user-agent': 'PredictX/3.0 (public test market data)',
+    'user-agent': 'OddsFlock/3.0 (public test market data)',
   })
   return Response.json(payloads()[index])
 }

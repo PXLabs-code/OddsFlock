@@ -507,7 +507,7 @@ function checkMessage(message: unknown, address: Address, chainId: NetworkId) {
       nonce: parsed.nonce,
       issuedAt: parsed.issuedAt,
       expirationTime: parsed.expirationTime,
-      statement: 'Sign in to PredictX for testnet use only. No transaction or token approval.',
+      statement: 'Sign in to OddsFlock for testnet use only. No transaction or token approval.',
     }) !== message
   )
     throw new LoginFailure('SIWE_INVALID')
@@ -798,8 +798,8 @@ export function friendlyError(error: unknown, t: Translate) {
     return t('操作过于频繁，请稍后重试。', 'Too many requests. Try again shortly.')
   if (msg === 'code')
     return t(
-      '合约字节码与 PredictX 版本不符，已停止交互。',
-      'This contract does not match the PredictX bytecode. Interaction blocked.',
+      '合约字节码与 OddsFlock 版本不符，已停止交互。',
+      'This contract does not match the OddsFlock bytecode. Interaction blocked.',
     )
   if (/insufficient funds|insufficient balance for|gas required exceeds|fee payment/i.test(msg))
     return t('测试 ETH 不足以支付订单或手续费。', 'Insufficient test ETH for the order or network fee.')

@@ -255,7 +255,7 @@ async function fixture(page: Page, baseURL: string, edition?: ReturnType<typeof 
           if (!wallet.__localForecastRequest) throw Error('Missing local wallet bridge')
           const value = await wallet.__localForecastRequest(prompt)
           if (prompt.method === 'eth_signTypedData_v4')
-            window.dispatchEvent(new Event('predictx:test-signature-returned'))
+            window.dispatchEvent(new Event('oddsflock:test-signature-returned'))
           if (value === null) throw Object.assign(Error('Cancelled'), { code: 4001 })
           return value
         },
@@ -263,7 +263,7 @@ async function fixture(page: Page, baseURL: string, edition?: ReturnType<typeof 
       const info = {
         uuid: crypto.randomUUID(),
         name: 'Local forecast tester',
-        rdns: 'test.predictx.forecast',
+        rdns: 'test.oddsflock.forecast',
         icon: 'data:,',
       }
       const announce = () =>
@@ -566,7 +566,7 @@ test('Navigation to a different strike invalidates a pending wallet signature an
       window.history.pushState({}, '', url)
       window.dispatchEvent(new PopStateEvent('popstate'))
       window.addEventListener(
-        'predictx:test-signature-returned',
+        'oddsflock:test-signature-returned',
         () => {
           document.body.dataset.returned = 'true'
         },

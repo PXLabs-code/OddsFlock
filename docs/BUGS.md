@@ -1,4 +1,4 @@
-# PredictX 钱包故障清单
+# OddsFlock 钱包故障清单
 
 2026-12-27 UTC · `fix/wallet-auth` · 基线 `707e215`。每条的“复现”与“实际”指修复前或文中指定的对照构建。`VERIFIED` 限于列明的隔离环境，不代表实机验收或上线。现场问题单独跟踪，未使用 `CLOSED`。详见[验收报告](incidents/2026-12-27-wallet-auth-acceptance.md)。
 

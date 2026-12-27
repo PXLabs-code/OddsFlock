@@ -73,7 +73,7 @@ async function main() {
   const guide = await (await download(forecastGuidePath)).text()
   assert.equal(guide, publicForecastGuide(published))
   assert.deepEqual(await (await download(forecastSchemaPath)).json(), publicForecastSchema(published))
-  for (const name of ['v3.mjs', 'delegate.mjs', 'v2.mjs', 'predictx.py']) {
+  for (const name of ['v3.mjs', 'delegate.mjs', 'v2.mjs', 'oddsflock.py']) {
     for (const file of [name, name + '.sha256']) {
       const served = await (await download('/sdk/' + file)).arrayBuffer()
       const expected = await readFile('public/sdk/' + file)

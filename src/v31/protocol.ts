@@ -30,7 +30,7 @@ export const hubOps = [
     key: 'series',
     name: 'v31_list_series',
     description:
-      'Find published PredictX contracts. Pass asset such as BTC for all thresholds at its next cutoff across series. Optional after is an exclusive UTC second and defaults to now plus 180 seconds. These are terms only. Recheck with v3_list_markets and use the same series slug on every call.',
+      'Find published OddsFlock contracts. Pass asset such as BTC for all thresholds at its next cutoff across series. Optional after is an exclusive UTC second and defaults to now plus 180 seconds. These are terms only. Recheck with v3_list_markets and use the same series slug on every call.',
     inputSchema: input({
       asset: {
         type: 'string',

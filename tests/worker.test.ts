@@ -16,7 +16,7 @@ import type worker from '../worker/index'
 import { localWorkerSource } from './wallet-worker-lab'
 import { walletReadOnly } from '../src/web3/wallet-policy'
 
-const origin = process.env.WALLET_ORIGIN || 'https://predictx.invalid'
+const origin = process.env.WALLET_ORIGIN || 'https://oddsflock.invalid'
 const bindings = { DB: localDatabase() }
 const modulePath = pathToFileURL(resolve('dist/server/index.js')).href
 const compiled = import(modulePath).then(
@@ -81,7 +81,7 @@ test('Packaged migration matches the tested schema and static routes serve their
     assert(!csp.includes('unsafe-eval'))
     assert(!csp.includes('127.0.0.1'))
     const html = await r.text()
-    assert.match(html, /PredictX/)
+    assert.match(html, /OddsFlock/)
     const scripts = new Set(["'self'"])
     for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
       if (m[2]) scripts.add("'sha256-" + createHash('sha256').update(m[2]).digest('base64') + "'")
@@ -179,7 +179,7 @@ test('Public discovery and MCP are served without redirects or wallet credential
     assert(!response.headers.has('set-cookie'))
     assert((await response.text()).includes(origin))
   }
-  for (const name of ['v3.mjs', 'v2.mjs', 'delegate.mjs', 'predictx.py']) {
+  for (const name of ['v3.mjs', 'v2.mjs', 'delegate.mjs', 'oddsflock.py']) {
     const file = await get('/sdk/' + name)
     assert.equal(file.status, 200)
     assert.match(

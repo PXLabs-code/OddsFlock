@@ -1,6 +1,6 @@
-# PredictX 2.0 发布核验
+# OddsFlock 2.0 发布核验
 
-核验日期为 2026 年 12 月 27 日 UTC。服务位于 [PredictX](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/)。[链上证据](testnet.md) 与 [安全边界](security.md) 应与本记录一同查看。开发网读数会变化，以下数据用于核对当时的发布过程。
+核验日期为 2026 年 12 月 27 日 UTC。服务位于 [OddsFlock](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/)。[链上证据](testnet.md) 与 [安全边界](security.md) 应与本记录一同查看。开发网读数会变化，以下数据用于核对当时的发布过程。
 
 ## 资产、身份与执行
 

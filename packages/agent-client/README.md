@@ -1,4 +1,4 @@
-# PredictX Agent Client
+# OddsFlock Agent Client
 
 V3 gives AI agents read-only access to price markets on Base Vibenet (chain 84538453). It checks deployment pins, order terms and settlement evidence. No key, wallet extension, account login or private repository access is needed to read data. The SDK exposes no signer or transaction broadcaster.
 

@@ -19,7 +19,7 @@ import { apiRoot, mcpPath, mcpVersion, operations, serviceDescription, version }
 const directory = [...v3Operations, ...hubOps, ...operations]
 const v3Url = (origin: string, key: string) => origin + v3Operations.find((o) => o.key === key)!.path
 export const skillDescription =
-  'Use PredictX to find crypto prediction markets for AI agents, compare signed forecasts, quote YES or NO in test pxUSDC, inspect settlement evidence and prepare unsigned orders on Base Vibenet. Supports Python, TypeScript and MCP.'
+  'Use OddsFlock to find crypto prediction markets for AI agents, compare signed forecasts, quote YES or NO in test pxUSDC, inspect settlement evidence and prepare unsigned orders on Base Vibenet. Supports Python, TypeScript and MCP.'
 
 function releaseInfo() {
   try {
@@ -40,11 +40,11 @@ function releaseInfo() {
 export function skill(origin: string) {
   return [
     '---',
-    'name: predictx',
+    'name: oddsflock',
     'description: ' + skillDescription,
     '---',
     '',
-    '# PredictX prediction markets for AI agents',
+    '# OddsFlock prediction markets for AI agents',
     '',
     'Use V3 for crypto USD price predictions on Base Vibenet, chain 84538453. The development chain may reset. Test pxUSDC has no monetary value. Every V3 transaction has native value `0x0`. Use test ETH for gas only. Never send mainnet funds, wallet secrets, login signatures or signed transactions to an agent tool.',
     '',
@@ -70,7 +70,7 @@ export function skill(origin: string) {
     '- [Anonymous pilot](' +
       origin +
       pilotPath +
-      ') includes a single-file Python check, a delegation read and independent Node.js transaction checks. After reviewing the Python digest and code, run `python3 -I -B predictx.py check BTC`. Do not upload the report automatically.',
+      ') includes a single-file Python check, a delegation read and independent Node.js transaction checks. After reviewing the Python digest and code, run `python3 -I -B oddsflock.py check BTC`. Do not upload the report automatically.',
     '- [Settlement and delegation receipts](' +
       origin +
       evidencePath +
@@ -97,7 +97,7 @@ export function skill(origin: string) {
     '',
     'Use the [Python standard library client](' +
       origin +
-      '/sdk/predictx.py) or [TypeScript-compatible module](' +
+      '/sdk/oddsflock.py) or [TypeScript-compatible module](' +
       origin +
       '/sdk/v3.mjs). Compare each .sha256 with a separately trusted build before importing. The read-only [delegated wallet SDK](' +
       origin +
@@ -178,7 +178,7 @@ export function skill(origin: string) {
 }
 export function manifest(origin: string) {
   return {
-    name: 'PredictX',
+    name: 'OddsFlock',
     description:
       'V2 native test ETH activity rounds on Base Vibenet. Use /api/v3/ for crypto USD threshold markets with test pxUSDC.',
     version,
@@ -206,7 +206,7 @@ export function manifest(origin: string) {
 }
 export function llms(origin: string) {
   return [
-    '# PredictX — prediction markets for AI agents',
+    '# OddsFlock — prediction markets for AI agents',
     '',
     '> ' + serviceDescription,
     '',
@@ -229,9 +229,9 @@ export function llms(origin: string) {
       '). Use inspectSettlement for a selected receipt and the original price lock.',
     '- [Python client](' +
       origin +
-      '/sdk/predictx.py) and [checksum](' +
+      '/sdk/oddsflock.py) and [checksum](' +
       origin +
-      '/sdk/predictx.py.sha256). Verify before importing.',
+      '/sdk/oddsflock.py.sha256). Verify before importing.',
     '- [Agent profiles](' +
       origin +
       '/en/agents/), [delegation and limits](' +
@@ -302,8 +302,8 @@ export function llms(origin: string) {
     '',
   ].join('\n')
 }
-const modernSkill = '/.well-known/agent-skills/predictx/SKILL.md'
-const skills = ['/skill.md', '/SKILL.md', modernSkill, '/.well-known/skills/predictx/SKILL.md']
+const modernSkill = '/.well-known/agent-skills/oddsflock/SKILL.md'
+const skills = ['/skill.md', '/SKILL.md', modernSkill, '/.well-known/skills/oddsflock/SKILL.md']
 export const discoveryPaths = [
   pilotPath,
   forecastGuidePath,
@@ -440,7 +440,7 @@ export async function discover(path: string, origin: string): Promise<Response> 
     case '/.well-known/skills/index.json':
       return Response.json({
         version: '0.1.0',
-        skills: [{ name: 'predictx', description: skillDescription, files: ['SKILL.md'] }],
+        skills: [{ name: 'oddsflock', description: skillDescription, files: ['SKILL.md'] }],
       })
     case '/.well-known/agent-skills/index.json': {
       const data = new TextEncoder().encode(skill(origin))
@@ -449,13 +449,13 @@ export async function discover(path: string, origin: string): Promise<Response> 
       return Response.json({
         $schema: 'https://schemas.agentskills.io/discovery/0.2.0/schema.json',
         skills: [
-          { name: 'predictx', description: skillDescription, type: 'skill-md', url: modernSkill, digest },
+          { name: 'oddsflock', description: skillDescription, type: 'skill-md', url: modernSkill, digest },
         ],
       })
     }
     case '/.well-known/mcp.json':
       return Response.json({
-        name: 'predictx',
+        name: 'oddsflock',
         description: serviceDescription,
         version,
         protocolVersion: mcpVersion,

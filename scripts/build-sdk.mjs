@@ -33,7 +33,7 @@ export async function publicSdk() {
       define: { 'process.env.NODE_ENV': '"production"' },
       banner: {
         js:
-          '// PredictX ' +
+          '// OddsFlock ' +
           v.toUpperCase() +
           ' · Public testnet client. No signing or broadcasting.\n// Independently verify the release and local budget before authorizing any call.',
       },
@@ -78,7 +78,7 @@ export async function publicSdk() {
     assets[name] = Buffer.from(file.contents)
     assets[name + '.sha256'] = Buffer.from(hash + '  ' + name + '\n')
   }
-  const python = join(project, 'packages', 'python', 'predictx.py')
+  const python = join(project, 'packages', 'python', 'oddsflock.py')
   assert((await lstat(python)).isFile())
   const py = await readFile(python)
   assert(py.length > 5000 && py.length <= 192 * 1024)
@@ -86,9 +86,9 @@ export async function publicSdk() {
     py.toString(),
     /PX_V3_ORACLE_KEY|eth_sendRawTransaction|eth_sendTransaction|personal_sign|subprocess\.|import (?:os|subprocess)/,
   )
-  assets['predictx.py'] = py
-  assets['predictx.py.sha256'] = Buffer.from(
-    createHash('sha256').update(py).digest('hex') + '  predictx.py\n',
+  assets['oddsflock.py'] = py
+  assets['oddsflock.py.sha256'] = Buffer.from(
+    createHash('sha256').update(py).digest('hex') + '  oddsflock.py\n',
   )
   return assets
 }

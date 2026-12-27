@@ -99,8 +99,8 @@ export function WalletModal({
           </div>
           <Dialog.Description className="sr-only">
             {t(
-              '管理 PredictX 测试网钱包登录与连接。',
-              'Manage your PredictX testnet wallet connection and sign-in.',
+              '管理 OddsFlock 测试网钱包登录与连接。',
+              'Manage your OddsFlock testnet wallet connection and sign-in.',
             )}
           </Dialog.Description>
           {children}

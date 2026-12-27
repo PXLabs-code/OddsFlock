@@ -11,7 +11,7 @@ export async function walletOwner(reader: V3Reader, wallet: Address, blockNumber
   check(
     code && keccak256(code) === walletRuntimeHash,
     'UNVERIFIED_WALLET',
-    'The address is not a pinned PredictX Agent Wallet.',
+    'The address is not a pinned OddsFlock Agent Wallet.',
   )
   const target = { abi: walletAbi, address: wallet, blockNumber }
   const [network, owner, markets, oracle, signer] = await Promise.all([

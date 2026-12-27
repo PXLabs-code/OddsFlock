@@ -14,11 +14,11 @@ const { basename, dirname, extname } = posix
 const root = fileURLToPath(new URL('../', import.meta.url))
 const input = join(root, 'out')
 const output = join(root, 'dist')
-const origin = new URL(process.env.WALLET_ORIGIN || 'https://predictx.invalid')
+const origin = new URL(process.env.WALLET_ORIGIN || 'https://oddsflock.invalid')
 assert.equal(origin.protocol, 'https:')
 assert.equal(
   origin.origin,
-  process.env.WALLET_ORIGIN || 'https://predictx.invalid',
+  process.env.WALLET_ORIGIN || 'https://oddsflock.invalid',
   'WALLET_ORIGIN must be an exact HTTPS origin, without a slash',
 )
 assert(!origin.username && !origin.password)
@@ -78,7 +78,7 @@ const windowsSegments = new Map(
 )
 function isPublicAsset(path) {
   if (path.split('/').some((p) => p.startsWith('.'))) return false
-  if (/^sdk\/(?:(?:v[23]|delegate)\.mjs|predictx\.py)(?:\.sha256)?$/.test(path)) return true
+  if (/^sdk\/(?:(?:v[23]|delegate)\.mjs|oddsflock\.py)(?:\.sha256)?$/.test(path)) return true
   if (path === '404.html' || path === 'mark.svg') return true
   const file = basename(path)
   const dir = dirname(path)

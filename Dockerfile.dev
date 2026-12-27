@@ -18,7 +18,7 @@ RUN --mount=type=cache,target=/home/node/.npm,uid=1000,gid=1000 \
 FROM deps AS qa
 ENV PLAYWRIGHT_BROWSERS_PATH=/home/node/browsers \
     PX_D1_TOOLS=/home/node/d1 \
-    WALLET_ORIGIN=https://predictx.invalid
+    WALLET_ORIGIN=https://oddsflock.invalid
 USER root
 RUN ./node_modules/.bin/playwright install-deps chromium firefox webkit \
     && rm -rf /var/lib/apt/lists/*

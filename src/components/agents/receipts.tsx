@@ -159,8 +159,8 @@ export function Receipts({ en, initial }: { en: boolean; initial: string }) {
           </div>
           <p>
             {t(
-              '通过 PredictX API 和官方 RPC 交叉核对交易收据，无需登录。',
-              'Cross-check the PredictX receipt API against the official RPC. No login required.',
+              '通过 OddsFlock API 和官方 RPC 交叉核对交易收据，无需登录。',
+              'Cross-check the OddsFlock receipt API against the official RPC. No login required.',
             )}
           </p>
         </div>

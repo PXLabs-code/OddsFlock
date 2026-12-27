@@ -41,7 +41,7 @@ const transport =
     assert.equal(init?.signal?.aborted, false)
     assert.deepEqual(init?.headers, {
       accept: 'application/json',
-      'user-agent': 'PredictX/3.0 (public test market data)',
+      'user-agent': 'OddsFlock/3.0 (public test market data)',
     })
     return Response.json([sample.coinbase, sample.bitstamp, sample.crypto][index])
   }

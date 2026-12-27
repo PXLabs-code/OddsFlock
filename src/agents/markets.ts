@@ -72,7 +72,7 @@ const issues = {
   NOT_SETTLEABLE: 'Only expired, unsettled metric rounds may be settled.',
   ROUND_ACTIVE: 'The previous round must be settled first.',
   UNVERIFIED_RECEIPT: 'Could not verify the transaction, block or event. Do not resubmit automatically.',
-  UNKNOWN_RECEIPT: 'No mined PredictX receipt found. Check the transaction hash and retry later.',
+  UNKNOWN_RECEIPT: 'No mined OddsFlock receipt found. Check the transaction hash and retry later.',
 } as const
 function fail(code: keyof typeof issues, status = 409): never {
   throw new ServiceError(code, issues[code], status)

@@ -23,7 +23,7 @@ const quote = {
   blockHeight: String(pin.net.block + 5n),
   blockHash: numberToHex(2026, { size: 32 }),
 }
-const base = { schema: 'predictx.first-quote.v1', sdkSha256: reviewed, chainId: 84538453, testnet: true }
+const base = { schema: 'oddsflock.first-quote.v1', sdkSha256: reviewed, chainId: 84538453, testnet: true }
 const success = {
   ...base,
   stage: 'complete',

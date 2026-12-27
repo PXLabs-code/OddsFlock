@@ -61,7 +61,7 @@ export function Terminal({ view }: { view: View }) {
       <footer className="ax-foot">
         <div className="ax-bound">
           <span>
-            PredictX <b>v{version}</b> ·{' '}
+            OddsFlock <b>v{version}</b> ·{' '}
             {t('开发网实验 · 测试 ETH 无现金价值', 'Devnet experiment · Test ETH has no cash value')}
           </span>
           <nav aria-label={t('更多资源', 'Resources')}>

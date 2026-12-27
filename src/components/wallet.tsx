@@ -72,7 +72,7 @@ function MobileTransfer({ url }: { url: string }) {
               level="M"
               marginSize={4}
               role="img"
-              title={t('PredictX 链上市场网址', 'PredictX on-chain markets URL')}
+              title={t('OddsFlock 链上市场网址', 'OddsFlock on-chain markets URL')}
             />
           </Suspense>
           <p>

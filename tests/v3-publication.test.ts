@@ -49,7 +49,7 @@ test('each immutable threshold derives from the same multi-venue reference minut
 })
 test('V3 routes expose fixed metadata and fail closed before an RPC for malformed inputs', async () => {
   const req = (suffix: string, init?: RequestInit) =>
-    handleAgentRequest(new Request('https://predictx.example/api/v3/' + suffix, init))
+    handleAgentRequest(new Request('https://oddsflock.example/api/v3/' + suffix, init))
   const root = await (await req('')).json()
   assert.equal(root.version, '3.1.0')
   assert.equal(root.tools.length, 8)

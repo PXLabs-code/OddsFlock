@@ -23,7 +23,7 @@ import {
   type Wallet,
 } from '../src/web3/client'
 
-const origin = new URL('https://predictx.example')
+const origin = new URL('https://oddsflock.example')
 const address = getAddress('0x1234567890abcdef1234567890abcdef12345678')
 const chainId = 84538453
 const account = { chainId, address } as const
@@ -174,7 +174,7 @@ function signInFixture(t: TestContext) {
       nonce: '1234567890',
       issuedAt,
       expirationTime: new Date(issuedAt.getTime() + 300000),
-      statement: 'Sign in to PredictX for testnet use only. No transaction or token approval.',
+      statement: 'Sign in to OddsFlock for testnet use only. No transaction or token approval.',
     })
     return Response.json({ message })
   })
@@ -310,7 +310,7 @@ function injectedLogin(t: TestContext, fault = '') {
     nonce: 'diagnosticCanary',
     issuedAt,
     expirationTime: new Date(issuedAt.getTime() + 300000),
-    statement: 'Sign in to PredictX for testnet use only. No transaction or token approval.',
+    statement: 'Sign in to OddsFlock for testnet use only. No transaction or token approval.',
   })
   const signature = '0x' + '23'.repeat(65)
   let exactParams = false
