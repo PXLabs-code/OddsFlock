@@ -1,6 +1,8 @@
 // Browser only. Every signing boundary is an explicit click after a simulation.
 import { isAddressEqual, isHash, zeroHash, numberToHex, type Address, type Hash } from 'viem'
 import { assertSigner, type Provider, type Session } from '../web3/client'
+import { requestWalletAction } from '../web3/wallet-action'
+import { walletBlocked } from '../web3/wallet-policy'
 import { seriesBook } from '../v31/series/registry'
 import { publicV3, requireV3, type V3Network } from './config'
 import { verifyV3Intent } from './intent'
@@ -145,14 +147,14 @@ export async function requestV3(
     if (!valid()) fail('SESSION_CHANGED')
     const entry: Entry = { id: crypto.randomUUID(), time: Date.now(), status: 'unknown', intent, plan }
     replace(net, from, entry)
-    if (!valid()) {
+    if (!valid() || walletBlocked()) {
       replace(net, from, null, entry)
       fail('SESSION_CHANGED')
     }
     const reply = (async () => {
       try {
         return {
-          value: await provider.request({
+          value: await requestWalletAction(provider, {
             method: 'eth_sendTransaction',
             params: [
               {

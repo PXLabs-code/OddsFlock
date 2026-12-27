@@ -14,6 +14,7 @@ import {
   WalletCards,
 } from 'lucide-react'
 import { useWallet } from '@/components/wallet'
+import { WalletPaused } from '../wallet-paused'
 import { short } from '@/web3/client'
 import { networks } from '@/web3/networks'
 import { useSeries, seriesName } from './series'
@@ -182,10 +183,11 @@ function Activity({
 }
 export function Portfolio({ book, portfolio, en, refresh, now }: AccountProps) {
   const { slug, query } = useSeries()
-  const { session, show, wallet, ready } = useWallet()
+  const { session, show, wallet, ready, blocked } = useWallet()
   const t = language(en)
   const positions = portfolio?.positions.filter((p) => BigInt(p.yes) || BigInt(p.no)) || []
   const open = positions.filter((p) => !p.claimed).length
+  if (blocked) return <WalletPaused en={en} />
   if (!session || session.chainId !== 84538453)
     return (
       <div className="vx-card vx-no-wallet">

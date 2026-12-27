@@ -1,5 +1,6 @@
 import { handleAgentRequest, isAgentPath } from '../src/agents/server'
 import { handleWallet, type WalletEnvironment } from '../src/web3/auth/worker'
+import { walletReadOnly } from '../src/web3/wallet-policy'
 import { defaultChain, networks } from '../src/web3/networks'
 
 type Asset = {
@@ -11,7 +12,13 @@ type Asset = {
 }
 declare const ASSETS: Record<string, Asset>
 declare const PUBLIC_ORIGIN: string
-type Bindings = Pick<WalletEnvironment, 'DB'> & { PX_V3_ORACLE_KEY?: `0x${string}` }
+type Bindings = Pick<WalletEnvironment, 'DB'> & {
+  PX_V3_ORACLE_KEY?: `0x${string}`
+  WALLET_READ_ONLY?: string
+}
+// One literal is bound by packaging and checked against the build receipt.
+// A request Host, cookie or client flag can never select the policy.
+const site = { WALLET_ORIGIN: PUBLIC_ORIGIN }
 const publicChain: 84538453 = defaultChain
 const publicRpc: 'https://rpc.vibes.base.org' = networks[publicChain].rpc
 const security = {
@@ -125,18 +132,20 @@ const worker = {
       path.split('/').some((p) => p === '.' || p === '..')
     )
       return empty(400)
+    const readOnly = walletReadOnly(site.WALLET_ORIGIN, env.WALLET_READ_ONLY)
     if (isAgentPath(url.pathname))
       return apiResponse(
         request,
         await handleAgentRequest(
           request,
-          PUBLIC_ORIGIN,
+          site.WALLET_ORIGIN,
           undefined,
           {
             db: env.DB,
             attestationKey: env.PX_V3_ORACLE_KEY,
           },
           {
+            readOnly,
             peer: request.headers.get('CF-Connecting-IP') || 'shared',
             defer: ctx && typeof ctx.waitUntil === 'function' ? (task) => ctx.waitUntil(task) : undefined,
           },
@@ -147,7 +156,7 @@ const worker = {
       // Signing material belongs only in the JSON body, never a query string.
       const response = url.search
         ? Response.json({ error: 'invalid' }, { status: 400 })
-        : await handleWallet(request, { DB: env.DB, WALLET_ORIGIN: PUBLIC_ORIGIN })
+        : await handleWallet(request, { DB: env.DB, ...site, WALLET_READ_ONLY: readOnly })
       return apiResponse(request, response, false)
     }
     if (path === '/api' || path.startsWith('/api/')) return empty(404)

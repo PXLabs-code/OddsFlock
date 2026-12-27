@@ -1,9 +1,44 @@
 import { test, expect } from '@playwright/test'
-import { loopback, setupWallet, openWallet } from './wallet-fixture'
-test.use({ trace: 'off', video: 'off', serviceWorkers: 'block' })
-test.beforeEach(({ baseURL }) =>
-  test.skip(!baseURL || !loopback(baseURL), 'Local approved test identity only'),
-)
+import { isolateLogin, setupWallet, openWallet, signInWallet } from './wallet-fixture'
+test.use({ trace: 'off', screenshot: 'off', video: 'off', serviceWorkers: 'block' })
+test.beforeEach(async ({ context, baseURL }) => isolateLogin(context, baseURL))
+
+test('same-provider metadata arriving only after login restores the checked account without a new prompt', async ({
+  page,
+}) => {
+  // Session rendering can precede provider discovery. Emulate a late response
+  // to the new document's request, including after a full page reload.
+  await page.addInitScript(() => {
+    window.addEventListener('eip6963:requestProvider', () => {
+      document.documentElement.dataset.discoveryRequested = 'true'
+    })
+  })
+  const wallet = await setupWallet(page, { delayedAnnouncement: 'manual' })
+  const trigger = page.locator('.ax-head .top-wallet')
+  const announce = () => page.evaluate(() => window.dispatchEvent(new Event('predictx:test-announce')))
+  await page.goto('./agents/?publish=1')
+  await signInWallet(page)
+  await expect(trigger).toHaveAttribute('data-wallet-ready', 'true')
+  await announce()
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          localStorage.getItem('predictx.wallet.provider.v1')?.startsWith('test.predictx.wallet:') ===
+          true,
+      ),
+    )
+    .toBe(true)
+  await page.reload()
+  await expect(trigger).toHaveAttribute('data-verified', 'true')
+  await expect(page.locator('html')).toHaveAttribute('data-discovery-requested', 'true')
+  await expect(trigger).not.toHaveAttribute('data-wallet-ready', 'true')
+  await announce()
+  await expect(trigger).toHaveAttribute('data-wallet-ready', 'true')
+  await expect(page.getByRole('button', { name: '复核预测', exact: true })).toBeVisible()
+  expect(wallet.calls.filter((method) => method === 'eth_requestAccounts')).toHaveLength(1)
+  expect(wallet.calls.filter((method) => method === 'personal_sign')).toHaveLength(1)
+})
 
 test('a security verdict blocks the next prompt, even if the provider uses 4001', async ({ page }) => {
   await page.addInitScript(() => {
@@ -81,6 +116,8 @@ test('forecast login survives a lost session read after a verified signature', a
   await expect(page.getByRole('dialog')).toBeHidden()
   const trigger = page.locator('.ax-head .top-wallet')
   await expect(trigger).toHaveAttribute('data-verified', 'true')
+  await expect(trigger).toHaveAttribute('data-wallet-ready', 'true')
+  await expect(page.getByRole('button', { name: '复核预测', exact: true })).toBeVisible()
   expect(dropped).toBe(1)
   expect(logouts).toBe(0)
   expect(wallet.calls.filter((c) => c === 'personal_sign')).toHaveLength(1)
@@ -88,5 +125,8 @@ test('forecast login survives a lost session read after a verified signature', a
   await page.evaluate(() => localStorage.removeItem('predictx.wallet.provider.v1'))
   await page.reload()
   await expect(trigger).toHaveAttribute('data-verified', 'true')
+  await expect(trigger).not.toHaveAttribute('data-wallet-ready', 'true')
+  await expect(page.getByRole('button', { name: '核对已登录钱包', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '使用钱包登录', exact: true })).toHaveCount(0)
   expect(wallet.calls.filter((c) => c === 'personal_sign')).toHaveLength(1)
 })

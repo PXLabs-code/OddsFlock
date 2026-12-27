@@ -13,14 +13,19 @@ import {
   unlink,
   writeFile,
 } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
 
 test('Sites archives only the checked Worker, D1 migrations and MCP metadata', async (t) => {
-  const cwd = await mkdtemp(join(tmpdir(), 'px-release-'))
+  // Keep the disposable tree on the same local volume as the build inputs.
+  await mkdir('.px-lab', { recursive: true })
+  const cwd = await mkdtemp(resolve('.px-lab', 'px-release-'))
   t.after(() => rm(cwd, { recursive: true, force: true }))
-  await symlink(resolve('node_modules'), join(cwd, 'node_modules'), 'dir')
+  await symlink(
+    resolve('node_modules'),
+    join(cwd, 'node_modules'),
+    process.platform === 'win32' ? 'junction' : 'dir',
+  )
   for (const dir of [
     'out',
     'drizzle',
@@ -39,6 +44,7 @@ test('Sites archives only the checked Worker, D1 migrations and MCP metadata', a
   await mkdir(join(cwd, 'scripts'))
   for (const script of [
     'scripts/build-worker.mjs',
+    'scripts/build-static.mjs',
     'scripts/package-site.mjs',
     'scripts/build-sdk.mjs',
     'scripts/release-inputs.mjs',
@@ -61,6 +67,7 @@ test('Sites archives only the checked Worker, D1 migrations and MCP metadata', a
     'sdk/other.mjs',
     'markets/ai.jpg',
     'admin/index.html',
+    'agents/__next.other/__PAGE__.txt',
     'demo/index.txt',
     '_next/static/chunks/app/rankings/page-12345678.js',
   ]) {
@@ -124,12 +131,22 @@ test('Sites archives only the checked Worker, D1 migrations and MCP metadata', a
     assert.throws(() => run('package-site'), /Rebuild after changing/)
     await writeFile(file, original)
   }
-  await symlink(join(cwd, 'package.json'), join(cwd, 'src/linked.ts'))
+  // Windows may deny file symlinks even to the project owner. In that case
+  // exercise the same lstat/Dirent rejection with a real NTFS reparse point.
+  const unsafeLink = async (source: string, target: string) => {
+    try {
+      await symlink(source, target)
+    } catch (error) {
+      if (process.platform !== 'win32' || (error as NodeJS.ErrnoException).code !== 'EPERM') throw error
+      await symlink(join(cwd, 'drizzle/meta'), target, 'junction')
+    }
+  }
+  await unsafeLink(join(cwd, 'package.json'), join(cwd, 'src/linked.ts'))
   assert.throws(() => run('package-site'), /Expected a regular source file/)
   await unlink(join(cwd, 'src/linked.ts'))
   const migration = join(cwd, sql)
   await rename(migration, migration + '.original')
-  await symlink(migration + '.original', migration)
+  await unsafeLink(migration + '.original', migration)
   assert.throws(() => run('package-site'), /Expected a regular file/)
   await unlink(migration)
   await rename(migration + '.original', migration)
@@ -142,7 +159,7 @@ test('Sites archives only the checked Worker, D1 migrations and MCP metadata', a
     entries: { tag: string }[]
   }
   const paths = [worker, ...entries.map(({ tag }) => 'drizzle/' + tag + '.sql'), journal, hosting]
-  assert.deepEqual(tar('-tf', archive).toString().trim().split('\n'), paths)
+  assert.deepEqual(tar('-tf', archive).toString().trim().split(/\r?\n/), paths)
   assert.deepEqual(JSON.parse(tar('-xOf', archive, hosting).toString()), {
     project_id: site,
     d1: 'DB',

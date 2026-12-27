@@ -15,6 +15,7 @@ import { dollar } from '@/v3/protocol'
 import { useSeries } from './series'
 import type { V3Market, V3Portfolio, V3Evidence, V3Side, V3Intent } from '@/v3/types'
 import { useWallet } from '@/components/wallet'
+import { WalletPaused } from '../wallet-paused'
 import { language, navigate } from '../agents/common'
 import { cents, px, odds, usd, utc, actionName, state } from './format'
 import { Revision } from './observation'
@@ -90,7 +91,7 @@ export function TicketPanel({ m, en, selection, portfolio, evidence, now, stale,
   const [buy, change] = useState(!selection.sell)
   const [side, choose] = useState<V3Side>(selection.side)
   const [size, edit] = useState('100')
-  const { session, wallet, show, ready, stage } = useWallet()
+  const { session, wallet, show, ready, stage, blocked } = useWallet()
   const active =
     session &&
     session.chainId === net.chainId &&
@@ -149,7 +150,9 @@ export function TicketPanel({ m, en, selection, portfolio, evidence, now, stale,
       review({ from: session.address, action: 'settle', marketId: m.marketId, proof: evidence.proof })
   }
   const eligible = settlementReady(m, evidence)
-  const login = (
+  const login = blocked ? (
+    <WalletPaused en={en} />
+  ) : (
     <button
       className="vx-primary"
       type="button"

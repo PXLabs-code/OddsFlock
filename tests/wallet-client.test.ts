@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { getAddress, numberToHex } from 'viem'
 import { walletLanguage } from '../src/components/wallet-ui'
-import { inspectWallet, switchTestnet, type Provider } from '../src/web3/client'
+import { inspectWallet, loginCode, switchTestnet, type Provider } from '../src/web3/client'
 import { allowedChain, networks, type NetworkId } from '../src/web3/networks'
 
 const origin = 'https://predictx.example'
@@ -180,3 +180,62 @@ test('a wallet danger warning takes priority over an add-network error', async (
   )
   assert.deepEqual(calls, ['eth_chainId', 'wallet_switchEthereumChain'])
 })
+
+test('nested warnings and cancellation take precedence over unknown-chain fallback', async () => {
+  for (const failure of [
+    { code: 4902, data: { originalError: { cause: { message: 'Deceptive site ahead' } } } },
+    { code: 4001, data: { originalError: { code: 4902 } } },
+    { code: 4902, cause: { code: 4001 } },
+    { code: 4902, data: { originalError: { data: { message: '悪質 — 危険フラグ付き' } } } },
+  ]) {
+    const methods: string[] = []
+    const provider: Provider = {
+      async request({ method }) {
+        methods.push(method)
+        if (method === 'eth_chainId') return '0x1'
+        if (method === 'wallet_switchEthereumChain') throw failure
+        throw Error('unexpected prompt')
+      },
+    }
+    await assert.rejects(switchTestnet(provider, 84538453))
+    assert.deepEqual(methods, ['eth_chainId', 'wallet_switchEthereumChain'])
+  }
+})
+
+for (const method of ['wallet_switchEthereumChain', 'wallet_addEthereumChain']) {
+  test('reject resolved warnings and non-null success responses for ' + method, async () => {
+    const warning = Object.defineProperty(
+      { error: { code: 4001, data: { originalError: { message: 'malicious site' } } } },
+      'message',
+      {
+        get() {
+          throw Error('broken getter')
+        },
+      },
+    )
+    for (const [value, code] of [
+      [warning, 'SECURITY_RISK'],
+      [{ error: { code: 4001 } }, 'USER_REJECTED'],
+      [{ error: { code: 4902 } }, 'PROVIDER_ERROR'],
+      [true, 'PROVIDER_ERROR'],
+    ] as const) {
+      const calls: string[] = []
+      const provider: Provider = {
+        async request(input) {
+          calls.push(input.method)
+          if (input.method === 'eth_chainId') return '0x1'
+          if (input.method === method) return value
+          if (input.method === 'wallet_switchEthereumChain') throw { code: 4902 }
+          throw Error('unexpected request')
+        },
+      }
+      await assert.rejects(switchTestnet(provider, 84538453), (error) => loginCode(error) === code)
+      assert.deepEqual(
+        calls,
+        method === 'wallet_switchEthereumChain'
+          ? ['eth_chainId', method]
+          : ['eth_chainId', 'wallet_switchEthereumChain', method],
+      )
+    }
+  })
+}

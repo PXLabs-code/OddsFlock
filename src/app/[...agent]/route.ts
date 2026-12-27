@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation'
 import { isAgentPath, handleAgentRequest } from '@/agents/server'
 
 import { localDatabase } from '@/web3/auth/local'
+import { walletReadOnly } from '@/web3/wallet-policy'
 import type { WalletDatabase } from '@/web3/auth/store'
 let directory: WalletDatabase | undefined
 
@@ -35,6 +36,7 @@ async function route(request: Request) {
     origin,
     undefined,
     local ? { db: directory } : undefined,
+    { readOnly: !local || walletReadOnly(origin, process.env.WALLET_READ_ONLY) },
   )
 }
 export { route as GET, route as POST, route as HEAD, route as OPTIONS }

@@ -1,44 +1,50 @@
 # PredictX 本地开发交接
 
-交接日期 2026-12-27 UTC。**钱包安全验收阻断，V3.2 暂停。** 本次仅同步源代码与资料。公网仍为 Sites 版本 18，未发布 V3.2，未启动新一轮测试网操作。
+交接日期 2026-12-27 UTC。**跨设备开发从 `main` 开始，使用 [Docker Desktop](docker.md)。钱包安全验收阻断，V3.2 暂停。** 主线包含钱包整改与容器化开发配置。未部署公网，未启动测试网操作。最后已知公网版本为 Sites 18，不能推断它已使用这些只读保护。
+
+隔离候选 `e3656a7` 的[本地记录](evidence/wallet-auth-local-2026-12-27.json)含 96 项钱包单元测试和 360 项模拟浏览器测试，零失败、零跳过。AUTH-03 至 AUTH-13 已在列明环境复核。AUTH-01 域名风险与 AUTH-02 真实签名窗缺失仍阻断。下一步由域名负责人核查告警，当前不要求任何人尝试签名。
 
 ## 选择分支
 
 | 分支 | 内容与用途 |
 | --- | --- |
-| `main` | 对照公网。应用版本 3.1.0，包含站点 18 的钱包相关源码、测试及事故文档。正式站点仍然显示钱包入口，未实现全站强制只读。 |
-| [`wip/v3.2`](https://github.com/PXLabs-code/PredictX/tree/wip/v3.2) | 继续云端进度。基于上述主线，包含未发布的结算状态页改动、5 分钟实验合约、价格采集、执行器、回放、测试和控制台。包版本 3.2.0 是开发标记，尚未达到发布条件。 |
+| `main` | 应用 3.1.0，含第一阶段钱包修复和跨平台 Docker 环境。先读[验收报告](incidents/2026-12-27-wallet-auth-acceptance.md)、[BUG 清单](BUGS.md)、[变更](CHANGELOG.md)和[恢复条件](ROADMAP.md)。 |
+| `fix/wallet-auth` | 保留原修复分支。整改前的应用基线为 `707e215`，仅用于隔离复现。 |
+| [`wip/v3.2`](https://github.com/PXLabs-code/PredictX/tree/wip/v3.2) | 保留此前云端进度，当前暂停。基于整改前的 `707e215`，包含未发布的结算状态页改动、5 分钟实验合约、价格采集、执行器、回放、测试和控制台。包版本 3.2.0 是开发标记，尚未达到发布条件。 |
 
-应用仓库本轮之前的提交为 `97a3659`。Sites 发布源码提交为 `8f4b082`，两者属于不同仓库。不要用 Sites 提交号在本仓库检出版本。
+此次同步前本机旧主线停在 `97a3659`，修复基于远程主线 `707e215`。Sites 发布源码提交 `8f4b082` 属于另一个仓库，不能用它在本仓库检出版本。
 
 ## 本地启动
 
-以下命令使用具有本私有仓库读取权限的 GitHub 账户。推荐 Node.js 24 和 npm 11。完整链上模拟测试另需 Linux x64 上的本机 Anvil，Python 客户端测试需 Python 3.10 以上。
+已有本地副本先确认未提交修改，不要覆盖本机 `AGENTS.md` 或 QA 材料。新设备使用[首次启动说明](docker.md)。以下命令适用于已接收修复的工作树。登录回归无需真实钱包、外部 RPC 或生产凭据。
 
 ```sh
-git clone --branch wip/v3.2 https://github.com/PXLabs-code/PredictX.git
-cd PredictX
-npm ci
-npm run dev -- --hostname 127.0.0.1
+git status --short --branch
+git switch main
+git pull --ff-only
+docker compose up --build --watch
 ```
 
 浏览器打开 <http://127.0.0.1:3000/>。本地身份服务使用进程内 SQLite，无需生产密钥或 D1 数据。启动前自动生成公开 SDK。实时行情依赖外部只读服务，离线时相关区域可能提示不可用。
 
-已有本地副本时，先保存自己的修改，执行 `git fetch origin` 和 `git switch wip/v3.2`。要核对线上代码，切换到 `main` 并拉取最新提交。切换分支后按对应版本的锁文件重新安装依赖。
+Windows 的 Linux AMD64 容器完成完整回归。ARM64 仿真中的 Chromium 在访问页面前退出，其他两个浏览器的启动探针通过。首台 Mac 需完成[原生复核](docker.md#新-mac-的首次复核)，见 [DEV-04](BUGS.md)。
+
+停签演练使用 `WALLET_READ_ONLY=1` 并重启本机服务。公网来源始终只读，`0` 不能解除。不要把开发服务器绑定到公网接口。不要在有钱包的个人浏览器中测试。
 
 ## 先处理钱包登录
 
 1. 先读[事故记录](incidents/2026-12-27-wallet-login.md)、[开发注意事项](development-notes.md)及[验收单](wallet-release-checklist.md)。正式域名曾收到 MetaMask 恶意站点告警。尚未确认解除，申诉文件仅为[草稿](wallet-review-request.md)。请保留安全保护，停止在该域名连接、签名和转账。
-2. 目前已实现连接与签名分步、重新核对账户及网络、有限次重读会话及部分风险提示。最新现场反馈为确认请求登录签名后没有钱包签名窗口，后台有签发但未消费的挑战。仍需定位浏览器与钱包之间的具体中断点。
-3. 优先在本地用测试钱包分别模拟接口响应丢失、签名模块加载失败、签名前账户读取失败和钱包内部错误。记录阶段与脱敏错误码，不记录凭据或签名。未通过真实扩展及真机验收前不得宣称已修复。
-4. 可在第二个终端执行以下检查。使用测试夹具时不需要导入个人钱包。若在不同端口运行，调整测试地址。
+2. `707e215` 可以复现同一兜底提示对应多处故障。挑战已签发、未消费无法证明是否进入 `personal_sign`。本分支去掉挑战后的动态加载，区分挑战接收、消息检查、身份复核、签名请求、验签、Cookie 读回和页面就绪。可按需复制本次短编号、阶段、枚举结果和耗时区间，不记录签名内容。详见[故障分析与对照表](incidents/2026-12-27-wallet-auth-acceptance.md)。
+3. 下一步由站点安全负责人核对实际托管和域名风险，取得复核与有限测试授权。此分支没有公网解锁参数。若以后调整策略，单独评审且按同一候选构建重新验收。不得为做测试更换域名、关闭钱包保护或忽略警告。
+4. 另开终端运行以下检查。两个容器的构建目录、依赖和进程互相隔离。无需在宿主机安装浏览器。旧版对照及宿主机复跑步骤保留在[历史报告](incidents/2026-12-27-wallet-auth-acceptance.md)中。
 
 ```sh
-npm run typecheck
-npm run test:wallet
-npx playwright install chromium
-PX_URL=http://127.0.0.1:3000/ npx playwright test tests/signin.spec.ts tests/wallet-review.spec.ts --project=desktop --workers=1 --trace=off
+docker compose run --rm --build check
+docker compose run --rm --build qa
+docker compose run --rm --build check npm run check:wallet-release
 ```
+
+最后一项是独立的证据检查，目前应以非零状态退出。不能将其改写成通过。旧版本对照用例 `test:wallet:baseline` 要在独立的旧构建上操作，严禁用于候选版本验收。
 
 ## V3.2 暂停点
 

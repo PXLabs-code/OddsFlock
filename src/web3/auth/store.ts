@@ -130,34 +130,41 @@ export class WalletStore {
       ).first()
       return changed !== null
     }
-    if (previous) {
-      // A guarded guest request may retire an abandoned challenge, never
-      // revoke an active session through its old challenge digest.
-      cleanup.push(
-        expected === null
-          ? this.sql(
-              'DELETE FROM wallet_logins WHERE origin=? AND challenge_digest=? AND session_digest IS NULL',
-              this.origin,
-              previous,
-            )
-          : this.revoke(previous),
-      )
-    }
-    await this.db.batch([
-      ...cleanup,
-      this.sql(
-        `INSERT INTO wallet_logins
-          (challenge_digest,origin,address,chain_id,nonce,issued_at,expires_at)
-         VALUES(?,?,?,?,?,?,?)`,
-        digest,
+    const insert = `INSERT INTO wallet_logins
+      (challenge_digest,origin,address,chain_id,nonce,issued_at,expires_at)
+      SELECT ?,?,?,?,?,?,?`
+    const fields = [digest, this.origin, address, chainId, nonce, issuedAt, expiresAt]
+    if (previous && expected === null) {
+      // A verifier can win while a guest request still carries its challenge
+      // cookie. Retire abandoned challenges only. A winning session prevents
+      // the conditional INSERT and hence a late, destructive Set-Cookie.
+      await this.db.batch([
+        ...cleanup,
+        this.sql(
+          'DELETE FROM wallet_logins WHERE origin=? AND challenge_digest=? AND session_digest IS NULL',
+          this.origin,
+          previous,
+        ),
+      ])
+      // With no Web Locks, several tabs can carry the same abandoned cookie.
+      // Only one may set a replacement during the client's 15 s HTTP window.
+      // Key this by the old digest, never by address. A lost response still
+      // allows a fresh, explicit attempt once the short hold has expired.
+      if (!(await this.allow('replace:' + previous, issuedAt + 15000, 1))) return false
+      const issued = await this.sql(
+        `${insert} WHERE NOT EXISTS (
+           SELECT 1 FROM wallet_logins
+           WHERE origin=? AND (challenge_digest=? OR session_digest=?)
+         ) RETURNING 1 AS issued`,
+        ...fields,
         this.origin,
-        address,
-        chainId,
-        nonce,
-        issuedAt,
-        expiresAt,
-      ),
-    ])
+        previous,
+        previous,
+      ).first()
+      return issued !== null
+    }
+    if (previous) cleanup.push(this.revoke(previous))
+    await this.db.batch([...cleanup, this.sql(insert, ...fields)])
     return true
   }
 

@@ -8,8 +8,14 @@ import { stringToHex, numberToHex, isAddressEqual } from 'viem'
 import { parseSiweMessage, createSiweMessage } from 'viem/siwe'
 import { published } from '../src/agents/protocol'
 import { defaultChain } from '../src/web3/networks'
+import { walletReadOnly } from '../src/web3/wallet-policy'
 
 async function main() {
+  if (walletReadOnly(published)) {
+    console.error('AUTH-01 BLOCKED: public wallet browser test disabled. No browser opened.')
+    process.exitCode = 1
+    return
+  }
   const [platform, ...extra] = process.argv.slice(2)
   assert((platform === 'chrome' || platform === 'ios') && !extra.length)
   const target = new URL(published)
@@ -93,7 +99,7 @@ async function main() {
       signed = true
       return user.signMessage({ message: canonical })
     })
-    page.on('pageerror', (e) => console.log('browser-error', e.name))
+    page.on('pageerror', () => console.log('browser-error'))
     await page.addInitScript({
       content: `
       (function(){
@@ -122,9 +128,13 @@ async function main() {
     assert(!signed && !challenge && !calls.includes('personal_sign'))
     await review.click()
     await expect(trigger).toHaveAttribute('data-verified', 'true')
+    await expect(trigger).toHaveAttribute('data-wallet-ready', 'true')
+    await expect(page.getByRole('button', { name: '复核预测', exact: true })).toBeVisible()
     await expect(button).toHaveCount(0)
     await page.reload({ waitUntil: 'domcontentloaded' })
     await expect(trigger).toHaveAttribute('data-verified', 'true')
+    await expect(trigger).toHaveAttribute('data-wallet-ready', 'true')
+    await expect(page.getByRole('button', { name: '复核预测', exact: true })).toBeVisible()
     await trigger.click()
     await page.getByRole('button', { name: '退出钱包登录', exact: true }).click()
     await expect(page.getByRole('dialog')).toBeHidden()
@@ -140,15 +150,7 @@ async function main() {
     await browser.close()
   }
 }
-main().catch((e) => {
-  console.error(
-    'Browser test stopped',
-    e.name,
-    String(e.stack)
-      .split('\n')
-      .find((s) => s.includes('verify-wallet-browser.ts'))
-      ?.trim()
-      .slice(-100),
-  )
+main().catch(() => {
+  console.error('Browser test stopped. Check the isolated test stages.')
   process.exitCode = 1
 })

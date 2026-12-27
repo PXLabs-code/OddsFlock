@@ -361,6 +361,59 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.wallet-continue {
+.wallet-continue,
+.wallet-resume {
   min-height: 46px;
+}
+.wallet-trigger[data-blocked]:not([data-verified]),
+.wallet-trigger[data-blocked]:not([data-verified]):hover:enabled,
+.wallet-action.wallet-report-risk,
+.wallet-action.wallet-report-risk:not(.wallet-primary):hover:enabled {
+  background: var(--red-bg);
+  color: var(--red);
+  box-shadow: none;
+  border-color: color-mix(in srgb, var(--red) 24%, var(--line));
+}
+.wallet-diagnostics {
+  font-size: 13px;
+  color: var(--secondary);
+}
+.wallet-diagnostics summary {
+  cursor: pointer;
+  font-weight: 560;
+  color: var(--blue);
+  padding-block: 6px;
+}
+.wallet-diagnostics li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 7px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.wallet-diagnostics li[data-result='error'] {
+  color: var(--red);
+}
+.wallet-diagnostics li > span:last-child {
+  text-align: end;
+}
+.wallet-diagnostics small {
+  display: block;
+  color: var(--secondary);
+  white-space: nowrap;
+}
+.wallet-match-provider span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wallet-diagnostics code,
+.wallet-error code {
+  display: block;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.wallet-error code {
+  margin-top: 5px;
 }

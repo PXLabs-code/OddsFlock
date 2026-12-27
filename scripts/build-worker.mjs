@@ -6,10 +6,11 @@ import { verifySdk } from './build-sdk.mjs'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, writeFile, readdir, rename, lstat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { basename, dirname, join, extname } from 'node:path'
+import { join, posix, sep } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import assert from 'node:assert/strict'
 
+const { basename, dirname, extname } = posix
 const root = fileURLToPath(new URL('../', import.meta.url))
 const input = join(root, 'out')
 const output = join(root, 'dist')
@@ -65,6 +66,16 @@ const routes = [
   'web3/receipts',
 ]
 const pages = new Set([...routes, '404', '_not-found'])
+// Next 16.5 exports nested segment files with native separators on Windows.
+// Map only the exact known page/segment pairs to the browser's flat filenames.
+const windowsSegments = new Map(
+  [...pages]
+    .filter((page) => page !== '.' && page !== '404')
+    .map((page) => [
+      page + '/__next.' + page + '/__PAGE__.txt',
+      page + '/__next.' + page.replaceAll('/', '.') + '.__PAGE__.txt',
+    ]),
+)
 function isPublicAsset(path) {
   if (path.split('/').some((p) => p.startsWith('.'))) return false
   if (/^sdk\/(?:(?:v[23]|delegate)\.mjs|predictx\.py)(?:\.sha256)?$/.test(path)) return true
@@ -108,11 +119,14 @@ function checkInline(attributes, text, path) {
 
 const assets = Object.create(null)
 assert((await lstat(input)).isDirectory(), 'Expected a real Next export directory')
-const paths = (await readdir(input, { recursive: true })).sort()
-for (const path of paths) {
-  const file = join(input, path)
+// Asset URLs and the allowlist are POSIX paths, including on Windows.
+const paths = (await readdir(input, { recursive: true })).map((p) => p.split(sep).join('/')).sort()
+for (const relative of paths) {
+  const file = join(input, relative)
   const info = await lstat(file)
   if (info.isDirectory()) continue
+  const path = (sep === '\\' && windowsSegments.get(relative)) || relative
+  assert(!Object.hasOwn(assets, '/' + path), 'Duplicate asset path: ' + path)
   assert(info.isFile() && isPublicAsset(path), 'Unexpected public file: ' + path)
   const type = types[extname(path)]
   assert(type, 'Unknown public file type: ' + path)
@@ -145,7 +159,11 @@ for (const path of paths) {
   }
   assets['/' + path] = entry
 }
-for (const route of ['/404.html', '/mark.svg', ...routes.map((dir) => join('/', dir, 'index.html'))])
+for (const route of [
+  '/404.html',
+  '/mark.svg',
+  ...routes.map((dir) => posix.join('/', dir, 'index.html')),
+])
   assert(assets[route], route + ' missing')
 await verifySdk(join(input, 'sdk'))
 // Contracts and networks may change between a local build and packaging.

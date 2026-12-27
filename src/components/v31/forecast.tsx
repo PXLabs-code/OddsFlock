@@ -3,6 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, CheckCircle2, FileSignature, Info, LoaderCircle, ShieldCheck } from 'lucide-react'
 import { isAddressEqual, isHash, zeroHash, type Hash } from 'viem'
 import { assertSigner, short } from '@/web3/client'
+import { requestWalletAction } from '@/web3/wallet-action'
+import { walletBlocked } from '@/web3/wallet-policy'
+import { WalletPaused } from '../wallet-paused'
 import { useWallet } from '../wallet'
 import { ServiceError, isRecord } from '@/agents/protocol'
 import {
@@ -85,7 +88,7 @@ export function ForecastForm({ en }: { en: boolean }) {
 }
 function ForecastEditor({ en, params }: { en: boolean; params: URLSearchParams }) {
   const query = params.toString()
-  const { session, wallet, show, ready } = useWallet()
+  const { session, wallet, show, ready, blocked, stage, status } = useWallet()
   const slug = params.get('series') ?? 'v3'
   const selected = seriesBySlug(slug)
   const t = language(en)
@@ -221,14 +224,19 @@ function ForecastEditor({ en, params }: { en: boolean; params: URLSearchParams }
     warn('')
     const seq = revision.current
     const valid = () => {
-      if (seq !== revision.current || !stillOpen() || current.expiresAt <= currentSecond())
+      if (
+        walletBlocked() ||
+        seq !== revision.current ||
+        !stillOpen() ||
+        current.expiresAt <= currentSecond()
+      )
         throw new ServiceError('FORECAST_EXPIRED', 'Expired')
     }
     try {
       const origin = window.location.origin
       await assertSigner(wallet.provider, session)
       valid()
-      const signature = await wallet.provider.request({
+      const signature = await requestWalletAction(wallet.provider, {
         method: 'eth_signTypedData_v4',
         params: [session.address, walletForecastJson(current, origin)],
       })
@@ -284,6 +292,11 @@ function ForecastEditor({ en, params }: { en: boolean; params: URLSearchParams }
                 {t('查看公开档案', 'View public profile')}
               </a>
             </div>
+          ) : blocked ? (
+            <>
+              <h1>{t('预测发布已暂停', 'Publishing paused')}</h1>
+              <WalletPaused en={en} />
+            </>
           ) : (
             <>
               <h1>{t('发布概率预测', 'Publish a probability')}</h1>
@@ -440,8 +453,16 @@ function ForecastEditor({ en, params }: { en: boolean; params: URLSearchParams }
               )}
               <div className="hx-actions">
                 {!session || !wallet || session.chainId !== 84538453 ? (
-                  <button className="hx-primary" disabled={!ready} onClick={() => show(84538453)}>
-                    {t('使用钱包登录', 'Sign in with wallet')}
+                  <button
+                    className="hx-primary"
+                    disabled={!ready || !!stage || status === 'checking'}
+                    onClick={() => show(84538453, session?.chainId === 84538453)}
+                  >
+                    {!ready || stage || status === 'checking'
+                      ? t('正在核对钱包', 'Checking wallet')
+                      : session?.chainId === 84538453
+                        ? t('核对已登录钱包', 'Check signed-in wallet')
+                        : t('使用钱包登录', 'Sign in with wallet')}
                   </button>
                 ) : current ? (
                   <>

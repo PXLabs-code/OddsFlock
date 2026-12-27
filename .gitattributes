@@ -1,0 +1,11 @@
+# Identical Docker inputs on Windows, macOS and Linux, including Solidity
+# source hashes, generated SDK pins and POSIX test entry points.
+* text=auto eol=lf
+*.png binary
+*.gz binary
+
+# Worker packaging pins the exact bytes of applied migrations on every OS.
+drizzle/*.sql text eol=lf
+# Anonymous discovery and SDK checks compare these generated documents byte for byte.
+skills/predictx/SKILL.md text eol=lf
+packages/agent-client/replay-pins.json text eol=lf

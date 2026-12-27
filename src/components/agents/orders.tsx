@@ -22,6 +22,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { useWallet } from '@/components/wallet'
+import { WalletPaused } from '../wallet-paused'
 import { friendlyError, short, watchWallet, type Provider, type Session } from '@/web3/client'
 import { vibenet } from '@/eth/deployment'
 import { feeProjection } from '@/eth/fees'
@@ -165,8 +166,9 @@ export function OrderButton({
 }) {
   const t = language(en)
   const { start, busy } = useOrders()
-  const { session, wallet, show, ready, stage } = useWallet()
+  const { session, wallet, show, ready, stage, blocked } = useWallet()
   const connected = session?.chainId === vibenet.chain && wallet
+  if (blocked) return <WalletPaused en={en} />
   return (
     <button
       className={subtle ? 'ax-secondary' : 'ax-primary'}

@@ -15,6 +15,7 @@ import {
   WalletCards,
 } from 'lucide-react'
 import { useWallet } from '@/components/wallet'
+import { WalletPaused } from '../wallet-paused'
 import { short } from '@/web3/client'
 import { vibenet } from '@/eth/deployment'
 import { type RequestOrder, type RecordItem, limitFor, dismiss, journal, reconcile } from '@/eth/checkout'
@@ -162,7 +163,7 @@ export function WalletSummary({
 }) {
   const t = language(en)
   const { snapshot, from, error } = useHoldings()
-  const { show } = useWallet()
+  const { show, blocked, ready } = useWallet()
   return (
     <section className="ax-pane et-summary">
       <div className="ax-section-title">
@@ -175,7 +176,9 @@ export function WalletSummary({
           <ArrowUpRight size={15} />
         </a>
       </div>
-      {!from ? (
+      {blocked ? (
+        <WalletPaused en={en} />
+      ) : !from ? (
         <>
           <div className="et-ghost">
             <Wallet size={26} />
@@ -186,7 +189,7 @@ export function WalletSummary({
                 'Sign a one-time message to log in. No transfer is requested.',
               )}
             </p>
-            <button className="ax-secondary" onClick={() => show(vibenet.chain)}>
+            <button className="ax-secondary" disabled={!ready} onClick={() => show(vibenet.chain)}>
               {t('钱包登录', 'Wallet sign-in')}
             </button>
           </div>
@@ -518,7 +521,7 @@ export function Portfolio({ en, initial }: { en: boolean; initial?: number }) {
   const [id, choose] = useState(initial)
   const [value, update] = useState(initial ? String(initial) : '')
   const { snapshot, from, refresh, busy, error } = useHoldings(id)
-  const { show, ready } = useWallet()
+  const { show, ready, blocked } = useWallet()
   const t = language(en)
   const account = snapshot?.account
   const unsettled = account?.positions.filter((p) => !p.claimed) ?? []
@@ -561,7 +564,9 @@ export function Portfolio({ en, initial }: { en: boolean; initial?: number }) {
           </div>
         )}
       </div>
-      {!from ? (
+      {blocked ? (
+        <WalletPaused en={en} />
+      ) : !from ? (
         <div className="et-join ax-pane">
           <div className="et-symbol">
             <Wallet size={30} />

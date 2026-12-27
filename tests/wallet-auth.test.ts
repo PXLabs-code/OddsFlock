@@ -147,8 +147,12 @@ test('missing, duplicated, cross-domain or other-browser cookies cannot authenti
   const another = await challenge()
   assert.notEqual(parseSiweMessage(message).nonce, parseSiweMessage(another.message).nonce)
   const signed = await verify(message)
-  assert.equal((await call(signed)).status, 401)
-  assert.equal((await call(signed, cookie + '; ' + cookie)).status, 401)
+  for (const absent of ['', cookie + '; ' + cookie, '__Host-px-wallet=malformed']) {
+    const rejected = await call(signed, absent)
+    assert.equal(rejected.status, 401)
+    assert.deepEqual(await rejected.json(), { error: 'cookie' })
+    assert.ok(!rejected.headers.has('set-cookie'))
+  }
   assert.equal((await call(signed, cookie, 'local', 'https://another.example')).status, 401)
   assert.equal((await call(signed, another.cookie)).status, 400)
   const authenticated = cookieOf(await call(signed, cookie))
@@ -156,6 +160,83 @@ test('missing, duplicated, cross-domain or other-browser cookies cannot authenti
     await (await call(session, authenticated, 'local', 'https://another.example')).json(),
     { session: null },
   )
+})
+
+test('local authentication rejects opaque or malformed origins as origin errors', async () => {
+  const local = 'http://127.0.0.1:3221'
+  for (const origin of ['null', 'invalid', local + '/', local + '/path', 'https://example.org']) {
+    const rejected = await POST(request(login, '', local, { origin }))
+    assert.equal(rejected.status, 403)
+    assert.deepEqual(await rejected.json(), { error: 'origin' })
+    assert.ok(!rejected.headers.has('set-cookie'))
+  }
+})
+
+test('neither wallet adapter accepts query parameters or issues a cookie for them', async () => {
+  const env = { DB: localDatabase(), WALLET_ORIGIN: site }
+  for (const origin of ['http://127.0.0.1:3222', site]) {
+    const original = request(login, '', origin)
+    const query = new Request(original.url + '?action=challenge', original)
+    const rejected = origin === site ? await handleWallet(query, env) : await POST(query)
+    assert.equal(rejected.status, 400)
+    assert.deepEqual(await rejected.json(), { error: 'invalid' })
+    assert.ok(!rejected.headers.has('set-cookie'))
+    assert.match(rejected.headers.get('cache-control') ?? '', /no-store/)
+  }
+})
+
+test('local read-only switch stops previously issued proofs without rotating credentials', async () => {
+  const local = 'http://127.0.0.1:3223'
+  const post = (payload: object, cookie = '') => POST(request(payload, cookie, local))
+  const previous = process.env.WALLET_READ_ONLY
+  try {
+    delete process.env.WALLET_READ_ONLY
+    const challenge = await post({ ...login, expected: null })
+    assert.equal(challenge.status, 200)
+    const pending = cookieOf(challenge)
+    const proof = await verify((await challenge.json()).message)
+    process.env.WALLET_READ_ONLY = '1'
+    for (const action of [login, proof]) {
+      const result = await post(action, pending)
+      assert.equal(result.status, 403)
+      assert.deepEqual(await result.json(), { error: 'readOnly' })
+      assert.ok(!result.headers.has('set-cookie'))
+    }
+    process.env.WALLET_READ_ONLY = 'invalid'
+    assert.deepEqual(await (await post(session, pending)).json(), {
+      session: null,
+      readOnly: true,
+      logoutSession: null,
+    })
+    assert.equal((await post(logout, pending)).status, 200)
+    delete process.env.WALLET_READ_ONLY
+    assert.equal((await post(proof, pending)).status, 401)
+  } finally {
+    if (previous === undefined) delete process.env.WALLET_READ_ONLY
+    else process.env.WALLET_READ_ONLY = previous
+  }
+})
+
+test('database failure after consumption returns a redacted error and prevents proof replay', async () => {
+  const { call, challenge, db } = fixture()
+  const { message, cookie } = await challenge()
+  const signed = await verify(message)
+  const broken = {
+    ...db,
+    prepare(sql: string) {
+      if (sql.includes('SET session_digest=')) throw Error('sensitive database details')
+      return db.prepare(sql)
+    },
+  }
+  const rejected = await serveWallet(request(signed, cookie), new URL(site), broken, 'local', () => start)
+  assert.equal(rejected.status, 503)
+  assert.deepEqual(await rejected.json(), { error: 'unavailable' })
+  assert.match(rejected.headers.get('cache-control') ?? '', /no-store/)
+  assert.ok(!rejected.headers.has('set-cookie'))
+  assert.deepEqual(await (await call(session, cookie)).json(), { session: null })
+  assert.equal((await call(signed, cookie)).status, 401)
+  const fresh = await challenge(cookie)
+  assert.equal((await call(await verify(fresh.message), fresh.cookie)).status, 200)
 })
 
 test('even re-signed messages must match all server-generated fields exactly', async () => {
@@ -279,7 +360,7 @@ test('Base Vibenet only on public origins, loopback-only Anvil and strict payloa
 })
 
 test('Worker pins an HTTPS origin, rejects cross-site requests, never falls back to memory', async () => {
-  const env = { DB: localDatabase(), WALLET_ORIGIN: site }
+  const env = { DB: localDatabase(), WALLET_ORIGIN: site, WALLET_READ_ONLY: false }
   const rejected: Record<string, string>[] = [
     { origin: 'null' },
     { origin: '' },
@@ -312,6 +393,53 @@ test('Worker pins an HTTPS origin, rejects cross-site requests, never falls back
   const result = await handleWallet(request(login), env)
   const signed = await verify((await result.json()).message)
   assert.equal((await handleWallet(request(signed, cookieOf(result)), env)).status, 200)
+})
+
+test('Worker defaults to read-only, rejects writes before consumption and permits guarded logout', async () => {
+  const db = localDatabase()
+  const env = { DB: db, WALLET_ORIGIN: site }
+  const normal = { ...env, WALLET_READ_ONLY: false }
+  const post = (body: object, cookie = '', config = env) => handleWallet(request(body, cookie), config)
+  const challenge = await post({ ...login, expected: null }, '', normal)
+  assert.equal(challenge.status, 200)
+  const pending = cookieOf(challenge)
+  const proof = await verify((await challenge.json()).message)
+  const blocked = async (body: object, cookie = '') => {
+    const result = await post(body, cookie)
+    assert.equal(result.status, 403)
+    assert.deepEqual(await result.json(), { error: 'readOnly' })
+    assert.ok(!result.headers.has('set-cookie'))
+    assert.ok(!result.headers.has('access-control-allow-origin'))
+    assert.match(result.headers.get('cache-control') ?? '', /no-store/)
+  }
+  await blocked(login)
+  await blocked(proof, pending)
+  assert.deepEqual(await (await post(session, pending)).json(), {
+    session: null,
+    readOnly: true,
+    logoutSession: null,
+  })
+  const verified = await post(proof, pending, normal)
+  assert.equal(verified.status, 200)
+  const active = cookieOf(verified)
+  const expected = (await verified.json()).session
+  const frozen = { ...env, WALLET_READ_ONLY: true }
+  const status = await post(session, active, frozen)
+  assert.equal(status.status, 200)
+  const body = await status.json()
+  assert.equal(body.readOnly, true)
+  assert.ok(body.session === null)
+  assert.ok(body.logoutSession?.address === expected.address)
+  assert.equal(body.logoutSession?.chainId, expected.chainId)
+  assert.equal(body.logoutSession?.expiresAt, expected.expiresAt)
+  for (const action of [login, saved, save(addresses[0]), remove(addresses[0])])
+    await blocked({ ...action, expected }, active)
+  assert.deepEqual(await (await post(saved, active, normal)).json(), { contracts: [] })
+  const revoked = await post({ ...logout, expected: body.logoutSession }, active, frozen)
+  assert.equal(revoked.status, 200)
+  assert.ok(!revoked.headers.has('set-cookie'))
+  await changed(await post({ ...logout, expected }, active, frozen))
+  assert.deepEqual(await (await post(session, active, normal)).json(), { session: null })
 })
 
 test('rate limits are atomic and scoped, with bounded expiry independent of login state', async () => {
@@ -486,8 +614,57 @@ test('concurrent wallet replacements allow exactly one challenge and preserve th
   const proof = await verify((await winner.json()).message, other)
   const active = cookieOf(await call(proof, pending))
   const stale = await call({ ...login, expected: null }, pending)
-  assert.equal(stale.status, 200)
+  // A tab can send the old challenge cookie before the winning verify's
+  // Set-Cookie arrives. A delayed challenge response must not replace it.
+  await changed(stale)
   assert.equal((await (await call(session, active)).json()).session.address, other.address)
+})
+
+test('explicit retry after a lost challenge response, expiry or guarded logout can still log in', async () => {
+  const { call, time } = fixture()
+  const startLogin = async (cookie = '') => {
+    const issued = await call({ ...login, expected: null }, cookie)
+    assert.equal(issued.status, 200)
+    return { cookie: cookieOf(issued), proof: await verify((await issued.json()).message) }
+  }
+  const abandoned = await startLogin()
+  const retry = await startLogin(abandoned.cookie)
+  assert.equal((await call(abandoned.proof, abandoned.cookie)).status, 401)
+  const verified = await call(retry.proof, retry.cookie)
+  assert.equal(verified.status, 200)
+  const active = cookieOf(verified)
+  const expected = (await verified.json()).session
+  assert.equal((await call({ ...logout, expected }, active)).status, 200)
+  const next = await startLogin(active)
+  time(start + fiveMinutes)
+  const expired = await call(next.proof, next.cookie)
+  assert.equal(expired.status, 401)
+  assert.deepEqual(await expired.json(), { error: 'expired' })
+  const fresh = await startLogin(next.cookie)
+  const result = await call(fresh.proof, fresh.cookie)
+  assert.equal(result.status, 200)
+  assert.ok((await (await call(session, cookieOf(result))).json()).session?.address === address)
+})
+
+test('only one tab can replace the same abandoned challenge, even if a reply is lost', async () => {
+  const { call, challenge, db, time } = fixture()
+  const original = await challenge()
+  const replace = () => call({ ...login, expected: null }, original.cookie)
+  const results = await Promise.all(Array.from({ length: 3 }, replace))
+  assert.equal(results.filter((r) => r.status === 200).length, 1)
+  for (const loser of results.filter((r) => r.status !== 200)) await changed(loser)
+  const rows = await db
+    .prepare('SELECT COUNT(*) AS n FROM wallet_logins WHERE consumed=0')
+    .first<{ n: number }>()
+  assert.equal(rows?.n, 1)
+  assert.equal((await call(await verify(original.message), original.cookie)).status, 401)
+  // A browser that never received the winning replacement cookie is not
+  // permanently locked out. A new explicit request can start after the hold.
+  time(start + 15000)
+  const fresh = await replace()
+  assert.equal(fresh.status, 200)
+  const signed = await verify((await fresh.json()).message)
+  assert.equal((await call(signed, cookieOf(fresh))).status, 200)
 })
 
 test('a retired testnet cookie cannot read bookmarks or block a fresh Vibenet login', async () => {
