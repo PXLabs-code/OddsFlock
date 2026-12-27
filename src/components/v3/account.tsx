@@ -187,7 +187,22 @@ export function Portfolio({ book, portfolio, en, refresh, now }: AccountProps) {
   const t = language(en)
   const positions = portfolio?.positions.filter((p) => BigInt(p.yes) || BigInt(p.no)) || []
   const open = positions.filter((p) => !p.claimed).length
-  if (blocked) return <WalletPaused en={en} />
+  if (blocked)
+    return (
+      <section className="vx-card vx-no-wallet vx-paused">
+        <WalletCards size={32} />
+        <h1>{t('持仓查询已暂停', 'Portfolio access paused')}</h1>
+        <WalletPaused en={en} />
+        <div className="vx-browse-actions">
+          <a className="vx-primary" href={navigate(en) + query}>
+            {t('查看市场', 'View markets')}
+          </a>
+          <a className="vx-textlink" href={navigate(en) + 'verify/' + query}>
+            {t('核验公开回执', 'Check a public receipt')}
+          </a>
+        </div>
+      </section>
+    )
   if (!session || session.chainId !== 84538453)
     return (
       <div className="vx-card vx-no-wallet">
@@ -534,7 +549,7 @@ export function Verification({ en, initial, ready }: { en: boolean; initial: str
         <p>
           {t(
             '输入 V3 测试 pxUSDC 交易哈希，无需登录或签名。',
-            'Enter a OddsFlock V3 test pxUSDC transaction hash. No login or signature needed.',
+            'Enter an OddsFlock V3 test pxUSDC transaction hash. No login or signature needed.',
           )}
         </p>
         <form

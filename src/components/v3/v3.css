@@ -1998,3 +1998,67 @@
 .vx-forecast-link + .vx-disclaimer {
   margin-top: 5px;
 }
+
+.vx-replay-entry {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 2.2vw, 28px);
+  margin-bottom: var(--vx-gap);
+  padding: 16px var(--vx-pad);
+  background: linear-gradient(108deg, var(--vx-tint), var(--panel) 58%);
+  border: 1px solid color-mix(in srgb, var(--blue) 15%, var(--line));
+  border-radius: var(--vx-radius);
+  box-shadow: var(--shadow);
+}
+.vx-replay-entry:hover { border-color: var(--blue); }
+.vx-replay-entry:hover .vx-replay-action { background: var(--cta-hover); }
+.vx-replay-art {
+  display: flex;
+  flex: none;
+  padding-left: 8px;
+}
+.vx-replay-art .hx-avatar {
+  display: grid;
+  place-content: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  margin-left: -8px;
+  border: 3px solid var(--panel);
+  color: #184cb3;
+  background: #dae9ff;
+}
+.vx-replay-art .hx-avatar-Band {color: #05634e; background: #bdf4df;}
+.vx-replay-art .hx-avatar-Venue {color: #6337b6; background: #e2d6ff;}
+.vx-replay-copy {display: grid; gap: 4px; flex: 1;}
+.vx-replay-copy strong {font-size: 1.125rem; line-height: 1.35; color: var(--ink); letter-spacing: -0.02em;}
+.vx-replay-copy > span {font-size: 0.9375rem; color: var(--secondary); line-height: 1.5;}
+.vx-replay-action {
+  flex: none;
+  white-space: nowrap;
+  padding: 12px 20px;
+  background: var(--cta);
+  color: white;
+  border-radius: 10px;
+  font-size: 0.9375rem;
+  font-weight: 620;
+}
+.vx-paused .wallet-safety {max-width: 35rem; text-align: left;}
+.vx-browse-actions {display: flex; flex-wrap: wrap; align-items: center; justify-content:center; gap: 12px 20px;}
+.vx-browse-actions .vx-primary {width:auto; padding-inline: 24px;}
+.vx-browse-actions .vx-textlink {min-height:44px;}
+@media (max-width: 760px) {
+  .vx-replay-entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 10px;
+    padding: 14px 16px;
+  }
+  .vx-replay-entry .vx-replay-art { display: none; }
+  .vx-replay-copy { display:contents; }
+  .vx-replay-copy strong { grid-area: 1/1; font-size: 1rem; }
+  .vx-replay-copy > span {grid-area: 2/1/3/-1; font-size: .875rem;}
+  .vx-replay-action {grid-area: 1/2; background: none; color: var(--blue); font-size:.875rem; padding: 0;}
+  .vx-replay-entry:hover .vx-replay-action {background: none; text-decoration: underline;}
+}

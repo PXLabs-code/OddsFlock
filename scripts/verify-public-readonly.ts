@@ -47,6 +47,10 @@ async function check(fetcher: Fetcher, live: boolean, originals: Map<string, str
     const html = new TextDecoder().decode(body)
     assert(/<button\b[^>]*data-blocked="true"/.test(html), path + ' must render read-only before hydration')
     assert(!/<button\b[^>]*>[^<]*(?:钱包登录|Connect wallet)/i.test(html), path + ' exposed a sign-in prompt')
+    if (path === '/' || path === '/en/') {
+      assert(html.includes('vx-replay-entry'), path + ' lacks the discovery link')
+      assert(!html.includes('href="/agents/?publish=1'), path + ' exposed publication')
+    }
     if (live) assert.equal(hash, originals.get(path), path + ' differs from the candidate build')
     else originals.set(path, hash)
   }

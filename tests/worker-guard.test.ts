@@ -34,6 +34,7 @@ test('Sites archives only the checked Worker, D1 migrations and MCP metadata', a
     'packages/agent-client',
     'packages/python',
     'docs/evidence',
+    'docs/v4.2-comparison.json',
     'tsconfig.json',
     'package.json',
     'package-lock.json',

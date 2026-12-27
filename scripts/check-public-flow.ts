@@ -80,13 +80,29 @@ async function main() {
         await expect(page.locator('.vx-listing').first()).toContainText('BTC')
         await page.getByRole('button', {name:'清空搜索'}).click()
         await expect(search).toHaveValue('')
+        const entry = page.locator('.vx-replay-entry')
+        await expect(entry).toBeVisible()
+        await expect(entry).toHaveAttribute('href', '/agents/?scope=internal')
+        await expect(page.locator('a[href*="publish=1"]')).toHaveCount(0)
         await check('market search')
+        await entry.click()
+        await expect(page.locator('.hx-row-link').first()).toBeVisible()
+        await check('market to strategy replay')
+        await page.goBack()
+        await expect(entry).toBeVisible()
 
         await page.locator('.ax-menu a[href="/agents/"]').click()
         await expect(page.locator('.hx-table-head').first()).toBeVisible()
+        const coverage = page.locator('.hx-coverage')
+        await expect(coverage).toContainText('Polymarket')
+        await expect(coverage.locator('li strong')).toHaveText(['10 / 10', '7 / 10', '3 / 10', '6 / 10'])
+        await coverage.locator('summary').click()
+        await expect(coverage.locator('details p')).toContainText('账户总回报')
+        await expect(page.getByRole('button', { name:/发布预测|提交首条预测/ })).toHaveCount(0)
         await check('public board')
         await page.getByRole('button',{name:'内部回放',exact:true}).click()
         await expect(page.locator('.hx-stats')).toContainText('10,400')
+        await expect(coverage).toHaveCount(0)
         const query = page.getByRole('searchbox',{ name:'查找策略或地址' })
         await query.fill('Axis 01')
         const row = page.locator('.hx-row-link')
@@ -115,6 +131,14 @@ async function main() {
         for (const path of ['/agents/?publish=1','/en/agents/?publish=1','/positions/','/delegate/']) {
           await go(path)
           await expect(page.locator('[data-wallet-paused]').first()).toBeVisible()
+          if (path.includes('publish')) {
+            await expect(page.locator('.hx-form')).toHaveCount(0)
+            const replay = page.getByRole('link',{name:/查看策略回放|Explore replays/})
+            await expect(replay).toHaveAttribute('href', /agents\/\?scope=internal$/)
+          }
+          if (path === '/positions/') {
+            await expect(page.locator('.vx-browse-actions a')).toHaveCount(2)
+          }
           await check(path)
         }
       } finally {

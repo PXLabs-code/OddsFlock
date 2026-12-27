@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from 'react'
 import { Activity, ChartNoAxesColumn, ChevronRight, LockKeyhole, ShieldCheck } from 'lucide-react'
 import { seriesBySlug } from '@/v31/series/registry'
+import { useWallet } from '../wallet'
 import { language, navigate } from '../agents/common'
 import type { HubPage } from './shell'
 
@@ -28,6 +29,7 @@ export function changeUrl(props: Record<string, string | null>, replace = false)
   window.dispatchEvent(new Event('px:hub'))
 }
 export function HubTabs({ en, page }: { en: boolean; page: HubPage }) {
+  const { blocked } = useWallet()
   const params = useHubParams()
   const s = seriesBySlug(params.get('series') ?? 'v3')
   const suffix = s && s.slug !== 'v3' ? '?series=' + s.slug : ''
@@ -38,7 +40,7 @@ export function HubTabs({ en, page }: { en: boolean; page: HubPage }) {
         {(
           [
             ['agents', t('预测榜', 'Rankings'), ChartNoAxesColumn],
-            ['delegate', t('授权钱包', 'Agent wallet'), LockKeyhole],
+            ['delegate', blocked ? t('钱包查询', 'Lookup') : t('授权钱包', 'Agent wallet'), LockKeyhole],
             ['status', t('结算状态', 'Settlements'), Activity],
           ] as const
         ).map(([id, label, Icon]) => (

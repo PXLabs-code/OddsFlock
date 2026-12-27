@@ -21,6 +21,7 @@ export async function releaseInputs(root) {
     'docs/evidence/v31-wallet-btc-hour-a.json',
     'docs/evidence/v31-publication.json',
     'docs/evidence/v31-board.json',
+    'docs/v4.2-comparison.json',
     'docs/evidence/v31-details.json',
     'scripts/package-site.mjs',
     'scripts/release-inputs.mjs',

@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { isAddress } from 'viem'
 import {
   ArrowDownWideNarrow,
@@ -25,6 +25,7 @@ import { ForecastForm } from './forecast'
 import { AgentProfile } from './profile'
 
 import { AgentIcon } from './avatar'
+import { useWallet } from '../wallet'
 type Row = ReplayAgent | PublicAgent
 function Rows({
   en,
@@ -168,8 +169,10 @@ function ReplayPreview({ en }: { en: boolean }) {
     </section>
   )
 }
-function Leaderboard({ en, internal }: { en: boolean; internal: boolean }) {
+function Leaderboard({ en, internal, coverage }: { en: boolean; internal: boolean; coverage: ReactNode }) {
   const t = language(en)
+  const { blocked, ready } = useWallet()
+  const publishing = ready && !blocked
   const scope = internal ? 'internal' : 'public'
   const res = useRemote('agents', { scope })
   const board = res.data
@@ -188,10 +191,17 @@ function Leaderboard({ en, internal }: { en: boolean; internal: boolean }) {
             )}
           </p>
         </div>
+        {publishing ? (
         <button className="hx-primary" onClick={() => changeUrl({ publish: '1', scope: null, id: null })}>
           <FileSignature size={16} />
           {t('发布预测', 'Publish forecast')}
         </button>
+        ) : (
+          <span className="hx-scope-label">
+            <ShieldCheck size={16} />
+            {internal ? t('内部模拟', 'Simulation') : t('仅供浏览', 'Read only')}
+          </span>
+        )}
       </div>
       <div className="hx-between">
         <div className="hx-segment" role="group" aria-label={t('样本来源', 'Source')}>
@@ -214,12 +224,12 @@ function Leaderboard({ en, internal }: { en: boolean; internal: boolean }) {
             <Stats
               items={[
                 [
-                  t('内部策略钱包', 'Test wallets'),
+                  t('模拟策略', 'Strategies'),
                   simulation.wallets,
-                  t('本机链 31337', 'Local chain 31337'),
+                  t('同一程序运行', 'One operator'),
                 ],
                 [
-                  t('签名买卖', 'Signed trades'),
+                  t('模拟买卖', 'Simulated trades'),
                   compact(simulation.trades),
                   compact(simulation.signedTransactions) + t(' 笔总交易', ' total transactions'),
                 ],
@@ -232,7 +242,7 @@ function Leaderboard({ en, internal }: { en: boolean; internal: boolean }) {
               ]}
             />
           )}
-          {publicScores && (
+          {publicScores && (publishing || board.agents.length > 0) && (
             <Stats
               items={[
                 [
@@ -276,8 +286,8 @@ function Leaderboard({ en, internal }: { en: boolean; internal: boolean }) {
                     <p>
                       {internal
                         ? t(
-                            '50 个内部钱包 · 盈亏以测试 pxUSDC 计',
-                            '50 internal wallets · P&L in test pxUSDC',
+                            '按策略比较 · 盈亏以测试 pxUSDC 计',
+                            'Compare strategies · P&L in test pxUSDC',
                           )
                         : t(
                             '至少 5 个已评分观察才会获得名次。',
@@ -302,12 +312,23 @@ function Leaderboard({ en, internal }: { en: boolean; internal: boolean }) {
                         : t('公开档案暂时不可用', 'Public directory is unavailable')}
                     </h3>
                     <p>
-                      {t(
-                        '主动签名的预测会出现在这里，内部实验单独展示。',
-                        'Signed submissions appear here. Internal experiments have a separate board.',
-                      )}
+                      {publishing
+                        ? t(
+                          '主动签名的预测会出现在这里，内部实验单独展示。',
+                          'Signed submissions appear here. Internal experiments have a separate board.',
+                        )
+                        : t(
+                          '公开预测与内部回放分开计分。你可以先比较 50 个模拟策略的预测和盈亏。',
+                          'Public forecasts and internal replays are scored separately. Explore predictions and P&L for 50 simulated strategies.',
+                        )}
                     </p>
-                    {publicScores?.available && (
+                    {!publishing && (
+                      <button className="hx-primary" onClick={() => changeUrl({ scope:'internal', id:null })}>
+                        <ListFilter size={17} />
+                        {t('查看策略回放', 'Explore replays')}
+                      </button>
+                    )}
+                    {publishing && publicScores?.available && (
                       <button className="vx-textlink" onClick={() => changeUrl({ publish: '1' })}>
                         {t('提交首条预测', 'Submit a forecast')} <ArrowRight size={15} />
                       </button>
@@ -318,6 +339,7 @@ function Leaderboard({ en, internal }: { en: boolean; internal: boolean }) {
               {!internal && !board.agents.length && <ReplayPreview en={en} />}
             </div>
             <aside className="hx-stack">
+              {!internal && coverage}
               <section className="vx-card hx-card hx-explain">
                 <h2>
                   <ShieldCheck size={18} />
@@ -350,7 +372,7 @@ function Leaderboard({ en, internal }: { en: boolean; internal: boolean }) {
                     SHA-256 · {short(simulation.sha256)}
                   </CopyValue>
                 )}
-                {publicScores && (
+                {publicScores && (publishing || board.agents.length > 0) && (
                   <>
                     <dl className="hx-facts">
                       <div>
@@ -412,7 +434,7 @@ function Leaderboard({ en, internal }: { en: boolean; internal: boolean }) {
     </>
   )
 }
-export function AgentBoard({ en }: { en: boolean }) {
+export function AgentBoard({ en, coverage }: { en: boolean; coverage: ReactNode }) {
   const params = useHubParams()
   const id = params.get('id')
   const scope = params.get('scope') ?? 'public'
@@ -433,5 +455,5 @@ export function AgentBoard({ en }: { en: boolean }) {
         key={scope + id}
       />
     )
-  return <Leaderboard en={en} internal={scope === 'internal'} key={scope} />
+  return <Leaderboard en={en} coverage={coverage} internal={scope === 'internal'} key={scope} />
 }
