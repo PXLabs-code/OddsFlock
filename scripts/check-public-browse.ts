@@ -125,6 +125,16 @@ async function main() {
           console.log(engine.name(), width, stage, 'OK')
         }
 
+        await go(home + 'verify/?series=weekly')
+        await expect(page.locator('.vx-series-select select')).toHaveValue('weekly')
+        await expect(page.locator('a[href*="#wallet-history"]')).toHaveCount(0)
+        const lookup = page.locator('main a[href*="/delegate/?series="]')
+        await expect(lookup).toHaveAttribute('href', home + 'delegate/?series=weekly')
+        await lookup.click()
+        await expect(page).toHaveURL(published + home + 'delegate/?series=weekly')
+        await expect(page.locator('.hx-address input')).toBeVisible()
+        await expect(page.locator('.hx-heading h1')).toHaveText(en ? 'Wallet lookup' : '钱包查询')
+        await verify('verification links to the selected public wallet series')
         await go(home + 'delegate/')
         const field = page.locator('.hx-address input')
         await field.fill('invalid')

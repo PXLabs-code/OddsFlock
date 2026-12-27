@@ -9,6 +9,8 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { published } from '../src/agents/protocol'
+import { forecastGuidePath, forecastSchemaPath, publicAccessNotice } from '../src/v31/directory/guide'
+import { forecastPath } from '../src/v31/directory/sign'
 import { replayAgents, getReplayAgent, replayMarkets, replaySummary } from '../src/v31/replay'
 import { localDatabase } from '../src/web3/auth/local'
 import type worker from '../worker/index'
@@ -92,6 +94,15 @@ async function check(request: Fetcher, live: boolean, originals: Map<string, str
       assert(html.includes('vx-replay-entry'), path + ' lacks the discovery link')
       assert(!html.includes('href="/agents/?publish=1'), path + ' exposed publication')
     }
+    if (path.endsWith('/docs/')) {
+      assert(html.includes('data-wallet-paused'), path + ' lacks the public access notice')
+      assert.doesNotMatch(html, /确认与签名|Review and sign|href="\/forecast-guide\.md"/)
+      assert.match(html, /从市场查询到回执核验|From market data to receipts/)
+    }
+    if (path.endsWith('/verify/')) {
+      assert(!html.includes('#wallet-history'), path + ' links to unavailable signer history')
+      assert.match(html, /href="\/(?:en\/)?delegate\/\?series=v3"/)
+    }
     compare(path, hash)
     for (const match of html.matchAll(/(?:src|href)="(\/_next\/static\/[^"?#]+?\.(?:js|css))"/g)) {
       const asset = new URL(match[1], published)
@@ -109,6 +120,17 @@ async function check(request: Fetcher, live: boolean, originals: Map<string, str
   }
   const policy = await read('/api/v31/')
   assert.equal((await policy.json()).publicForecast.readOnly, true)
+  for (const path of [forecastGuidePath, '/skill.md', '/llms.txt', '/llms-full.txt']) {
+    const body = await (await read(path)).text()
+    assert(body.includes(publicAccessNotice), path + ' lacks the public access notice')
+    assert.doesNotMatch(body, /publishApproved|ask an external signer|prepare the faucet action/i)
+    compare(path, digest(new TextEncoder().encode(body)))
+  }
+  const publication = await (await read(forecastSchemaPath)).json()
+  const operation = publication.paths[forecastPath].post
+  assert.equal(operation['x-oddsflock-read-only'], true)
+  assert.equal(operation['x-openai-isConsequential'], true)
+  compare(forecastSchemaPath, digest(new TextEncoder().encode(JSON.stringify(publication))))
   const result = await fetcher(session())
   assert.equal(result.status, 200)
   assert.match(result.headers.get('cache-control') ?? '', /no-store/)
@@ -146,7 +168,7 @@ async function check(request: Fetcher, live: boolean, originals: Map<string, str
     pages.length,
     'page URLs with matching CSP and',
     assets.size,
-    'static resources, public policy, anonymous session, private route isolation and replay verified.',
+    'static resources, 5 discovery documents, public policy, anonymous session, private route isolation and replay verified.',
   )
 }
 

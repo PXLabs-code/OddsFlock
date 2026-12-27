@@ -319,6 +319,7 @@ export function Portfolio({ book, portfolio, en, refresh, now }: AccountProps) {
 function Sample({ en, selected }: { en: boolean; selected?: string }) {
   const item = useSeries()
   const { slug, net, apiPath } = item
+  const { blocked } = useWallet()
   const t = language(en)
   return (
     <section className="vx-card vx-block">
@@ -344,15 +345,28 @@ function Sample({ en, selected }: { en: boolean; selected?: string }) {
               'Choose a direct market transaction to verify against Base Vibenet RPC.',
             )}
       </p>
-      <p>
-        <a className="vx-textlink" href={navigate(en) + 'delegate/?series=' + slug + '#wallet-history'}>
-          {t('授权钱包交易', 'Agent wallet transactions')}
-        </a>
-        {t(
-          '请用原签名账户在原浏览器的本机记录中核验。跨设备核验需用 SDK、原始意图、复核方案和哈希。',
-          ' require the original signing account and activity on the same browser. On another device use the SDK with the saved intent, reviewed plan and hash.',
-        )}
-      </p>
+      {blocked ? (
+        <p>
+          {t(
+            '这里只核验直接交易。查看代理合约余额和授权范围，请使用',
+            'Only direct transactions can be verified here. For agent contract balances and permissions, use ',
+          )}
+          <a className="vx-textlink" href={navigate(en) + 'delegate/?series=' + slug}>
+            {t('钱包查询', 'Wallet lookup')}
+          </a>
+          {t('。', '.')}
+        </p>
+      ) : (
+        <p>
+          <a className="vx-textlink" href={navigate(en) + 'delegate/?series=' + slug + '#wallet-history'}>
+            {t('授权钱包交易', 'Agent wallet transactions')}
+          </a>
+          {t(
+            '请用原签名账户在原浏览器的本机记录中核验。跨设备核验需用 SDK、原始意图、复核方案和哈希。',
+            ' require the original signing account and activity on the same browser. On another device use the SDK with the saved intent, reviewed plan and hash.',
+          )}
+        </p>
+      )}
       {slug === 'v3' &&
         examples.map(({ action, hash }) => (
           <a

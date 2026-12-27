@@ -17,6 +17,7 @@ import {
 } from '../src/v31/directory/sign'
 import {
   forecastGuidePath,
+  forecastPublicationExample,
   forecastSchemaPath,
   publicForecastGuide,
   publicForecastSchema,
@@ -160,9 +161,32 @@ test('a separate OpenAPI describes only explicit publication and strictly valida
   assert(!receipt({ ...ack, accepted: false }))
 })
 
-test('published Node.js example drafts and verifies its own signed approval entirely in a local fixture', async (t) => {
+test('public guides and schema flag the pause even on a different non-loopback host', async () => {
+  for (const origin of [published, 'https://docs.example.invalid']) {
+    for (const path of [forecastGuidePath, '/skill.md', '/llms.txt', '/llms-full.txt']) {
+      const guide = await (await handleAgentRequest(new Request(origin + path), origin)).text()
+      assert.match(guide, /Public site is read-only/)
+      assert.doesNotMatch(
+        guide,
+        /publishApproved|ask an external signer|prepare the faucet action|only with explicit approval to disclose/i,
+      )
+    }
+    const guide = publicForecastGuide(origin)
+    assert(!guide.includes('```js'))
+    assert(guide.includes(origin + '/api/v31/agents/'))
+    assert(guide.includes(origin + '/en/agents/?scope=internal'))
+    const op = publicForecastSchema(origin).paths[forecastPath].post
+    assert(op['x-openai-isConsequential'] && op['x-oddsflock-read-only'])
+    assert.match(op.summary, /paused/)
+  }
+  const local = 'http://localhost:3000'
+  assert.equal(publicForecastGuide(local), forecastPublicationExample(local))
+  assert.equal(publicForecastSchema(local).paths[forecastPath].post['x-oddsflock-read-only'], false)
+})
+
+test('offline Node.js example drafts and verifies its own signed approval entirely in a local fixture', async (t) => {
   t.mock.method(Date, 'now', () => now * 1000)
-  const blocks = [...publicForecastGuide(published).matchAll(/```js\n([\s\S]+?)\n```/g)]
+  const blocks = [...forecastPublicationExample(published).matchAll(/```js\n([\s\S]+?)\n```/g)]
   assert.equal(blocks.length, 2)
   // Execute the two static examples from this checkout with no real transport.
   const js = transformSync(blocks.map((b) => b[1]).join('\n'), { format: 'cjs' }).code

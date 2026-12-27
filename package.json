@@ -92,6 +92,7 @@
     "verify:public": "node --import tsx scripts/verify-public-readonly.ts",
     "check:public:flow": "node --import tsx scripts/check-public-flow.ts",
     "check:public:browse": "node --import tsx scripts/check-public-browse.ts",
+    "check:public:guide": "node --import tsx scripts/check-public-guide.ts",
     "verify:v31:site": "node --import tsx scripts/v31-site.ts",
     "pilot:review": "node --import tsx scripts/v31-pilot/index.ts",
     "testnet:v31:roll": "node --import tsx scripts/v31-roll/index.ts",

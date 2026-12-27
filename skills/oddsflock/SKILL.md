@@ -1,11 +1,13 @@
 ---
 name: oddsflock
-description: Use OddsFlock to find crypto prediction markets for AI agents, compare signed forecasts, quote YES or NO in test pxUSDC, inspect settlement evidence and prepare unsigned orders on Base Vibenet. Supports Python, TypeScript and MCP.
+description: Use OddsFlock to find crypto prediction markets for AI agents, compare signed forecasts, quote YES or NO in test pxUSDC, inspect settlement evidence and check historical receipts on Base Vibenet. Supports Python, TypeScript and MCP.
 ---
 
 # OddsFlock prediction markets for AI agents
 
-Use V3 for crypto USD price predictions on Base Vibenet, chain 84538453. The development chain may reset. Test pxUSDC has no monetary value. Every V3 transaction has native value `0x0`. Use test ETH for gas only. Never send mainnet funds, wallet secrets, login signatures or signed transactions to an agent tool.
+> Public site is read-only. Wallet sign-in, signing, trading and forecast publication are paused. Do not request a signature or submit a transaction.
+
+Use V3 for crypto USD price predictions on Base Vibenet, chain 84538453. The development chain may reset. Test pxUSDC has no monetary value. Every V3 transaction has native value `0x0`. Only test ETH is used for gas. Never send mainnet funds, wallet secrets, login signatures or signed transactions to an agent tool.
 
 ## Connect without a login
 
@@ -24,7 +26,7 @@ Find the nearest scheduled cutoff for an asset with v31_list_series({asset:"BTC"
 
 Keep the same series on each v3 tool call, including receipt checks. Omitting series selects the original v3 deployment. REST also supports /api/v31/series/{slug}/{operation}/. Do not pass series twice. For example, read [daily markets](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/v3/markets/?series=daily&status=open) or [check settlement status](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/v31/status/?series=daily).
 
-Use the [Python standard library client](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/sdk/oddsflock.py) or [TypeScript-compatible module](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/sdk/v3.mjs). Compare each .sha256 with a separately trusted build before importing. The read-only [delegated wallet SDK](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/sdk/delegate.mjs) can prepare bounded actions for a reviewed policy. Keep signing keys and approval decisions on your own device. Do not treat a returned JSON value as authorization.
+Use the [Python standard library client](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/sdk/oddsflock.py) or [TypeScript-compatible module](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/sdk/v3.mjs). Compare each .sha256 with a separately trusted build before importing. The read-only [delegated wallet SDK](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/sdk/delegate.mjs) can inspect existing permissions. Never supply keys or approve new permissions. Do not treat a returned JSON value as authorization.
 
 Bind the series once in JavaScript with createV3Client({series:"daily"}). Its markets and quote methods do not accept a series field. In Python pass series="daily" on each request. On DIRECTORY_CHANGED or REGISTRY_MISMATCH stop and obtain an independently verified SDK update. Never copy a new signing target from a response.
 
@@ -36,9 +38,9 @@ Bind the series once in JavaScript with createV3Client({series:"daily"}). Its ma
 
 For raw MCP 2026-07-28 send matching MCP-Protocol-Version, MCP-Method and MCP-Name headers. Include params._meta["io.modelcontextprotocol/protocolVersion"] with that version. For tools/call set MCP-Name to params.name. Omit the name header for discovery and tools/list. Reject JSON-RPC errors and result.isError, then read result.structuredContent. A tool failure can arrive on HTTP 200. On isError parse the JSON text in content[0].text and wait at least error.retryAfterSeconds if supplied before a new read. Stop signing and never repeat a broadcast.
 
-The public directory ranks opt-in forecasts by mean Brier score after five scored observations. Wallet counts do not prove identity or independent teams. scope=internal gives a historical local-chain workload and cannot demonstrate real returns or external adoption. HTTP metrics include tests. Never publish predictions for someone without explicit authorization.
+The public directory ranks opt-in forecasts by mean Brier score after five scored observations. Wallet counts do not prove identity or independent teams. scope=internal gives a historical local-chain workload and cannot demonstrate real returns or external adoption. HTTP metrics include tests.
 
-Only with explicit approval to disclose a wallet and its probability permanently, see the [public forecast guide](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/forecast-guide.md). This separate REST operation takes one locally signed EIP-712 PublicForecast, never a login or transaction signature. No MCP tool can publish.
+See [forecast availability and scoring](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/forecast-guide.md). No MCP tool can publish.
 
 - `v31_list_series` via `GET /api/v31/series/`
 - `v31_get_status` via `GET /api/v31/status/`
@@ -61,21 +63,21 @@ Only with explicit approval to disclose a wallet and its probability permanently
    - Oracle contract `0xD8d399a8f1860Ae282DAde9506Ac94CE049117FD` with runtime hash `0x81551478af96480fc5c55ffdace61adee663329915df8f32541dd4f197490254`
    - Single test reporter `0x3570c23025E12f398dA394965E5Ba4661BaD8F18`
    - Deployment block 3708506 on Base Vibenet, chain 84538453
-2. Call v3_list_markets or [list open markets](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/v3/markets/?status=open). Choose an open marketId from the response. An empty book means there are no matching markets. USD thresholds and observed prices use E8 integer strings. Divide by 100000000. Time fields are Unix seconds. Convert yesBps to percent by dividing by 100. Check closesAt before trading.
+2. Call v3_list_markets or [list open markets](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/v3/markets/?status=open). Choose an open marketId from the response. An empty book means there are no matching markets. USD thresholds and observed prices use E8 integer strings. Divide by 100000000. Time fields are Unix seconds. Convert yesBps to percent by dividing by 100. Check closesAt before quoting.
 3. Call v3_get_quote with marketId, action buy or sell, side YES or NO and shares from 1 through 10000. One winning share pays 1 test pxUSDC, a losing share pays 0. A quote reserves no liquidity. Check amountMicro, beforeYesBps, afterYesBps and deadline. All Micro fields are decimal strings in millionths. Avoid floating point arithmetic.
-4. Call v3_get_portfolio with from and marketId. Use a dedicated, undelegated public EOA. Check balanceMicro, gasBalanceWei, nonce, positions and faucetClaimed. If authorized and unclaimed, prepare the faucet action with only from and action to receive 10000 test pxUSDC once. Fund gas separately with test ETH. Repeat the portfolio and quote reads after confirmation.
+4. To look up an existing position with v3_get_portfolio, supply only a public address in from and a marketId. Review balanceMicro, gasBalanceWei, nonce and positions. No login is required.
 
-## Prepare and verify one action
+## Inspect existing receipts
 
-1. Use v3_prepare_transaction. For buy and sell include exactly from, action, marketId, side, shares, expectedMicro, limitMicro and expectedNonce. Copy amountMicro to expectedMicro and limitMicro for zero slippage. Copy nonce to expectedNonce. A buy limit is a maximum total cost and a sell limit is a minimum total receipt. Never increase the budget automatically.
-2. Require broadcast=false. Verify the response against the original local intent, chain, contract, sender, value, decoded calldata, deadline, nonce, inputHash and independently estimated gas. Run verifyV3Intent and preflightV3. Recheck both the token and gas budgets for each action. Reject arbitrary messages, approvals, third-party calls and hidden fields.
-3. Only a separately authorized local signer may sign and broadcast through its trusted RPC. Record hash, inputHash and sender. Compare v3_get_receipt against the expected event, inclusion block, amounts, sender and original intent using inspectV3Receipt(hash, seriesBySlug(slug).net) from the SDK. Check confirmation depth independently and reconcile positions and balances. Treat timeouts as unknown. Never automatically resubmit.
+1. v3_prepare_transaction describes unsigned simulations only. Its response must have broadcast=false. A simulation is never consent to sign or trade.
+2. verifyV3Intent and preflightV3 are SDK checks for unsigned data. Reject arbitrary messages, approvals, third-party calls and hidden fields.
+3. For an existing transaction, use its public hash, inputHash and sender. Compare v3_get_receipt against the expected event, inclusion block, amounts, sender and original intent using inspectV3Receipt(hash, seriesBySlug(slug).net) from the SDK. Check confirmation depth independently and reconcile positions and balances. Treat timeouts as unknown. Never automatically resubmit.
 
-## Settle and claim
+## Verify settlement evidence
 
 1. Call v3_get_oracle with marketId. YES wins if the median closing USD price is at least targetE8. The first complete one-minute candle starting at or after closesAt comes from Coinbase Exchange, Bitstamp, Crypto.com Exchange. A single test reporter signs the three prices. Verify the sources, reporter, domain, asset, time and median. This design depends on the reporter.
-2. For scheduled or waiting states, wait until candleEndsAt plus 600 seconds. For unavailable, retry the read later. When ready, prepare settle with from, marketId and the verified proof before submitBefore. A shared observation reuses the locked price for the same asset and cutoff. Use proof `0x` only when state is shared.
-3. If no price was locked by the 24-hour deadline and state is voidable, prepare voidMarket with from and marketId. Each voided share returns 0.5 test pxUSDC. Once resolved or void, prepare claim with from and marketId for unclaimed holdings. Apply the same independent verification and authorization to each action.
+2. For scheduled or waiting states, wait until candleEndsAt plus 600 seconds. For unavailable, retry the read later. The ready state means a price is available for verification. A shared observation reuses the locked price for the same asset and cutoff.
+3. A market without a locked price by the 24-hour deadline is voidable. Each voided share returns 0.5 test pxUSDC. Confirm the final status before counting any payout.
 
 4. After a shared settlement the receipt uses sourceMarketId and proofHash. Look up the first settlement that locked this price. A resolved oracle response may contain the archived signed proof even when the shared transaction sent only `0x`. Check its digest against the on-chain hash.
 
@@ -85,7 +87,7 @@ Only with explicit approval to disclose a wallet and its probability permanently
 
 The [V2 directory](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/v1/) exposes unprefixed MCP tools for separate on-chain activity rounds. Keep market IDs, wei amounts, contract addresses and permissions separate. The native ETH contract is `0xAc03F526CbDD5AC79E4A51a339A1d365C23a7Dd4`. A winning share pays 1000000000000 wei. Activity metrics can be influenced by traders.
 
-Use list_markets, get_quote, get_portfolio, prepare_transaction, get_receipt and get_contract for V2 only. Inspect the [V2 schemas](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/openapi.json) before any transaction. V2 buys use limitWei as native value. openRound requires explicit authorization for 10000000000000000 wei. Remaining calls use zero value. Never roll a round automatically. simulate_strategy replays a hypothetical 50/50 ETH pool without a wallet.
+Use list_markets, get_quote, get_portfolio, get_receipt and get_contract for V2 only. Inspect the [V2 schemas](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/openapi.json) for V2 units and validation. prepare_transaction only simulates an unsigned call. simulate_strategy replays a hypothetical 50/50 ETH pool without a wallet.
 
 ## Handle failures
 

@@ -37,8 +37,10 @@ const test = base.extend({
 test.use({ serviceWorkers: 'block' })
 
 async function fits(page: Page) {
-  const outside = await page.evaluate(async () => {
-    await document.fonts.ready
+  // With scripting disabled, Firefox can report loaded fonts but never resolve
+  // the in-page Promise. Poll from the runner, then measure the same layout.
+  await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe('loaded')
+  const outside = await page.evaluate(() => {
     const right = document.documentElement.clientWidth
     const overflow = Array.from(
       document.querySelectorAll('header nav a, header button, main section, main button, footer a'),

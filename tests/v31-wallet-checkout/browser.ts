@@ -124,7 +124,15 @@ export async function browser(t: TestContext) {
     await evm.setCode({ address: target, bytecode: init })
     const { data } = await evm.call({ account: actor, to: target, data: '0x', gas: 15000000n })
     assert(data && keccak256(data) === expected)
-    await send(actor, '0x', target, 15000000n)
+    // A transaction hash can arrive before Anvil executes the constructor.
+    // Keep the init code in place until its storage writes are confirmed.
+    const hash = await send(actor, '0x', target, 15000000n)
+    const receipt = await evm.waitForTransactionReceipt({
+      hash,
+      timeout: 5000,
+      checkReplacement: false,
+    })
+    assert.equal(receipt.status, 'success')
     await evm.setCode({ address: target, bytecode: data })
   }
   await install(
