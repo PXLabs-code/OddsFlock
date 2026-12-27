@@ -12,7 +12,7 @@ export type WalkMode = 'board' | 'deep'
  * No result or cursor is carried from one time window to another.
  */
 export async function walkClosed(
-  reads: PublicReads,
+  reads: Pick<PublicReads, 'read'>,
   address: string,
   period: Period,
   asOf: number,

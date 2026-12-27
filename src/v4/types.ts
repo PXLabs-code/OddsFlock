@@ -57,6 +57,7 @@ export type Agent = RegistryAgent & {
   source: 'live' | 'cached' | 'unavailable' | 'unranked'
 }
 export type Snapshot = {
+  cacheOnly?: true
   archiveUnavailable?: true
   asOf: number
   period: Period

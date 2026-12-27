@@ -51,16 +51,23 @@ export function createPolymarket(
   // Reuse one observation time within the public cache lifetime. The
   // registry clock still advances for writes and creation cooldowns.
   const anchors = new Map<Period, number>()
-  function anchor(period: Period, asOf: number) {
+  function anchor(period: Period, asOf: number, cacheOnly = false) {
     const old = anchors.get(period)
     if (old !== undefined && old <= asOf && (asOf - old) * 1000 < limits.cacheMs) return old
-    anchors.set(period, asOf)
+    if (!cacheOnly) anchors.set(period, asOf)
     return asOf
   }
 
-  async function measure(user: string, period: Period, asOf: number, deadline: number) {
-    const result = await walkClosed(reads, user, period, asOf, deadline, 'board')
-    if (result.closed.reason === null && result.sample) options.onSample?.(user, result.sample)
+  async function measure(
+    reader: Pick<PublicReads, 'read'>,
+    user: string,
+    period: Period,
+    asOf: number,
+    deadline: number,
+  ) {
+    const result = await walkClosed(reader, user, period, asOf, deadline, 'board')
+    if (reader === reads && result.closed.reason === null && result.sample)
+      options.onSample?.(user, result.sample)
     return result
   }
 
@@ -93,12 +100,18 @@ export function createPolymarket(
     }
   }
 
-  async function getBoard(registry: RegistrySnapshot, period: Period, pin?: string): Promise<Snapshot> {
+  async function getBoard(
+    registry: RegistrySnapshot,
+    period: Period,
+    pin?: string,
+    cacheOnly = false,
+  ): Promise<Snapshot> {
     check(Object.hasOwn(spans, period))
     const pinned = pin ? addressOf(pin.slice(5)) : undefined
     if (pin) check(pin === 'poly-' + pinned)
     const { asOf, viewer } = registry
-    const observedAt = anchor(period, asOf)
+    const observedAt = anchor(period, asOf, cacheOnly)
+    const reader = cacheOnly ? reads.cacheOnly() : reads
     const deadline = reads.deadline()
     const projection = new Map<string, ReturnType<typeof measure>>()
     async function describe(
@@ -109,13 +122,13 @@ export function createPolymarket(
       const user = addressOf(row.polymarketAddress)
       let result = projection.get(user)
       if (!result) {
-        result = measure(user, period, observedAt, deadline)
+        result = measure(reader, user, period, observedAt, deadline)
         projection.set(user, result)
       }
       const [closed, standing] = await Promise.all([
         result.catch(() => null),
         official ??
-          reads
+          reader
             .read('leaderboard', { time_period: period, user }, deadline, (body) =>
               forAddress(body, user),
             )
@@ -164,7 +177,7 @@ export function createPolymarket(
       }
     }
 
-    const listing = reads
+    const listing = reader
       .read('leaderboard', { time_period: period, limit: '10' }, deadline, publicList)
       .catch(() => null)
     const local = Promise.all(registry.agents.map((row) => describe(row, false)))
@@ -183,6 +196,7 @@ export function createPolymarket(
       viewer,
       period,
       asOf,
+      ...(cacheOnly && { cacheOnly: true as const }),
       agents: rank(agents),
       references: rank(references),
       referencesError: !top,

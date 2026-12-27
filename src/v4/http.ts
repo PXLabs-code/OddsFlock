@@ -201,8 +201,16 @@ const local: Services = {
   inspectHistory,
 }
 
-async function boardReply(services: Services, data: RegistrySnapshot, period: Period, pin?: string) {
-  const snapshot = await services.getBoard(data, period, pin)
+async function boardReply(
+  services: Services,
+  data: RegistrySnapshot,
+  period: Period,
+  pin?: string,
+  cacheOnly = false,
+) {
+  const snapshot = await services.getBoard(data, period, pin, cacheOnly)
+  // Reusing cached data during a private edit is not a fresh observation.
+  if (cacheOnly) return reply({ snapshot })
   try {
     services.evidence?.().recordBoard(snapshot)
   } catch {
@@ -322,7 +330,7 @@ export async function handleLab(request: Request, services: Services = local) {
     const validated = parseRegistryCommand(command)
     // The registry transaction has committed before any asynchronous read.
     const data = services.open().execute(viewer, requestId, validated)
-    return await boardReply(services, data, period, pin)
+    return await boardReply(services, data, period, pin, validated.kind !== 'register')
   } catch (error) {
     if (error instanceof RegistryError) return reply({ error: { code: error.code } }, error.status)
     return reply({ error: { code: request.method === 'POST' ? 'RESULT_UNKNOWN' : 'READ_FAILED' } }, 500)

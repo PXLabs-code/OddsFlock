@@ -480,3 +480,33 @@ test('only count last activities strictly after the selected declaration with no
   profile.archivedAt = asOf - 61
   assert.deepEqual(await latest(), { before: 1, after: 0, currentVersion: 0 })
 })
+test('a cache-only projection cannot wait for a pending public request or revive expired data', async () => {
+  let at = 1_790_000_000_500,
+    requests = 0
+  const gate = Promise.withResolvers<void>()
+  const reader = new PublicReads({
+    now: () => at,
+    fetcher: async () => {
+      requests++
+      await gate.promise
+      return Response.json({ score: 3 })
+    },
+  })
+  const isolated = reader.cacheOnly()
+  const params = { time_period: 'week', limit: '10' }
+  const project = (raw: unknown) => (raw as { score: number }).score
+  const cached = () => isolated.read('leaderboard', params, reader.deadline(), project)
+  await assert.rejects(cached(), /NO_CACHED_READ/)
+  assert.equal(requests, 0)
+  const first = reader.read('leaderboard', params, reader.deadline(), project)
+  await assert.rejects(cached(), /NO_CACHED_READ/)
+  assert.equal(requests, 1)
+  gate.resolve()
+  assert.equal((await first).value, 3)
+  at += 59999
+  assert.deepEqual(await cached(), { value: 3, cached: true, at: 1_790_000_000 })
+  at++
+  await assert.rejects(cached(), /NO_CACHED_READ/)
+  const stats = reader.takeStats()
+  assert.deepEqual([stats.hits, stats.joined, stats.requests, stats.failures], [1, 0, 1, 0])
+})

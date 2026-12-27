@@ -182,6 +182,27 @@ export class PublicReads {
     }
   }
 
+  private lookup<T>(url: string, now: number): Read<T> | undefined {
+    const old = this.cache.get(url)
+    if (old && old.at <= now && old.at + lifetime > now) {
+      this.stats.hits++
+      return { value: old.value as T, at: Math.floor(old.at / 1000), cached: true }
+    }
+    this.cache.delete(url)
+  }
+
+  // A local write can re-use previously checked public data, but must
+  // never trigger an upstream request, join an in-flight one, or extend TTL.
+  cacheOnly(): Pick<PublicReads, 'read'> {
+    return {
+      read: async <T>(route: Route, params: Record<string, string>) => {
+        const row = this.lookup<T>(base + route + '?' + new URLSearchParams(params), this.now())
+        if (!row) throw Error('NO_CACHED_READ')
+        return row
+      },
+    }
+  }
+
   async read<T>(
     route: Route,
     params: Record<string, string>,
@@ -192,13 +213,9 @@ export class PublicReads {
     // Each endpoint + query always uses the same decoder. The key includes
     // user, window, position status and cursor where applicable.
     const url = base + route + '?' + new URLSearchParams(params)
-    const old = this.cache.get(url)
     const now = this.now()
-    if (old && old.at <= now && old.at + lifetime > now) {
-      this.stats.hits++
-      return { value: old.value as T, at: Math.floor(old.at / 1000), cached: true }
-    }
-    this.cache.delete(url)
+    const cached = this.lookup<T>(url, now)
+    if (cached) return cached
     let task = this.pending.get(url)
     if (deadline <= now) throw Error('READ_TIMEOUT')
     if (task) {

@@ -404,6 +404,14 @@ export function V4App() {
               </button>
             </div>
           )}
+          {data.cacheOnly && data.referencesError && (
+            <p className="of-help" role="status">
+              {t(
+                '本机记录已保存。公开数据缓存不足，可刷新读取。',
+                'Saved locally. Refresh to retrieve missing public data.',
+              )}
+            </p>
+          )}
           {data.archiveUnavailable && (
             <p className="of-warning" role="alert">
               {t(

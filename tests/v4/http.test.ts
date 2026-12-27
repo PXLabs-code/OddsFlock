@@ -477,7 +477,9 @@ test('streamed review yields counts, suppresses raw failures and stops at cancel
 
 test('an unavailable observation file cannot undo a committed withdrawal or cause a write to repeat', async (t) => {
   const { services, get, post, db } = setup(t)
+  let openAttempts = 0
   services.evidence = () => {
+    openAttempts++
     throw Error('unavailable-evidence.sqlite')
   }
   const registered = await post(body())
@@ -491,9 +493,13 @@ test('an unavailable observation file cannot undo a committed withdrawal or caus
   const request = body({ kind: 'intent', agentId, amountMicro: 0 }, 'demo-b')
   const cancelled = await post(request)
   assert.equal(cancelled.status, 200)
-  assert.equal(cancelled.snapshot?.archiveUnavailable, true)
+  // Pure preference changes no longer attempt to record observations.
+  assert.equal(cancelled.snapshot?.archiveUnavailable, undefined)
   assert.equal(db.snapshot('demo-b').agents[0].myIntentMicro, 0)
   assert.deepEqual(await post(request), cancelled)
+  assert.equal(openAttempts, 1)
+  assert.equal((await get()).snapshot?.archiveUnavailable, true)
+  assert.equal(openAttempts, 2)
   const result = await get(query + '&trail=' + address)
   assert.equal(result.error?.code, 'READ_FAILED')
   assert(!JSON.stringify(result).includes('sqlite'))
@@ -637,4 +643,82 @@ test('version history and local appeals never use a board read and expose no oth
     JSON.stringify(author),
     /demo-a|demo-b|intentMicro|watchers|21459653|token|signature/,
   )
+})
+test('local edits never reveal timing through an upstream read, even after cache expiry or failed data reads', async (t) => {
+  const { services, post, get } = setup(t)
+  let ms = 1_800_000_000_000,
+    attempts = 0,
+    observations = 0
+  const { fixture } = await import('./public-data.mjs')
+  const api = createPolymarket({
+    now: () => ms,
+    fetcher: async (url) => {
+      attempts++
+      return fixture(new URL(String(url)), Math.floor(ms / 1000))
+    },
+  })
+  Object.assign(services, api, {
+    evidence: () => ({
+      recordBoard: () => {
+        observations++
+      },
+    }),
+  })
+  const created = await post(body({ ...profile, polymarketAddress: '0x' + '1'.repeat(40) }))
+  const agentId = created.snapshot!.agents[0].id
+  assert.equal(created.snapshot!.agents[0].closed.roiBps, 1500)
+  assert.equal(observations, 1)
+  assert(attempts > 0)
+  const previous = attempts
+  const tick = await post(body({ kind: 'watch', agentId, watching: true }, 'demo-b'))
+  assert.equal(tick.snapshot!.agents[0].closed.roiBps, 1500)
+  assert(tick.snapshot?.cacheOnly)
+  assert.equal(tick.snapshot!.agents[0].source, 'cached')
+  assert.equal(attempts, previous)
+  assert.equal(observations, 1)
+  ms += 60_000
+  for (let i = 0; i < 180; i++) {
+    const result = await post(
+      body({ kind: 'intent', agentId, amountMicro: i % 2, riskAccepted: true }, 'demo-b'),
+    )
+    assert.equal(result.status, 200)
+    assert.equal(result.snapshot!.agents[0].myIntentMicro, i % 2)
+    assert.equal(result.snapshot!.agents[0].closed.roiBps, null)
+    assert(result.snapshot?.referencesError)
+  }
+  assert.equal(
+    (
+      await post(
+        body(
+          { kind: 'question', agentId, topic: 'control', reason: 'controller_conflict', version: 1 },
+          'demo-b',
+        ),
+      )
+    ).status,
+    200,
+  )
+  assert.equal(
+    (
+      await post(
+        body({
+          kind: 'publish',
+          agentId,
+          expected: 1,
+          method: 'manual',
+          category: 'events',
+          description: 'Revised',
+          changes: 'New version',
+        }),
+      )
+    ).status,
+    200,
+  )
+  assert.equal((await post(body({ kind: 'archive', agentId }))).snapshot?.agents[0].myIntentMicro, 0)
+  assert.equal(attempts, previous)
+  assert.equal(observations, 1)
+  const reloaded = await get()
+  assert.equal(reloaded.snapshot?.agents[0].closed.roiBps, 1500)
+  assert.equal(reloaded.snapshot?.cacheOnly, undefined)
+  assert(attempts > previous)
+  assert.equal(observations, 2)
 })
