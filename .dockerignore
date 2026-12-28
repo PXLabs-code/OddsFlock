@@ -4,19 +4,15 @@
 !package.json
 !package-lock.json
 !.prettierrc
-!components.json
 !tsconfig.json
 !next.config.ts
 !eslint.config.mjs
 !postcss.config.mjs
 !playwright.config.ts
-!contracts/
 !docs/
 !drizzle/
-!packages/
 !public/
 !scripts/
-!skills/
 !src/
 !tests/
 !worker/
@@ -34,5 +30,5 @@
 **/*.p12
 **/*.pfx
 **/*.zip
-public/sdk
 docs/*.png
+public/sdk

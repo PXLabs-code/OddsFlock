@@ -55,10 +55,10 @@
 
 ### 修复与反例复核
 
-- [钱包调用](../../src/web3/client.ts)和[阶段分类](../../src/web3/login-diagnostics.ts)区分发现、授权、链、挑战接收、消息校验、签名前后复核、等待签名、收到签名、验签和会话。嵌套风险伴随 `4902` 曾触发一次添加网络，回归为零。手势失效或页面隐藏时等待用户在有效期内继续同一挑战。超时、取消及重复点击不自动重发，页面无法撤回已交给钱包的弹窗。
-- [界面状态](../../src/components/wallet.tsx)与[诊断](../../src/components/wallet-diagnostics.tsx)独立显示会话和钱包。会话已存在但偏好丢失时可只读选回匹配钱包，账户或链不符均停。出现风险就停止，验签途中停止时尝试精确撤销。结果未知时说明会话可能保留并提供退出。诊断仅在本页保留本次随机短编号、固定阶段与错误码、结果及耗时区间，用户主动复制。编号不能关联服务端身份。
-- [服务端](../../src/web3/auth/server.ts)和[存储](../../src/web3/auth/store.ts)校验来源、会话快照、有效期与一次性消费。并发替换同一旧凭据的三次请求由三个成功变为一次成功、两次冲突。五分钟挑战、八小时会话，隔离测试验证重放、过期、Cookie 缺失和会话轮换。新界面退出时比对目标快照，兼容旧接口的无快照退出。
-- [只读策略](../../src/web3/wallet-policy.ts)、[业务操作保护](../../src/web3/wallet-action.ts)和 [Worker](../../worker/index.ts)共同限制非回环环境。匿名读取及退出仍可用。已打开页面通过存储事件、可用的广播通道与前台复核传播状态。所有共享存储和通道都被禁用时，不保证后台标签立刻更新。仅本机可用 `WALLET_READ_ONLY=1` 演练停签。
+- [钱包调用](https://github.com/PXLabs-code/OddsFlock/blob/da99f5e24b52bf4a9e685407b540224f2785f334/src/web3/client.ts)和[阶段分类](https://github.com/PXLabs-code/OddsFlock/blob/da99f5e24b52bf4a9e685407b540224f2785f334/src/web3/login-diagnostics.ts)区分发现、授权、链、挑战接收、消息校验、签名前后复核、等待签名、收到签名、验签和会话。嵌套风险伴随 `4902` 曾触发一次添加网络，回归为零。手势失效或页面隐藏时等待用户在有效期内继续同一挑战。超时、取消及重复点击不自动重发，页面无法撤回已交给钱包的弹窗。
+- [界面状态](https://github.com/PXLabs-code/OddsFlock/blob/da99f5e24b52bf4a9e685407b540224f2785f334/src/components/wallet.tsx)与[诊断](https://github.com/PXLabs-code/OddsFlock/blob/da99f5e24b52bf4a9e685407b540224f2785f334/src/components/wallet-diagnostics.tsx)独立显示会话和钱包。会话已存在但偏好丢失时可只读选回匹配钱包，账户或链不符均停。出现风险就停止，验签途中停止时尝试精确撤销。结果未知时说明会话可能保留并提供退出。诊断仅在本页保留本次随机短编号、固定阶段与错误码、结果及耗时区间，用户主动复制。编号不能关联服务端身份。
+- [服务端](https://github.com/PXLabs-code/OddsFlock/blob/da99f5e24b52bf4a9e685407b540224f2785f334/src/web3/auth/server.ts)和[存储](https://github.com/PXLabs-code/OddsFlock/blob/da99f5e24b52bf4a9e685407b540224f2785f334/src/web3/auth/store.ts)校验来源、会话快照、有效期与一次性消费。并发替换同一旧凭据的三次请求由三个成功变为一次成功、两次冲突。五分钟挑战、八小时会话，隔离测试验证重放、过期、Cookie 缺失和会话轮换。新界面退出时比对目标快照，兼容旧接口的无快照退出。
+- [只读策略](https://github.com/PXLabs-code/OddsFlock/blob/da99f5e24b52bf4a9e685407b540224f2785f334/src/web3/wallet-policy.ts)、[业务操作保护](https://github.com/PXLabs-code/OddsFlock/blob/da99f5e24b52bf4a9e685407b540224f2785f334/src/web3/wallet-action.ts)和 [Worker](../../worker/index.ts)共同限制非回环环境。匿名读取及退出仍可用。已打开页面通过存储事件、可用的广播通道与前台复核传播状态。所有共享存储和通道都被禁用时，不保证后台标签立刻更新。仅本机可用 `WALLET_READ_ONLY=1` 演练停签。
 - 交叉审查发现后备 Provider 遮蔽延迟通告，以及登录之后才到达的通告没有更新恢复提示。中间候选分别出现 8/9、3/4。只允许同一对象补全一次，遇到标识冲突不切换对象。另复核本机提供的 QA-01 至 QA-03 反馈。它们只提供线索，独立复现结果以上述测试为准。未纳入资金或新交易功能开发。
 
 ### 核查独立证据
@@ -80,7 +80,7 @@
 
 **环境差异**　Firefox 在 Windows 进程沙箱内启动超时，获准在沙箱外使用隔离测试配置复跑，仅指向回环服务。Windows 换行与静态路径差异曾造成摘要、SDK 检查和打包失败，修复后回归通过。五个逐字节校验文件与基线原始字节一致。当前系统不支持普通文件符号链接创建时，负向测试使用真实 NTFS 目录联接检查拒绝逻辑。其他系统保留文件符号链接用例。
 
-**Worker 结果的含义**　逐项重算 [构建清单](../../scripts/release-inputs.mjs)中 180 个输入文件的 SHA-256，与本机 `dist/release.json` 全部匹配。原始 `.invalid` 产物在 Chromium、WebKit 中由本机拦截器提供，保留 CSP 和 COOP。检查首页、中英文预测页、持仓和授权五条路径，停用钱包发现及操作。D1 正向测试的[回环适配器](../../tests/wallet-worker-lab.ts)仅在内存中将编译来源字面量绑定到 `127.0.0.1`，不改写磁盘产物或正式站点。不能据此推断生产网关、Cookie 或云端 D1 的实测结果。
+**Worker 结果的含义**　逐项重算 [构建清单](../../scripts/release-inputs.mjs)中 180 个输入文件的 SHA-256，与本机 `dist/release.json` 全部匹配。原始 `.invalid` 产物在 Chromium、WebKit 中由本机拦截器提供，保留 CSP 和 COOP。检查首页、中英文预测页、持仓和授权五条路径，停用钱包发现及操作。D1 正向测试的[回环适配器](https://github.com/PXLabs-code/OddsFlock/blob/da99f5e24b52bf4a9e685407b540224f2785f334/tests/wallet-worker-lab.ts)仅在内存中将编译来源字面量绑定到 `127.0.0.1`，不改写磁盘产物或正式站点。不能据此推断生产网关、Cookie 或云端 D1 的实测结果。
 
 ### 只在隔离环境中注入异常
 

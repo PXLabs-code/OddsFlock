@@ -1,9 +1,5 @@
-# OddsFlock visual assets
+# OddsFlock 界面素材
 
-The OddsFlock mark in `public/mark.svg` and three inline market glyphs in `src/components/agents/products.tsx` are original geometric SVG designs. They are local and contain no fetched JavaScript, fonts, photos or remote URLs. The price chart is generated from whole-share and integer-wei contract math in `src/components/agents/impact.tsx`.
+品牌图标位于 `public/mark.svg`，头像和飞鸟由 `src/components/art.tsx` 中的本地 SVG 绘制。页面不加载钱包供应商头像。
 
-V3 draws eight asset symbols as local SVG paths in `src/components/v3/format.tsx`. The symbols identify market underlyings. No exchange or token issuer endorses this testnet. The [reference chart](src/components/v3/chart.tsx) renders timestamped public prices from the labeled venue. [Data and settlement rules](docs/v3-oracle.md) distinguish the reference chart from the three closing prices.
-
-The user interface uses Inter Variable through `@fontsource-variable/inter` (SIL Open Font License 1.1) and operating-system fonts for Chinese. Interface icons use `lucide-react` (ISC, with retained upstream notices). The wallet QR uses `qrcode.react` locally and only encodes the website URL. Component primitives use shadcn/ui and Radix UI (MIT). See installed packages for their complete license notices.
-
-The interface does not include wallet-provider-supplied image data or load a font, avatar, analytics script or chart from a third-party CDN. Browser screenshots in documentation show the product at the time of capture. On-chain state can change.
+英文字体 Inter Variable 由 `@fontsource-variable/inter` 提供，遵循 SIL Open Font License 1.1。中文使用系统字体。界面图标使用 `lucide-react`，对话框使用 Radix UI。授权和署名以安装包随附的许可证为准。历史截图反映当时的公开样例。

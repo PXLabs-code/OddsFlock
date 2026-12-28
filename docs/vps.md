@@ -18,7 +18,7 @@ WALLET_ORIGIN=https://app.example.com npm run build:worker
 - `dist/drizzle/`，包括 SQL 和 `meta/_journal.json`
 - [scripts/vps.mjs](../scripts/vps.mjs)
 
-更换域名时重新构建。历史变量名 `WALLET_ORIGIN` 同时用于接口来源检查。VPS 入口固定钱包只读。所有环境都禁止借迁站绕过尚未解除的钱包安全告警。
+更换域名时重新构建。历史变量名 `WALLET_ORIGIN` 同时用于接口来源检查。VPS 不提供钱包登录或签名入口。所有环境都禁止借迁站绕过尚未解除的钱包安全告警。
 
 ## 运行
 
@@ -106,4 +106,4 @@ DETACH DATABASE src;
 
 使用 SQLite 在线备份或停机后一致备份，运行中不要只复制主库而漏掉 WAL。定期做还原演练。恢复备份时在接入流量前清除旧会话和未核销验证码。发信不可用时不能注册或重新登录。正式流量超过 Gmail 配额时需要替换服务端投递模块或增加发信能力。
 
-本地有 OpenSSL、Playwright Chromium 与 WebKit 时，构建后运行 `node --test tests/vps.integration.mjs`。测试使用回环 HTTPS、临时 SQLite 和模拟邮件，不发送真实邮件。HTTP 本机预览使用离线模式。
+本地有 OpenSSL、Playwright Chromium、Firefox 和 WebKit 时，构建后运行 `npm run test:vps`。测试使用回环 HTTPS、临时 SQLite 和模拟邮件，不发送真实邮件。HTTP 本机预览使用离线模式。

@@ -1,4 +1,4 @@
-import { Discover } from '@/components/discover/app'
+import { Discover } from '@/features/dashboard/app'
 
 export const metadata = {
   title: 'OddsFlock · 钱包与 Agent 收益榜',

@@ -2,7 +2,7 @@
 
 每个候选版本单独复制。使用“通过、失败、未测、阻断”四种结论。未填视为未测。只附脱敏摘要。依据见[开发注意事项](development-notes.md)。
 
-最近的检查见[Sites 34 未结算筛选](incidents/2026-12-28-public-pending.md)、[Sites 33 独立邮箱登录](incidents/2026-12-28-public-email-login.md)、[Sites 32 注册邮件](incidents/2026-12-28-public-mail.md)、[Sites 31 模拟账户](incidents/2026-12-28-public-accounts.md)、[Sites 30 整点核算](incidents/2026-12-28-public-cutoff.md)、[Sites 29 服务器缓存](incidents/2026-12-28-public-cache.md)、[Sites 28 周期收益和交易筛选](incidents/2026-12-28-public-period.md)、[Sites 27 榜单和历史操作](incidents/2026-12-28-public-history.md)、[Sites 26 双榜公开版](incidents/2026-12-28-public-discovery.md)、[本机双榜与跟单](incidents/2026-12-28-discovery-acceptance.md)、[Sites 22](incidents/2026-12-27-public-readonly-22.md)、[Sites 21](incidents/2026-12-27-public-readonly-21.md)、[PR 16 隔离候选](incidents/2026-12-27-public-readonly-pr16.md)、[PR 15 隔离候选](incidents/2026-12-27-public-readonly-pr15.md)、[Sites 20](incidents/2026-12-27-public-readonly-20.md)、[Sites 19](incidents/2026-12-27-public-readonly-19.md) 和[第一阶段报告](incidents/2026-12-27-wallet-auth-acceptance.md)。`AUTH-01`、`AUTH-02` 尚未解除。以下人工步骤只描述将来获准后的验收流程。当前不要在被标记的域名连接或签名。
+最近的检查见[项目重构离线回归](incidents/project-cleanup.md)、[Sites 34 未结算筛选](incidents/2026-12-28-public-pending.md)、[Sites 33 独立邮箱登录](incidents/2026-12-28-public-email-login.md)、[Sites 32 注册邮件](incidents/2026-12-28-public-mail.md)、[Sites 31 模拟账户](incidents/2026-12-28-public-accounts.md)、[Sites 30 整点核算](incidents/2026-12-28-public-cutoff.md)、[Sites 29 服务器缓存](incidents/2026-12-28-public-cache.md)、[Sites 28 周期收益和交易筛选](incidents/2026-12-28-public-period.md)、[Sites 27 榜单和历史操作](incidents/2026-12-28-public-history.md)、[Sites 26 双榜公开版](incidents/2026-12-28-public-discovery.md)、[本机双榜与跟单](incidents/2026-12-28-discovery-acceptance.md)、[Sites 22](incidents/2026-12-27-public-readonly-22.md)、[Sites 21](incidents/2026-12-27-public-readonly-21.md)、[PR 16 隔离候选](incidents/2026-12-27-public-readonly-pr16.md)、[PR 15 隔离候选](incidents/2026-12-27-public-readonly-pr15.md)、[Sites 20](incidents/2026-12-27-public-readonly-20.md)、[Sites 19](incidents/2026-12-27-public-readonly-19.md) 和[第一阶段报告](incidents/2026-12-27-wallet-auth-acceptance.md)。`AUTH-01`、`AUTH-02` 尚未解除。以下人工步骤只描述将来获准后的验收流程。当前不要在被标记的域名连接或签名。
 
 ## 01　环境、版本与结果
 
@@ -76,7 +76,4 @@
 
 ## 03　离线材料检查
 
-1. 仅在获准收集材料后将[空模板](wallet-acceptance.template.json)复制为本机忽略目录下的 `.px-lab/wallet-acceptance.json`。严禁提交凭据或用模拟结果填真机行。`null` 表示未核验，不能通过检查。
-2. 填写精确来源、Worker 文件 SHA-256 小写十六进制、UTC 时间、版本、事件解除凭证编号、测试人及独立复核人代号。编号和代号为 2–32 个字符，以英文字母开头，只含英文字母、数字、点、短横线或下划线。记录设备版本号和语言，编码如 `zh-CN`、`en`。`privacyChecked` 表示已人工确认材料脱敏。
-3. `checks` 中身份、五个仿真浏览器配置、Worker、归档检查、产物浏览器检查、D1、正式接口和正式浏览器分别填证据编号及通过、失败、跳过数。`devices` 的三类真实设备证据必须各自独立，且编号不可与自动测试记录重复。确认两个干净入口、返回前台、退出后重开、SIWE 核对、保护以及零额外请求、交易、授权、警告。任一必测项缺失均保持阻断。
-4. 运行 `npm run check:wallet-release`。该命令只读本机文件，检查正式来源和编译绑定、固定链号、Worker 字节、构建输入与签核结构。输出只含固定结果码。当前只读策略、`.invalid` 构建和缺少证据会分别使其返回非零。通过仅表示材料格式与绑定满足检查，不能证明材料真实性或授权部署。独立复核人须核对实际记录与每轮应有用例数，发布负责人另行决策。
+本版已移除真实钱包登录、签名入口和验签服务。旧流水线的 `npm run check:wallet-release` 保留非零退出码，明确禁止将邮箱回归结果用于放行钱包。签核材料格式见[归档规程](https://github.com/PXLabs-code/OddsFlock/blob/da99f5e24b52bf4a9e685407b540224f2785f334/docs/wallet-release-checklist.md)。旧材料不能授权当前产物。若将来重新引入钱包，须先解除事故阻断并重新评审、逐项验收。

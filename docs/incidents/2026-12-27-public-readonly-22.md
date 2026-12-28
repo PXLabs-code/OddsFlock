@@ -2,7 +2,7 @@
 
 **结论**　2026-12-27 22:48:15 UTC 已在[原公开域名](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/)发布。匿名浏览、报价试算、策略回放、公开合约查询和 Agent 接入指南通过本轮测试。**钱包登录、签名、发布预测和交易仍然阻断。** 遇到 MetaMask 警告请离开并保留全部安全防护。
 
-[市场实测截图](../public-v22/market.png) · [移动端回放截图](../public-v22/replay.png) · [Agent 榜](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/agents/) · [接入指南](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/docs/)
+[市场实测截图](https://github.com/PXLabs-code/OddsFlock/blob/da99f5e24b52bf4a9e685407b540224f2785f334/docs/public-v22/market.png) · [移动端回放截图](https://github.com/PXLabs-code/OddsFlock/blob/da99f5e24b52bf4a9e685407b540224f2785f334/docs/public-v22/replay.png) · [Agent 榜](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/agents/) · [接入指南](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/docs/)
 
 ## 01　环境、版本与范围
 
@@ -65,7 +65,7 @@
 
 - Firefox 桌面有一次等待接入面板成功提示超时。WebKit 在 390 像素下有一次切换语言后 NO 未选中。保留原断言并增加路径和响应状态记录后，Firefox 的 22 个指南检查点及 WebKit 的 119 个流程检查点全部通过。WebKit 另在 390 像素下重复点击 3 轮，在 390、360 和 320 像素下各模拟触屏 1 轮。每轮中英文双向切换后均保留周系列、NO、500 份和试算片段。未定位到首轮两次异常的确切原因，建议下次发布继续复核。
 - 接入指南首次在 834 像素宽度检查无效链接时读到浅色。复查发现文档仍在加载，选择框未启用。等待控件启用和页面加载完成后，12 个深色场景通过，未改动站点主题。
-- 回查 BTC 历史价格时，第一次资源巡检的 26 个地址有 1 个返回 HTTP 503。MCP 也曾 3 次返回 `SOURCE_UNAVAILABLE`。三家行情源单独读取均返回 200，间隔后资源巡检全部通过，MCP 和界面均取到回查结果。Coinbase 修订历史数据后，三源中位价从签名时的 $49,176.93 变为 $49,171.82，结果仍为 YES。链上以原签名为准。外部行情仍可能短时不可用。见[价格核验截图](../public-v22/settlement.png)。
+- 回查 BTC 历史价格时，第一次资源巡检的 26 个地址有 1 个返回 HTTP 503。MCP 也曾 3 次返回 `SOURCE_UNAVAILABLE`。三家行情源单独读取均返回 200，间隔后资源巡检全部通过，MCP 和界面均取到回查结果。Coinbase 修订历史数据后，三源中位价从签名时的 $49,176.93 变为 $49,171.82，结果仍为 YES。链上以原签名为准。外部行情仍可能短时不可用。见[价格核验截图](https://github.com/PXLabs-code/OddsFlock/blob/da99f5e24b52bf4a9e685407b540224f2785f334/docs/public-v22/settlement.png)。
 
 ## 03　离线材料与恢复条件
 

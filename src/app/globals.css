@@ -152,34 +152,8 @@ h2 {
 h3 {
   font-size: 16px;
 }
-.wordmark {
-  display: flex;
-  align-items: center;
-  font-weight: 790;
-  line-height: 1;
-  color: var(--ink);
-}
-.wordmark img {
-  margin-right: 8px;
-}
-.wordmark span,
-.blue {
-  color: var(--blue);
-}
 .muted {
   color: var(--muted);
-}
-.icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 36px;
-  min-width: 36px;
-  color: var(--secondary);
-  border-radius: 8px;
-}
-.icon-btn:hover {
-  background: var(--soft);
 }
 .field {
   display: block;
@@ -189,11 +163,6 @@ h3 {
   border-radius: 9px;
   min-height: 42px;
   background: var(--panel);
-}
-.stack {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
 }
 input:focus-visible,
 select:focus-visible,

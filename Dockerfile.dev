@@ -11,8 +11,7 @@ RUN apt-get update \
 USER node
 COPY --chown=node:node package.json package-lock.json ./
 RUN --mount=type=cache,target=/home/node/.npm,uid=1000,gid=1000 \
-    npm ci --include=dev --include=optional --ignore-scripts --no-audit --no-fund \
-    && node node_modules/@foundry-rs/anvil/bin.mjs --version
+    npm ci --include=dev --include=optional --ignore-scripts --no-audit --no-fund
 
 # Only browser acceptance needs the browser binaries, system libraries and D1.
 FROM deps AS qa
@@ -28,7 +27,7 @@ COPY --chown=node:node docker/d1/package*.json /home/node/d1/
 RUN --mount=type=cache,target=/home/node/.npm,uid=1000,gid=1000 \
     npm ci --prefix "$PX_D1_TOOLS" --ignore-scripts --no-audit --no-fund
 COPY --chown=node:node . .
-CMD ["sh", "docker/wallet-qa.sh"]
+CMD ["npm", "run", "qa"]
 
 FROM deps AS dev
 COPY --chown=node:node . .

@@ -8,9 +8,8 @@ services:
     environment:
       PORT: "${PX_DEV_PORT:-3000}"
       ODDSFLOCK_ALERT_CODES: "${ODDSFLOCK_ALERT_CODES:-}"
-      WALLET_READ_ONLY: "${WALLET_READ_ONLY:-0}"
     ports:
-      # Keep the same port on both sides for strict Host/Origin and SIWE checks.
+      # Keep the same port on both sides for strict Host/Origin checks.
       - "127.0.0.1:${PX_DEV_PORT:-3000}:${PX_DEV_PORT:-3000}"
     healthcheck:
       test: ["CMD", "node", "docker/health.mjs"]
@@ -23,14 +22,11 @@ services:
       watch:
         # Avoid walking host dependencies, .git or browser caches on Desktop.
         - { action: sync, path: src, target: /workspace/src }
-        - { action: sync, path: public, target: /workspace/public, ignore: [sdk/] }
+        - { action: sync, path: public, target: /workspace/public }
         - { action: sync, path: tests, target: /workspace/tests }
         - { action: sync, path: worker, target: /workspace/worker }
-        - { action: sync, path: contracts, target: /workspace/contracts }
         - { action: sync, path: drizzle, target: /workspace/drizzle }
-        - { action: sync, path: skills, target: /workspace/skills }
         - { action: sync, path: docs, target: /workspace/docs }
-        - { action: sync+restart, path: packages, target: /workspace/packages }
         - { action: sync+restart, path: scripts, target: /workspace/scripts }
         - { action: sync+restart, path: next.config.ts, target: /workspace/next.config.ts }
         - { action: sync+restart, path: tsconfig.json, target: /workspace/tsconfig.json }
