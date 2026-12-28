@@ -4,7 +4,7 @@
 
 ## 01　先验收用户第一步，再验证后续功能
 
-> **发布规则**　存在危险告警、签名超出登录范围、关键路径失败或缺少真实环境证据时，不得开放钱包功能。当前网页、Next 和 Worker 对非回环来源固定只读。`npm run check:wallet-release` 执行离线签核材料检查。[Sites 22 公开只读验收](incidents/2026-12-27-public-readonly-22.md)与钱包放行分别记录。保留[第一阶段验收](incidents/2026-12-27-wallet-auth-acceptance.md)。
+> **发布规则**　存在危险告警、签名超出登录范围、关键路径失败或缺少真实环境证据时，不得开放钱包功能。当前网页、Next 和 Worker 对非回环来源固定只读。`npm run check:wallet-release` 执行离线签核材料检查。[Sites 26 公开只读验收](incidents/2026-12-28-public-discovery.md)与钱包放行分别记录。保留[第一阶段验收](incidents/2026-12-27-wallet-auth-acceptance.md)。
 
 ### Windows 与 macOS 共用开发流程
 

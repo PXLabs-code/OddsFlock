@@ -39,7 +39,7 @@
 | 样本 | 各周期盈利额前 21 个钱包，包含可能由多策略管理的地址 | 各周期盈利额前 100 个已上榜的 Polystrat 实例，不涵盖所有自动交易者 |
 | 周期 | 24 小时、7 天、30 天、全部 | 7、30、90 天或一年 |
 | 收益与排名 | 官方 PnL。已平仓 ROI 为已实现盈亏合计除以对应估算买入成本。最多核对 5 页，每页 250 个头寸。成本缺失、无样本、分页不完整或读取失败的地址不参与 ROI 排名 | 采用 Olas 返回的净盈亏、收益率、买入笔数、准确率及更新时间。[Olas 计算口径](https://github.com/valory-xyz/olas-predict/blob/main/utils/leaderboard/metrics.ts)包括模型费用，买入笔数与准确率的统计范围不同 |
-| 逐笔证据 | 按公开交易地址读取买卖双方成交，完全相同的规范化交易行只保留一次，可能合并无法区分的相同成交 | 按同一 bettor 地址读买卖日志，用交易哈希和日志序号去重。没有可归属记录时显示空或读取失败 |
+| 逐笔证据 | 按公开地址读取 [Data API v2](https://docs.polymarket.com/migrate/data-api-v1-to-v2) 的 `/v2/activity`，仅接收 `TRADE` 类型的买卖成交，完全相同的规范化交易行只保留一次，可能合并无法区分的相同成交 | 按同一 bettor 地址读买卖日志，用交易哈希和日志序号去重。没有可归属记录时显示空或读取失败 |
 
 两个收益率榜分别在本次样本内排序。钱包的盈利占比按盈利头寸数除以已平仓头寸数计算，折线为累计已实现盈亏。未平仓风险、滚动使用本金和幸存者偏差都会影响解读。持仓推算仅覆盖已加载的交易。上游可能延迟、限流或改写记录，公开数据无法证明地址所有权或保证未来回报。
 
@@ -60,4 +60,4 @@
 
 ## 检查与安全状态
 
-使用 `docker compose run --rm --build check` 检查类型、规范、合约和单元测试。运行 `docker compose run --rm --build qa sh -c "npm run build && npm run e2e:v4"` 验证浏览器路径。测试服务使用隔离的合成数据，不会混入正常页面。钱包及构建回归用 `docker compose run --rm --build qa`。见[本机验收记录](incidents/2026-12-28-discovery-acceptance.md)。正式域名的 AUTH-01、AUTH-02 仍阻断钱包发布。
+使用 `docker compose run --rm --build check` 检查类型、规范、合约和单元测试。运行 `docker compose run --rm --build qa sh -c "npm run build && npm run e2e:v4"` 验证浏览器路径。测试服务使用隔离的合成数据，不会混入正常页面。钱包及构建回归用 `docker compose run --rm --build qa`。见[公开站验收](incidents/2026-12-28-public-discovery.md)与[本机验收记录](incidents/2026-12-28-discovery-acceptance.md)。正式域名的 AUTH-01、AUTH-02 仍阻断钱包发布。

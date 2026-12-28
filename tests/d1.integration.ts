@@ -344,6 +344,10 @@ test('public discovery works inside workerd, keeps credentials local and refuses
       })
     if (url.searchParams.get('time_period') === 'day')
       return Response.redirect('https://forbidden.invalid/')
+    if (url.pathname === '/v2/positions') {
+      if (url.searchParams.get('status') !== 'CLOSED') return new Response(null, { status: 400 })
+      return Response.json({ data: [], pagination: { next_cursor: null } })
+    }
     return Response.json({
       data: [{ rank: 1, user_id: '0x' + '2'.repeat(40), user_name: 'Example', pnl: 10 }],
     })
@@ -357,4 +361,10 @@ test('public discovery works inside workerd, keeps credentials local and refuses
   assert.equal((await read('agent', '30d')).status, 200)
   assert.equal((await read('wallet', 'day')).status, 502)
   assert.deepEqual(hosts, ['data-api.polymarket.com', 'predict.olas.network', 'data-api.polymarket.com'])
+  const stats = await mf.dispatchFetch(
+    origin + '/api/v4/discover/?action=stats&source=wallet&window=week&address=0x' + '2'.repeat(40),
+    { headers: { 'X-OddsFlock': 'discover' } },
+  )
+  assert.equal(stats.status, 200)
+  assert.equal(((await stats.json()) as { reason: string }).reason, '暂无平仓')
 })

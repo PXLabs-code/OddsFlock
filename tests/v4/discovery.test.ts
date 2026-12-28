@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { discover, subscriber } from '../../src/v7/api'
 import { defaults, unit, type Fill } from '../../src/v7/model'
 import { absorb, simulate, simulateBook, valid, type Book } from '../../src/v7/simulation'
-import { agentBoard, agentTrades, marks } from '../../src/v7/sources'
+import { activityPage, agentBoard, agentTrades, marks } from '../../src/v7/sources'
 
 const address = '0x' + 'a'.repeat(40)
 const hash = '0x' + '1'.repeat(64)
@@ -25,6 +25,23 @@ function buy(at: number, overrides: Partial<Fill> = {}): Fill {
     ...overrides,
   }
 }
+test('wallet activity only accepts trades and preserves the pagination cursor', () => {
+  const entry = {
+    type: 'TRADE',
+    proxy_wallet: address,
+    transaction_hash: hash,
+    token_id: '1',
+    condition_id: hash,
+    size: 1,
+    price: 0.25,
+    side: 'BUY',
+    timestamp: 1,
+  }
+  const page = { data: [entry], pagination: { next_cursor: 'abc=', has_more: true } }
+  assert.equal(activityPage(page).next, 'abc=')
+  assert.equal(activityPage(page).rows[0].owner, address)
+  assert.throws(() => activityPage({ ...page, data: [entry, { ...entry, type: 'REDEEM' }] }))
+})
 test('replay uses proportional sale, basis, duplicate protection and final settlement', () => {
   const sale = buy(2, {
     side: 'SELL',
