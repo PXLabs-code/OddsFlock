@@ -536,11 +536,27 @@ for (const engine of [chromium, firefox, webkit]) {
           at,
           cutoff,
           formula: source === 'wallet' ? 'buys-v1' : 'olas-v1',
-          rows: [row],
-          sample: 1,
-          total: 1,
-          excluded: {},
+          rows: Array.from({ length: 100 }, (_, j) => ({
+            ...row,
+            address: target(100 + j).address,
+            trend: Array.from({ length: 64 }, (_, k) => (5 * k) / 63),
+          })),
+          sample: source === 'wallet' ? 1000 : 100,
+          total: source === 'wallet' ? 1000 : 100,
+          excluded: source === 'wallet' ? { 尚未核验: 900 } : {},
         }
+        if (source === 'wallet')
+          body.profitRows = Array.from({ length: 100 }, (_, j) => ({
+            ...target(300 + j),
+            name: 'Period ' + window + ' profit',
+            pnl: 100 - j,
+            rank: j + 1,
+            roi: null,
+            cost: null,
+            accuracy: null,
+            count: null,
+            trend: [],
+          }))
         return {
           ...body,
           snapshot: createHash('sha256').update(JSON.stringify(body)).digest('hex'),
@@ -559,16 +575,24 @@ for (const engine of [chromium, firefox, webkit]) {
       })
       const page = await open()
       const times = []
-      for (const [, period, label] of cases) {
+      for (const [source, period, label] of cases) {
         if (period === '30d') await button(page, 'Agent 榜').click()
         const start = Date.now()
         await button(page, label).click()
         await page
           .getByTestId('rank-row')
           .filter({ hasText: 'Period ' + period })
+          .first()
           .waitFor({ timeout: 1500 })
         times.push(Date.now() - start)
-        assert.equal(await page.getByTestId('rank-row').count(), 1)
+        assert.equal(await page.getByTestId('rank-row').count(), 7)
+        if (source === 'wallet') {
+          const top = page.getByTestId('rank-row').first()
+          assert.match(await top.innerText(), /profit/)
+          await button(page, '收益率榜').click()
+          assert.doesNotMatch(await top.innerText(), /profit/)
+          await button(page, '收益额榜').click()
+        }
       }
       assert.equal(hits, 1)
       console.log('PRELOAD', engine.name(), JSON.stringify(times))
