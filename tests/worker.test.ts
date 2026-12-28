@@ -54,6 +54,7 @@ test('Packaged migration matches the tested schema and static routes serve their
     await readFile('drizzle/0002_agent_forecasts.sql', 'utf8'),
   )
   for (const path of [
+    '/markets/',
     '/agents/',
     '/en/agents/',
     '/delegate/',
@@ -350,4 +351,23 @@ test('loopback Worker keeps a secure cookie through a test signature and guarded
   assert.deepEqual((await post({ action: 'remove', contract, expected: session })).contracts, [])
   await post({ action: 'logout', expected: session })
   assert.equal((await post({ action: 'session' })).session, null)
+})
+test('public homepage exposes read-only discovery without enabling the registry or subscriber alerts', async () => {
+  const html = await (await get('/')).text()
+  assert.match(html, /钱包收益榜/)
+  assert.doesNotMatch(html, /top-wallet|demo-a|wallet-choice/)
+  assert.equal((await get('/?market=2')).headers.get('location'), '/markets/?market=2')
+  const route = '/api/v4/discover/?source=wallet&action='
+  const headers = { 'X-OddsFlock': 'discover' }
+  assert.equal((await get(route + 'plans')).status, 403)
+  assert.equal((await get(route + 'plans', { headers, method: 'POST' })).status, 405)
+  assert.equal(
+    (await get(route + 'plans', { headers: { ...headers, Origin: 'https://other.invalid' } })).status,
+    403,
+  )
+  assert.equal((await get(route + 'access', { headers })).status, 403)
+  const r = await get(route + 'plans', { headers })
+  assert.deepEqual(await r.json(), { alerts: false })
+  assert.equal(r.headers.get('access-control-allow-origin'), null)
+  assert.equal(r.headers.get('set-cookie'), null)
 })

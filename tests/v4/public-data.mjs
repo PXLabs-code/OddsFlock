@@ -28,7 +28,11 @@ export function fixture(url, asOf) {
           event(1600, '2', 'BUY', 70, 0.29),
           event(2300, '1', 'SELL', 40, 0.65),
           event(2600, '1', 'BUY', 100, 0.25),
-        ].filter((x) => Number(q.get('start')) <= x.timestamp && x.timestamp <= Number(q.get('end')))
+        ].filter(
+          (x) =>
+            q.get('full_history') === 'true' ||
+            (Number(q.get('start')) <= x.timestamp && x.timestamp <= Number(q.get('end'))),
+        )
       : [
           event(300, '1', 'SELL', 80, 0.52),
           event(2220, '1', 'SELL', 100, 0.72),
@@ -38,7 +42,8 @@ export function fixture(url, asOf) {
   }
   if (pathname === '/v2/leaderboard') {
     const period = q.get('time_period')
-    if (period === 'month') return Response.json({ error: 'fixture limit' }, { status: 429 })
+    if (period === 'month' && q.get('limit') !== '21')
+      return Response.json({ error: 'fixture limit' }, { status: 429 })
     const sample = [
       { user_id: wallet(2), user_name: 'Birch', rank: 1, pnl: 20 },
       { user_id: wallet(1), user_name: 'Atlas', rank: 2, pnl: 15 },

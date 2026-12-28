@@ -46,6 +46,7 @@ const types = {
 // the ETH pages and their RSC payloads, the brand mark and local fonts.
 const routes = [
   '.',
+  'markets',
   'en',
   'docs',
   'en/docs',

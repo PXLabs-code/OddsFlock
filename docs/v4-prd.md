@@ -1,5 +1,7 @@
 # OddsFlock V4.0 产品需求文档
 
+> 版本说明 · 本页记录 V4 设计背景。当前产品与收费范围以[双榜和订阅方案](discovery.md)为准。免费用户可以看收益榜并模拟跟单，订阅增加榜单钱包操作提醒，实盘跟单尚未开放。原分成设想已归档。
+
 2026-12-27 UTC · Polymarket 专版 · [架构审查](v4-architecture-review.md)
 
 [运行本机版](v4-quickstart.md) · [桌面与手机截图](v4-prototype.md) · [验收报告](v4-verification.md) · [公开测试前置条件](https://github.com/PXLabs-code/OddsFlock/milestone/3)

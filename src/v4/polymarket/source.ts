@@ -42,7 +42,7 @@ function counters() {
   }
 }
 
-async function json(response: Response) {
+export async function json(response: Response) {
   if (
     !response.ok ||
     response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json' ||

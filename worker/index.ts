@@ -1,3 +1,4 @@
+import { discover } from '../src/v7/api'
 import { handleAgentRequest, isAgentPath } from '../src/agents/server'
 import { handleWallet, type WalletEnvironment } from '../src/web3/auth/worker'
 import { walletReadOnly } from '../src/web3/wallet-policy'
@@ -15,6 +16,7 @@ declare const PUBLIC_ORIGIN: string
 type Bindings = Pick<WalletEnvironment, 'DB'> & {
   PX_V3_ORACLE_KEY?: `0x${string}`
   WALLET_READ_ONLY?: string
+  ODDSFLOCK_ALERT_CODES?: string
 }
 // One literal is bound by packaging and checked against the build receipt.
 // A request Host, cookie or client flag can never select the policy.
@@ -133,6 +135,11 @@ const worker = {
     )
       return empty(400)
     const readOnly = walletReadOnly(site.WALLET_ORIGIN, env.WALLET_READ_ONLY)
+    if (url.pathname === '/api/v4/discover/') {
+      if (request.method !== 'GET') return empty(405, { Allow: 'GET' })
+      const data = await discover(request, { site: site.WALLET_ORIGIN, codes: env.ODDSFLOCK_ALERT_CODES })
+      return apiResponse(request, data, false)
+    }
     if (isAgentPath(url.pathname))
       return apiResponse(
         request,
@@ -161,6 +168,8 @@ const worker = {
     }
     if (path === '/api' || path.startsWith('/api/')) return empty(404)
     if (!['GET', 'HEAD'].includes(request.method)) return empty(405, { Allow: 'GET, HEAD' })
+    if (path === '/' && (url.searchParams.has('series') || url.searchParams.has('market')))
+      return empty(307, { Location: '/markets/' + url.search })
     // Discard all legacy page parameters. They do not describe ETH orders.
     if (/^\/(?:admin|demo|market|rankings)(?:\/(?:index\.html)?)?$/.test(path))
       return empty(308, { Location: '/' })

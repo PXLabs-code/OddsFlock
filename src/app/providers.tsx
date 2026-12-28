@@ -13,7 +13,7 @@ export function Providers({
   staticExport: boolean
 }) {
   const segment = useSelectedLayoutSegment()
-  return segment === 'v4' ? (
+  return segment === null || segment === 'v4' ? (
     children
   ) : (
     <WalletProvider staticExport={staticExport}>{children}</WalletProvider>
