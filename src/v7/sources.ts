@@ -11,13 +11,11 @@ import { type Board, type Fill, type Page, type Row, unit } from './model'
 // redirects, and the shared JSON validator rejects every non-2xx response.
 const fetcher: typeof fetch = async (url, init) => {
   const options = { ...init, redirect: 'manual' as const }
-  if (typeof url !== 'string' || !url.startsWith('https://data-api.polymarket.com/v2/positions?'))
-    return fetch(url, options)
   // Keep the byte limit on the original JSON across different edge runtimes.
   const headers = new Headers(options.headers)
   headers.set('Accept-Encoding', 'identity')
   const response = await fetch(url, { ...options, headers })
-  if (!response.ok) console.warn('Discovery positions HTTP', response.status)
+  if (!response.ok) console.warn('Discovery upstream HTTP', response.status)
   return response
 }
 const poly = new PublicReads({ fetcher })
