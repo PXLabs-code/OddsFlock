@@ -27,7 +27,7 @@ export function Portfolio({
     return (
       <div className="panel empty">
         <h2>还没有模拟跟单</h2>
-        <p>先选择一个公开钱包或 Agent，可先回放历史再开始。</p>
+        <p>先选择一个公开钱包或 Agent，可先查看历史操作。</p>
         <button className="primary" onClick={home}>
           查看收益榜
         </button>
@@ -113,7 +113,7 @@ export function Portfolio({
       </div>
       {a.messages['book' + id] && <p className="loss">{a.messages['book' + id]}</p>}
       <div className="panel history">
-        <Ledger live result={result} />
+        <Ledger result={result} />
         <p className="hint">
           本机虚拟账户 ·
           打开页面时每分钟同步，重新打开时尝试补读。暂停期间不追单。模拟按公开原单价格计算，未计延迟、滑点和额外费用。
@@ -193,14 +193,14 @@ export function AlertPanel({
   return (
     <Modal title="钱包操作提醒" close={close}>
       <p>
-        免费使用双榜、逐笔详情、历史回放和模拟跟单。订阅可接收榜单钱包的新成交提醒。真实资金跟单尚未开放。
+        免费使用双榜、逐笔详情、历史操作和模拟跟单。订阅可接收榜单钱包的新成交提醒。真实资金跟单尚未开放。
       </p>
       {target && <Identity t={target} />}
       {!a.pass && !available ? (
         <p role="status">
           {available === null
             ? '正在核对服务状态…'
-            : '当前站点暂未开放订阅提醒。榜单、回放和模拟跟单可免费使用。'}
+            : '当前站点暂未开放订阅提醒。榜单、历史操作和模拟跟单可免费使用。'}
         </p>
       ) : !a.pass ? (
         <>

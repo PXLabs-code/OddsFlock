@@ -1,6 +1,7 @@
-import type { Period } from '../v4/types'
+import type { Runtime, Snapshot } from './cache'
 import { windows } from './model'
-import { getDetail, agents, agentPage, stats, walletPage, wallets } from './sources'
+import { retryAfter } from './sources'
+import { boardSnapshot, tradeSnapshot, positionSnapshot, pendingSnapshot } from './snapshots'
 
 function response(body: unknown, status = 200) {
   return Response.json(body, {
@@ -28,7 +29,10 @@ export async function subscriber(bearer: string | null, configured = '') {
   }
   return matched
 }
-export async function discover(request: Request, options: { site?: string; codes?: string } = {}) {
+export async function discover(
+  request: Request,
+  options: Runtime & { site?: string; codes?: string } = {},
+) {
   const url = new URL(request.url)
   const q = url.searchParams
   const host = request.headers.get('host') ?? url.host
@@ -57,7 +61,7 @@ export async function discover(request: Request, options: { site?: string; codes
   if (
     (source !== 'wallet' && source !== 'agent') ||
     !action ||
-    !['board', 'stats', 'positions', 'trades', 'alerts', 'access', 'plans'].includes(action)
+    !['board', 'stats', 'positions', 'pending', 'trades', 'alerts', 'access', 'plans'].includes(action)
   )
     return denied()
   const allowed = [
@@ -79,17 +83,41 @@ export async function discover(request: Request, options: { site?: string; codes
     if (action === 'access') return response({ active: true })
   } else if (request.headers.has('authorization')) return denied(403)
   if (action === 'plans') return source === 'wallet' ? response({ alerts: !!options.codes }) : denied()
-  const period = window as Period
+  function respond(snapshot: Snapshot<unknown>, body = snapshot.value) {
+    const ready = body !== undefined
+    const result = response(
+      ready ? body : { error: snapshot.updating ? 'PENDING' : 'SOURCE_UNAVAILABLE' },
+      ready ? 200 : snapshot.updating ? 202 : 503,
+    )
+    if (snapshot.updating) result.headers.set('X-Cache-Status', 'refreshing')
+    else result.headers.set('X-Cache-Status', snapshot.stale ? 'stale' : 'fresh')
+    if (!ready || snapshot.retry) result.headers.set('Retry-After', String(snapshot.retry || 1))
+    return result
+  }
   try {
-    if (action === 'board') return response(await (source === 'agent' ? agents(window) : wallets(period)))
-    if (action === 'trades' || action === 'alerts')
-      return response(
-        await (source === 'agent' ? agentPage(address, cursor) : walletPage(address, cursor)),
+    if (action === 'board' || action === 'stats') {
+      if (action === 'stats' && source !== 'wallet') return denied()
+      const snapshot = await boardSnapshot(options, source, window)
+      if (!snapshot.value) return respond(snapshot)
+      const board = { ...snapshot.value, stale: !!snapshot.stale, refreshing: !!snapshot.updating }
+      if (action === 'board') return respond(snapshot, board)
+      const found = board.rows.find((row) => row.address === address)
+      return found ? respond(snapshot, found) : denied()
+    }
+    if (action === 'trades' || action === 'alerts') {
+      const snapshot = await tradeSnapshot(options, source, address, cursor)
+      return respond(
+        snapshot,
+        snapshot.value && { ...snapshot.value, stale: !!snapshot.stale, refreshing: !!snapshot.updating },
       )
+    }
     if (source !== 'wallet') return denied()
-    if (action === 'stats') return response(await stats(period, address))
-    return response((await getDetail(address, period)).positions)
+    if (action === 'pending') return respond(await pendingSnapshot(options, address))
+    return respond(await positionSnapshot(options, address))
   } catch {
-    return response({ error: 'SOURCE_UNAVAILABLE' }, 502)
+    const wait = source === 'wallet' ? retryAfter() : 0
+    const unavailable = response({ error: 'SOURCE_UNAVAILABLE' }, wait ? 429 : 502)
+    if (wait) unavailable.headers.set('Retry-After', String(wait))
+    return unavailable
   }
 }

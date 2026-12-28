@@ -55,7 +55,11 @@ for (const engine of [chromium, webkit]) {
         const req = route.request()
         const url = new URL(req.url())
         const wallet = url.pathname === '/api/wallet/'
-        if (url.origin !== origin || (url.pathname.startsWith('/api/') && !wallet)) return route.abort()
+        if (
+          url.origin !== origin ||
+          (url.pathname.startsWith('/api/') && !wallet && url.pathname !== '/api/paper/')
+        )
+          return route.abort()
         if (
           wallet
             ? req.method() !== 'POST' || req.postDataJSON()?.action !== 'session'
@@ -110,6 +114,12 @@ for (const engine of [chromium, webkit]) {
         if (path === '/') {
           await expect(page.getByRole('heading', { name: '钱包收益榜' })).toBeVisible()
           await expect(page.locator('main').getByRole('alert')).toContainText('公开数据暂时无法读取')
+          await page.getByRole('button', { name: '登录 / 注册', exact: true }).first().click()
+          await expect(page.getByLabel('邮箱地址')).toHaveValue('')
+          await page.getByLabel('邮箱地址').fill('hello@example.invalid')
+          await expect(page.getByLabel('邮箱地址')).toHaveValue('hello@example.invalid')
+          await expect(page.getByRole('link', { name: /ChatGPT/ })).toHaveCount(0)
+          await page.keyboard.press('Escape')
           assert.equal(reads, before)
           assert.equal(await page.locator('.top-wallet,.wallet-choice').count(), 0)
           assert.equal(

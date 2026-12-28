@@ -38,6 +38,18 @@ services:
         - { action: rebuild, path: package.json }
         - { action: rebuild, path: package-lock.json }
 
+  # Optional external clock on an always-on host. No user data or credentials.
+  paper-clock:
+    profiles: [scheduler]
+    image: node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+    user: node
+    init: true
+    restart: unless-stopped
+    read_only: true
+    volumes:
+      - ./scripts/paper-clock.mjs:/app/paper-clock.mjs:ro
+    command: ["sh", "-c", "while true; do node /app/paper-clock.mjs; sleep 60; done"]
+
   check:
     profiles: [tools]
     build: *dev-build

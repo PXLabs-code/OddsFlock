@@ -6,7 +6,7 @@ async function fits(page: Page) {
     await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
   ).toBeLessThanOrEqual(0)
 }
-test('first visit reads only public data, ranks known costs and replays actual legs without a provider', async ({
+test('first visit reads only public data, ranks known costs and shows public history without a provider', async ({
   page,
 }) => {
   const unexpected: string[] = []
@@ -17,28 +17,57 @@ test('first visit reads only public data, ranks known costs and replays actual l
   })
   page.on('request', (r) => {
     const u = new URL(r.url())
-    if (r.method() !== 'GET' || (u.pathname.startsWith('/api/') && u.pathname !== '/api/v4/discover/'))
+    if (
+      u.searchParams.get('action') === 'stats' ||
+      r.method() !== 'GET' ||
+      (u.pathname.startsWith('/api/') && u.pathname !== '/api/v4/discover/')
+    )
       unexpected.push(u.pathname)
   })
   await page.goto('/')
-  await expect(page.getByTestId('rank-row')).toHaveCount(4)
-  await expect(page.getByText('成本缺失')).toBeVisible()
+  await expect(page.getByTestId('rank-row')).toHaveCount(2)
+  await expect(page.locator('footer, .public-note, .setup .outline')).toHaveCount(0)
+  await expect(page.locator('.rail')).toContainText('Birch')
+  await page.getByTestId('rank-row').last().locator('strong').first().click()
+  await expect(page.locator('.rail')).toContainText('Atlas')
+  await button(page, '操作详细 Atlas').click()
+  await expect(button(page, '逐笔操作')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, '历史操作').click()
+  await expect(page.locator('.operation')).toHaveCount(3)
+  await expect(page.getByText(/跟单明细|模拟持仓|已跟单/)).toHaveCount(0)
+  await page.goBack()
   await button(page, '收益率榜').click()
   await expect(page.getByTestId('rank-row')).toHaveCount(2)
   await expect(page.getByTestId('rank-row').first()).toContainText('Atlas')
   await button(page, '收藏 Atlas').click()
   await button(page, '查看 Atlas 详情').click()
+  await expect(page.locator('.numbers')).toContainText('30天收益额')
+  await expect(page.locator('.numbers')).toContainText('30天收益率')
+  await expect(page.locator('.numbers')).toContainText('1 / 3 盈利')
+  await page.getByLabel('排序方式').selectOption('group')
   await expect(page.locator('.group')).toHaveCount(2)
-  await page.locator('.group summary').last().click()
+  await expect(page.locator('.market-link').first()).toHaveAttribute(
+    'href',
+    'https://polymarket.com/event/weather/coastal-wind',
+  )
+  await page.locator('.group summary > small').last().click()
+  await expect(page.locator('.trade-result')).toHaveCount(3)
+  await expect(page.locator('.trade-result').nth(1)).toContainText('+$16.00/+160%')
   await expect(page.locator('.group[open] tbody tr')).toHaveCount(3)
   await button(page, '当前持仓').click()
   await expect(page.getByText('Demo weather market')).toBeVisible()
-  await page.locator('.tabs').getByText('历史回放').click()
-  await page.getByLabel('回放范围').selectOption('0')
-  await expect(page.locator('.journal tbody tr')).toHaveCount(3)
-  await expect(page.locator('.journal')).toContainText('卖出')
-  await button(page, '已结算').click()
-  await expect(page.locator('.holding')).toHaveCount(2)
+  await button(page, '历史操作').click()
+  await expect(page.locator('.operation')).toHaveCount(3)
+  await expect(page.locator('.history')).toContainText('卖出')
+  await expect(page.locator('.history th')).toHaveText([
+    '时间 (UTC)',
+    '预测事件',
+    '操作 · 方向',
+    '成交价',
+    '份额',
+    '成交额',
+    '凭证',
+  ])
   await page.goBack()
   await expect(page.getByTestId('rank-row')).toHaveCount(2)
   await page.reload()
@@ -47,22 +76,64 @@ test('first visit reads only public data, ranks known costs and replays actual l
   expect(await page.evaluate(() => sessionStorage.getItem('wallet-read'))).toBeNull()
   expect(unexpected).toEqual([])
 })
-test('mobile Agent replay, simulation, revision, reload and pause', async ({ page }) => {
+test('mobile trade details show open returns, partial sales and separate settled holdings', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route(/discover\/\?.*action=trades/, async (route) => {
+    const response = await route.fetch()
+    const p = await response.json()
+    for (const fill of p.rows) {
+      if (fill.token === '1') {
+        fill.payout = null
+        fill.mark = 200000
+      }
+    }
+    await route.fulfill({ response, json: p })
+  })
+  await page.goto('/')
+  await button(page, '查看 Birch 详情').click()
+  await expect(page.locator('.trade-result').first()).toContainText('−$20.30')
+  const sort = page.getByLabel('排序方式')
+  const status = page.getByLabel('结算状态')
+  await expect(sort).toHaveValue('time')
+  await status.selectOption('pending')
+  await expect(page.locator('.trade-result')).toHaveCount(2)
+  await expect(page.locator('.trade-result').last()).toHaveText('+$13.00/+52%')
+  await status.selectOption('settled')
+  await expect(page.locator('.trade-result')).toHaveCount(1)
+  await expect(page.locator('.trade-result')).toHaveText('−$20.30/−100%')
+  await status.selectOption('all')
+  await sort.selectOption('roi')
+  await expect(page.locator('.trade-result').first()).toHaveText('+$16.00/+160%')
+  await button(page, '降序').click()
+  await expect(page.locator('.trade-result').first()).toHaveText('−$20.30/−100%')
+  await sort.selectOption('pnl')
+  await expect(page.locator('.trade-result').first()).toHaveText('+$16.00/+160%')
+  await fits(page)
+  await button(page, '当前持仓').click()
+  await expect(page.locator('.position-heading')).toHaveText(['未平仓 · 1', '已结算 · 仍持有份额 · 1'])
+  await button(page, '历史操作').click()
+  await expect(page.locator('.operation')).toHaveCount(3)
+  await button(page, '我的跟单').first().click()
+  await expect(page.getByText('还没有模拟跟单')).toBeVisible()
+})
+test('mobile Agent history, simulation, revision, reload and pause', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/v4/')
   await button(page, 'Agent 榜').click()
   await expect(page.getByTestId('rank-row')).toContainText('Zephyr')
   await fits(page)
-  await button(page, '模拟跟单 Zephyr').click()
-  await page.getByRole('dialog').getByText('历史回放').click()
-  await expect(page.locator('.journal tbody tr')).toHaveCount(4)
-  await expect(page.locator('.tint')).toContainText('+$4.00')
+  await button(page, '操作详细 Zephyr').click()
+  await expect(button(page, '逐笔操作')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, '历史操作').click()
+  await expect(page.locator('.operation')).toHaveCount(4)
+  await expect(page.locator('.journal, .ledger-tabs')).toHaveCount(0)
   await button(page, '逐笔播放').click()
-  await expect(page.locator('.journal tbody tr')).toHaveCount(1)
+  await expect(page.locator('.operation')).toHaveCount(1)
   await button(page, '暂停').click()
-  await expect(page.locator('.tint')).toContainText('已实现盈亏')
-  await page.getByLabel('回放进度').press('End')
-  await expect(page.locator('.tint')).toContainText('+$4.00')
+  await page.getByLabel('历史操作进度').press('End')
+  await expect(page.locator('.operation')).toHaveCount(4)
   await fits(page)
   await button(page, '模拟跟单').click()
   await page.getByRole('dialog').getByText('开始模拟跟单').click()
@@ -147,4 +218,51 @@ test('wallet paper account ignores backfill, deduplicates refreshes and retains 
   await page.reload()
   await button(page, '我的跟单').click()
   await expect(entries).toHaveCount(1)
+})
+
+test('retries transient board errors and keeps only the same period on throttling', async ({ page }) => {
+  let attempts = 0
+  let limited = false
+  await page.route(/discover\/\?.*action=board/, async (route) => {
+    if (limited) return route.fulfill({ status: 429, headers: { 'Retry-After': '60' } })
+    if (++attempts === 1) return route.fulfill({ status: 502 })
+    const response = await route.fetch()
+    const board = await response.json()
+    await route.fulfill({ response, json: { ...board, partial: false, stale: false } })
+  })
+  await page.goto('/')
+  const rows = page.getByTestId('rank-row')
+  await expect(rows).toHaveCount(2)
+  expect(attempts).toBeGreaterThanOrEqual(2)
+  limited = true
+  await button(page, '刷新榜单').click()
+  await expect(page.getByRole('alert').filter({ hasText: '重新加载' })).toContainText('上次成功')
+  await expect(rows).toHaveCount(2)
+  await button(page, '24小时').click()
+  await expect(page.getByRole('alert').filter({ hasText: '重新加载' })).toContainText(
+    '公开数据暂时无法读取',
+  )
+  await expect(rows).toHaveCount(0)
+  limited = false
+  await button(page, '30天').click()
+  await expect(rows).toHaveCount(2)
+  await expect(page.getByRole('alert').filter({ hasText: '重新加载' })).toHaveCount(0)
+})
+
+test('detail button opens activity and older trades have a full size button', async ({ page }) => {
+  await page.route(/discover\/\?.*action=trades/, async (route) => {
+    const response = await route.fetch()
+    const data = await response.json()
+    const older = new URL(route.request().url()).searchParams.has('cursor')
+    await route.fulfill({ response, json: { ...data, next: older ? null : 'previous' } })
+  })
+  await page.goto('/')
+  await button(page, '操作详细 Birch').click()
+  const more = button(page, '加载更早的成交')
+  await expect(more).toBeVisible()
+  await expect(more).toHaveCSS('text-decoration-line', 'none')
+  expect((await more.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+  await more.click()
+  await expect(more).toHaveCount(0)
+  await expect(page.locator('.trade-result')).toHaveCount(3)
 })

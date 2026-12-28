@@ -86,7 +86,8 @@ async function check(request: Fetcher, live: boolean, originals: Map<string, str
     if (path === '/') {
       assert.match(html, /钱包收益榜/)
       assert.match(html, /Agent 榜/)
-      assert.match(html, /钱包安全告警尚未解除/)
+      assert.doesNotMatch(html, /public-note|仅供公开查询和模拟|仅使用公开数据和虚拟资金/)
+      assert.doesNotMatch(html, /<a\b[^>]*href="\/(?:markets|docs)\/"/)
       assert.doesNotMatch(html, /top-wallet|wallet-choice|demo-a|href="\/agents\/\?publish=1/)
     } else
       assert(

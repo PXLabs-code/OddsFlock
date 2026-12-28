@@ -92,9 +92,9 @@ export function closedPage(raw: unknown, user: string, limit: number) {
   return { rows, cursor }
 }
 
-export function openPositions(raw: unknown, user: string): Position[] {
+export function openPositions(raw: unknown, user: string, limit = 10): Position[] {
   const { data } = object(raw)
-  check(Array.isArray(data) && data.length <= 10)
+  check(Array.isArray(data) && data.length <= limit)
   return data.map((entry) => {
     const row = object(entry)
     // status=OPEN includes settled but still held outcomes on Data API v2.

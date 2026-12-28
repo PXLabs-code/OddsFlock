@@ -72,7 +72,7 @@ export function fixture(url, asOf) {
       token_id: String(id),
       status: 'CLOSED',
       proxy_wallet: user,
-      last_event_at: asOf - id * 60,
+      last_event_at: (q.has('end') ? Math.min(asOf, Number(q.get('end'))) : asOf) - id * 60,
       avg_price: cost > 0 ? 0.5 : 0,
       total_size: cost * 2,
       realized_pnl: pnl,
@@ -102,6 +102,22 @@ export function fixture(url, asOf) {
     return Response.json({ data, pagination: { has_more: !!next_cursor, next_cursor } })
   }
   if (pathname === '/v2/positions' && q.get('status') === 'OPEN') {
+    if (q.has('end')) {
+      const entry = {
+        proxy_wallet: user,
+        token_id: '25',
+        status: 'OPEN',
+        last_event_at: Number(q.get('end')) - 5,
+        avg_price: 0.5,
+        total_size: 20,
+        unrealized_pnl: -2,
+        realized_pnl: 0,
+      }
+      return Response.json({
+        data: [entry, { ...entry, token_id: '26', status: 'REDEEMABLE' }],
+        pagination: { next_cursor: null },
+      })
+    }
     return Response.json({
       data: [
         {
@@ -132,6 +148,20 @@ export function fixture(url, asOf) {
     })
   }
   if (pathname === '/v2/user-pnl') {
+    if (q.get('interval') === 'all' && q.get('fidelity') === '1h') {
+      const end = Math.floor(asOf / 3600) * 3600
+      return Response.json({
+        data: {
+          proxy_wallet: user,
+          interval: 'all',
+          fidelity: '1h',
+          points: [
+            { timestamp: end - 30 * 86400, realized_pnl: 2, unrealized_pnl: 1 },
+            { timestamp: end, realized_pnl: user === wallet(1) ? 20 : 25, unrealized_pnl: -2 },
+          ],
+        },
+      })
+    }
     return Response.json({
       data: {
         proxy_wallet: user,

@@ -1,36 +1,66 @@
-import { check, addressOf, label, history, publicList } from '../v4/polymarket/fields'
-import { createPolymarket } from '../v4/polymarket'
+import { check, addressOf, label, publicList, openPositions } from '../v4/polymarket/fields'
 import { PublicReads, json } from '../v4/polymarket/source'
-import { walkClosed } from '../v4/polymarket/closed'
+import { periodStats } from './period'
 import { tradePage } from '../v5/paper/trades'
 import { mulFloor, safe } from '../v5/paper/accounting'
 import type { Period } from '../v4/types'
-import { type Board, type Fill, type Page, type Row, unit } from './model'
+import { type Board, type Fill, type Page, type Row, type WalletPosition, unit } from './model'
 
 // Older Worker runtimes reject redirect: 'error'. Manual never follows
 // redirects, and the shared JSON validator rejects every non-2xx response.
+let rateLimitUntil = 0
 const fetcher: typeof fetch = async (url, init) => {
+  if (rateLimitUntil > Date.now()) throw Error('UPSTREAM_COOLDOWN')
   const options = { ...init, redirect: 'manual' as const }
   // Keep the byte limit on the original JSON across different edge runtimes.
   const headers = new Headers(options.headers)
   headers.set('Accept-Encoding', 'identity')
   const response = await fetch(url, { ...options, headers })
+  if (response.status === 429) {
+    const delay = response.headers.get('retry-after')?.trim() || '15'
+    const until = /^\d+$/.test(delay) ? Date.now() + Number(delay) * 1000 : Date.parse(delay)
+    rateLimitUntil = Math.max(rateLimitUntil, Number.isSafeInteger(until) ? until : Date.now() + 15000)
+  }
   if (!response.ok) console.warn('Discovery upstream HTTP', response.status)
   return response
 }
-const poly = new PublicReads({ fetcher })
-export const { getDetail } = createPolymarket({ fetcher })
+const poly = new PublicReads({ fetcher, budgetMs: 16000, requestMs: 12000 })
+export const retryAfter = () =>
+  Math.max(poly.retryAfter(), Math.ceil((rateLimitUntil - Date.now()) / 1000))
+export async function positions(user: string) {
+  const limit = 250
+  const result = await poly.read(
+    'positions',
+    { user, status: 'OPEN', limit: String(limit) },
+    poly.deadline(),
+    (body) => {
+      const rows = openPositions(body, user, limit)
+      const data = obj(body).data as unknown[]
+      return rows.map((p, i): WalletPosition => {
+        const { token_id, condition_id, current_price, slug: market } = obj(data[i])
+        return {
+          ...p,
+          token: typeof token_id === 'string' && /^[1-9]\d{0,89}$/.test(token_id) ? token_id : undefined,
+          condition:
+            typeof condition_id === 'string' && /^0x[a-fA-F0-9]{64}$/.test(condition_id)
+              ? condition_id.toLowerCase()
+              : undefined,
+          mark:
+            typeof current_price === 'number' && current_price >= 0 && current_price <= 1
+              ? Math.round(current_price * unit)
+              : undefined,
+          marketSlug: slug(market),
+        }
+      })
+    },
+  )
+  return result.value
+}
 const boardSize = 21
 const pageSize = 100
 const indexed = 'https://subgraph.autonolas.tech/squid/predict-polymarket/graphql'
 const ranking = 'https://predict.olas.network/api/leaderboard?'
 const gamma = 'https://gamma-api.polymarket.com/markets?'
-const spans = {
-  day: { days: 1, interval: '1d', fidelity: '1h' },
-  week: { days: 7, interval: '1w', fidelity: '1h' },
-  month: { days: 30, interval: '1m', fidelity: '1h' },
-  all: { days: Infinity, interval: 'all', fidelity: '1d' },
-} as const
 
 // Only server-owned, fixed URLs and read-only GraphQL documents. No client headers forwarded.
 const cache = new Map<string, { until: number; pending: Promise<unknown> }>()
@@ -105,7 +135,7 @@ export function agentBoard(raw: unknown, window: string): Board {
       accuracy,
       count: int(r.trades),
       trend: [],
-      cost: null,
+      cost: r.volume == null ? null : num(r.volume),
     }
   })
   check(new Set(rows.map((r) => r.address)).size === rows.length && int(body.totalRanked) >= rows.length)
@@ -134,7 +164,7 @@ export async function wallets(period: Period): Promise<Board> {
       address: r.address,
       name: r.name,
       rank: r.platformRank!,
-      pnl: r.pnlMicro === null ? null : r.pnlMicro / unit,
+      pnl: null,
       roi: null,
       accuracy: null,
       count: null,
@@ -143,58 +173,9 @@ export async function wallets(period: Period): Promise<Board> {
     })),
   }
 }
-export async function stats(period: Period, address: string) {
-  const { at, rows } = await wallets(period)
-  check(rows.some((r) => r.address === address))
-  const span = spans[period]
-  const [result, chart] = await Promise.all([
-    walkClosed(poly, address, period, at, poly.deadline(), 'board').catch((error: unknown) => {
-      // Never include the URL, address, cursor or upstream body in logs.
-      const message = error instanceof Error ? error.message : ''
-      const category =
-        /^(BAD_POLYMARKET_RESPONSE|POLYMARKET_(UNAVAILABLE|TOO_LARGE)|READ_TIMEOUT|UPSTREAM_COOLDOWN|LOCAL_RATE_LIMIT)$/.test(
-          message,
-        )
-          ? message
-          : error instanceof SyntaxError
-            ? 'PARSE'
-            : error instanceof TypeError
-              ? 'TYPE'
-              : 'TRANSPORT'
-      console.warn('Discovery closed positions', category)
-      return null
-    }),
-    poly
-      .read(
-        'user-pnl',
-        { user: address, interval: span.interval, fidelity: span.fidelity },
-        poly.deadline(),
-        (v) => history(v, address, span, Math.floor(Date.now() / 1000)),
-      )
-      .catch(() => null),
-  ])
-  const { roiBps, costMicro, events, reason } = result?.closed ?? {}
-  const wins = result?.coverage?.summary?.winRateBps
-  const points = chart?.value ?? []
-  return {
-    address,
-    roi: roiBps == null ? null : roiBps / 10000,
-    cost: costMicro == null ? null : costMicro / unit,
-    count: events ?? null,
-    accuracy: wins == null ? null : wins / 10000,
-    trend: points
-      .filter((_, i) => i % Math.ceil(points.length / 64) === 0 || i === points.length - 1)
-      .map((x) => x.pnlMicro / unit),
-    reason: !result
-      ? '读取失败'
-      : reason === 'empty'
-        ? '暂无平仓'
-        : reason === 'unknown_cost' || result.coverage?.missingCost
-          ? '成本缺失'
-          : reason
-            ? '数据不完整'
-            : undefined,
-  }
+// Called only for a row from the server's candidate list, with a shared cutoff.
+export function candidateStats(period: Period, address: string, at: number) {
+  return periodStats(poly, address, period, at)
 }
 
 const betsQuery =
@@ -238,7 +219,8 @@ export function agentTrades(raw: unknown, address: string, end: number, skip: nu
       at,
       side: b.isBuy ? 'BUY' : 'SELL',
       title: label(q.metadata && obj(q.metadata).title) || condition.slice(0, 12) + '…',
-      token: condition + ':' + outcome,
+      condition: condition.toLowerCase(),
+      token: condition.toLowerCase() + ':' + outcome,
       outcome: outcome ? 'NO' : 'YES',
       size,
       amount,
@@ -253,7 +235,7 @@ export function agentTrades(raw: unknown, address: string, end: number, skip: nu
 export async function agentPage(address: string, cursor: string) {
   const [end, skip] = cursor ? cursor.split(':').map(Number) : [Math.floor(Date.now() / 1000), 0]
   check(end > 0 && end <= Date.now() / 1000 && skip >= 0 && skip <= 1_000_000)
-  return agentTrades(
+  const page = agentTrades(
     await request(
       indexed,
       JSON.stringify({ query: betsQuery, variables: { a: address, end: String(end), skip } }),
@@ -262,43 +244,115 @@ export async function agentPage(address: string, cursor: string) {
     end,
     skip,
   )
+  const prices = await quotes(
+    page.rows.map((f) => f.token.split(':')[0]),
+    true,
+  )
+  for (const f of page.rows) {
+    const quote = prices.get(f.token)
+    if (!quote) continue
+    f.asset = quote.asset
+    f.eventSlug = quote.eventSlug
+    f.marketSlug = quote.marketSlug
+    f.mark = quote.mark
+    if (quote.outcome) f.outcome = quote.outcome
+    if (quote.title) f.title = quote.title
+  }
+  return { ...page, missing: page.rows.some((f) => f.mark === null && f.payout === null) }
 }
 
-export function marks(raw: unknown, tokens: string[]) {
+function slug(raw: unknown) {
+  return typeof raw === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,240}$/.test(raw) ? raw : undefined
+}
+type Quote = Pick<Fill, 'asset' | 'mark' | 'payout' | 'eventSlug' | 'marketSlug'> &
+  Partial<Pick<Fill, 'outcome' | 'title'>>
+
+export function marks(raw: unknown, tokens: string[], agent = false) {
   check(Array.isArray(raw) && raw.length <= 100)
-  const map = new Map<string, { mark: number; payout: number | null }>()
+  const map = new Map<string, Quote>()
   for (const entry of raw) {
     const m = obj(entry)
     if (typeof m.clobTokenIds !== 'string' || typeof m.outcomePrices !== 'string') continue
     const ids = JSON.parse(m.clobTokenIds),
       prices = JSON.parse(m.outcomePrices)
     if (!Array.isArray(ids) || !Array.isArray(prices) || ids.length !== prices.length) continue
+    const condition = String(m.conditionId).toLowerCase()
+    const event = Array.isArray(m.events) && m.events[0] ? obj(m.events[0]) : null
+    const eventSlug = slug(event?.slug)
+    const marketSlug = slug(m.slug)
+    const outcomes = typeof m.outcomes === 'string' ? JSON.parse(m.outcomes) : []
+    const resolved =
+      m.closed === true &&
+      (m.umaResolutionStatus === 'resolved' ||
+        (m.automaticallyResolved === true &&
+          prices.filter((p) => Number(p) === 1).length === 1 &&
+          prices.every((p) => p === '0' || p === '1')))
     ids.forEach((id, i) => {
-      if (!tokens.includes(id) || !/^\d+(\.\d+)?$/.test(String(prices[i]))) return
+      if (!tokens.includes(agent ? condition : id) || !/^\d+(\.\d+)?$/.test(String(prices[i]))) return
       const value = Number(prices[i])
       if (value < 0 || value > 1) return
       const mark = Math.round(value * unit)
-      map.set(id, {
+      map.set(agent ? condition + ':' + i : id, {
+        ...(agent ? { asset: String(id) } : {}),
         mark,
-        payout: m.closed === true && m.umaResolutionStatus === 'resolved' ? mark : null,
+        payout: resolved ? mark : null,
+        ...(eventSlug && { eventSlug }),
+        ...(marketSlug && { marketSlug }),
+        ...(agent && { title: label(m.question), outcome: label(outcomes?.[i]) }),
       })
     })
   }
   return map
 }
+// Gamma excludes closed markets by default. Query only the outstanding IDs again.
+export async function quotes(ids: string[], agent = false) {
+  const prices = new Map<string, Quote>()
+  const keys = [...new Set(ids)]
+  for (let i = 0; i < keys.length; i += 25) {
+    const group = keys.slice(i, i + 25)
+    for (const closed of [false, true]) {
+      const missing = group.filter((id) => !prices.has(agent ? id + ':0' : id))
+      if (!missing.length) break
+      const query = new URLSearchParams({ limit: '50' })
+      if (closed) query.set('closed', 'true')
+      for (const id of missing) query.append(agent ? 'condition_ids' : 'clob_token_ids', id)
+      const data = await request(gamma + query)
+        .then((v) => marks(v, missing, agent))
+        .catch(() => null)
+      if (!data) break
+      for (const [id, v] of data) prices.set(id, v)
+    }
+  }
+  return prices
+}
+
 // Stick to the same wallet activity feed across all pages. Deposits, redemptions
 // and other non-trade activity must never enter a paper account.
 export function activityPage(raw: unknown) {
   const { data } = obj(raw)
   check(Array.isArray(data) && data.length <= pageSize && data.every((row) => obj(row).type === 'TRADE'))
-  return tradePage(raw)
+  const page = tradePage(raw)
+  return {
+    ...page,
+    rows: page.rows.map((row, i) => ({
+      ...row,
+      eventSlug: slug(data[i].event_slug),
+      marketSlug: slug(data[i].slug),
+    })),
+  }
 }
-export async function walletPage(user: string, cursor: string): Promise<Page> {
+export async function walletPage(
+  user: string,
+  cursor: string,
+  includeQuotes = true,
+  conditions?: string[],
+): Promise<Page> {
   const page = await poly.read(
     'activity',
     {
       user,
       full_history: 'true',
+      ...(conditions && { condition: conditions.join(',') }),
       type: 'TRADE',
       limit: String(pageSize),
       ...(cursor ? { cursor } : {}),
@@ -309,22 +363,14 @@ export async function walletPage(user: string, cursor: string): Promise<Page> {
   const { rows, next } = page.value
   check(rows.length <= pageSize)
   const tokens = [...new Set(rows.map((t) => t.token))]
-  const prices = new Map<string, { mark: number; payout: number | null }>()
-  for (let i = 0; i < tokens.length; i += 25) {
-    const group = tokens.slice(i, i + 25)
-    const query = new URLSearchParams({ limit: '50' })
-    for (const token of group) query.append('clob_token_ids', token)
-    const data = await request(gamma + query)
-      .then((v) => marks(v, group))
-      .catch(() => null)
-    if (data) for (const [id, v] of data) prices.set(id, v)
-  }
+  const prices = includeQuotes ? await quotes(tokens) : new Map<string, Quote>()
   let before = page.at + 60
   const fills = rows.map((r): Fill => {
-    check(r.owner === user && r.at <= before)
+    check(r.owner === user && r.at <= before && (!conditions || conditions.includes(r.condition)))
     before = r.at
     const { token, side, at, sizeMicro: size, priceMicro: price, transaction: hash } = r
     return {
+      condition: r.condition,
       id: [hash, token, side, at, size, price].join('/'),
       hash,
       token,
@@ -337,6 +383,8 @@ export async function walletPage(user: string, cursor: string): Promise<Page> {
       title: r.title || '未命名预测',
       payout: null,
       mark: null,
+      eventSlug: r.eventSlug,
+      marketSlug: r.marketSlug,
       ...prices.get(token),
     }
   })

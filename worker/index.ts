@@ -1,3 +1,4 @@
+import { accountApi, tick, type AccountEnv } from '../src/v7/account-api'
 import { discover } from '../src/v7/api'
 import { handleAgentRequest, isAgentPath } from '../src/agents/server'
 import { handleWallet, type WalletEnvironment } from '../src/web3/auth/worker'
@@ -13,11 +14,12 @@ type Asset = {
 }
 declare const ASSETS: Record<string, Asset>
 declare const PUBLIC_ORIGIN: string
-type Bindings = Pick<WalletEnvironment, 'DB'> & {
-  PX_V3_ORACLE_KEY?: `0x${string}`
-  WALLET_READ_ONLY?: string
-  ODDSFLOCK_ALERT_CODES?: string
-}
+type Bindings = Pick<WalletEnvironment, 'DB'> &
+  AccountEnv & {
+    PX_V3_ORACLE_KEY?: `0x${string}`
+    WALLET_READ_ONLY?: string
+    ODDSFLOCK_ALERT_CODES?: string
+  }
 // One literal is bound by packaging and checked against the build receipt.
 // A request Host, cookie or client flag can never select the policy.
 const site = { WALLET_ORIGIN: PUBLIC_ORIGIN }
@@ -135,9 +137,45 @@ const worker = {
     )
       return empty(400)
     const readOnly = walletReadOnly(site.WALLET_ORIGIN, env.WALLET_READ_ONLY)
+    if (url.pathname === '/api/paper-clock/' || url.pathname === '/api/paper/') {
+      if (url.origin !== site.WALLET_ORIGIN || url.search) return empty(404)
+      if (url.pathname === '/api/paper-clock/') {
+        if (request.method !== 'GET') return empty(405)
+        // Wake only due, user-authorized simulations. No account input or output.
+        try {
+          await tick(env.DB)
+        } catch {
+          return empty(503, { 'Cache-Control': 'no-store' })
+        }
+        return empty(204, { 'Cache-Control': 'no-store' })
+      }
+      const data = await accountApi(
+        request,
+        env,
+        site.WALLET_ORIGIN,
+        request.headers.get('CF-Connecting-IP') || 'shared',
+      )
+      if (
+        ctx &&
+        request.method === 'GET' &&
+        data.ok &&
+        request.headers.get('cookie')?.includes('__Host-oddsflock=')
+      )
+        ctx.waitUntil(
+          tick(env.DB)
+            .then(() => {})
+            .catch(() => console.warn('Paper clock unavailable')),
+        )
+      return apiResponse(request, data, false)
+    }
     if (url.pathname === '/api/v4/discover/') {
       if (request.method !== 'GET') return empty(405, { Allow: 'GET' })
-      const data = await discover(request, { site: site.WALLET_ORIGIN, codes: env.ODDSFLOCK_ALERT_CODES })
+      const data = await discover(request, {
+        site: site.WALLET_ORIGIN,
+        codes: env.ODDSFLOCK_ALERT_CODES,
+        db: env.DB,
+        background: ctx ? (task) => ctx.waitUntil(task) : undefined,
+      })
       return apiResponse(request, data, false)
     }
     if (isAgentPath(url.pathname))

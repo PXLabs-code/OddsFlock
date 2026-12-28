@@ -1,6 +1,10 @@
+import { cached } from '../../src/v7/cache'
+import { ranked } from '../../src/v7/snapshots'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { discover, subscriber } from '../../src/v7/api'
+import { tradeResults, pendingActivity, sortedLines } from '../../src/v7/trade-results'
+import { changes } from '../../src/v7/period'
 import { defaults, unit, type Fill } from '../../src/v7/model'
 import { absorb, simulate, simulateBook, valid, type Book } from '../../src/v7/simulation'
 import { activityPage, agentBoard, agentTrades, marks } from '../../src/v7/sources'
@@ -8,6 +12,26 @@ import { activityPage, agentBoard, agentTrades, marks } from '../../src/v7/sourc
 const address = '0x' + 'a'.repeat(40)
 const hash = '0x' + '1'.repeat(64)
 const rules = defaults('wallet')
+test('the wallet period subtracts opening floating PnL and counts a realized sale only once', () => {
+  const at = 1800000000
+  const start = at - 30 * 86400
+  const points = [
+    { timestamp: start - 3600, realized_pnl: -500, unrealized_pnl: 100 },
+    { timestamp: start, realized_pnl: 100, unrealized_pnl: 40 },
+    { timestamp: at - 3600, realized_pnl: 160, unrealized_pnl: 0 },
+    { timestamp: at, realized_pnl: 160, unrealized_pnl: -30 },
+  ]
+  const series = { proxy_wallet: address, interval: 'all', fidelity: '1h', points }
+  const read = (data: unknown) => changes({ data }, address, 'month', at)
+  assert.deepEqual(read(series), { pnl: -10, trend: [0, 20, -10] })
+  const live = { timestamp: at + 854, realized_pnl: 200, unrealized_pnl: 300 }
+  assert.deepEqual(read({ ...series, points: [...points, live] }), read(series))
+  assert.throws(() => read({ ...series, points: [...points.slice(0, -1), live] }))
+  assert.throws(() => read({ ...series, points: points.slice(2) }))
+  assert.throws(() => read({ ...series, points: points.slice(0, -1) }))
+  assert.throws(() => read({ ...series, proxy_wallet: '0x' + 'b'.repeat(40) }))
+  assert.throws(() => read({ ...series, points: [...points, points.at(-1)] }))
+})
 function buy(at: number, overrides: Partial<Fill> = {}): Fill {
   return {
     at,
@@ -185,4 +209,198 @@ test('forward cash is reusable only after observing settlement and extreme share
   assert.equal(r.cash, 25 * unit)
   const max = { ...rules, capital: 1e6, cap: 1e6, value: 1e6 }
   assert.equal(simulate([buy(1, { price: 1 })], max).entries[0].skip, '超出模拟精度')
+})
+
+test('public fills distinguish realized sales, open gains, zero payouts and missing basis', () => {
+  const sale = buy(2, { side: 'SELL', size: 40 * unit, amount: 30 * unit, mark: 0.25 * unit })
+  const results = tradeResults([sale, buy(1)])
+  assert.deepEqual(results.get('1')?.open, { pnl: -15 * unit, cost: 30 * unit })
+  assert.equal(results.get('1')?.realized?.pnl, 10 * unit)
+  assert.equal(results.get('2')?.realized?.pnl, 10 * unit)
+  assert.equal(tradeResults([sale]).get('2')?.missing, true)
+  assert.equal(tradeResults([buy(1)]).get('1')?.open?.pnl, null)
+  assert.equal(tradeResults([{ ...sale, payout: 0 }, buy(1)]).get('1')?.realized?.pnl, -20 * unit)
+})
+
+test('a sale across two buys closes the oldest and marks only the remaining shares', () => {
+  const sale = buy(3, { side: 'SELL', size: 120 * unit, amount: 60 * unit, mark: 0 })
+  const results = tradeResults([sale, buy(2, { amount: 25 * unit }), buy(1)])
+  assert.equal(results.get('1')?.open, undefined)
+  assert.equal(results.get('1')?.realized?.pnl, 0)
+  assert.equal(results.get('2')?.realized?.pnl, 5 * unit)
+  assert.deepEqual(results.get('2')?.open, { pnl: -20 * unit, cost: 20 * unit })
+  assert.deepEqual(results.get('3')?.realized, { pnl: 5 * unit, cost: 55 * unit })
+})
+
+test('automatic resolution requires a unique winning outcome and a closed market', () => {
+  const market = {
+    conditionId: hash,
+    clobTokenIds: '["1","2"]',
+    outcomes: '["Under","Over"]',
+    outcomePrices: '["0","1"]',
+    closed: true,
+    automaticallyResolved: true,
+    events: [{ slug: 'game' }],
+    slug: 'game-total',
+  }
+  assert.equal(marks([market], ['1']).get('1')?.payout, 0)
+  const quote = marks([market], [hash], true).get(hash + ':1')
+  assert.equal(quote?.outcome, 'Over')
+  assert.equal(quote?.eventSlug, 'game')
+  assert.equal(quote?.marketSlug, 'game-total')
+  assert.equal(quote?.mark, unit)
+  for (const extra of [{ closed: false }, { outcomePrices: '["1","1"]' }]) {
+    assert.equal(marks([{ ...market, ...extra }], ['1']).get('1')?.payout, null)
+  }
+  const invalid = { ...market, events: [{ slug: '//example.com' }], slug: '../bad' }
+  assert.equal(marks([invalid], ['1']).get('1')?.eventSlug, undefined)
+  assert.equal(marks([invalid], ['1']).get('1')?.marketSlug, undefined)
+})
+
+test('server ranks both metrics with ties and excludes unverified costs', () => {
+  const base = {
+    source: 'wallet' as const,
+    address,
+    name: 'Sample',
+    rank: 0,
+    accuracy: null,
+    count: 1,
+    trend: [],
+    cost: 1,
+  }
+  const b = ranked({
+    at: 100,
+    total: 4,
+    rows: [
+      { ...base, pnl: 2, roi: 0.3 },
+      { ...base, pnl: 3, roi: 0.2 },
+      { ...base, pnl: 3, roi: 0.1 },
+      { ...base, pnl: 5, roi: 0.8, cost: null },
+    ],
+  })
+  assert.deepEqual(
+    b.rows.map((r) => [r.rank, r.roiRank]),
+    [
+      [1, 2],
+      [1, 3],
+      [3, 1],
+    ],
+  )
+})
+test('failed recalculation cannot overwrite a previously complete snapshot', async () => {
+  const key = 'board:test:month'
+  const old = await cached(
+    {},
+    key,
+    0,
+    60,
+    async () => ({ data: 'complete' }),
+    () => 0,
+  )
+  assert.equal(old.value, 'complete')
+  const failed = await cached(
+    {},
+    key,
+    30,
+    60,
+    async () => ({ data: 'partial', retry: true, work: 'one' }),
+    () => 5,
+  )
+  assert.equal(failed.value, 'complete')
+  assert.equal(failed.retry, 5)
+  let runs = 0
+  const retry = await cached(
+    {},
+    key,
+    30,
+    60,
+    async () => {
+      runs++
+      return { data: 'new' }
+    },
+    () => 0,
+  )
+  assert.equal(retry.stale, true)
+  assert.equal(retry.value, 'complete')
+  assert.equal(runs, 0)
+})
+
+test('pending pulls older trades by live market and reuses the current holdings cache', async (t) => {
+  const user = '0x' + 'b'.repeat(40)
+  const second = '0x' + '2'.repeat(64)
+  const conditions = [hash, second]
+  const calls: string[] = []
+  const positions = ['OPEN', 'MERGEABLE', 'REDEEMABLE_LOST', 'REDEEMABLE'].map((status, i) => ({
+    status,
+    proxy_wallet: user,
+    token_id: String(i + 1),
+    condition_id: conditions[i] ?? '0x' + '3'.repeat(64),
+    title: 'Team ' + i,
+    outcome: 'Yes',
+    current_size: 10,
+    current_price: i ? 0.6 : 0.4,
+    current_value: i ? 6 : 4,
+    event_slug: 'same-championship',
+    slug: 'team-' + i,
+  }))
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const { pathname, searchParams } = new URL(url)
+    calls.push(pathname)
+    assert.equal(searchParams.get('user'), user)
+    if (pathname === '/v2/positions') return Response.json({ data: positions })
+    assert.equal(pathname, '/v2/activity')
+    assert.equal(searchParams.get('condition'), conditions.join(','))
+    assert.equal(searchParams.get('full_history'), 'true')
+    const i = searchParams.has('cursor') ? 1 : 0
+    return Response.json({
+      data: [
+        {
+          ...positions[i],
+          transaction_hash: hash,
+          type: 'TRADE',
+          timestamp: 10 - i,
+          price: 0.5,
+          size: 10,
+          side: 'BUY',
+        },
+      ],
+      pagination: { next_cursor: i ? null : 'more' },
+    })
+  })
+  const call = (query: string) =>
+    discover(
+      new Request('http://localhost/?source=wallet&address=' + user + '&action=' + query, {
+        headers: { 'x-oddsflock': 'discover' },
+      }),
+    )
+  assert.equal((await call('pending&condition=' + hash)).status, 400)
+  const current = await (await call('positions&window=month')).json()
+  const data = await (await call('pending')).json()
+  assert.deepEqual(data.positions, current)
+  assert.equal(data.rows.length, 2)
+  assert.equal((await call('pending')).status, 200)
+  assert.deepEqual(calls, ['/v2/positions', '/v2/activity', '/v2/activity'])
+  const firstPage = [buy(20, { token: '3', payout: 0 }), buy(19, { token: '4', mark: unit })]
+  const { rows, unmatched } = pendingActivity(firstPage, data)
+  assert.deepEqual(
+    rows.map((f) => f.marketSlug),
+    ['team-0', 'team-1'],
+  )
+  assert.equal(unmatched.length, 0)
+  assert.deepEqual(
+    sortedLines(
+      rows.map((f) => [f]),
+      'roi',
+      false,
+    ).map((l) => l.pnl),
+    [unit, -unit],
+  )
+  assert.deepEqual(pendingActivity([...firstPage, data.rows[0]], data).rows, rows)
+  const fallback = pendingActivity([], {
+    ...data,
+    rows: [data.rows[0], buy(1, { token: '9', condition: second })],
+  })
+  assert.equal(fallback.rows.length, 1)
+  assert.equal(fallback.unmatched[0].token, '2')
+  assert.equal(firstPage.length, 2)
 })
