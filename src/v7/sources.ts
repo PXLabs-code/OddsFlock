@@ -286,18 +286,25 @@ export function marks(raw: unknown, tokens: string[]) {
   }
   return map
 }
+// Stick to the same wallet activity feed across all pages. Deposits, redemptions
+// and other non-trade activity must never enter a paper account.
+export function activityPage(raw: unknown) {
+  const { data } = obj(raw)
+  check(Array.isArray(data) && data.length <= pageSize && data.every((row) => obj(row).type === 'TRADE'))
+  return tradePage(raw)
+}
 export async function walletPage(user: string, cursor: string): Promise<Page> {
   const page = await poly.read(
-    'trades',
+    'activity',
     {
       user,
       full_history: 'true',
-      taker_only: 'false',
+      type: 'TRADE',
       limit: String(pageSize),
       ...(cursor ? { cursor } : {}),
     },
     poly.deadline(),
-    tradePage,
+    activityPage,
   )
   const { rows, next } = page.value
   check(rows.length <= pageSize)

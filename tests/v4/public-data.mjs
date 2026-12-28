@@ -8,9 +8,10 @@ export function fixture(url, asOf) {
   const { pathname, searchParams: q } = new URL(url)
   const user = q.get('user')
   if (user === wallet(6)) return Response.json({ error: 'fixture outage' }, { status: 503 })
-  if (pathname === '/v2/trades') {
+  if (pathname === '/v2/trades' || (pathname === '/v2/activity' && q.get('type') === 'TRADE')) {
     const hash = (n) => '0x' + n.toString(16).padStart(64, '0')
     const event = (age, token_id, side, size, price) => ({
+      type: 'TRADE',
       proxy_wallet: user || wallet(8),
       condition_id: hash(1),
       token_id,
