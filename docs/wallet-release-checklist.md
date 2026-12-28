@@ -1,5 +1,7 @@
 # OddsFlock 钱包登录发布验收单
 
+最近发布见 [Sites 36 榜单预取验收](incidents/2026-12-28-fast36.md)。真实钱包仍阻断。
+
 每个候选版本单独复制。使用“通过、失败、未测、阻断”四种结论。未填视为未测。只附脱敏摘要。依据见[开发注意事项](development-notes.md)。
 
 本次上线前审查见[基线记录](incidents/2026-12-28-prelaunch-wallet.md)和[修复后复测单](incidents/2026-12-28-prelaunch-wallet-recheck.md)。真实钱包发布仍阻断。
