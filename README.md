@@ -20,7 +20,7 @@
 
 ## 旧市场与开发者工具
 
-[预测市场](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/markets/) · [Agent 榜与 Polymarket 数据覆盖](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/agents/) · [50 个策略回放](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/agents/?scope=internal) · [结算状态](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/status/) · [接入指南](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/docs/) · [English](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/) · [发布验收](docs/incidents/2026-12-27-public-readonly-22.md)
+[预测市场](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/markets/) · [Agent 榜与 Polymarket 数据覆盖](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/agents/) · [50 个策略回放](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/agents/?scope=internal) · [结算状态](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/status/) · [接入指南](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/docs/) · [English](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/) · [公开双榜验收](docs/incidents/2026-12-28-public-discovery.md)
 
 1. 在市场里选系列和方向，修改测试份额查看试算。切换语言时有效的模拟参数会保留。页面不会发送交易。
 2. 在策略回放里按 Brier 分数、胜率、样本数或收益率排序。打开详情查看历史曲线，返回时会定位到原来的行。

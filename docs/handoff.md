@@ -1,6 +1,6 @@
 # OddsFlock 本地开发交接
 
-**2026-12-28 更新**　当前本机入口、订阅权益、数据范围和回放假设见[双榜与跟单](discovery.md)。市场页移至公开站和通用 Node 服务的 `/markets/`。下文保留前一版交接背景。
+**2026-12-28 更新**　[Sites 26](incidents/2026-12-28-public-discovery.md) 已在原域名发布。公开站、本机入口、订阅权益、数据范围和回放假设见[双榜与跟单](discovery.md)。市场页移至公开站和通用 Node 服务的 `/markets/`。下文保留前一版交接背景。
 
 交接日期 2026-12-27 UTC。**从 `main` 开始，使用 [Docker Desktop](docker.md)。钱包功能阻断，V3.2 暂停。** [Sites 22](incidents/2026-12-27-public-readonly-22.md) 已在原公开域名发布，经匿名浏览器与接口核验。V4 个人目录、V5 模拟跟投、V6 策略订阅数据未公开。
 
