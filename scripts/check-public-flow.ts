@@ -109,7 +109,7 @@ async function main() {
           console.log(engine.name(), width, stage, 'OK')
         }
 
-        await go('/')
+        await go('/markets/')
         await expect(page.locator('.vx-market h1')).toBeVisible()
         await expect.poll(() => reads).toBeGreaterThan(0)
         const search = page.getByRole('searchbox', { name: '搜索市场' })
@@ -228,7 +228,7 @@ async function main() {
         await expect(sort).toHaveValue('returns')
         await check('browser Back to expanded list')
 
-        await go('/?series=weekly')
+        await go('/markets/?series=weekly')
         await expect(page.locator('.vx-series-select select')).toHaveValue('weekly')
         await expect(page.locator('#vx-list-title span')).toHaveText('6')
         const no = page.locator('.vx-mini button[data-side=NO]').first()
@@ -242,7 +242,7 @@ async function main() {
           await expect(quantity).toHaveAttribute('aria-invalid', 'false')
           await expect(page.locator('.vx-summary dd').first()).toContainText('pxUSDC')
           const original = new URL(page.url())
-          for (const path of ['/en/', '/']) {
+          for (const path of ['/en/', '/markets/']) {
             await page.locator('.ax-language').click()
             await expect(page.locator('.vx-sides [data-side=NO]')).toHaveAttribute('aria-pressed', 'true')
             await expect(quantity).toHaveValue('500')

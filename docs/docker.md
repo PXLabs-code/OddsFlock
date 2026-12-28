@@ -1,5 +1,7 @@
 # 在 Windows 和 macOS 上开发 OddsFlock
 
+[本机首页](discovery.md)展示双榜和模拟跟单，须能访问 Polymarket 与 Olas。免费功能不需要任何凭证。可用服务端环境变量 `ODDSFLOCK_ALERT_CODES` 启用钱包提醒，变更后重新创建开发容器。不要将订阅码写入源码、镜像或公开日志。
+
 日常开发使用 Docker Desktop 的 Linux 容器和 Git。Windows 可在 PowerShell 或 WSL 中使用，macOS 可在终端中使用。两边使用同一份 [Compose 配置](../compose.yaml)和[开发镜像](../Dockerfile.dev)。无需在宿主机安装 Node、Python、Anvil、Playwright 或数据库。
 
 ## 第一次启动

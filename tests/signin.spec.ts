@@ -41,7 +41,7 @@ test('no injected provider offers a safe in-wallet browser fallback without requ
   page,
 }) => {
   await page.addInitScript(() => localStorage.setItem('px-lang', 'en'))
-  await page.goto('./?lang=en')
+  await page.goto('./markets/?lang=en')
   const dialog = await openWallet(page)
   await expect(dialog.locator('.w3-callout')).toContainText('钱包浏览器')
   await expect(dialog.locator('.wallet-safety')).toContainText('请勿输入助记词或私钥')
@@ -117,7 +117,7 @@ test('an unresponsive provider can be stopped without prompting twice or verifyi
       window.dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail }))
     })
   })
-  await page.goto('./')
+  await page.goto('./markets/')
   const dialog = await openWallet(page)
   const choice = dialog.locator('.wallet-choice')
   await choice.click()
@@ -156,7 +156,7 @@ test('duplicate extension IDs are blocked without trusting names or taking down 
       }
     })
   })
-  await page.goto('./')
+  await page.goto('./markets/')
   const dialog = await openWallet(page)
   await expect(dialog.getByRole('alert')).toContainText('相同的钱包标识')
   const choices = dialog.locator('.wallet-choice')
@@ -172,7 +172,7 @@ test('EIP-6963 sign-in, chain switch, refresh, HTTP-only session, explicit logou
   baseURL,
 }) => {
   const wallet = await setupWallet(page, { chainId: 1 })
-  await page.goto('./')
+  await page.goto('./markets/')
   await expect(page.locator('.ax-head .top-wallet')).toBeEnabled()
   expect(wallet.calls).toEqual([])
   const dialog = await openWallet(page)
@@ -183,7 +183,7 @@ test('EIP-6963 sign-in, chain switch, refresh, HTTP-only session, explicit logou
   await dialog.locator('.wallet-choice').click()
   await dialog.locator('.wallet-continue').click()
   await expect(dialog).toBeHidden()
-  await expect(page).toHaveURL(new URL('./', baseURL).toString())
+  await expect(page).toHaveURL(new URL('./markets/', baseURL).toString())
   expect(wallet.calls).toContain('wallet_switchEthereumChain')
   const current = await session(page, baseURL)
   expect(current).toMatchObject({ address: wallet.address, chainId: 84538453 })
@@ -225,12 +225,12 @@ test('two tabs with the same wallet RDNS cannot revoke the newer account from th
   const first = await setupWallet(page)
   const second = await setupWallet(next)
   expect(second.address).not.toBe(first.address)
-  await page.goto('./')
+  await page.goto('./markets/')
   await signInWallet(page)
   const before = await session(page, baseURL)
   expect(before?.address).toBe(first.address)
 
-  await next.goto('./')
+  await next.goto('./markets/')
   const newTrigger = next.locator('.ax-head .top-wallet')
   await expect(newTrigger).toContainText(first.address.slice(-4))
   await newTrigger.click()
@@ -278,7 +278,7 @@ test('two tabs with the same wallet RDNS cannot revoke the newer account from th
 test('cancelled signatures leave no authenticated state or transaction', async ({ page, baseURL }) => {
   const gate = Promise.withResolvers<void>()
   const wallet = await setupWallet(page, { rejectSign: true, signatureGate: gate.promise })
-  await page.goto('./')
+  await page.goto('./markets/')
   const dialog = await openWallet(page)
   await dialog.locator('.wallet-choice').click()
   await dialog.locator('.wallet-continue').click()
@@ -305,7 +305,7 @@ test('invalid challenge is refused before any wallet prompt to sign', async ({ p
     if (action === 'challenge') return route.fulfill({ json: { message: 'Invalid sign-in message' } })
     return route.fallback()
   })
-  await page.goto('./')
+  await page.goto('./markets/')
   const dialog = await openWallet(page)
   await dialog.locator('.wallet-choice').click()
   await dialog.locator('.wallet-continue').click()
@@ -320,7 +320,7 @@ test('invalid challenge is refused before any wallet prompt to sign', async ({ p
 for (const event of ['account', 'chain', 'disconnect'] as const) {
   test('session revoked on provider ' + event + ' change', async ({ page, baseURL }) => {
     const wallet = await setupWallet(page)
-    await page.goto('./')
+    await page.goto('./markets/')
     await signInWallet(page)
     const trigger = page.locator('.ax-head .top-wallet')
     await expect(trigger).toContainText(wallet.address.slice(-4))

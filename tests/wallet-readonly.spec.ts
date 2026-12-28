@@ -43,7 +43,7 @@ test('read-only Next service refuses old clients, including direct forecast publ
 })
 
 for (const paths of [
-  ['./', './agents/?publish=1', './delegate/', './positions/'],
+  ['./markets/', './agents/?publish=1', './delegate/', './positions/'],
   ['./eth/', './portfolio/', './en/agents/?publish=1', './en/positions/'],
 ]) {
   test('direct visits stay read-only across ' + paths.join(' '), async ({ page }) => {
@@ -60,7 +60,7 @@ for (const paths of [
       const trigger = page.locator('.ax-head .top-wallet')
       await expect(trigger).toHaveAttribute('data-blocked', 'true')
       await expect(trigger).not.toHaveAttribute('data-wallet-ready', 'true')
-      if (path !== './' && path !== './eth/')
+      if (path !== './markets/' && path !== './eth/')
         await expect(page.locator('[data-wallet-paused]').first()).toBeVisible()
       await expect(
         page.getByRole('button', { name: /登录|Connect wallet|Sign in|Sign and publish|签名并公开/ }),

@@ -64,7 +64,7 @@ test('first visit, independent rankings, public source and four windows without 
   page,
 }) => {
   const unexpected = guard(page)
-  await page.goto('/v4/')
+  await page.goto('/v4/?legacy=1')
   await layout(page)
   await expect(page.getByTestId('scope-traders')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByTestId('period-week')).toHaveAttribute('aria-pressed', 'true')

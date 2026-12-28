@@ -19,6 +19,7 @@ import { checkAnonymousCookies } from './public-edge'
 const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('base64')
 const pages = [
   '/',
+  '/markets/',
   '/en/',
   '/agents/',
   '/en/agents/',
@@ -82,15 +83,21 @@ async function check(request: Fetcher, live: boolean, originals: Map<string, str
     const body = new Uint8Array(await res.arrayBuffer())
     const hash = digest(body)
     const html = new TextDecoder().decode(body)
-    assert(
-      /<button\b[^>]*data-blocked="true"/.test(html),
-      path + ' must render read-only before hydration',
-    )
+    if (path === '/') {
+      assert.match(html, /钱包收益榜/)
+      assert.match(html, /Agent 榜/)
+      assert.match(html, /钱包安全告警尚未解除/)
+      assert.doesNotMatch(html, /top-wallet|wallet-choice|demo-a|href="\/agents\/\?publish=1/)
+    } else
+      assert(
+        /<button\b[^>]*data-blocked="true"/.test(html),
+        path + ' must render read-only before hydration',
+      )
     assert(
       !/<button\b[^>]*>[^<]*(?:钱包登录|Connect wallet)/i.test(html),
       path + ' exposed a sign-in prompt',
     )
-    if (path === '/' || path === '/en/') {
+    if (path === '/markets/' || path === '/en/') {
       assert(html.includes('vx-replay-entry'), path + ' lacks the discovery link')
       assert(!html.includes('href="/agents/?publish=1'), path + ' exposed publication')
     }
@@ -137,6 +144,17 @@ async function check(request: Fetcher, live: boolean, originals: Map<string, str
   const data = await result.json()
   assert(data.readOnly === true && data.session === null && data.logoutSession === null)
   for (const path of ['/api/v4/', '/v4/']) await read(path, 404)
+  const plans = await fetcher(
+    new Request(published + '/api/v4/discover/?source=wallet&action=plans', {
+      headers: { 'X-OddsFlock': 'discover' },
+      redirect: 'error',
+      credentials: 'omit',
+    }),
+  )
+  assert.equal(plans.status, 200)
+  assert.match(plans.headers.get('cache-control') ?? '', /no-store/)
+  assert.equal(plans.headers.get('access-control-allow-origin'), null)
+  assert.equal(typeof (await plans.json()).alerts, 'boolean')
   const agents = await read('/api/v31/agents/?scope=internal')
   const replay = await agents.json()
   assert.equal(replay.scope, 'internal')

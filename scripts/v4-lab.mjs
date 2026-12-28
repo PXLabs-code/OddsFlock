@@ -58,7 +58,11 @@ const server = createServer((req, res) => {
   const staticFile =
     path === base + '/mark.svg' ||
     (path.startsWith(base + '/_next/static/') && !path.includes('..') && !path.includes('\\'))
-  if (path === base + '/api/v4/' || (read && (path === base + '/v4/' || staticFile))) {
+  if (
+    path === base + '/api/v4/discover/' ||
+    path === base + '/api/v4/' ||
+    (read && (path === base + '/v4/' || staticFile))
+  ) {
     return handle(req, res)
   }
   res.writeHead(404, { 'Cache-Control': 'no-store' }).end()

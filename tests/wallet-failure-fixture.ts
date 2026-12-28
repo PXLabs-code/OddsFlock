@@ -247,7 +247,7 @@ export async function probeWallet(
   const formLogin = page.getByRole('button', { name: '使用钱包登录', exact: true })
   const formReady = page.getByRole('button', { name: '复核预测', exact: true })
   async function open(home = false) {
-    await page.goto(home ? './' : './agents/?publish=1')
+    await page.goto(home ? './markets/' : './agents/?publish=1')
     await expect(trigger).toBeEnabled()
     await (home ? trigger : formLogin).click()
     await expect(dialog.locator('.wallet-choice')).toHaveCount(1)

@@ -7,6 +7,7 @@ services:
     init: true
     environment:
       PORT: "${PX_DEV_PORT:-3000}"
+      ODDSFLOCK_ALERT_CODES: "${ODDSFLOCK_ALERT_CODES:-}"
       WALLET_READ_ONLY: "${WALLET_READ_ONLY:-0}"
     ports:
       # Keep the same port on both sides for strict Host/Origin and SIWE checks.

@@ -117,7 +117,7 @@ test('V3 outages retain immutable terms and agent access without showing executa
   await page.route('**/api/v3/markets/**', (r) =>
     r.fulfill({ status: 503, json: { error: { code: 'RPC_UNAVAILABLE' } } }),
   )
-  await page.goto('/')
+  await page.goto('/markets/')
   await expect(page.getByRole('main').getByRole('alert')).toBeVisible()
   await expect(page.locator('.vx-details .vx-sample')).toHaveCount(catalogue.length)
   await expect(page.locator('#order')).toHaveCount(0)

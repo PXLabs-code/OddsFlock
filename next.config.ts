@@ -14,6 +14,17 @@ const config: NextConfig = {
   images: { unoptimized: true },
   poweredByHeader: false,
   ...(!exporting && {
+    async redirects() {
+      return [
+        ...['market', 'series'].map((key) => ({
+          source: '/',
+          has: [{ type: 'query' as const, key }],
+          destination: '/markets/',
+          permanent: false,
+        })),
+        { source: '/', destination: '/v4/', permanent: false },
+      ]
+    },
     async headers() {
       return [
         {

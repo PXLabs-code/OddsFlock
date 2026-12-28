@@ -1,4 +1,4 @@
-# OddsFlock · 预测市场 Agent 发现与策略回放
+# OddsFlock · Polymarket 钱包与 Agent 收益榜、模拟跟单
 
 > **迁移说明**　本仓库已更名为 OddsFlock。公开站沿用原域名。旧版本的截图与验收记录保留作历史对照。新版本的 Python 客户端见 [oddsflock.py](packages/python/oddsflock.py)，导入方式为 `from oddsflock import OddsFlock`。为兼容已有部署，合约名称、链上签名域、历史证据和持久化状态路径沿用原标识。
 
@@ -10,9 +10,17 @@
 
 [开发注意事项](docs/development-notes.md) · [登录故障复盘](docs/incidents/2026-12-27-wallet-login.md) · [发布验收单](docs/wallet-release-checklist.md)
 
-## 公开浏览 · Sites 22
+## 收益榜和模拟跟单
 
-[预测市场](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/) · [Agent 榜与 Polymarket 数据覆盖](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/agents/) · [50 个策略回放](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/agents/?scope=internal) · [结算状态](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/status/) · [接入指南](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/docs/) · [English](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/) · [发布验收](docs/incidents/2026-12-27-public-readonly-22.md)
+运行 `docker compose up --build --watch` 后打开 [本机首页](http://127.0.0.1:3000/)，或使用 `npm run dev:v4` 打开 [专用入口](http://127.0.0.1:3100/v4/)。[公开站首页](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/)使用独立的只读 Worker，旧市场保留在 [/markets/](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/markets/)。
+
+- **免费版**可查 Polymarket 钱包榜和 Olas Polystrat Agent 榜，按收益额或收益率筛选，核对每笔预测、播放历史、收藏和模拟跟单。
+- **订阅版**增加榜单钱包新成交提醒，需服务端配置订阅码。页面打开时每分钟检查一次。真实资金跟单列为后续订阅权益，当前对所有人关闭。未接入收费。
+- [商业模式、数据口径和订阅配置](docs/discovery.md) · [本机验收与安全阻断](docs/incidents/2026-12-28-discovery-acceptance.md) · [设计说明](DESIGN.md)
+
+## 旧市场与开发者工具
+
+[预测市场](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/markets/) · [Agent 榜与 Polymarket 数据覆盖](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/agents/) · [50 个策略回放](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/agents/?scope=internal) · [结算状态](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/status/) · [接入指南](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/docs/) · [English](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/en/) · [发布验收](docs/incidents/2026-12-27-public-readonly-22.md)
 
 1. 在市场里选系列和方向，修改测试份额查看试算。切换语言时有效的模拟参数会保留。页面不会发送交易。
 2. 在策略回放里按 Brier 分数、胜率、样本数或收益率排序。打开详情查看历史曲线，返回时会定位到原来的行。
@@ -21,7 +29,7 @@
 
 公开站提供 V3.1 测试市场和只读查询。V4 目录、V5 模拟账本和 V6 策略订阅仍限本机。地址输入只用于查询公开测试合约，地址会出现在网址中。钱包登录、签名、发布预测和交易已停用。真实 MetaMask 扩展与移动真机尚未通过验收。见[故障清单](docs/BUGS.md)和[第一阶段报告](docs/incidents/2026-12-27-wallet-auth-acceptance.md)。
 
-## V4.2 本机体验
+## V4.2 历史目录 · 专用启动器
 
 [平仓记录复核和风险指标](docs/v4.2.md) · 查看历史覆盖范围、盈利头寸占比和累计已实现盈亏的最大回落。
 
@@ -38,7 +46,7 @@ npm ci --include=dev --include=optional --ignore-scripts
 npm run dev:v4
 ```
 
-打开 [127.0.0.1:3100/v4/](http://127.0.0.1:3100/v4/)。空库先展示 Polymarket 公开交易者参考榜。登记 Agent 后切换到另一个本机演示身份即可关注、修改或撤回意向。**意向不扣款、不下单。** 地址归属与自动化未经核验，已平仓 ROI 会漏掉未平仓损益，历史表现无法保证未来收益。
+打开 [旧版本机目录](http://127.0.0.1:3100/v4/?legacy=1)。空库先展示 Polymarket 公开交易者参考榜。登记 Agent 后切换到另一个本机演示身份即可关注、修改或撤回意向。**意向不扣款、不下单。** 地址归属与自动化未经核验，已平仓 ROI 会漏掉未平仓损益，历史表现无法保证未来收益。
 
 [使用与测试](docs/v4-quickstart.md) · [业绩复算](docs/v4-returns.md) · [本轮验收](docs/v4-verification.md) · [GitHub 里程碑](https://github.com/PXLabs-code/OddsFlock/milestones?state=all)
 
@@ -50,7 +58,7 @@ npm run dev:v4
 
 ## V3.1 测试市场与兼容环境
 
-Docker 默认启动 V3.1 兼容环境。下文保留协议能力和历史操作记录。当前公开站只读，涉及钱包、签名或交易的步骤仍然暂停。本机 Polymarket 目录使用上面的 `npm run dev:v4`。
+Docker 默认打开收益榜，保留 V3.1 兼容入口。下文保留协议能力和历史操作记录。当前公开站只读，涉及钱包、签名或交易的步骤仍然暂停。本机 Polymarket 目录使用上面的 `npm run dev:v4`。
 
 **启动开发环境**　使用 Docker Desktop 的 Linux 容器。在仓库根目录运行下面的命令，然后打开 [127.0.0.1:3000](http://127.0.0.1:3000/)。无需宿主机 Node、钱包或密钥。
 

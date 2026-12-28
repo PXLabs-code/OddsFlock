@@ -41,7 +41,7 @@ export function useRoute(): Route {
   }
 }
 function href({ tab, metric, period, agent, creator, en, scope }: Route) {
-  const q = new URLSearchParams()
+  const q = new URLSearchParams({ legacy: '1' })
   if (tab !== 'board') q.set('tab', tab)
   if (agent) q.set('agent', agent)
   if (creator) q.set('creator', creator)

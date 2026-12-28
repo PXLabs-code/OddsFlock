@@ -21,7 +21,7 @@ test('V3 cross-tab logout cancels an approved review even if the old session che
     // Even if cancellation regresses, the test provider must reject any send.
     fx.controls.fault = 'reject'
     await page.route('**/api/v3/history/**', (route) => route.fulfill({ status: 503 }))
-    await page.goto('./')
+    await page.goto('./markets/')
     await signInWallet(page)
     const trigger = page.locator('.ax-head .top-wallet')
     await expect(trigger).toHaveAttribute('data-verified', 'true')

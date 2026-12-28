@@ -35,7 +35,7 @@ function object(value: unknown) {
   return value as Record<string, unknown>
 }
 
-function tradePage(raw: unknown): Page {
+export function tradePage(raw: unknown): Page {
   const { data, pagination } = object(raw)
   check(Array.isArray(data) && data.length <= pageSize)
   const { next_cursor: next, has_more: more } = object(pagination)

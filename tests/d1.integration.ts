@@ -32,7 +32,11 @@ type Runtime = {
   getD1Database(name: string): Promise<WalletDatabase>
   dispose(): Promise<void>
 }
-async function startWorker(localOrigin = origin, readOnly = false) {
+async function startWorker(
+  localOrigin = origin,
+  readOnly = false,
+  outboundService: (request: Request) => Response = () => new Response(null, { status: 403 }),
+) {
   const dir = process.env.PX_D1_TOOLS
   assert(dir, 'Set PX_D1_TOOLS to the temporary directory documented above')
   const load = createRequire(resolve(dir, 'package.json'))
@@ -53,7 +57,7 @@ async function startWorker(localOrigin = origin, readOnly = false) {
       compatibilityDate: '2026-01-01',
       d1Databases: ['DB'],
       bindings: { WALLET_READ_ONLY: readOnly ? '1' : '0' },
-      outboundService: () => new Response(null, { status: 403 }),
+      outboundService,
     }),
   )
 }
@@ -321,4 +325,36 @@ test('packaged forecast publication is atomic, immutable and isolated from sign-
   assert(!JSON.stringify(after).includes(signer.address))
   assert(!JSON.stringify(after).includes(signed.signature))
   assert.equal((await stats()).totals.requests, after.totals.requests)
+})
+
+test('public discovery works inside workerd, keeps credentials local and refuses redirects', async (t) => {
+  const hosts: string[] = []
+  const mf = await startWorker(origin, true, (req) => {
+    const url = new URL(req.url)
+    hosts.push(url.hostname)
+    if (req.headers.has('authorization') || req.headers.has('cookie')) throw Error('credential forwarded')
+    if (url.hostname === 'predict.olas.network')
+      return Response.json({
+        agentType: 'polystrat',
+        rankBy: 'pnl',
+        window: '30d',
+        totalRanked: 0,
+        updatedAt: new Date(1700000000000).toISOString(),
+        agents: [],
+      })
+    if (url.searchParams.get('time_period') === 'day')
+      return Response.redirect('https://forbidden.invalid/')
+    return Response.json({
+      data: [{ rank: 1, user_id: '0x' + '2'.repeat(40), user_name: 'Example', pnl: 10 }],
+    })
+  })
+  t.after(() => mf.dispose())
+  const read = (source: string, period: string) =>
+    mf.dispatchFetch(origin + '/api/v4/discover/?action=board&source=' + source + '&window=' + period, {
+      headers: { 'X-OddsFlock': 'discover', cookie: 'unrelated=1' },
+    })
+  assert.equal((await read('wallet', 'week')).status, 200)
+  assert.equal((await read('agent', '30d')).status, 200)
+  assert.equal((await read('wallet', 'day')).status, 502)
+  assert.deepEqual(hosts, ['data-api.polymarket.com', 'predict.olas.network', 'data-api.polymarket.com'])
 })

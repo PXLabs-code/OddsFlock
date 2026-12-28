@@ -12,7 +12,14 @@ import { localDatabase } from '../src/web3/auth/local'
 import type worker from '../worker/index'
 
 const origin = 'https://oddsflock.invalid'
-const routes = ['/', '/agents/?publish=1', '/en/agents/?publish=1', '/positions/', '/delegate/']
+const routes = [
+  '/',
+  '/markets/',
+  '/agents/?publish=1',
+  '/en/agents/?publish=1',
+  '/positions/',
+  '/delegate/',
+]
 for (const engine of [chromium, webkit]) {
   test(
     engine.name() + ' keeps the unmodified non-loopback Worker read-only under its own CSP',
@@ -100,10 +107,26 @@ for (const engine of [chromium, webkit]) {
         const headers = response.headers()
         assert(headers['content-security-policy']?.includes("frame-ancestors 'none'"))
         assert.equal(headers['cross-origin-opener-policy'], 'same-origin-allow-popups')
+        if (path === '/') {
+          await expect(page.getByRole('heading', { name: '钱包收益榜' })).toBeVisible()
+          await expect(page.locator('main').getByRole('alert')).toContainText('公开数据暂时无法读取')
+          assert.equal(reads, before)
+          assert.equal(await page.locator('.top-wallet,.wallet-choice').count(), 0)
+          assert.equal(
+            await page.evaluate(
+              () =>
+                sessionStorage.getItem('unexpected-wallet-call') ||
+                sessionStorage.getItem('script-blocked'),
+            ),
+            null,
+          )
+          assert.equal(pageErrors + unsafe, 0)
+          continue
+        }
         const trigger = page.locator('.ax-head .top-wallet')
         await expect(trigger).toHaveAttribute('data-blocked', 'true')
         await expect.poll(() => reads).toBeGreaterThan(before)
-        if (path !== '/') await expect(page.locator('[data-wallet-paused]').first()).toBeVisible()
+        if (path !== '/markets/') await expect(page.locator('[data-wallet-paused]').first()).toBeVisible()
         await trigger.click()
         await expect(page.getByRole('dialog').locator('[data-code="READ_ONLY"]')).toBeVisible()
         await expect(
