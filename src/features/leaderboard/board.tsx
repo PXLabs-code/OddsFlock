@@ -42,6 +42,7 @@ type Props = {
   a: Accounts
   data?: Board
   failed?: boolean
+  retrySeconds?: number
   selected?: Row
   source: Source
   period: string
@@ -62,6 +63,7 @@ export function Ranking({
   a,
   data,
   failed,
+  retrySeconds,
   selected,
   source,
   period,
@@ -209,6 +211,9 @@ export function Ranking({
       </div>
       {!data && !failed && (
         <div role="status" aria-label="正在加载榜单">
+          <small className="hint">
+            正在读取{label}榜单，首次核算需要逐项核对公开数据，完成后自动显示。
+          </small>
           {Array.from({ length: 7 }, (_, i) => (
             <div className="skeleton" key={i} />
           ))}
@@ -221,6 +226,7 @@ export function Ranking({
             : data
               ? '部分账户暂时无法更新。'
               : '公开数据暂时无法读取。'}
+          {!!retrySeconds && <span> 暂需等待，系统将在 {retrySeconds} 秒后自动重试。</span>}
           <button className="link" onClick={retry}>
             重新加载
           </button>

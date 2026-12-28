@@ -486,3 +486,92 @@ for (const engine of [chromium, firefox, webkit]) {
     },
   )
 }
+
+for (const engine of [chromium, firefox, webkit]) {
+  test(
+    'B11 ' + engine.name() + ': all eight verified periods render while active reads are blocked',
+    async (t) => {
+      const { context, open } = await setup(t, engine)
+      const cases = [
+        ['wallet', 'month', '30天', 30],
+        ['wallet', 'day', '24小时', 1],
+        ['wallet', 'week', '7天', 7],
+        ['wallet', 'all', '全部', 0],
+        ['agent', '30d', '30天'],
+        ['agent', '7d', '7天'],
+        ['agent', '90d', '90天'],
+        ['agent', '1y', '1年'],
+      ]
+      const boards = cases.map(([source, window, , days], i) => {
+        const at = now(),
+          step = days === 0 ? 86400 : 3600
+        const cutoff = source === 'wallet' ? at - (at % step) : at
+        const row = {
+          ...target(11 + i),
+          name: 'Period ' + window,
+          source,
+          pnl: 5,
+          cost: 10,
+          roi: 0.5,
+          rank: 1,
+          roiRank: 1,
+          trend: [0, 5],
+          count: 2,
+          accuracy: 0.5,
+        }
+        if (source === 'wallet')
+          row.proof = {
+            start: days ? cutoff - days * 86400 : 0,
+            cutoff,
+            openingMicro: 0,
+            closingMicro: 5e6,
+            buyMicro: 10e6,
+            buyCount: 1,
+            verifiedPages: 1,
+            pages: [{ count: 1, amount: 10e6, digest: 'a'.repeat(64) }],
+          }
+        const body = {
+          source,
+          window,
+          at,
+          cutoff,
+          formula: source === 'wallet' ? 'buys-v1' : 'olas-v1',
+          rows: [row],
+          sample: 1,
+          total: 1,
+          excluded: {},
+        }
+        return {
+          ...body,
+          snapshot: createHash('sha256').update(JSON.stringify(body)).digest('hex'),
+          stale: false,
+        }
+      })
+      let hits = 0
+      await context.route('**/api/v4/discover/**', async (route) => {
+        const action = new URL(route.request().url()).searchParams.get('action')
+        if (action === 'preload') {
+          hits++
+          return route.fulfill({ json: boards })
+        }
+        if (action === 'board') return route.fulfill({ status: 202, headers: { 'Retry-After': '10' } })
+        return route.fulfill({ status: 503 })
+      })
+      const page = await open()
+      const times = []
+      for (const [source, period, label] of cases) {
+        if (period === '30d') await button(page, 'Agent 榜').click()
+        const start = Date.now()
+        await button(page, label).click()
+        await page
+          .getByTestId('rank-row')
+          .filter({ hasText: 'Period ' + period })
+          .waitFor({ timeout: 1500 })
+        times.push(Date.now() - start)
+        assert.equal(await page.getByTestId('rank-row').count(), 1)
+      }
+      assert.equal(hits, 1)
+      console.log('PRELOAD', engine.name(), JSON.stringify(times))
+    },
+  )
+}

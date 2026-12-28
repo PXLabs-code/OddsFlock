@@ -99,18 +99,27 @@ async function snapshot(params, limit) {
 }
 
 const queue = new Map()
-for (const [source, periods] of [
-  ['wallet', ['month', 'day', 'week', 'all']],
-  ['agent', ['30d', '7d', '90d', '1y']],
-]) {
-  for (const window of periods) {
-    const data = await snapshot({ action: 'board', source, window }, 105000)
-    console.log(source, window, data?.rows?.length ?? 'unavailable', data?.at, data?.stale ? 'stale' : '')
-    for (const { address } of data?.rows?.slice(0, source === 'wallet' ? 21 : 7) ?? []) {
-      queue.set(source + address, { source, address })
+// Independent feeds can warm in parallel. Keep each upstream sequential.
+await Promise.all(
+  [
+    ['wallet', ['month', 'day', 'week', 'all']],
+    ['agent', ['30d', '7d', '90d', '1y']],
+  ].map(async ([source, periods]) => {
+    for (const window of periods) {
+      const data = await snapshot({ action: 'board', source, window }, 105000)
+      console.log(
+        source,
+        window,
+        data?.rows?.length ?? 'unavailable',
+        data?.at,
+        data?.stale ? 'stale' : '',
+      )
+      for (const { address } of data?.rows?.slice(0, source === 'wallet' ? 21 : 7) ?? []) {
+        queue.set(source + address, { source, address })
+      }
     }
-  }
-}
+  }),
+)
 let completed = 0
 async function worker() {
   for (;;) {

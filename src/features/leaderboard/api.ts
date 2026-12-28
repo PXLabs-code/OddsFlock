@@ -1,5 +1,7 @@
 import type { Runtime, Snapshot } from '@/services/cache/store'
-import { windows } from '@/types/model'
+import { windows, boardMaxAge, boardRefreshAt, type Board, type Source } from '@/types/model'
+import { validSnapshot } from './integrity'
+import { seconds } from '@/services/cache/store'
 import { retryAfter } from '@/services/markets/sources'
 import {
   archivedBoard,
@@ -64,6 +66,41 @@ export async function discover(
     window = q.get('window') ?? '',
     address = q.get('address') ?? '',
     cursor = q.get('cursor') ?? ''
+  // One read for all previously published periods. Never start eight upstream
+  // refreshes on page load, and never expose work-in-progress or detail keys.
+  if (action === 'preload' && q.size === 1 && !request.headers.has('authorization')) {
+    if (!options.db) return response([])
+    const keys = (Object.keys(windows) as Source[]).flatMap((s) =>
+      Object.keys(windows[s]).map((w) => 'board:' + s + ':' + w),
+    )
+    const now = seconds()
+    const { results } = await options.db
+      .prepare(
+        'SELECT cache_key,payload,failures FROM discovery_cache WHERE expires>? AND cache_key IN (' +
+          keys.map(() => '?').join(',') +
+          ')',
+      )
+      .bind(now, ...keys)
+      .all<{ cache_key: string; payload: string; failures: number }>()
+    const boards: Board[] = []
+    for (const row of results) {
+      try {
+        const [, s, w] = row.cache_key.split(':')
+        const b: Board = JSON.parse(row.payload)
+        if (
+          b.at > now + 60 ||
+          now - b.at >= boardMaxAge ||
+          b.partial ||
+          !(await validSnapshot(b, s as Source, w))
+        )
+          continue
+        boards.push({ ...b, stale: row.failures > 0 || boardRefreshAt(s as Source, b) <= now })
+      } catch {
+        /* A corrupt period cannot invalidate its peers. */
+      }
+    }
+    return response(boards)
+  }
   if (
     (source !== 'wallet' && source !== 'agent') ||
     !action ||

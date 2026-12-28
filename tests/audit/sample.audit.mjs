@@ -166,7 +166,21 @@ test('R14: all 21 candidates in four periods, same-cutoff ranking, exclusions an
     now += 70
   }
   const reads = calls
+  const preload = async () =>
+    (
+      await discover(
+        new Request('http://localhost/api/v4/discover/?action=preload', {
+          headers: { 'x-oddsflock': 'discover' },
+        }),
+        { db },
+      )
+    ).json()
+  const warmed = await preload()
+  assert.deepEqual(warmed.map((b) => b.snapshot).sort(), results.map((b) => b.snapshot).sort())
+  await db.prepare("UPDATE discovery_cache SET payload='{}' WHERE cache_key='board:wallet:day'").all()
+  assert.equal((await preload()).length, 3)
   now += 86400
+  assert.deepEqual(await preload(), [])
   for (const b of results) {
     const reply = await request(b.window, b.snapshot)
     assert.equal(reply.status, 200)

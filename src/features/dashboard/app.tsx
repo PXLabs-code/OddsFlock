@@ -89,7 +89,7 @@ function Dashboard({
   const windowName = periods[source]
   const labels: Record<string, string> = windows[source]
   const main = tab === 'agent' || tab === 'wallet'
-  const { data, failed } = useBoard(source, windowName, reload, main || !!opened)
+  const { data, failed, retry: retrySeconds } = useBoard(source, windowName, reload, main || !!opened)
   const rows = filterRows(data, metric, filters, q)
   const n = Math.min(page, Math.max(1, Math.ceil(rows.length / 7)))
   const slice = rows.slice((n - 1) * 7, n * 7)
@@ -340,6 +340,7 @@ function Dashboard({
                 a={a}
                 data={data}
                 failed={failed}
+                retrySeconds={retrySeconds}
                 selected={row}
                 source={source}
                 period={windowName}

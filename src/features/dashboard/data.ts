@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   boardMaxAge,
   boardRefreshAt,
+  windows,
   type Board,
   type Fill,
   key,
@@ -70,6 +71,35 @@ async function pause(signal: AbortSignal, delay: number) {
 }
 // Only retain public, completed rankings, never a partially fetched page or an alert.
 const snapshots = new Map<string, Board>()
+let preloadedAt = -Infinity
+async function preload() {
+  if (now() - preloadedAt < 120) return
+  preloadedAt = now()
+  try {
+    const list = await read<Board[]>({ action: 'preload' }, AbortSignal.timeout(8000))
+    if (!Array.isArray(list) || list.length > 8) return
+    for (const b of list) {
+      const s = b?.source,
+        w = b?.window
+      if (
+        !s ||
+        !w ||
+        !Object.hasOwn(windows, s) ||
+        b.partial ||
+        b.refreshing ||
+        b.at > now() + 60 ||
+        now() - b.at >= boardMaxAge ||
+        !(await validSnapshot(b, s, w))
+      )
+        continue
+      const k = s + '/' + w
+      if ((snapshots.get(k)?.at ?? 0) < b.at) snapshots.set(k, b)
+    }
+    window.dispatchEvent(new Event('oddsflock:boards'))
+  } catch {
+    /* The selected period has its own retry path. */
+  }
+}
 async function rankedRead<T>(params: Record<string, string>, signal: AbortSignal) {
   for (let attempt = 0; ; attempt++) {
     try {
@@ -91,7 +121,9 @@ async function rankedRead<T>(params: Record<string, string>, signal: AbortSignal
 }
 export function useBoard(source: Source, period: string, reload: number, enabled: boolean) {
   const id = [source, period, reload].join('/')
-  const [state, set] = useState<{ id: string; data?: Board; failed?: boolean }>({ id: '' })
+  const [state, set] = useState<{ id: string; data?: Board; failed?: boolean; retry?: number }>({
+    id: '',
+  })
   useEffect(() => {
     if (!enabled) return
     const c = new AbortController()
@@ -101,17 +133,32 @@ export function useBoard(source: Source, period: string, reload: number, enabled
     let next = 0
     let timer: ReturnType<typeof setTimeout>
     let running = false
+    let retry = 0
+    function preview() {
+      if (signal.aborted) return
+      const saved = snapshots.get(cacheKey)
+      if (
+        !saved ||
+        now() - saved.at >= boardMaxAge ||
+        saved.at > now() + 60 ||
+        (displayed && displayed !== saved && displayed.at >= saved.at)
+      )
+        return
+      displayed = { ...saved, stale: !!saved.stale || boardRefreshAt(source, saved) <= now() }
+      set({ id, data: displayed })
+    }
     function stale() {
       if (displayed && now() - displayed.at >= boardMaxAge) {
         snapshots.delete(cacheKey)
         displayed = undefined
       }
       if (displayed) displayed = { ...displayed, stale: true, refreshing: running }
-      set({ id, data: displayed, failed: !running })
+      set({ id, data: displayed, failed: !running, retry })
     }
     async function load() {
       if (signal.aborted || running || document.hidden) return
       running = true
+      retry = 0
       clearTimeout(timer)
       if (displayed && boardRefreshAt(source, displayed) <= now()) stale()
       try {
@@ -138,8 +185,9 @@ export function useBoard(source: Source, period: string, reload: number, enabled
           if (!data.refreshing) break
           await pause(signal, 2000)
         }
-      } catch {
+      } catch (err) {
         if (signal.aborted) return
+        retry = Number((err as { retry?: number }).retry) || 0
         running = false
         stale()
       } finally {
@@ -147,7 +195,7 @@ export function useBoard(source: Source, period: string, reload: number, enabled
         if (!signal.aborted) {
           next =
             !displayed || displayed.stale || displayed.partial || displayed.refreshing
-              ? now() + 60
+              ? now() + (retry || 60)
               : Math.min(now() + (source === 'agent' ? 900 : 3600), boardRefreshAt(source, displayed))
           timer = setTimeout(wake, Math.max(1000, (next - now()) * 1000))
         }
@@ -163,8 +211,15 @@ export function useBoard(source: Source, period: string, reload: number, enabled
     window.addEventListener('pageshow', wake)
     window.addEventListener('online', online)
     document.addEventListener('visibilitychange', wake)
-    queueMicrotask(wake)
+    window.addEventListener('oddsflock:boards', preview)
+    queueMicrotask(() => {
+      if (signal.aborted) return
+      preview()
+      wake()
+      void preload()
+    })
     return () => {
+      window.removeEventListener('oddsflock:boards', preview)
       c.abort()
       clearTimeout(timer)
       window.removeEventListener('focus', wake)
@@ -173,7 +228,7 @@ export function useBoard(source: Source, period: string, reload: number, enabled
       document.removeEventListener('visibilitychange', wake)
     }
   }, [id, source, period, enabled])
-  return state.id === id ? state : { id }
+  return state.id === id ? state : { id, data: undefined, failed: false, retry: 0 }
 }
 
 export function pageOf(t: Target, cursor: string, signal?: AbortSignal, pass?: string) {
