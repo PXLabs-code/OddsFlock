@@ -58,6 +58,16 @@ test('1000 wallets publish independent profit immediately and checkpoint verifie
   assert.ok(board.rows.some((r) => r.roiRank === 1 && r.pnl > 900))
   const { snapshot, ...body } = board
   assert.equal(snapshot, await fingerprint(body))
+  const legacy = { ...body }
+  delete legacy.profitRows
+  const old = { ...legacy, snapshot: await fingerprint(legacy) }
+  assert.ok(await validSnapshot(old, 'wallet', 'day'))
+  await db
+    .prepare("UPDATE discovery_cache SET payload=? WHERE cache_key='board:wallet:day'")
+    .bind(JSON.stringify(old))
+    .all()
+  const migrated = await read()
+  assert.equal(migrated.value.profitRows.length, 100)
   body.profitRows.reverse()
   assert.equal(
     await validSnapshot({ ...body, snapshot: await fingerprint(body) }, 'wallet', 'day'),

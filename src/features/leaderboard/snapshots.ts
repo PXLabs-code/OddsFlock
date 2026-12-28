@@ -44,6 +44,7 @@ function resume(saved: string, period: Period): Draft | null {
     const now = seconds()
     if (
       board.formula !== 'buys-v1' ||
+      !Array.isArray(board.profitRows) ||
       board.window !== period ||
       board.source !== 'wallet' ||
       !Array.isArray(board.rows) ||
@@ -186,7 +187,11 @@ export async function boardSnapshot(runtime: Runtime, source: Source, window: st
       }
     },
     () => retryAfter(source),
-    (b, now) => b.at <= now + 60 && b.at + boardMaxAge > now && validSnapshot(b, source, window),
+    (b, now) =>
+      (source !== 'wallet' || Array.isArray(b.profitRows)) &&
+      b.at <= now + 60 &&
+      b.at + boardMaxAge > now &&
+      validSnapshot(b, source, window),
   )
   if (snapshot.value && (snapshot.value.partial || boardRefreshAt(source, snapshot.value) <= seconds()))
     snapshot.stale = true
