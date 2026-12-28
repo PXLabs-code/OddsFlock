@@ -62,7 +62,7 @@ function resume(saved: string, period: Period): Draft | null {
           (r.pnl === null || verified(board, r)),
       ) ||
       board.at > now ||
-      now - board.at >= 1200 ||
+      now - board.at >= 3600 ||
       Math.floor(board.at / 3600) !== Math.floor(now / 3600) ||
       board.cutoff !== closingTime(period, now) ||
       !Number.isSafeInteger(draft.attempts) ||
@@ -76,12 +76,18 @@ function resume(saved: string, period: Period): Draft | null {
 }
 
 type Calculation = { data?: Board; retry?: boolean; work?: string }
-async function calculate(period: Period, saved: string, persistent: boolean): Promise<Calculation> {
+async function calculate(
+  period: Period,
+  saved: string,
+  persistent: boolean,
+  previous?: Board,
+): Promise<Calculation> {
   const draft: Draft =
     resume(saved, period) ??
     (await wallets(period).then((board) => ({
       board: { ...board, source: 'wallet' as const, window: period },
-      queue: board.rows.map((_, i) => i),
+      // Sweep across the entire PnL range before revisiting adjacent ranks.
+      queue: board.rows.map((_, i) => i).sort((a, b) => (a % 25) - (b % 25) || a - b),
       retries: [],
       attempts: 0,
     })))
@@ -89,21 +95,41 @@ async function calculate(period: Period, saved: string, persistent: boolean): Pr
   if (!board.rows.length) throw Error('EMPTY_CANDIDATES')
   // Save each small batch separately from the last published board. No
   // observation from an earlier hour is carried into a new candidate pool.
+  let covered = board.rows.filter((r) => r.proof).length
+  const target = 100
+  const first = queue.length === board.rows.length && draft.attempts === 0
   do {
-    const batch = queue.splice(0, 3)
+    if (!saved && first && board.profitRows?.length === 100) break
+    const batch = queue.splice(0, board.rows.length >= 100 ? 6 : 3)
     await Promise.all(
       batch.map(async (i) => {
         const row = board.rows[i]
         try {
           const data = await candidateStats(period, row.address, board.at)
           board.rows[i] = { ...row, ...data }
+          if ('proof' in data && data.proof) covered++
         } catch {
           retries.push(i)
         }
       }),
     )
     if (Math.floor(board.at / 3600) !== Math.floor(seconds() / 3600)) return { work: '{}' }
-  } while (!persistent && queue.length && !retryAfter())
+  } while (!persistent && board.rows.length < 100 && queue.length && !retryAfter() && covered < target)
+  if (board.profitRows?.length === 100 && (queue.length || covered >= target)) {
+    const complete = covered >= target
+    const checkpoint =
+      !previous?.profitRows?.length ||
+      covered >= previous.rows.length + 10 ||
+      (previous.rows.length === 0 && covered > 0)
+    const work = complete ? undefined : JSON.stringify(draft)
+    if (!complete && !checkpoint) return { work, retry: !!retryAfter() }
+    const pending = new Set(queue)
+    const data = ranked({
+      ...board,
+      rows: board.rows.map((r, i) => (pending.has(i) ? { ...r, reason: '尚未核验' } : r)),
+    })
+    return { data, work, retry: !complete && !!retryAfter() }
+  }
   if (queue.length) return { work: JSON.stringify(draft), retry: !!retryAfter() }
   const result = ranked(board)
   if (retries.length) {
@@ -138,11 +164,11 @@ export async function boardSnapshot(runtime: Runtime, source: Source, window: st
     cacheKey(source, window),
     900,
     boardMaxAge,
-    async (work) => {
+    async (work, _failures, previous) => {
       const result: Calculation =
         source === 'agent'
           ? { data: ranked({ ...(await agents(window)), source, window }) }
-          : await calculate(window as Period, work, !!runtime.db)
+          : await calculate(window as Period, work, !!runtime.db, previous)
       if (!result.data) return result
       const data = result.data
       const snapshot = await fingerprint(data)

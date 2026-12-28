@@ -177,7 +177,16 @@ test('public discovery works inside workerd, keeps credentials local and refuses
     origin + '/api/v4/discover/?action=stats&source=wallet&window=week&address=0x' + '2'.repeat(40),
     { headers: { 'X-OddsFlock': 'discover' } },
   )
-  assert.equal(stats.status, 400)
+  assert.equal(stats.status, 200)
+  const profit = (await stats.json()) as { pnl: number; roi: number | null; cost: number | null }
+  assert.equal(profit.pnl, 10)
+  assert.equal(profit.roi, null)
+  assert.equal(profit.cost, null)
+  const outside = await mf.dispatchFetch(
+    origin + '/api/v4/discover/?action=stats&source=wallet&window=week&address=0x' + '3'.repeat(40),
+    { headers: { 'X-OddsFlock': 'discover' } },
+  )
+  assert.equal(outside.status, 400)
   // The same-hour retry reuses the verified public list and the empty BUY page.
   assert.deepEqual(hosts, [
     'data-api.polymarket.com',

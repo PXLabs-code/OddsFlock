@@ -30,7 +30,7 @@ test('R14: all 21 candidates in four periods, same-cutoff ranking, exclusions an
     const i = owners.indexOf(address) + 1
     switch (url.pathname) {
       case '/v2/leaderboard':
-        if (q.get('limit') !== '21' || q.get('time_period') !== period) throw Error('unexpected sample')
+        if (q.get('limit') !== '1000' || q.get('time_period') !== period) throw Error('unexpected sample')
         return page(
           owners.map((user_id, j) => ({
             user_id,

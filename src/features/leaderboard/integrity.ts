@@ -4,7 +4,7 @@ import { windowStart } from '@/lib/metrics'
 
 export const maxBuyPages = 10
 export const buyPageSize = 500
-export const walletCandidates = 21
+export const walletCandidates = 1000
 
 const encoder = new TextEncoder()
 export async function fingerprint(value: unknown) {
@@ -88,14 +88,24 @@ export function ranked(board: Board): Board {
     excluded.set(reason, (excluded.get(reason) ?? 0) + 1)
     return false
   })
-  const rank = (r: Row, metric: 'pnl' | 'roi') =>
-    1 + rows.filter((other) => better(other, r, metric)).length
+  function ranks(metric: 'pnl' | 'roi') {
+    const sorted = [...rows].sort((a, b) => (better(a, b, metric) ? -1 : better(b, a, metric) ? 1 : 0))
+    const result = new Map<Row, number>()
+    let place = 1
+    sorted.forEach((row, i) => {
+      if (i && better(sorted[i - 1], row, metric)) place = i + 1
+      result.set(row, place)
+    })
+    return result
+  }
+  const profit = ranks('pnl')
+  const rate = ranks('roi')
   return {
     ...board,
     sample: board.rows.length,
     excluded: Object.fromEntries(excluded),
     rows: rows
-      .map((r) => ({ ...r, rank: rank(r, 'pnl'), roiRank: rank(r, 'roi') }))
+      .map((r) => ({ ...r, rank: profit.get(r)!, roiRank: rate.get(r)! }))
       .sort((a, b) => a.rank - b.rank),
   }
 }
@@ -126,6 +136,38 @@ export async function validSnapshot(board: Board, source: Source, window: string
   )
     return false
   const exclusions = Object.values(body.excluded ?? {})
+  if (body.profitRows !== undefined) {
+    const profits = body.profitRows
+    if (
+      source !== 'wallet' ||
+      !Array.isArray(profits) ||
+      profits.length > Math.min(100, body.sample!) ||
+      new Set(profits.map((r) => r?.address)).size !== profits.length ||
+      profits.some(
+        (r, i) =>
+          !r ||
+          r.source !== 'wallet' ||
+          typeof r.name !== 'string' ||
+          typeof r.address !== 'string' ||
+          !/^0x[0-9a-f]{40}$/.test(r.address) ||
+          /^0x0{40}$/.test(r.address) ||
+          !Number.isFinite(r.pnl) ||
+          !Number.isSafeInteger(Math.round(r.pnl! * unit)) ||
+          r.pnl !== Math.round(r.pnl! * unit) / unit ||
+          r.roi !== null ||
+          r.cost !== null ||
+          r.proof !== undefined ||
+          r.reason !== undefined ||
+          r.count !== null ||
+          r.accuracy !== null ||
+          !Array.isArray(r.trend) ||
+          r.trend.length ||
+          (i > 0 && profits[i - 1].pnl! < r.pnl!) ||
+          r.rank !== (i > 0 && profits[i - 1].pnl === r.pnl ? profits[i - 1].rank : i + 1),
+      )
+    )
+      return false
+  }
   if (
     exclusions.some((n) => !Number.isSafeInteger(n) || n <= 0) ||
     body.rows.length + exclusions.reduce((n, m) => n + m, 0) !== body.sample ||

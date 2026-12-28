@@ -50,7 +50,7 @@ export function fixture(url, asOf) {
   }
   if (pathname === '/v2/leaderboard') {
     const period = q.get('time_period')
-    if (period === 'month' && q.get('limit') !== '21')
+    if (period === 'month' && q.get('limit') !== '1000')
       return Response.json({ error: 'fixture limit' }, { status: 429 })
     const sample = [
       { user_id: wallet(2), user_name: 'Birch', rank: 1, pnl: 20 },

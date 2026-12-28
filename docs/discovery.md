@@ -47,14 +47,14 @@
 | | 钱包 | Agent |
 | --- | --- | --- |
 | 来源 | [Polymarket 公开数据](https://docs.polymarket.com/market-data/public-analytics)，Data API v2 与 Gamma | [Olas Predict](https://predict.olas.network/leaderboard?agentType=polystrat) 的 Polystrat 榜单和 [公开索引](https://subgraph.autonolas.tech/squid/predict-polymarket/graphql) |
-| 样本 | 上游各周期收益额榜最多 21 个候选，以通过核对的地址为准。可能由多策略管理 | 各周期收益额前 100 个已上榜的 Polystrat 实例，不涵盖所有自动交易者 |
+| 样本 | 上游各周期收益额榜最多 1,000 个不同地址。收益额榜展示平台公布盈亏前 100，收益率榜按名次间隔 25 分批扫描，达到 100 个核验样本或耗尽候选后停止。可能由多策略管理 | 各周期收益额前 100 个已上榜的 Polystrat 实例，不涵盖所有自动交易者 |
 | 周期 | 24 小时、7 天、30 天、全部 | 7、30、90 天或一年 |
-| 收益与排名 | 按[账户盈亏序列](https://docs.polymarket.com/api-reference/wallet/get-a-users-pnl-series)计算净变化。收益率为同期净变化除以同期[公开买入成交额](https://docs.polymarket.com/api-reference/feeds/list-account-activity)。缺页、无买入、金额异常或数据无法核对的地址不参与两种排名 | 仅纳入有正买入额的样本，采用 Olas 返回的净盈亏、收益率、买入笔数、准确率及更新时间。[Olas 计算口径](https://github.com/valory-xyz/olas-predict/blob/main/utils/leaderboard/metrics.ts)包括模型费用，买入笔数与准确率的统计范围不同 |
+| 收益与排名 | 收益额榜按平台提供的同期盈亏独立排序。收益率榜按[账户盈亏序列](https://docs.polymarket.com/api-reference/wallet/get-a-users-pnl-series)计算净变化。收益率为同期净变化除以同期[公开买入成交额](https://docs.polymarket.com/api-reference/feeds/list-account-activity)。缺页、无买入、金额异常或数据无法核对的地址不参与收益率排名。平台采集时间和核算截止点可能不同，金额不一致时收益额榜不附带收益率 | 仅纳入有正买入额的样本，采用 Olas 返回的净盈亏、收益率、买入笔数、准确率及更新时间。[Olas 计算口径](https://github.com/valory-xyz/olas-predict/blob/main/utils/leaderboard/metrics.ts)包括模型费用，买入笔数与准确率的统计范围不同 |
 | 逐笔证据 | 按公开地址读取 [Data API v2](https://docs.polymarket.com/migrate/data-api-v1-to-v2) 的 `/v2/activity`，仅接收 `TRADE` 类型的买卖成交，完全相同的规范化交易行只保留一次，可能合并无法区分的相同成交 | 按同一 bettor 地址读买卖日志，用交易哈希和日志序号去重。没有可归属记录时显示空或读取失败 |
 
 两个榜单均在有效候选样本中重排，搜索和筛选保留原名次。展开榜头可查看候选数、入榜数、排除原因与快照编号。样本范围限制了两种排行榜，尤其是收益率排序。
 
-钱包榜 `buys-v1` 的计算步骤如下。
+钱包收益率榜 `buys-v1` 的计算步骤如下。
 
 1. 24 小时、7 天、30 天使用 UTC 整点，起点分别提前 24、168、720 小时。全部周期使用 UTC 当日 00:00 和日线累计值，期初取零。页面展示实际截止点。盈亏按端点的已实现加未实现之差计算，包含跨期仓位的浮盈亏变化。缺少应有的起点或终点时不排名。
 2. 分母按同一个左开右闭时间窗，读取 `/v2/activity` 的 `TRADE`、`BUY`，仅累加已报告的 `usdc_size`，精确到百万分之一美元。分别按时间降序和升序走完游标，每个方向最多 10 页，每页 500 笔。逐笔核对归属、交易哈希、市场、代币、时间、价格、数量和金额。相同标识无法区分、顺序异常、游标循环、超限、金额缺失或两次遍历不一致，一律排除。不得拿持仓成本或价量乘积代替公开成交额。
@@ -72,7 +72,7 @@
 
 | 数据 | 何时更新 | 更新失败时最多保留 |
 | --- | --- | --- |
-| 24 小时、7 天、30 天、全部钱包榜 | 下个整点后约 4 分钟可更新，全部周期的盈亏与买入额截止日线整点 | 6 小时 |
+| 24 小时、7 天、30 天、全部钱包榜 | 下个整点后约 4 分钟可更新，全部周期的收益率核算截止日线整点 | 6 小时 |
 | Agent 榜 | 15 分钟后按需更新 | 6 小时 |
 | 最近成交 | 2 分钟后按需更新 | 90 分钟 |
 | 更早成交 | 每个账户和游标单独缓存 15 分钟 | 12 小时 |

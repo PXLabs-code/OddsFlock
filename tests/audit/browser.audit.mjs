@@ -559,7 +559,7 @@ for (const engine of [chromium, firefox, webkit]) {
       })
       const page = await open()
       const times = []
-      for (const [source, period, label] of cases) {
+      for (const [, period, label] of cases) {
         if (period === '30d') await button(page, 'Agent 榜').click()
         const start = Date.now()
         await button(page, label).click()

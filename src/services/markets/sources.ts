@@ -169,12 +169,25 @@ export async function wallets(period: Period): Promise<Board> {
     'leaderboard',
     { time_period: period, limit: String(boardSize) },
     poly.deadline(),
-    (v) => publicList(v, 500),
+    (v) => publicList(v, 1000),
     false,
     'candidates/' + Math.floor(Date.now() / 3600000),
   )
   check(list.value.length <= boardSize)
+  const profits = list.value.filter((r) => r.pnlMicro !== null).sort((a, b) => b.pnlMicro! - a.pnlMicro!)
   return {
+    profitRows: profits.slice(0, 100).map((r) => ({
+      source: 'wallet',
+      address: r.address,
+      name: r.name,
+      rank: profits.findIndex((x) => x.pnlMicro === r.pnlMicro) + 1,
+      pnl: r.pnlMicro! / 1_000_000,
+      roi: null,
+      accuracy: null,
+      count: null,
+      cost: null,
+      trend: [],
+    })),
     at: list.at,
     formula: 'buys-v1',
     cutoff: closingTime(period, list.at),

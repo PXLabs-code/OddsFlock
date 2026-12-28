@@ -12,8 +12,10 @@ function eligible(r: Row) {
 }
 export function filterRows(data: Board | undefined, metric: Metric, filters: Filters, query: string) {
   const q = query.trim().toLowerCase()
-  const ranked = (data?.rows ?? [])
-    .filter(eligible)
+  const profit = metric === 'pnl' ? data?.profitRows : undefined
+  const verified = new Map(data?.rows.map((r) => [r.address, r]))
+  const ranked = (profit ?? data?.rows ?? [])
+    .filter((r) => (profit ? Number.isFinite(r.pnl) : eligible(r)))
     .sort((x, y) =>
       metric === 'roi' && x.roiRank !== undefined && y.roiRank !== undefined
         ? x.roiRank - y.roiRank || x.rank - y.rank
@@ -22,6 +24,7 @@ export function filterRows(data: Board | undefined, metric: Metric, filters: Fil
   return ranked
     .map((r) => ({
       ...r,
+      ...(profit && verified.get(r.address)?.pnl === r.pnl ? verified.get(r.address) : {}),
       rank:
         r.roiRank === undefined
           ? ranked.findIndex((t) => t[metric] === r[metric]) + 1
@@ -160,7 +163,8 @@ export function Ranking({
         <div className="summary-line split">
           <details>
             <summary>
-              {agent ? 'Olas 收益额前 100' : 'Polymarket 前 21'} · 入榜 {data.rows.length}/
+              {agent ? 'Olas 收益额前 100' : 'Polymarket'} · 入榜{' '}
+              {roi ? data.rows.length : (data.profitRows?.length ?? data.rows.length)}/
               {data.sample ?? data.total}
               {agent && (
                 <>
@@ -175,7 +179,7 @@ export function Ranking({
             <div>
               {agent
                 ? '来源共 ' + data.total + ' 个 Agent，按入榜样本重排。'
-                : '按同一时间窗的公开买入额计算收益率。'}
+                : '收益额榜展示平台同期收益额前 100。收益率榜仅在已核验样本中排名，按同一时间窗的公开买入额计算收益率。两种收益额截止时刻可能不同，无法匹配时显示 —。收益率未入榜原因如下。'}
               {Object.entries(data.excluded ?? {}).map(([reason, count]) => (
                 <span key={reason}>
                   {reason} {count}。{' '}
@@ -196,7 +200,10 @@ export function Ranking({
                 : data.stale
                   ? '数据延迟 · '
                   : ''}
-            截至 {time(data.cutoff ?? data.at)} UTC
+            {!roi && data.profitRows
+              ? '平台采集截至 ' + time(data.at)
+              : '截至 ' + time(data.cutoff ?? data.at)}{' '}
+            UTC
           </small>
         </div>
       )}
@@ -240,8 +247,7 @@ export function Ranking({
       {rows.slice((page - 1) * 7, page * 7).map((r) => {
         const active = selected && key(r) === key(selected)
         const gain = <Gain value={r.pnl} />
-        const percent =
-          r.roi === null ? <small>{r.reason ?? '核算中'}</small> : <Gain value={r.roi} rate />
+        const percent = r.roi === null ? <small>—</small> : <Gain value={r.roi} rate />
         const accuracy = r.accuracy === null ? <small>—</small> : (r.accuracy * 100).toFixed(2) + '%'
         return (
           <div
@@ -262,7 +268,9 @@ export function Ranking({
             <div>{roi ? percent : gain}</div>
             <div>{roi ? gain : percent}</div>
             <span>{agent ? r.count : accuracy}</span>
-            <div>{agent ? accuracy : roi ? r.count : <Spark values={r.trend} />}</div>
+            <div>
+              {agent ? accuracy : roi ? r.count : r.trend.length ? <Spark values={r.trend} /> : '—'}
+            </div>
             <div className="rank-actions">
               <button className="link" onClick={() => detail(r)} aria-label={'操作详细 ' + name(r)}>
                 操作详细

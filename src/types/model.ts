@@ -33,6 +33,7 @@ export type WalletProof = {
   pages: { count: number; amount: number; digest: string }[]
 }
 export type Board = {
+  profitRows?: Row[]
   rows: Row[]
   at: number
   total: number

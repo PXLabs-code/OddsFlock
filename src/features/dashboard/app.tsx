@@ -94,7 +94,9 @@ function Dashboard({
   const n = Math.min(page, Math.max(1, Math.ceil(rows.length / 7)))
   const slice = rows.slice((n - 1) * 7, n * 7)
   const row = opened
-    ? data?.rows.find((x) => x.address === opened.address)
+    ? (rows.find((x) => x.address === opened.address) ??
+      data?.rows.find((x) => x.address === opened.address) ??
+      data?.profitRows?.find((x) => x.address === opened.address))
     : (rows.find((x) => x.address === pin) ?? slice[0])
   const current = opened ?? row
   function go(next: Tab) {
@@ -482,12 +484,13 @@ function Dashboard({
           ) : (
             <>
               <p>
-                从 Polymarket 同期榜单最多取前 21
-                个钱包，在资料完整的样本内重排。周期收益额为期末累计已实现盈亏与浮盈亏之和，减去期初同一数值。24
+                从 Polymarket 同期榜单取最多 1,000 个钱包。收益额榜按平台公布的同期盈亏独立排序，展示前
+                100。收益率榜跨名次分批核验，目标为 100
+                个有效样本，仅在已核验样本内排序。两榜截止时间可能不同。收益率榜的周期收益额为期末累计已实现盈亏与浮盈亏之和，减去期初同一数值。24
                 小时、7 天和 30 天取整点，全部周期取 UTC 零点的日线，期初按零计算。
               </p>
               <p>
-                收益率为周期收益额除以同一时间窗内公开买入成交额之和，不含起点，含截止时刻。逐笔核对正反两次查询。没有买入、分页不全、金额或归属无法核对的钱包不排名。分子可能含期初已持仓的盈亏，不能视为本金回报率。
+                收益率为周期收益额除以同一时间窗内公开买入成交额之和，不含起点，含截止时刻。逐笔核对正反两次查询。没有买入、分页不全、金额或归属无法核对的钱包不参与收益率排名。分子可能含期初已持仓的盈亏，不能视为本金回报率。
               </p>
               <p>
                 盈利占比取生成快照时可见的已结束头寸，其中包括已平仓和已结算仍持有的头寸。头寸后续变化可能影响这个比例。地址可能包含人工和多策略交易。

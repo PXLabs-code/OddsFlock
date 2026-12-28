@@ -106,7 +106,10 @@ await Promise.all(
     ['agent', ['30d', '7d', '90d', '1y']],
   ].map(async ([source, periods]) => {
     for (const window of periods) {
-      const data = await snapshot({ action: 'board', source, window }, 105000)
+      const data = await snapshot(
+        { action: 'board', source, window },
+        source === 'wallet' ? 660000 : 105000,
+      )
       console.log(
         source,
         window,
@@ -114,7 +117,10 @@ await Promise.all(
         data?.at,
         data?.stale ? 'stale' : '',
       )
-      for (const { address } of data?.rows?.slice(0, source === 'wallet' ? 21 : 7) ?? []) {
+      for (const { address } of (data?.profitRows ?? data?.rows)?.slice(
+        0,
+        source === 'wallet' ? 21 : 7,
+      ) ?? []) {
         queue.set(source + address, { source, address })
       }
     }

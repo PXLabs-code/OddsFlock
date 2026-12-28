@@ -154,7 +154,9 @@ export async function discover(
       if (!snapshot.value) return respond(snapshot)
       const board = { ...snapshot.value, stale: !!snapshot.stale, refreshing: !!snapshot.updating }
       if (action === 'board') return respond(snapshot, board)
-      const found = board.rows.find((row) => row.address === address)
+      const found =
+        board.rows.find((row) => row.address === address) ??
+        board.profitRows?.find((row) => row.address === address)
       return found ? respond(snapshot, found) : denied()
     }
     if (action === 'trades' || action === 'alerts') {

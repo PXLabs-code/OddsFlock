@@ -181,7 +181,7 @@ export function useBoard(source: Source, period: string, reload: number, enabled
             data: displayed,
             failed: !!displayed.stale && !displayed.refreshing && !displayed.partial,
           })
-          if (data.refreshing && attempt >= 40) throw Error('BOARD_TIMEOUT')
+          if (data.refreshing && attempt >= 40) break
           if (!data.refreshing) break
           await pause(signal, 2000)
         }

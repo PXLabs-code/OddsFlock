@@ -174,7 +174,7 @@ type Result<T> = {
   nextAt?: number
   expiresAt?: number
 }
-type Refresh<T> = (work: string, failures: number) => Promise<Result<T>>
+type Refresh<T> = (work: string, failures: number, previous?: T) => Promise<Result<T>>
 export type Snapshot<T> = { value?: T; stale?: boolean; updating?: boolean; retry?: number }
 
 export async function cached<T>(
@@ -212,7 +212,7 @@ export async function cached<T>(
   }
   async function update(): Promise<Snapshot<T>> {
     const work = obsolete ? '' : old.work
-    const result: Result<T> = await refresh(work, old.failures).catch(() => ({ retry: true }))
+    const result: Result<T> = await refresh(work, old.failures, value).catch(() => ({ retry: true }))
     const end = seconds()
     const failed = !!result.retry
     const failures = failed ? old.failures + 1 : 0
