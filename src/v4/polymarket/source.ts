@@ -42,11 +42,11 @@ function counters() {
   }
 }
 
-export async function json(response: Response) {
+export async function json(response: Response, limit = maxBytes) {
   if (
     !response.ok ||
     response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json' ||
-    Number(response.headers.get('content-length')) > maxBytes ||
+    Number(response.headers.get('content-length')) > limit ||
     !response.body
   ) {
     await response.body?.cancel().catch(() => {})
@@ -61,7 +61,7 @@ export async function json(response: Response) {
       const { value, done } = await reader.read()
       if (done) break
       length += value.byteLength
-      if (length > maxBytes) throw Error('POLYMARKET_TOO_LARGE')
+      if (length > limit) throw Error('POLYMARKET_TOO_LARGE')
       text += decoder.decode(value, { stream: true })
     }
     const payload: unknown = JSON.parse(text + decoder.decode())
@@ -97,6 +97,10 @@ export class PublicReads {
     this.fetcher = options.fetcher ?? ((url, init) => fetch(url, init))
     this.requestMs = options.requestMs
     this.budgetMs = options.budgetMs ?? limits.budgetMs
+  }
+
+  retryAfter() {
+    return Math.max(0, Math.ceil((this.retryAt - this.now()) / 1000))
   }
 
   deadline() {
@@ -168,7 +172,9 @@ export class PublicReads {
           if (Number.isSafeInteger(until)) this.retryAt = Math.max(this.retryAt, until)
         }
       }
-      const { payload, length } = await json(response)
+      // Only a long hourly PnL series can exceed the ordinary response budget.
+      const longSeries = route === 'user-pnl' && extended && url.includes('interval=all&fidelity=1h')
+      const { payload, length } = await json(response, longSeries ? 16 * 1024 * 1024 : maxBytes)
       this.stats.decodedBytes += length
       const value = decode(payload)
       const item = { value, at: this.now() }

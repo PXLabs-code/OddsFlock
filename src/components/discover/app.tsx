@@ -1,5 +1,5 @@
 'use client'
-import Link from 'next/link'
+import { Login, Unified, Legacy } from './cloud'
 import { useState, useEffect } from 'react'
 import {
   ChartNoAxesColumnIncreasing,
@@ -13,7 +13,6 @@ import {
   Moon,
   Sun,
   RefreshCw,
-  ShieldCheck,
   X,
 } from 'lucide-react'
 import { type Target, type Source, key, defaults, type Rules, windows } from '@/v7/model'
@@ -35,7 +34,7 @@ const tabs = [
 type Tab = (typeof tabs)[number][0]
 type Overlay = 'rules' | 'alerts' | 'setup' | 'adjust' | null
 const simple = (r: Target): Target => ({ source: r.source, address: r.address, name: r.name })
-export function Discover({ published = false }: { published?: boolean }) {
+export function Discover() {
   const a = useAccounts()
   const [tab, setTab] = useState<Tab>('wallet')
   const [reload, load] = useState(0)
@@ -91,6 +90,7 @@ export function Discover({ published = false }: { published?: boolean }) {
   function inspect(t: Target, v: View = 'activity') {
     if (!opened)
       window.history.pushState({ ...window.history.state, oddsDetail: true }, '', window.location.href)
+    if (main) pick(t.address)
     open(simple(t))
     show(v)
     modal(null)
@@ -105,6 +105,21 @@ export function Discover({ published = false }: { published?: boolean }) {
     modal('alerts')
   }
   function start(t: Target) {
+    if (a.cloud.hosted) {
+      const enter = () => {
+        select(key(t))
+        go('books')
+      }
+      if (a.cloud.data?.account.plans.some((p) => key(p.target) === key(t))) enter()
+      else if (!a.cloud.data) {
+        modal(null)
+        a.cloud.setLogin(true)
+      } else
+        void a.cloud.command({ action: 'follow', target: simple(t), rules: currentRules }).then((ok) => {
+          if (ok) enter()
+        })
+      return
+    }
     const id = key(t),
       at = now(),
       rules = config[t.source]
@@ -129,24 +144,33 @@ export function Discover({ published = false }: { published?: boolean }) {
     select(id)
     go('books')
   }
+  const account = a.cloud.data?.account
+  const chosen = config[source]
+  const currentRules = a.cloud.hosted
+    ? {
+        ...chosen,
+        capital: account?.capital ? account.capital / 1000000 : chosen.capital,
+        stop: chosen.stop ?? 0,
+        take: chosen.take ?? 0,
+        limit: account?.limit ? account.limit / 1000000 : (chosen.limit ?? Math.min(200, chosen.capital)),
+      }
+    : chosen
   const form = current ? (
     <Form
       t={current}
-      rules={config[source]}
+      rules={currentRules}
+      hosted={a.cloud.hosted}
+      locked={!!account?.capital}
       change={(v) => {
         if (!opened) pick(current.address)
         change({ ...config, [source]: v.mode === 'fixed' ? { ...v, cap: v.value } : v })
       }}
       inspect={opened ? undefined : () => inspect(current)}
-      existing={a.saved.books.some((b) => key(b.target) === key(current))}
+      existing={
+        !!account?.plans.some((p) => key(p.target) === key(current)) ||
+        a.saved.books.some((b) => key(b.target) === key(current))
+      }
       start={() => start(current)}
-      activeReplay={!!opened && view === 'replay'}
-      replay={() => {
-        if (opened && view === 'replay') {
-          modal(null)
-          document.querySelector('.discovery .history')?.scrollIntoView({ block: 'start' })
-        } else inspect(current, 'replay')
-      }}
     />
   ) : null
   const boardTitle = isAgent ? 'Agent 收益榜' : '钱包收益榜'
@@ -208,8 +232,8 @@ export function Discover({ published = false }: { published?: boolean }) {
           >
             <Bell size={19} />
           </button>
-          <button className="plan" onClick={() => alerts(null)}>
-            {a.pass ? '订阅版' : '免费版'}
+          <button className="plan account-entry" onClick={() => a.cloud.setLogin(true)}>
+            {a.cloud.data ? '我的账户' : '登录 / 注册'}
           </button>
         </div>
       </header>
@@ -245,7 +269,11 @@ export function Discover({ published = false }: { published?: boolean }) {
                   {isAgent && <span className="badge">Olas · Polystrat</span>}
                 </>
               )}
-              {!main && <span className="badge">{tab === 'books' ? '模拟账户' : '仅本机'}</span>}
+              {!main && (
+                <span className="badge">
+                  {tab === 'books' ? '模拟账户' : a.cloud.hosted ? '账户同步' : '仅本机'}
+                </span>
+              )}
             </div>
             {main ? (
               <div className="inline">
@@ -274,7 +302,6 @@ export function Discover({ published = false }: { published?: boolean }) {
                 a={a}
                 view={view}
                 show={show}
-                rules={config[source]}
                 period={windowName}
                 alert={() => alerts(opened)}
               />
@@ -306,7 +333,8 @@ export function Discover({ published = false }: { published?: boolean }) {
                   reset()
                   filter(v)
                 }}
-                detail={(t) => inspect(t)}
+                detail={inspect}
+                selectRow={(t) => pick(t.address)}
                 choose={(t) => {
                   pick(t.address)
                   if (window.matchMedia('(max-width: 980px)').matches) modal('setup')
@@ -316,25 +344,38 @@ export function Discover({ published = false }: { published?: boolean }) {
               />
             )}
             <div className="rail">
-              {form ?? <div className="panel empty">选择钱包或 Agent 后，可在此回放或模拟跟单。</div>}
+              {form ?? <div className="panel empty">选择钱包或 Agent 后，可在此模拟跟单。</div>}
             </div>
           </div>
         ) : tab === 'books' ? (
-          <Portfolio
-            a={a}
-            current={active}
-            select={select}
-            home={() => go('wallet')}
-            configure={(b) => {
-              edit(b)
-              modal('adjust')
-            }}
-          />
+          a.cloud.hosted ? (
+            <Unified key={a.cloud.profile?.sessionId ?? 'guest'} a={a} home={() => go('wallet')} />
+          ) : (
+            <Portfolio
+              a={a}
+              current={active}
+              select={select}
+              home={() => go('wallet')}
+              configure={(b) => {
+                edit(b)
+                modal('adjust')
+              }}
+            />
+          )
         ) : (
           <div className="panel saved">
-            {!a.saved.stars.length && (
-              <div className="empty">点击榜单名称旁的星标，收藏钱包或 Agent。</div>
+            {a.cloud.hosted && !a.cloud.data ? (
+              <div className="empty">
+                <button className="primary" onClick={() => a.cloud.setLogin(true)}>
+                  登录后查看收藏
+                </button>
+              </div>
+            ) : (
+              !a.saved.stars.length && (
+                <div className="empty">点击榜单名称旁的星标，收藏钱包或 Agent。</div>
+              )
             )}
+            {a.cloud.hosted && <Legacy a={a} />}
             {a.saved.stars.map((t) => (
               <div className="split" key={key(t)}>
                 <button onClick={() => inspect(t)}>
@@ -343,33 +384,14 @@ export function Discover({ published = false }: { published?: boolean }) {
                 <div className="inline">
                   <span className="badge">{t.source === 'agent' ? 'Agent' : '钱包'}</span>
                   <StarButton t={t} a={a} />
-                  <button className="quick" onClick={() => inspect(t, 'replay')}>
-                    回放
+                  <button className="quick" onClick={() => inspect(t)}>
+                    操作详细
                   </button>
                 </div>
               </div>
             ))}
           </div>
         )}
-        {published && (
-          <p className="hint public-note">
-            仅供公开查询和模拟。钱包安全告警尚未解除，请勿连接钱包、签名或转账。遇到警告请退出。
-          </p>
-        )}
-        <footer>
-          <ShieldCheck size={15} />
-          仅使用公开数据和虚拟资金 · 无需连接钱包
-          {published && (
-            <Link prefetch={false} href="/markets/" className="link">
-              旧市场
-            </Link>
-          )}
-          {published && (
-            <Link prefetch={false} href="/docs/" className="link">
-              接入指南
-            </Link>
-          )}
-        </footer>
       </main>
       {opened && (
         <div className="sticky-action">
@@ -378,9 +400,11 @@ export function Discover({ published = false }: { published?: boolean }) {
           </button>
         </div>
       )}
+      {a.cloud.login && <Login cloud={a.cloud} />}
       {dialog === 'setup' && (
         <Modal title="设置模拟跟单" close={() => modal(null)}>
           {form}
+          {a.cloud.error && <p className="loss">{a.cloud.error}</p>}
         </Modal>
       )}
       {dialog === 'alerts' && <AlertPanel target={notify} a={a} close={() => modal(null)} />}
@@ -427,11 +451,11 @@ export function Discover({ published = false }: { published?: boolean }) {
           ) : (
             <>
               <p>
-                从 Polymarket 当前周期盈利榜前 21 名选取公开交易地址。收益额为平台
-                PnL，走势为累计已实现盈亏。盈利占比按盈利头寸占所有平仓头寸的比例计算。
+                从 Polymarket
+                同期榜单选取候选钱包，按本站核算的收益额或收益率重排。周期收益额为期末累计已实现盈亏与浮盈亏之和，减去期初同一数值。按整点快照计算，不重复累加买卖。
               </p>
               <p>
-                平仓收益率估算为已实现盈亏合计除以对应买入成本。仅在样本范围内重排，成本缺失、分页未读完或无平仓时不参与收益率排名。
+                周期收益率按收益额除以期内有操作的头寸估算买入成本计算。盈利占比按盈利头寸数除以已结束头寸数计算，包含已平仓和已结算仍持有的头寸。成本缺失或未读完的账户不参与排名。
               </p>
               <p>地址可能包含人工和多策略交易。点击名称查看逐笔记录，在详情中可订阅新操作提醒。</p>
             </>

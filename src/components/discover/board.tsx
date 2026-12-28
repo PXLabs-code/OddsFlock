@@ -7,15 +7,24 @@ import type { Accounts } from './data'
 export type Filters = { min: number; cost: number; positive: boolean }
 export const clear: Filters = { min: 0, cost: 0, positive: false }
 export type Metric = 'pnl' | 'roi'
+function eligible(r: Row) {
+  return !r.reason && r.cost !== null && r.cost > 0 && r.roi !== null && r.pnl !== null
+}
 export function filterRows(data: Board | undefined, metric: Metric, filters: Filters, query: string) {
   const q = query.trim().toLowerCase()
   const ranked = (data?.rows ?? [])
-    .filter((r) => metric === 'pnl' || r.roi !== null)
-    .sort((x, y) => (metric === 'roi' ? y.roi! - x.roi! : x.rank - y.rank))
+    .filter(eligible)
+    .sort((x, y) => y[metric]! - x[metric]! || x.rank - y.rank)
   return ranked
-    .map((r, i) =>
-      metric === 'roi' ? { ...r, rank: ranked.findIndex((t) => t.roi === ranked[i].roi) + 1 } : r,
-    )
+    .map((r) => ({
+      ...r,
+      rank:
+        r.roiRank === undefined
+          ? ranked.findIndex((t) => t[metric] === r[metric]) + 1
+          : metric === 'roi'
+            ? r.roiRank
+            : r.rank,
+    }))
     .filter(
       (r) =>
         (r.name.toLowerCase().includes(q) || r.address.includes(q)) &&
@@ -37,7 +46,8 @@ type Props = {
   rows: Row[]
   filters: Filters
   choose: (r: Row) => void
-  detail: (r: Row) => void
+  detail: (r: Row, view?: 'replay') => void
+  selectRow: (r: Row) => void
   setPeriod: (v: string) => void
   sort: (v: Metric) => void
   filter: (v: Filters) => void
@@ -56,6 +66,7 @@ export function Ranking({
   rows,
   filters,
   choose,
+  selectRow,
   detail,
   setPeriod,
   sort,
@@ -66,7 +77,10 @@ export function Ranking({
   const [open, toggle] = useState(false)
   const agent = source === 'agent',
     roi = metric === 'roi'
-  const loading = data?.rows.some((r) => r.source === 'wallet' && r.roi === null && !r.reason)
+  const label = (windows[source] as Record<string, string>)[period]
+  const amount = label + '收益额'
+  const rate = label + '收益率'
+  const loading = data?.refreshing
   const count = Math.ceil(rows.length / 7)
   const active = Object.values(filters).filter(Boolean).length
   return (
@@ -96,7 +110,7 @@ export function Ranking({
       {(open || active > 0) && (
         <div className="filters">
           <label>
-            {agent ? '买入' : '平仓'}笔数 ≥{' '}
+            {agent ? '买入笔数' : '已结束头寸'} ≥{' '}
             <input
               type="number"
               min="0"
@@ -141,29 +155,28 @@ export function Ranking({
           <span>
             {agent ? (
               <>
-                {data.rows.length} 个 Agent{data.total > data.rows.length ? ' 入样' : ' 上榜'} ·{' '}
-                <b className="gain">{data.rows.filter((r) => r.pnl! > 0).length} 个盈利</b>
+                {data.rows.filter(eligible).length} 个 Agent ·{' '}
+                <b className="gain">{data.rows.filter((r) => eligible(r) && r.pnl! > 0).length} 个盈利</b>
               </>
-            ) : (
-              <>
-                Polymarket 盈利榜前 {data.rows.length} 名
-                {roi ? ' · ' + data.rows.filter((x) => x.roi !== null).length + ' 个可计算' : ''}
-              </>
-            )}
+            ) : loading ? (
+              '正在更新，显示上次快照'
+            ) : data.partial ? (
+              '部分账户待更新'
+            ) : null}
           </span>
           <small>
             {agent ? 'Olas 快照 ' : ''}
-            {time(data.at)} UTC
+            {time(agent ? data.at : Math.floor(data.at / 3600) * 3600)} UTC
           </small>
         </div>
       )}
       <div className="rank-grid labels">
         <span>#</span>
         <span>{agent ? 'Agent' : '钱包'}</span>
-        <span className="link">{roi ? (agent ? '收益率' : '平仓收益率') : '收益额'} ↓</span>
-        <span>{roi ? '收益额' : agent ? '收益率' : '平仓收益率'}</span>
+        <span className="link">{roi ? rate : amount} ↓</span>
+        <span>{roi ? amount : rate}</span>
         <span>{agent ? '买入笔数' : '盈利占比'}</span>
-        <span>{agent ? '准确率' : roi ? '已平仓' : '收益走势'}</span>
+        <span>{agent ? '准确率' : roi ? '已结束' : '收益走势'}</span>
         <span>操作</span>
       </div>
       {!data && !failed && (
@@ -174,16 +187,20 @@ export function Ranking({
         </div>
       )}
       {failed && (
-        <div role="alert" className="empty">
-          公开数据暂时无法读取。
+        <div role="alert" className={data ? 'hint retry-note' : 'empty'}>
+          {data?.stale
+            ? '更新失败，正在显示上次成功的快照。'
+            : data
+              ? '部分账户暂时无法更新。'
+              : '公开数据暂时无法读取。'}
           <button className="link" onClick={retry}>
             重新加载
           </button>
         </div>
       )}
-      {data && rows.length === 0 && (
+      {data && !failed && rows.length === 0 && (
         <div className="empty">
-          {loading ? '正在核对平仓成本…' : '暂无符合条件的排名，请更换周期或筛选条件。'}
+          {loading ? '正在核算收益…' : '暂无符合条件的排名，请更换周期或筛选条件。'}
         </div>
       )}
       {rows.slice((page - 1) * 7, page * 7).map((r) => {
@@ -191,10 +208,13 @@ export function Ranking({
         const gain = <Gain value={r.pnl} />
         const percent =
           r.roi === null ? <small>{r.reason ?? '核算中'}</small> : <Gain value={r.roi} rate />
-        const accuracy = r.accuracy === null ? <small>—</small> : (r.accuracy * 100).toFixed(1) + '%'
+        const accuracy = r.accuracy === null ? <small>—</small> : (r.accuracy * 100).toFixed(2) + '%'
         return (
           <div
             data-testid="rank-row"
+            onClick={(e) => {
+              if (!(e.target as HTMLElement).closest('button')) selectRow(r)
+            }}
             key={r.address}
             className={'rank-grid rank-row' + (active ? ' selected' : '')}
           >
@@ -209,9 +229,14 @@ export function Ranking({
             <div>{roi ? gain : percent}</div>
             <span>{agent ? r.count : accuracy}</span>
             <div>{agent ? accuracy : roi ? r.count : <Spark values={r.trend} />}</div>
-            <button className="quick" onClick={() => choose(r)} aria-label={'模拟跟单 ' + name(r)}>
-              跟单
-            </button>
+            <div className="rank-actions">
+              <button className="link" onClick={() => detail(r)} aria-label={'操作详细 ' + name(r)}>
+                操作详细
+              </button>
+              <button className="quick" onClick={() => choose(r)} aria-label={'模拟跟单 ' + name(r)}>
+                跟单
+              </button>
+            </div>
           </div>
         )
       })}

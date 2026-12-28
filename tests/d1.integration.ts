@@ -35,7 +35,9 @@ type Runtime = {
 async function startWorker(
   localOrigin = origin,
   readOnly = false,
-  outboundService: (request: Request) => Response = () => new Response(null, { status: 403 }),
+  outboundService: (request: Request) => Response | Promise<Response> = () =>
+    new Response(null, { status: 403 }),
+  mail = false,
 ) {
   const dir = process.env.PX_D1_TOOLS
   assert(dir, 'Set PX_D1_TOOLS to the temporary directory documented above')
@@ -56,7 +58,15 @@ async function startWorker(
       cf: {},
       compatibilityDate: '2026-01-01',
       d1Databases: ['DB'],
-      bindings: { WALLET_READ_ONLY: readOnly ? '1' : '0' },
+      bindings: {
+        WALLET_READ_ONLY: readOnly ? '1' : '0',
+        ...(mail
+          ? {
+              ODDSFLOCK_MAIL_SECRET: 'a'.repeat(64),
+              ODDSFLOCK_MAIL_URL: 'https://script.google.com/macros/s/test-deployment/exec',
+            }
+          : {}),
+      },
       outboundService,
     }),
   )
@@ -345,7 +355,7 @@ test('public discovery works inside workerd, keeps credentials local and refuses
     if (url.searchParams.get('time_period') === 'day')
       return Response.redirect('https://forbidden.invalid/')
     if (url.pathname === '/v2/positions') {
-      if (url.searchParams.get('status') !== 'CLOSED') return new Response(null, { status: 400 })
+      assert(['OPEN', 'CLOSED'].includes(url.searchParams.get('status')!))
       return Response.json({ data: [], pagination: { next_cursor: null } })
     }
     return Response.json({
@@ -357,14 +367,212 @@ test('public discovery works inside workerd, keeps credentials local and refuses
     mf.dispatchFetch(origin + '/api/v4/discover/?action=board&source=' + source + '&window=' + period, {
       headers: { 'X-OddsFlock': 'discover', cookie: 'unrelated=1' },
     })
-  assert.equal((await read('wallet', 'week')).status, 200)
-  assert.equal((await read('agent', '30d')).status, 200)
-  assert.equal((await read('wallet', 'day')).status, 502)
-  assert.deepEqual(hosts, ['data-api.polymarket.com', 'predict.olas.network', 'data-api.polymarket.com'])
+  const db = await mf.getD1Database('DB')
+  await migrate(db)
+  async function ready(source: string, period: string) {
+    for (let i = 0; i < 120; i++) {
+      const r = await read(source, period)
+      if (r.status !== 202) return r
+      await new Promise((r) => setTimeout(r, 30))
+    }
+    throw Error('expected cache completion')
+  }
+  const first = await Promise.all(Array.from({ length: 6 }, () => read('wallet', 'week')))
+  assert(first.every((r) => [200, 202].includes(r.status)))
+  assert.equal((await ready('wallet', 'week')).status, 200)
+  assert.equal(hosts.length, 3)
+  assert.equal((await ready('agent', '30d')).status, 200)
+  assert.equal((await ready('wallet', 'day')).status, 503)
+  assert.equal(hosts.length, 5)
+  assert.equal((await read('wallet', 'day')).status, 503)
+  assert.equal((await read('wallet', 'week')).headers.get('X-Cache-Status'), 'fresh')
+  assert.equal(hosts.length, 5)
+  await db.prepare("UPDATE discovery_cache SET retry_at=0 WHERE cache_key='board:wallet:week'").all()
+  const stale = await read('wallet', 'week')
+  assert.equal(stale.status, 200)
+  assert.equal(stale.headers.get('X-Cache-Status'), 'refreshing')
+  assert.equal(((await stale.json()) as { stale: boolean }).stale, true)
   const stats = await mf.dispatchFetch(
     origin + '/api/v4/discover/?action=stats&source=wallet&window=week&address=0x' + '2'.repeat(40),
     { headers: { 'X-OddsFlock': 'discover' } },
   )
-  assert.equal(stats.status, 200)
-  assert.equal(((await stats.json()) as { reason: string }).reason, '暂无平仓')
+  assert.equal(stats.status, 400)
+  assert.equal(hosts.length, 5)
+})
+
+test('cloud registration, account isolation, atomic strategies and scheduled simulation without a browser', async (t) => {
+  let otp = '',
+    sent = 0
+  const user = '0x' + '2'.repeat(40)
+  const mf = await startWorker(
+    origin,
+    true,
+    async (req) => {
+      const url = new URL(req.url)
+      assert.equal(req.headers.has('authorization'), false)
+      if (url.host === 'script.google.com') {
+        assert.equal(req.method, 'POST')
+        const { message, signature } = (await req.json()) as { message: string; signature: string }
+        const { createHmac } = await import('node:crypto')
+        assert.equal(signature, createHmac('sha256', 'a'.repeat(64)).update(message).digest('base64'))
+        const body = JSON.parse(message)
+        assert.equal(body.email, 'a@example.invalid')
+        otp = body.code
+        sent++
+        return Response.redirect('https://script.googleusercontent.com/macros/echo?id=' + body.id, 302)
+      }
+      if (url.host === 'script.googleusercontent.com') {
+        assert.equal(req.method, 'GET')
+        assert.equal(req.body, null)
+        return Response.json({ ok: true, id: url.searchParams.get('id') })
+      }
+      if (url.pathname === '/v2/activity')
+        return Response.json({
+          data: [
+            {
+              type: 'TRADE',
+              proxy_wallet: user,
+              condition_id: '0x' + 'a'.repeat(64),
+              token_id: '12',
+              timestamp: Math.floor(Date.now() / 1000) - 1,
+              side: 'BUY',
+              price: 0.1,
+              size: 100,
+              transaction_hash: '0x' + 'e'.repeat(64),
+              title: 'Forecast',
+              outcome: 'Yes',
+            },
+          ],
+          pagination: { next_cursor: null },
+        })
+      if (url.hostname === 'gamma-api.polymarket.com') return Response.json([])
+      if (url.hostname === 'clob.polymarket.com')
+        return Response.json([
+          {
+            asset_id: '12',
+            bids: [{ size: '500', price: '0.4' }],
+            asks: [{ size: '500', price: '0.5' }],
+          },
+        ])
+      return new Response(null, { status: 400 })
+    },
+    true,
+  )
+  t.after(() => mf.dispose())
+  const db = await mf.getD1Database('DB')
+  await migrate(db)
+  let cookie = '',
+    sessionId = ''
+  async function api(body?: object, who = 'a', from = origin) {
+    const r = await mf.dispatchFetch(origin + '/api/paper/', {
+      method: body ? 'POST' : 'GET',
+      headers: {
+        'X-OddsFlock': 'account',
+        'content-type': 'application/json',
+        origin: from,
+        'oai-authenticated-user-id': 'ignore-this',
+        'oai-authenticated-user-email': 'ignored@example.invalid',
+        cookie: who === 'a' ? cookie : '',
+      },
+      body: body ? JSON.stringify({ email: ' A@Example.Invalid ', sessionId, ...body }) : undefined,
+    })
+    return {
+      cookie: r.headers.get('set-cookie'),
+      status: r.status,
+      data: (await r.json()) as {
+        status: string
+        sessionId: string
+        revision: number
+        stars: unknown[]
+        account: { capital: number; cash: number; plans: unknown[]; lots: { shares: number }[] }
+        history: unknown[]
+      },
+    }
+  }
+  assert.equal((await api(undefined, '')).data.status, 'anonymous')
+  assert.equal((await api({ action: 'send' }, 'a', 'https://bad.invalid')).status, 403)
+  assert.equal((await api({ action: 'send', email: 'a@b.com,other@x.com' })).status, 400)
+  assert.equal((await api({ action: 'send' })).status, 200)
+  assert.equal((await api({ action: 'send' })).status, 429)
+  assert.equal(sent, 1)
+  assert.equal(
+    (await api({ action: 'verify', code: otp === '000000' ? '111111' : '000000' })).status,
+    403,
+  )
+  assert.equal((await api({ action: 'verify', email: 'other@example.invalid', code: otp })).status, 403)
+  const attempts = await Promise.all([
+    api({ action: 'verify', code: otp }),
+    api({ action: 'verify', code: otp }),
+  ])
+  assert.deepEqual(attempts.map((r) => r.status).sort(), [200, 403])
+  const login = attempts.find((a) => a.status === 200)!
+  assert.match(login.cookie!, /^__Host-oddsflock=[a-f0-9]{64}; Path=\/; HttpOnly; Secure; SameSite=Lax/)
+  cookie = login.cookie!.split(';')[0]
+  const profile = (await api()).data
+  assert.equal(profile.status, 'active')
+  sessionId = profile.sessionId
+  assert.equal((await api({ action: 'verify', code: otp }, 'b')).status, 403)
+  const target = { name: 'Alice', source: 'wallet', address: user }
+  const favorite = await api({ action: 'favorite', enabled: true, target })
+  assert.equal(favorite.data.stars.length, 1)
+  assert.equal((await api(undefined, 'b')).data.status, 'anonymous')
+  assert.equal((await api({ action: 'favorite', enabled: false, target }, 'b')).status, 401)
+  const rules = {
+    mode: 'fixed',
+    value: 25,
+    cap: 25,
+    capital: 1000,
+    sync: true,
+    take: 0,
+    stop: 0,
+    limit: 100,
+  }
+  const follow = { action: 'follow', target, rules, revision: 0 }
+  const results = await Promise.all([api(follow), api(follow)])
+  assert.equal(results.filter((x) => x.status === 200).length, 1)
+  assert.equal((await api()).data.account.cash, 1000000000)
+  // Simulate the passage of time without leaving a browser or account page open.
+  const stored = await db.prepare('SELECT portfolio FROM paper_accounts').first<{ portfolio: string }>()
+  const state = JSON.parse(stored!.portfolio)
+  state.plans[0].since -= 10
+  state.plans[0].checked -= 10
+  await db.prepare('UPDATE paper_accounts SET due=1,portfolio=?').bind(JSON.stringify(state)).all()
+  const wake = () => mf.dispatchFetch(origin + '/api/paper-clock/')
+  await Promise.all([wake(), wake()])
+  for (let i = 0; i < 80; i++) {
+    const row = await db.prepare('SELECT revision FROM paper_accounts').first<{ revision: number }>()
+    if (row?.revision === 2) break
+    await new Promise((r) => setTimeout(r, 30))
+  }
+  const filled = (await api()).data
+  assert.equal(filled.account.cash, 975000000)
+  assert.equal(filled.account.lots[0].shares, 50000000)
+  assert.equal(filled.history.length, 1)
+  const second = await api({
+    ...follow,
+    revision: 2,
+    target: { ...target, address: '0x' + '3'.repeat(40) },
+  })
+  assert.equal(second.data.account.plans.length, 2)
+  assert.equal(second.data.account.capital, 1000000000)
+  assert.equal(second.data.account.cash, 975000000)
+  const close = { action: 'close', id: 'wallet-' + user, asset: '12', revision: 3 }
+  assert.equal((await api(close)).data.account.cash, 995000000)
+  assert.equal((await api(close)).status, 409)
+  assert.equal((await api()).data.history.length, 2)
+  const logout = await api({ action: 'logout' })
+  assert.match(logout.cookie!, /Max-Age=0/)
+  assert.equal((await api()).data.status, 'anonymous')
+  assert.equal((await api({ action: 'send' })).status, 429)
+  await db.prepare('UPDATE paper_verification SET sent=1').all()
+  assert.equal((await api({ action: 'send' })).status, 200)
+  const again = await api({ action: 'verify', code: otp })
+  assert.equal(again.status, 200)
+  assert.notEqual(again.cookie!.split(';')[0], cookie)
+  cookie = again.cookie!.split(';')[0]
+  assert.equal((await api()).data.stars.length, 1)
+  assert.equal((await api()).data.history.length, 2)
+  assert.equal((await api({ action: 'favorite', enabled: false, target })).status, 409)
+  await db.prepare('UPDATE paper_sessions SET expires=1').all()
+  assert.equal((await api()).data.status, 'anonymous')
 })

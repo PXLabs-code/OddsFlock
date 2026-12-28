@@ -28,6 +28,8 @@ globalThis.fetch = async (request, init) => {
   if (url.origin === 'https://gamma-api.polymarket.com')
     return Response.json([
       {
+        events: [{ slug: 'weather' }],
+        slug: 'coastal-wind',
         clobTokenIds: '["1","2"]',
         outcomePrices: '["1","0"]',
         closed: true,
@@ -42,7 +44,16 @@ globalThis.fetch = async (request, init) => {
       updatedAt: new Date(now * 1000).toISOString(),
       totalRanked: 1,
       agents: [
-        { address: wallet(8), name: 'Zephyr', rank: 1, trades: 4, pnl: 3.2, accuracy: 0.75, roi: 0.5 },
+        {
+          address: wallet(8),
+          name: 'Zephyr',
+          rank: 1,
+          trades: 4,
+          volume: 8,
+          pnl: 3.2,
+          accuracy: 0.75,
+          roi: 0.5,
+        },
       ],
     })
   if (url.origin === 'https://subgraph.autonolas.tech' && init?.method === 'POST') {

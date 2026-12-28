@@ -1,5 +1,6 @@
+import { riskValid } from '@/v7/engine'
 import * as Dialog from '@radix-ui/react-dialog'
-import { X, Star, ArrowUpRight, ShieldCheck, Rewind } from 'lucide-react'
+import { X, Star, ArrowUpRight, ShieldCheck } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Avatar, Flight } from '../v4/art'
 import { key, type Target, type Rules, unit, type Row } from '@/v7/model'
@@ -71,12 +72,18 @@ export function StarButton({ t, a }: { t: Target; a: Accounts }) {
       aria-label={(active ? '取消收藏 ' : '收藏 ') + name(t)}
       aria-pressed={active}
       onClick={() =>
-        a.save((s) => ({
-          ...s,
-          stars: active
-            ? s.stars.filter((x) => key(x) !== key(t))
-            : [{ name: t.name, address: t.address, source: t.source }, ...s.stars],
-        }))
+        a.cloud.hosted
+          ? void a.cloud.command({
+              action: 'favorite',
+              target: { name: t.name, address: t.address, source: t.source },
+              enabled: !active,
+            })
+          : a.save((s) => ({
+              ...s,
+              stars: active
+                ? s.stars.filter((x) => key(x) !== key(t))
+                : [{ name: t.name, address: t.address, source: t.source }, ...s.stars],
+            }))
       }
     >
       <Star size={16} fill={active ? 'currentColor' : 'none'} />
@@ -94,7 +101,7 @@ export function Spark({ values }: { values: number[] }) {
     .join(' ')
   return (
     <svg
-      aria-label="累计已实现收益走势"
+      aria-label="周期收益走势"
       role="img"
       className={values.at(-1)! >= values[0] ? 'gain' : 'loss'}
       viewBox="0 0 130 36"
@@ -142,24 +149,29 @@ export function Modal({
     </Dialog.Root>
   )
 }
-export function Stats({ row }: { row: Row }) {
+export function Stats({ row, period }: { row: Row; period: string }) {
   return (
     <div className="numbers">
       <div>
-        收益额
+        {period}收益额
         <Gain value={row.pnl} />
       </div>
       <div>
-        {row.source === 'wallet' ? '平仓收益率' : '收益率'}
+        {period}收益率
         <Gain value={row.roi} rate />
       </div>
       <div>
-        {row.source === 'wallet' ? '平仓笔数' : '买入笔数'}
+        {row.source === 'wallet' ? '已结束头寸' : '买入笔数'}
         <strong>{row.count ?? '—'}</strong>
       </div>
       <div>
         {row.source === 'wallet' ? '盈利占比' : '准确率'}
-        <strong>{row.accuracy === null ? '—' : (row.accuracy * 100).toFixed(1) + '%'}</strong>
+        <strong>{row.accuracy === null ? '—' : (row.accuracy * 100).toFixed(2) + '%'}</strong>
+        {row.wins !== undefined && !!row.count && (
+          <small>
+            {row.wins} / {row.count} 盈利
+          </small>
+        )}
       </div>
       {row.trend.length > 1 && <Spark values={row.trend} />}
     </div>
@@ -170,23 +182,39 @@ export type FormProps = {
   rules: Rules
   change: (v: Rules) => void
   start: () => void
-  replay: () => void
   inspect?: () => void
   existing: boolean
-  activeReplay: boolean
+  hosted?: boolean
+  locked?: boolean
+  adjusting?: boolean
 }
-export function Form({ t, rules: r, change, start, replay, inspect, existing, activeReplay }: FormProps) {
+export function Form({
+  t,
+  rules: r,
+  change,
+  start,
+  inspect,
+  existing,
+  hosted,
+  locked,
+  adjusting,
+}: FormProps) {
   const ratio = r.mode === 'ratio'
-  const field = (label: string, k: 'value' | 'capital' | 'cap', suffix = 'USD') => (
+  const field = (
+    label: string,
+    k: 'value' | 'capital' | 'cap' | 'stop' | 'take' | 'limit',
+    suffix = 'USD',
+  ) => (
     <label>
       {label}
       <span className="amount">
         <input
           aria-label={label}
           type="number"
-          min={0.01}
+          disabled={locked && (k === 'capital' || (k === 'limit' && !adjusting))}
+          min={k === 'take' || k === 'stop' ? 0 : 0.01}
           step="0.01"
-          max={suffix === '%' ? 100 : 1000000}
+          max={k === 'take' ? 100000 : suffix === '%' ? 100 : 1000000}
           value={Number.isFinite(r[k]) ? r[k] : ''}
           onChange={(e) => change({ ...r, [k]: e.target.valueAsNumber })}
         />
@@ -209,7 +237,7 @@ export function Form({ t, rules: r, change, start, replay, inspect, existing, ac
             </button>
           )}
         </Identity>
-        {field('模拟本金', 'capital')}
+        {field(hosted ? '账户共用本金' : '模拟本金', 'capital')}
         <div>
           跟单方式
           <div className="segments stretch">
@@ -228,6 +256,18 @@ export function Form({ t, rules: r, change, start, replay, inspect, existing, ac
         </div>
         {field(ratio ? '跟随比例' : '每笔买入', 'value', ratio ? '%' : 'USD')}
         {ratio && field('单笔上限', 'cap')}
+        {hosted && (
+          <>
+            {field('单个市场最大投入 · 全账户', 'limit')}
+            <div className="risk-grid">
+              {field('止盈', 'take', '%')}
+              {field('止损', 'stop', '%')}
+            </div>
+            <small>
+              止盈止损按持仓成本计算，填 0 关闭。单个市场上限由所有跟单共用，可在「我的跟单」调整。
+            </small>
+          </>
+        )}
         <div>
           <div className="split">
             同步卖出
@@ -241,16 +281,20 @@ export function Form({ t, rules: r, change, start, replay, inspect, existing, ac
               <span />
             </button>
           </div>
-          <small>只跟随开启后的新交易，按原成交价模拟</small>
+          <small>
+            {hosted
+              ? '只跟随开启后的新交易，按发现时的市场盘口模拟。'
+              : '只跟随开启后的新交易，按原成交价模拟'}
+          </small>
         </div>
         {!valid(r) && <small className="loss">金额范围 0.01 至 1,000,000，比例不超过 100%。</small>}
         <div className="actions">
-          <button className="outline" disabled={!valid(r)} onClick={replay}>
-            <Rewind size={17} />
-            {activeReplay ? '查看回放结果' : '历史回放'}
-          </button>
-          <button className="primary" disabled={!existing && !valid(r)} onClick={start}>
-            {existing ? '管理模拟跟单' : '开始模拟跟单'}
+          <button
+            className="primary"
+            disabled={!existing && !(hosted ? riskValid(r) : valid(r))}
+            onClick={start}
+          >
+            {adjusting ? '保存调整' : existing ? '管理模拟跟单' : '开始模拟跟单'}
           </button>
           <small>
             <ShieldCheck size={15} />

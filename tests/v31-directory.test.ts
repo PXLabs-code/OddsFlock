@@ -125,7 +125,8 @@ test(
   async () => {
     const db = localDatabase()
     const m = fresh[0]
-    const { input, data, signed, account } = await make(m.series, m.id)
+    // Use the live fixture clock. Backdating near the cutoff expires the 240s test payload.
+    const { input, data, signed, account } = await make(m.series, m.id, Math.floor(Date.now() / 1000))
     assert.equal((await invoke(db, forecastPath, signed, 'https://bad.example')).status, 403)
     assert.equal((await invoke(db, forecastPath, { ...signed, yesBps: 6300 })).status, 403)
     assert.equal((await invoke(db, forecastPath, { ...signed, extra: true })).status, 400)
