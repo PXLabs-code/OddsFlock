@@ -389,6 +389,8 @@ test('retries transient board errors and keeps only the same period on throttlin
 })
 
 test('detail button opens activity and older trades have a full size button', async ({ page }) => {
+  let olderReads = 0
+  let firstReads = 0
   await page.route(/discover\/\?.*action=trades/, async (route) => {
     const response = await route.fetch()
     const data = await response.json()
@@ -396,6 +398,8 @@ test('detail button opens activity and older trades have a full size button', as
     if (q.has('prior')) return route.fulfill({ response, json: data })
     expect(q.get('window')).toBe('month')
     const older = q.has('cursor')
+    if (!older) firstReads++
+    if (older && ++olderReads === 1) return route.fulfill({ status: 502 })
     await route.fulfill({
       response,
       json: {
@@ -416,7 +420,13 @@ test('detail button opens activity and older trades have a full size button', as
   await expect(page.locator('.trade-result')).toHaveCount(3)
   // 40 shares sold for $16 gain plus 60 settled for $45 gain on the original lot.
   await expect(page.locator('.trade-result').first()).toContainText('+$61.00')
+  expect(olderReads).toBe(2)
+  const before = firstReads
   await expect(page.locator('.trade-result').nth(1)).toContainText('+$16.00')
   await button(page, '降序').click()
   await expect(page.locator('.trade-result').first()).toContainText('−$20.30')
+  await page.goBack()
+  await button(page, '操作详细 Birch').click()
+  await expect(page.locator('.trade-result')).toHaveCount(3)
+  expect(firstReads).toBe(before)
 })

@@ -56,7 +56,7 @@ export async function read<T>(
     return r.json()
   }
 }
-async function pause(signal: AbortSignal, delay: number) {
+export async function pause(signal: AbortSignal, delay: number) {
   signal.throwIfAborted()
   await new Promise<void>((resolve) => {
     const timer = setTimeout(done, delay)
