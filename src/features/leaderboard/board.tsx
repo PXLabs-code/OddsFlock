@@ -14,7 +14,11 @@ export function filterRows(data: Board | undefined, metric: Metric, filters: Fil
   const q = query.trim().toLowerCase()
   const ranked = (data?.rows ?? [])
     .filter(eligible)
-    .sort((x, y) => y[metric]! - x[metric]! || x.rank - y.rank)
+    .sort((x, y) =>
+      metric === 'roi' && x.roiRank !== undefined && y.roiRank !== undefined
+        ? x.roiRank - y.roiRank || x.rank - y.rank
+        : y[metric]! - x[metric]! || x.rank - y.rank,
+    )
   return ranked
     .map((r) => ({
       ...r,
@@ -121,7 +125,7 @@ export function Ranking({
           </label>
           {!agent && (
             <label>
-              买入成本 ≥ $
+              期内买入额 ≥ $
               <input
                 type="number"
                 min="0"
@@ -152,21 +156,45 @@ export function Ranking({
       )}
       {data && (
         <div className="summary-line split">
-          <span>
-            {agent ? (
-              <>
-                {data.rows.filter(eligible).length} 个 Agent ·{' '}
-                <b className="gain">{data.rows.filter((r) => eligible(r) && r.pnl! > 0).length} 个盈利</b>
-              </>
-            ) : loading ? (
-              '正在更新，显示上次快照'
-            ) : data.partial ? (
-              '部分账户待更新'
-            ) : null}
-          </span>
+          <details>
+            <summary>
+              {agent ? 'Olas 收益额前 100' : 'Polymarket 前 21'} · 入榜 {data.rows.length}/
+              {data.sample ?? data.total}
+              {agent && (
+                <>
+                  {' '}
+                  ·{' '}
+                  <b className="gain">
+                    {data.rows.filter((r) => eligible(r) && r.pnl! > 0).length} 个盈利
+                  </b>
+                </>
+              )}
+            </summary>
+            <div>
+              {agent
+                ? '来源共 ' + data.total + ' 个 Agent，按入榜样本重排。'
+                : '按同一时间窗的公开买入额计算收益率。'}
+              {Object.entries(data.excluded ?? {}).map(([reason, count]) => (
+                <span key={reason}>
+                  {reason} {count}。{' '}
+                </span>
+              ))}
+              {data.snapshot && (
+                <span>
+                  快照 <samp>{data.snapshot}</samp>
+                </span>
+              )}
+            </div>
+          </details>
           <small>
-            {agent ? 'Olas 快照 ' : ''}
-            {time(agent ? data.at : Math.floor(data.at / 3600) * 3600)} UTC
+            {loading
+              ? '更新中，显示上次快照 · '
+              : data.partial
+                ? '部分账户待更新 · '
+                : data.stale
+                  ? '数据延迟 · '
+                  : ''}
+            截至 {time(data.cutoff ?? data.at)} UTC
           </small>
         </div>
       )}

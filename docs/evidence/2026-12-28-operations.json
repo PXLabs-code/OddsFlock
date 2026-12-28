@@ -1,0 +1,316 @@
+{
+  "site": 34,
+  "origin": "https://predictx-sim-26381.bubblymyrtle512.chatgpt.site",
+  "from": "2026-12-28T07:41:22Z",
+  "note": "UTC. Existing hourly tasks only. Completed denotes scheduler completion. Task summaries are not raw exit logs. Missing results or missing Worker samples are unknown. Worker logs are capped at 100 recent records per query and can be incomplete. An HTTP 204 is a wake acknowledgement only. Unattended validation deferred at user's request. No additional scheduled checks after the 09:06 cycle.",
+  "warm": {
+    "2026-12-28T07:06:00Z": {
+      "start": "2026-12-28T07:10:28.777138Z",
+      "end": "2026-12-28T07:13:59.172494Z",
+      "status": "completed"
+    },
+    "2026-12-28T08:06:00Z": {
+      "start": "2026-12-28T08:01:28.545626Z",
+      "end": "2026-12-28T08:07:01.722689Z",
+      "status": "completed"
+    },
+    "2026-12-28T09:06:00Z": {
+      "start": "2026-12-28T09:05:43.020751Z",
+      "end": "2026-12-28T09:09:39.391436Z",
+      "status": "completed"
+    }
+  },
+  "clock": {
+    "2026-12-28T07:02:00Z": {
+      "start": "2026-12-28T06:59:06.130872Z",
+      "end": "2026-12-28T06:59:30.551964Z",
+      "status": "completed"
+    },
+    "2026-12-28T08:02:00Z": {
+      "start": "2026-12-28T08:01:48.382797Z",
+      "end": "2026-12-28T08:02:34.027861Z",
+      "status": "completed"
+    },
+    "2026-12-28T09:02:00Z": {
+      "start": "2026-12-28T08:58:18.763809Z",
+      "end": "2026-12-28T08:58:46.745816Z",
+      "status": "completed"
+    }
+  },
+  "summaries": {
+    "2026-12-28T07:06:00Z": {
+      "source": "task result before observation window",
+      "exit": 1,
+      "stale": [
+        "wallet/day",
+        "wallet/week"
+      ],
+      "tradesFresh": 60,
+      "tradesRequested": 60
+    },
+    "2026-12-28T08:06:00Z": {
+      "source": "task result",
+      "exit": 1,
+      "stale": [
+        "wallet/day",
+        "wallet/all"
+      ],
+      "tradesFresh": 60,
+      "tradesRequested": 60,
+      "reportedWalletRows": {
+        "month": 5,
+        "day": 15,
+        "week": 6,
+        "all": 15
+      },
+      "reportedAgentRows": {
+        "30d": 22,
+        "7d": 9,
+        "90d": 37,
+        "1y": 100
+      }
+    },
+    "2026-12-28T09:06:00Z": {
+      "source": "task result",
+      "exit": 1,
+      "stale": [
+        "wallet/day"
+      ],
+      "tradesFresh": 60,
+      "tradesRequested": 60,
+      "reportedWalletRows": {
+        "month": 5,
+        "day": 15,
+        "week": 6,
+        "all": 15
+      },
+      "reportedAgentRows": {
+        "30d": 22,
+        "7d": 9,
+        "90d": 37,
+        "1y": 100
+      },
+      "daySnapshotTimeUTC": "04:43:24"
+    }
+  },
+  "worker": {
+    "ticks": [
+      [
+        "2026-12-28T08:02:23Z",
+        204
+      ],
+      [
+        "2026-12-28T08:58:42.674Z",
+        204
+      ]
+    ],
+    "samples": [
+      {
+        "to": "2026-12-28T08:05:00Z",
+        "note": "At least 13 HTTP 429 upstream messages observed near the refresh period. No attribution to a particular board."
+      },
+      {
+        "from": "2026-12-28T08:58:42.674Z",
+        "to": "2026-12-28T08:58:42.674Z",
+        "total": 1,
+        "upstream429": 0,
+        "upstreamOther": 0,
+        "discoveryResponses": {},
+        "clock": 1
+      },
+      {
+        "from": "2026-12-28T09:08:21.010Z",
+        "to": "2026-12-28T09:09:26.668Z",
+        "total": 100,
+        "upstream429": 0,
+        "upstreamOther": 0,
+        "discoveryResponses": {
+          "200": 100
+        },
+        "clock": 0
+      }
+    ]
+  },
+  "checkedAt": "2026-12-28 09:10:18 UTC",
+  "deploymentChecks": [
+    {
+      "since": "2026-12-28 08:36:59 UTC",
+      "observed": {
+        "version": 34,
+        "updatedAt": "2026-12-28T06:55:15.374461+00:00",
+        "status": "active",
+        "sameLive": true
+      },
+      "lastChecked": "2026-12-28 09:39:36 UTC"
+    }
+  ],
+  "stats": {
+    "warm": {
+      "earliest": "2026-12-28T08:06:00Z",
+      "latest": "2026-12-28T09:06:00Z",
+      "count": 2,
+      "counts": {
+        "completed": 2
+      },
+      "early": 2,
+      "minStartSec": -271,
+      "maxStartSec": -17,
+      "maxStartGapSec": 3854,
+      "minDurationSec": 236,
+      "maxDurationSec": 333,
+      "knownFailed": 2,
+      "knownGood": 0,
+      "stale": {
+        "wallet/day": 2,
+        "wallet/all": 1
+      }
+    },
+    "clock": {
+      "earliest": "2026-12-28T08:02:00Z",
+      "latest": "2026-12-28T09:02:00Z",
+      "count": 2,
+      "counts": {
+        "completed": 2
+      },
+      "early": 2,
+      "minStartSec": -221,
+      "maxStartSec": -12,
+      "maxStartGapSec": 3390,
+      "minDurationSec": 28,
+      "maxDurationSec": 46,
+      "knownFailed": 0,
+      "knownGood": 0,
+      "stale": {}
+    },
+    "clockSamples": {
+      "observed": 2,
+      "accepted": 2
+    }
+  },
+  "vps": {
+    "note": "Offline network, real VPS timer, one synthetic BUY every 600s per owner at $1. All database and memory sizes in bytes, gaps in ms. The inspections run roughly every 30s and record hourly checkpoints. Times in UTC. Deliberately ended via docker stop at approximately 09:39:33 UTC after confirming the disposable QA container and command. The exit code is from the stopped compose command, not an assertion failure. The long run has no final result or end-of-run integrity check.",
+    "smoke": [
+      {
+        "start": "2026-12-28T08:22:53.441Z",
+        "minutes": 1,
+        "users": 100,
+        "expectedEnd": "2026-12-28T08:23:53.441Z"
+      },
+      {
+        "at": "2026-12-28T08:22:57.451Z",
+        "elapsedSec": 4,
+        "messages": 1,
+        "activityReads": 10,
+        "books": 10,
+        "accounts": 100,
+        "minRev": 0,
+        "maxRev": 1,
+        "commits": 10,
+        "history": 10,
+        "mismatches": 0,
+        "failed": 0,
+        "leased": 0,
+        "maxLag": 16,
+        "dbBytes": 225280,
+        "walBytes": 366712,
+        "minRss": 96452608,
+        "maxRss": 96452608,
+        "rss": 96452608,
+        "maxGapMs": 0,
+        "unexpected": 0,
+        "stderr": 0
+      },
+      {
+        "final": true,
+        "checks": 3,
+        "worstLag": 72,
+        "at": "2026-12-28T08:23:55.971Z",
+        "elapsedSec": 63,
+        "messages": 2,
+        "activityReads": 20,
+        "books": 20,
+        "accounts": 100,
+        "minRev": 0,
+        "maxRev": 1,
+        "commits": 20,
+        "history": 20,
+        "mismatches": 0,
+        "failed": 0,
+        "leased": 0,
+        "maxLag": 74,
+        "dbBytes": 225280,
+        "walBytes": 642752,
+        "minRss": 93696000,
+        "maxRss": 96452608,
+        "rss": 93696000,
+        "maxGapMs": 60010,
+        "unexpected": 0,
+        "stderr": 0
+      },
+      {
+        "result": "pass",
+        "integrity": "ok",
+        "foreignKeyErrors": 0
+      }
+    ],
+    "run": [
+      {
+        "start": "2026-12-28T08:24:22.450Z",
+        "minutes": 1350,
+        "users": 100,
+        "expectedEnd": "2026-12-29T06:54:22.450Z"
+      },
+      {
+        "at": "2026-12-28T08:24:26.460Z",
+        "elapsedSec": 4,
+        "messages": 1,
+        "activityReads": 10,
+        "books": 10,
+        "accounts": 100,
+        "minRev": 0,
+        "maxRev": 1,
+        "commits": 10,
+        "history": 10,
+        "mismatches": 0,
+        "failed": 0,
+        "leased": 0,
+        "maxLag": 16,
+        "dbBytes": 225280,
+        "walBytes": 366712,
+        "minRss": 96935936,
+        "maxRss": 96935936,
+        "rss": 96935936,
+        "maxGapMs": 0,
+        "unexpected": 0,
+        "stderr": 0
+      },
+      {
+        "at": "2026-12-28T09:24:28.669Z",
+        "elapsedSec": 3606,
+        "messages": 61,
+        "activityReads": 610,
+        "books": 610,
+        "accounts": 100,
+        "minRev": 6,
+        "maxRev": 7,
+        "commits": 610,
+        "history": 610,
+        "mismatches": 0,
+        "failed": 0,
+        "leased": 0,
+        "maxLag": 544,
+        "dbBytes": 368640,
+        "walBytes": 4136512,
+        "minRss": 94187520,
+        "maxRss": 99184640,
+        "rss": 99184640,
+        "maxGapMs": 60209,
+        "unexpected": 0,
+        "stderr": 0
+      }
+    ],
+    "exit": 1,
+    "status": "stopped_by_request",
+    "stoppedAtApproximate": "2026-12-28T09:39:33Z"
+  }
+}

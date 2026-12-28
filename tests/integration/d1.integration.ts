@@ -108,11 +108,15 @@ test('public discovery works inside workerd, keeps credentials local and refuses
         rankBy: 'pnl',
         window: '30d',
         totalRanked: 0,
-        updatedAt: new Date(1700000000000).toISOString(),
+        updatedAt: new Date().toISOString(),
         agents: [],
       })
     if (url.searchParams.get('time_period') === 'day')
       return Response.redirect('https://forbidden.invalid/')
+    if (url.pathname === '/v2/activity') {
+      assert.equal(url.searchParams.get('side'), 'BUY')
+      return Response.json({ data: [], pagination: { next_cursor: null, has_more: false } })
+    }
     if (url.pathname === '/v2/positions') {
       assert(['OPEN', 'CLOSED'].includes(url.searchParams.get('status')!))
       return Response.json({ data: [], pagination: { next_cursor: null } })
@@ -138,14 +142,32 @@ test('public discovery works inside workerd, keeps credentials local and refuses
   }
   const first = await Promise.all(Array.from({ length: 6 }, () => read('wallet', 'week')))
   assert(first.every((r) => [200, 202].includes(r.status)))
-  assert.equal((await ready('wallet', 'week')).status, 200)
-  assert.equal(hosts.length, 3)
+  const week = await ready('wallet', 'week')
+  assert.equal(week.status, 200)
+  const published = (await week.json()) as {
+    snapshot: string
+    formula: string
+    excluded: Record<string, number>
+  }
+  assert.equal(published.formula, 'buys-v1')
+  assert.deepEqual(published.excluded, { 期内无买入: 1 })
+  assert.match(published.snapshot, /^[a-f0-9]{64}$/)
+  const archived = await mf.dispatchFetch(
+    origin + '/api/v4/discover/?action=board&source=wallet&window=week&snapshot=' + published.snapshot,
+    {
+      headers: { 'X-OddsFlock': 'discover' },
+    },
+  )
+  assert.equal(archived.status, 200)
+  assert.equal(archived.headers.get('X-Cache-Status'), 'archived')
+  assert.deepEqual(await archived.json(), { ...published, stale: true })
+  assert.equal(hosts.length, 2) // No BUYs, no need for PnL or positions.
   assert.equal((await ready('agent', '30d')).status, 200)
   assert.equal((await ready('wallet', 'day')).status, 503)
-  assert.equal(hosts.length, 5)
+  assert.equal(hosts.length, 4)
   assert.equal((await read('wallet', 'day')).status, 503)
   assert.equal((await read('wallet', 'week')).headers.get('X-Cache-Status'), 'fresh')
-  assert.equal(hosts.length, 5)
+  assert.equal(hosts.length, 4)
   await db.prepare("UPDATE discovery_cache SET retry_at=0 WHERE cache_key='board:wallet:week'").all()
   const stale = await read('wallet', 'week')
   assert.equal(stale.status, 200)
@@ -156,7 +178,13 @@ test('public discovery works inside workerd, keeps credentials local and refuses
     { headers: { 'X-OddsFlock': 'discover' } },
   )
   assert.equal(stats.status, 400)
-  assert.equal(hosts.length, 5)
+  // The same-hour retry reuses the verified public list and the empty BUY page.
+  assert.deepEqual(hosts, [
+    'data-api.polymarket.com',
+    'data-api.polymarket.com',
+    'predict.olas.network',
+    'data-api.polymarket.com',
+  ])
 })
 
 test('cloud registration, account isolation, atomic strategies and scheduled simulation without a browser', async (t) => {
@@ -208,6 +236,7 @@ test('cloud registration, account isolation, atomic strategies and scheduled sim
         return Response.json([
           {
             asset_id: '12',
+            timestamp: String(Date.now()),
             bids: [{ size: '500', price: '0.4' }],
             asks: [{ size: '500', price: '0.5' }],
           },
@@ -315,6 +344,10 @@ test('cloud registration, account isolation, atomic strategies and scheduled sim
   assert.equal(second.data.account.capital, 1000000000)
   assert.equal(second.data.account.cash, 975000000)
   const close = { action: 'close', id: 'wallet-' + user, asset: '12', revision: 3 }
+  assert.equal((await api(close)).status, 409)
+  assert.equal((await api({ ...close, maxShares: 25e6 })).status, 409)
+  assert.equal((await api()).data.account.lots[0].shares, 50e6)
+  Object.assign(close, { maxShares: 50e6 })
   assert.equal((await api(close)).data.account.cash, 995000000)
   assert.equal((await api(close)).status, 409)
   assert.equal((await api()).data.history.length, 2)

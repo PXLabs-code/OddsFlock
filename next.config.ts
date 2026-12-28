@@ -5,6 +5,10 @@ const config: NextConfig = {
   // This only affects the dev server's own assets, never API origins.
   allowedDevOrigins: ['127.0.0.1'],
   output: exporting ? 'export' : undefined,
+  ...(exporting &&
+    process.env.ODDSFLOCK_BUILD_ID && {
+      generateBuildId: async () => process.env.ODDSFLOCK_BUILD_ID!,
+    }),
   // The static build is served by worker/index.ts. It must not prerender a live API response.
   pageExtensions: exporting ? ['tsx', 'jsx', 'js'] : ['tsx', 'ts', 'jsx', 'js'],
   basePath: process.env.NEXT_PUBLIC_BASE_PATH || '',

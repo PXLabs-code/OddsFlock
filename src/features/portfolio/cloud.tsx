@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import type { Accounts } from '@/features/dashboard/data'
 import { Modal, Identity, Gain, time, micro, price, qty, name, Form } from '@/components/bits'
 import { key, unit, type Rules } from '@/types/model'
-import { type Lot, type Strategy } from '@/features/copy-trading/engine'
+import { quoteLifetime, type Lot, type Strategy } from '@/features/copy-trading/engine'
 import { Flight } from '@/components/art'
 import { simulateBook } from '@/features/copy-trading/simulation'
+import { mulFloor, safe } from '@/lib/accounting'
 
 export function Legacy({ a }: { a: Accounts }) {
   if (!a.legacy.books.length && !a.legacy.stars.length) return null
@@ -14,7 +15,9 @@ export function Legacy({ a }: { a: Accounts }) {
       <summary>
         本机旧记录 · {a.legacy.books.length} 份模拟 · {a.legacy.stars.length} 个收藏
       </summary>
-      <p className="hint">旧本金与历史成交独立保留，未计入统一账户。请重新选择要跟随的账户。</p>
+      <p className="hint">
+        旧记录保存在当前浏览器，共用设备上的其他使用者也能查看。旧本金与历史成交单独保留，未计入统一账户。
+      </p>
       {a.legacy.books.map((b) => {
         const r = simulateBook(b)
         return (
@@ -30,6 +33,7 @@ export function Legacy({ a }: { a: Accounts }) {
           {!a.saved.stars.some((x) => key(x) === key(t)) && (
             <button
               className="outline"
+              disabled={a.cloud.busy || !a.cloud.data}
               onClick={() => void a.cloud.command({ action: 'favorite', target: t, enabled: true })}
             >
               存入收藏
@@ -44,10 +48,27 @@ export function Legacy({ a }: { a: Accounts }) {
 export function Unified({ a, home }: { a: Accounts; home: () => void }) {
   const c = a.cloud,
     data = c.data
-  const [editing, edit] = useState<Strategy>()
+  const [editing, edit] = useState<{ plan: Strategy; revision: number }>()
   const [rules, change] = useState<Rules>()
-  const [closing, close] = useState<Lot>()
+  const [closing, close] = useState<{ lot: Lot; revision: number }>()
   const [filter, select] = useState('')
+  // A visible, offline page must also retire time-limited bids when the
+  // next server refresh fails.
+  const [expiredAt, expire] = useState(0)
+  useEffect(() => {
+    if (!data) return
+    const expiration = Math.min(
+      ...data.account.lots
+        .filter((h) => (h.bid !== null || h.liquid) && h.marked + quoteLifetime + 1 > expiredAt)
+        .map((h) => h.marked + quoteLifetime + 1),
+    )
+    if (!Number.isFinite(expiration)) return
+    const timer = setTimeout(
+      () => expire(Math.floor(Date.now() / 1000)),
+      Math.max(0, expiration * 1000 - Date.now()),
+    )
+    return () => clearTimeout(timer)
+  }, [data, expiredAt])
   if (!data)
     return (
       <>
@@ -61,11 +82,16 @@ export function Unified({ a, home }: { a: Accounts; home: () => void }) {
         <Legacy a={a} />
       </>
     )
-  const book = data.account
-  const value = (h: Lot) => Math.floor((h.shares * (h.bid ?? 0)) / unit)
+  const book = {
+    ...data.account,
+    lots: data.account.lots.map((h) =>
+      h.marked + quoteLifetime < expiredAt ? { ...h, bid: null, liquid: undefined } : h,
+    ),
+  }
+  const value = (h: Lot) => mulFloor(h.shares, h.bid ?? 0, unit)
   const equity = book.lots.some((h) => h.bid === null)
     ? null
-    : book.cash + book.lots.reduce((n, h) => n + value(h), 0)
+    : safe(book.lots.reduce((n, h) => n + BigInt(value(h)), BigInt(book.cash)))
   const sourceName = (id: string) => {
     const p = book.plans.find((x) => key(x.target) === id)
     return p ? name(p.target) : id.slice(0, 14) + '…'
@@ -78,7 +104,7 @@ export function Unified({ a, home }: { a: Accounts; home: () => void }) {
       <div className="portfolio">
         <div className="night assets">
           <Flight />
-          <span>模拟总资产 (USD)</span>
+          <span>模拟总资产 (USD) · 买一参考估值</span>
           <h2>{!book.capital ? '等待首次跟单' : equity === null ? '待估值' : micro(equity)}</h2>
           <span>
             共用本金 {micro(book.capital)}　已实现 {micro(book.realized)}
@@ -132,7 +158,7 @@ export function Unified({ a, home }: { a: Accounts; home: () => void }) {
                   className="outline"
                   disabled={c.busy}
                   onClick={() => {
-                    edit(p)
+                    edit({ plan: p, revision: data.revision })
                     change({ ...r, capital: book.capital / unit, limit: book.limit / unit })
                   }}
                 >
@@ -144,6 +170,7 @@ export function Unified({ a, home }: { a: Accounts; home: () => void }) {
                 {p.paused && !book.lots.some((h) => h.target === id) && (
                   <button
                     className="outline"
+                    disabled={c.busy}
                     onClick={async () => {
                       if (await perform('remove', id)) select('')
                     }}
@@ -183,12 +210,24 @@ export function Unified({ a, home }: { a: Accounts; home: () => void }) {
               </b>
               <small>
                 {sourceName(h.target)} · {qty(h.shares)} 份 · 成本 {micro(h.cost)} · 买一{' '}
-                {h.bid === null ? '暂无' : price(h.bid)} · {time(h.marked)} UTC
+                {h.bid === null ? '暂无' : price(h.bid)}
+                {h.marked > 0 && ' · ' + time(h.marked) + ' UTC'}
               </small>
+              {h.liquid && (
+                <small>
+                  按已见买盘可卖 {qty(h.liquid.shares)} 份，预计收回 {micro(h.liquid.amount)}
+                  {h.liquid.shares < h.shares &&
+                    ' · 剩余 ' + qty(h.shares - h.liquid.shares) + ' 份缺少深度'}
+                </small>
+              )}
             </div>
             <div className="inline">
               {h.bid === null ? '待估值' : <Gain value={(value(h) - h.cost) / unit} />}
-              <button className="outline" onClick={() => close(h)}>
+              <button
+                className="outline"
+                disabled={c.busy}
+                onClick={() => close({ lot: h, revision: data.revision })}
+              >
                 手动平仓
               </button>
             </div>
@@ -205,6 +244,38 @@ export function Unified({ a, home }: { a: Accounts; home: () => void }) {
               <small>
                 {sourceName(r.target)} · {time(r.at)} UTC
               </small>
+              {r.cashAfter !== undefined && (
+                <details className="hint">
+                  <summary>账本明细</summary>
+                  <small>
+                    成交 {qty(r.shares ?? 0)} 份 · 成本 {micro(r.basis ?? 0, 6)} · 余额{' '}
+                    {micro(r.cashAfter, 6)}
+                  </small>
+                  {r.sourceAt && (
+                    <small>
+                      来源成交 {time(r.sourceAt)} UTC · 价量金额 {micro(r.sourceAmount ?? 0, 6)}
+                      {r.reportedAmount !== undefined && ' · 公开成交额 ' + micro(r.reportedAmount, 6)}
+                    </small>
+                  )}
+                  {r.sourceBefore !== undefined && (
+                    <small>
+                      原账户卖出 {qty(r.sourceShares ?? 0)} / {qty(r.sourceBefore)} 份
+                      {r.eligibleShares !== undefined &&
+                        ' · 对应跟单持仓 ' + qty(r.eligibleShares) + ' 份'}
+                    </small>
+                  )}
+                  {r.quoteAt && <small>行情 {time(r.quoteAt)} UTC</small>}
+                  {r.rule && (
+                    <small>
+                      规则版本 {r.rulesVersion} ·{' '}
+                      {r.rule.mode === 'fixed'
+                        ? '$' + r.rule.value + ' / 笔'
+                        : r.rule.value + '% · 上限 $' + r.rule.cap}{' '}
+                      · 市场上限 ${r.rule.limit}
+                    </small>
+                  )}
+                </details>
+              )}
             </div>
             <div className="inline">
               {r.price !== null && (
@@ -220,15 +291,21 @@ export function Unified({ a, home }: { a: Accounts; home: () => void }) {
       {closing && (
         <Modal title="确认模拟平仓" close={() => close(undefined)}>
           <p>
-            {closing.title} · {closing.outcome}
+            {closing.lot.title} · {closing.lot.outcome}
           </p>
-          <p>按最新买盘卖出最多 {qty(closing.shares)} 份，深度不足时保留剩余持仓。</p>
+          <p>按最新买盘卖出最多 {qty(closing.lot.shares)} 份，深度不足时保留剩余持仓。</p>
+          <p>成交后跳过该方向在本次平仓前的旧信号。继续跟单时，之后的新买单仍可能开仓。</p>
+          {closing.revision !== data.revision && (
+            <p className="loss">账户已更新，请关闭弹窗后重新核对持仓。</p>
+          )}
           {c.error && <p className="loss">{c.error}</p>}
           <button
             className="primary"
-            disabled={c.busy}
+            disabled={c.busy || closing.revision !== data.revision}
             onClick={async () => {
-              if (await perform('close', closing.target, { asset: closing.asset })) close(undefined)
+              const { target: id, asset, shares: maxShares } = closing.lot
+              if (await c.command({ action: 'close', id, asset, maxShares }, closing.revision))
+                close(undefined)
             }}
           >
             确认平仓
@@ -238,17 +315,28 @@ export function Unified({ a, home }: { a: Accounts; home: () => void }) {
       {editing && rules && (
         <Modal title="调整跟单参数" close={() => edit(undefined)}>
           <Form
-            t={editing.target}
+            t={editing.plan.target}
             rules={rules}
             change={change}
             existing={false}
             hosted
             locked
             adjusting
+            disabled={c.busy || editing.revision !== data.revision}
             start={async () => {
-              if (await perform('adjust', key(editing.target), { rules })) edit(undefined)
+              if (
+                await c.command(
+                  { action: 'adjust', id: key(editing.plan.target), rules },
+                  editing.revision,
+                )
+              )
+                edit(undefined)
             }}
           />
+          <p className="hint">
+            新参数仅用于保存后发生的跟单成交。调低市场上限和已有持仓的风控参数立即生效。
+          </p>
+          {editing.revision !== data.revision && <p className="loss">账户已更新，请重新打开调整窗口。</p>}
           {c.error && <p className="loss">{c.error}</p>}
         </Modal>
       )}

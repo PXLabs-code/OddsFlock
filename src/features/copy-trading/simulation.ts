@@ -26,6 +26,9 @@ export type Entry = {
 export function valid(r: Rules) {
   const amount = (n: number) => Number.isFinite(n) && n >= 0.01 && n <= 1_000_000
   return (
+    !!r &&
+    typeof r === 'object' &&
+    !Array.isArray(r) &&
     amount(r.capital) &&
     amount(r.cap) &&
     amount(r.value) &&
@@ -38,7 +41,10 @@ export function unique(rows: Fill[]) {
 }
 export function absorb(book: Book, page: Fill[], updated: number): Book {
   if (book.paused || updated < book.updated) return book
-  const fresh = page.filter((t) => t.at > book.since && t.at <= updated)
+  const known = new Set(book.fills.map((t) => t.id))
+  // A later observation can update the mark or settlement, but must not
+  // retroactively change the economic terms of an executed trade.
+  const fresh = page.filter((t) => !known.has(t.id) && t.at > book.since && t.at <= updated)
   const rows = unique([...book.fills, ...fresh])
   // Re-read marks and final outcomes even when there are no new buys.
   const quotes = new Map(
@@ -50,8 +56,14 @@ export function absorb(book: Book, page: Fill[], updated: number): Book {
   // When the provider has no settlement timestamp, only reuse proceeds
   // for fills after the first observation of a final outcome.
   const settledAt = { ...book.settledAt }
+  // A repeated trade can arrive without a quote. Keep the first confirmed
+  // settlement across duplicates, pages and temporary indexing failures.
+  const final = new Map<string, number>()
+  for (const t of [...book.fills, ...page]) {
+    if (t.payout != null && !final.has(t.token)) final.set(t.token, t.payout)
+  }
   for (const t of rows) {
-    if (quotes.get(t.token)?.payout != null || t.payout !== null) settledAt[t.token] ??= updated
+    if (final.has(t.token)) settledAt[t.token] ??= updated
   }
   return {
     ...book,
@@ -59,7 +71,7 @@ export function absorb(book: Book, page: Fill[], updated: number): Book {
     updated,
     fills: rows.map((t) => {
       const q = quotes.get(t.token)
-      return q ? { ...t, mark: q.mark, payout: q.payout ?? t.payout } : { ...t, mark: null }
+      return { ...t, mark: q?.mark ?? null, payout: final.get(t.token) ?? null }
     }),
   }
 }

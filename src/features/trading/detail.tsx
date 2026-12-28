@@ -124,7 +124,10 @@ function TradeTable({
                 </td>
                 <td data-label="成交价">{price(f.price)}</td>
                 <td data-label="份额">{qty(f.size)}</td>
-                <td data-label="成交额">{micro(f.amount, 3)}</td>
+                <td data-label="成交额">
+                  {micro(f.reportedAmount ?? f.amount, 3)}
+                  {f.estimatedAmount && <small>按价量估算</small>}
+                </td>
                 {!history && (
                   <td className="returns" data-label="盈亏 / 收益率">
                     <Outcome line={line} />
@@ -492,6 +495,25 @@ export function Detail({
           </div>
         </div>
         {row && <Stats row={row} period={labels[period]} />}
+        {row?.proof && (
+          <details className="hint">
+            <summary>
+              公开买入 {row.proof.buyCount} 笔 · {micro(row.proof.buyMicro)} · 核算明细
+            </summary>
+            <p>
+              {row.proof.start ? time(row.proof.start) + ' 之后' : '全部历史'}，截至{' '}
+              {time(row.proof.cutoff)} UTC。
+            </p>
+            <p>
+              期初累计盈亏 {micro(row.proof.openingMicro, 6)}，期末 {micro(row.proof.closingMicro, 6)}
+              。差额除以买入成交额 {micro(row.proof.buyMicro, 6)} 得出收益率。
+            </p>
+            <p>
+              已逐笔核对正向 {row.proof.verifiedPages} 页与反向 {row.proof.pages.length}{' '}
+              页。逐笔页面按已加载记录及成交价估算盈亏，未计费用，可能与榜单不同。
+            </p>
+          </details>
+        )}
       </div>
       <section className="panel history">
         <div className="tabs">

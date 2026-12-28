@@ -116,7 +116,7 @@ export function Login({ cloud: c }: { cloud: Cloud }) {
             <button
               className="outline"
               disabled={c.busy}
-              onClick={() => void c.request({ action: 'logout' })}
+              onClick={() => void c.request({ action: 'logout', sessionId: c.profile?.sessionId })}
             >
               退出登录
             </button>

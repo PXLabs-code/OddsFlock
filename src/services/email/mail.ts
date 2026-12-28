@@ -2,10 +2,16 @@
 export type MailEnv = {
   ODDSFLOCK_MAIL_SECRET?: string
   ODDSFLOCK_MAIL_URL?: string
+  ODDSFLOCK_MAIL_DAILY_LIMIT?: string
 }
 
+export function dailyLimit(env: MailEnv) {
+  const value = env.ODDSFLOCK_MAIL_DAILY_LIMIT || '95'
+  return /^[1-9]\d{0,3}$/.test(value) && Number(value) <= 1500 ? Number(value) : 0
+}
 export function mailReady(env: MailEnv) {
   return !!(
+    dailyLimit(env) &&
     env.ODDSFLOCK_MAIL_SECRET &&
     /^[a-f0-9]{64}$/.test(env.ODDSFLOCK_MAIL_SECRET) &&
     env.ODDSFLOCK_MAIL_URL &&

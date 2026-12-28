@@ -1,7 +1,19 @@
-import { useCloud } from '@/features/auth/use-cloud'
+import type { useCloud } from '@/features/auth/use-cloud'
 import { useCallback, useEffect, useState } from 'react'
-import { type Board, type Fill, key, type Page, type Source, type Target } from '@/types/model'
-import { absorb, type Book, unique, valid, simulateBook } from '@/features/copy-trading/simulation'
+import {
+  boardMaxAge,
+  boardRefreshAt,
+  type Board,
+  type Fill,
+  key,
+  type Page,
+  type Source,
+  type Target,
+} from '@/types/model'
+import { absorb, type Book, unique, simulateBook } from '@/features/copy-trading/simulation'
+
+import { blank, parseSaved, mergeWatch, type Saved, type Watch } from '@/features/dashboard/saved'
+import { validSnapshot } from '@/features/leaderboard/integrity'
 
 export const now = () => Math.floor(Date.now() / 1000)
 export async function read<T>(
@@ -82,26 +94,84 @@ export function useBoard(source: Source, period: string, reload: number, enabled
   const [state, set] = useState<{ id: string; data?: Board; failed?: boolean }>({ id: '' })
   useEffect(() => {
     if (!enabled) return
-    const c = new AbortController(),
-      signal = c.signal
-    const query = { source, window: period }
+    const c = new AbortController()
+    const { signal } = c
     const cacheKey = source + '/' + period
-    const previous = snapshots.get(cacheKey)
-    const fallback = previous && now() - previous.at < 900 ? { ...previous, stale: true } : undefined
+    let displayed = snapshots.get(cacheKey)
+    let next = 0
+    let timer: ReturnType<typeof setTimeout>
+    let running = false
+    function stale() {
+      if (displayed && now() - displayed.at >= boardMaxAge) {
+        snapshots.delete(cacheKey)
+        displayed = undefined
+      }
+      if (displayed) displayed = { ...displayed, stale: true, refreshing: running }
+      set({ id, data: displayed, failed: !running })
+    }
     async function load() {
-      for (let attempt = 0; !signal.aborted; attempt++) {
-        const data = await rankedRead<Board>({ ...query, action: 'board' }, signal)
+      if (signal.aborted || running || document.hidden) return
+      running = true
+      clearTimeout(timer)
+      if (displayed && boardRefreshAt(source, displayed) <= now()) stale()
+      try {
+        for (let attempt = 0; !signal.aborted; attempt++) {
+          const data = await rankedRead<Board>({ source, window: period, action: 'board' }, signal)
+          if (signal.aborted) return
+          if (
+            !(await validSnapshot(data, source, period)) ||
+            data.at > now() + 60 ||
+            now() - data.at >= boardMaxAge ||
+            (displayed && data.at < displayed.at)
+          )
+            throw Error('INVALID_BOARD')
+          if (signal.aborted) return
+          displayed = { ...data, stale: !!data.stale || boardRefreshAt(source, data) <= now() }
+          if (!displayed.partial && !displayed.stale && !displayed.refreshing)
+            snapshots.set(cacheKey, displayed)
+          set({
+            id,
+            data: displayed,
+            failed: !!displayed.stale && !displayed.refreshing && !displayed.partial,
+          })
+          if (data.refreshing && attempt >= 40) throw Error('BOARD_TIMEOUT')
+          if (!data.refreshing) break
+          await pause(signal, 2000)
+        }
+      } catch {
         if (signal.aborted) return
-        if (!data.partial && !data.stale) snapshots.set(cacheKey, data)
-        set({ id, data, failed: !!data.stale && !data.refreshing && !data.partial })
-        if (!data.refreshing || attempt >= 40) return
-        await pause(signal, 2000)
+        running = false
+        stale()
+      } finally {
+        running = false
+        if (!signal.aborted) {
+          next =
+            !displayed || displayed.stale || displayed.partial || displayed.refreshing
+              ? now() + 60
+              : Math.min(now() + (source === 'agent' ? 900 : 3600), boardRefreshAt(source, displayed))
+          timer = setTimeout(wake, Math.max(1000, (next - now()) * 1000))
+        }
       }
     }
-    void load().catch(() => {
-      if (!signal.aborted) set({ id, data: fallback, failed: true })
-    })
-    return () => c.abort()
+    function wake() {
+      if (signal.aborted || document.hidden) return
+      if (displayed && now() - displayed.at >= boardMaxAge) stale()
+      if (now() >= next) void load()
+    }
+    const online = () => void load()
+    window.addEventListener('focus', wake)
+    window.addEventListener('pageshow', wake)
+    window.addEventListener('online', online)
+    document.addEventListener('visibilitychange', wake)
+    queueMicrotask(wake)
+    return () => {
+      c.abort()
+      clearTimeout(timer)
+      window.removeEventListener('focus', wake)
+      window.removeEventListener('pageshow', wake)
+      window.removeEventListener('online', online)
+      document.removeEventListener('visibilitychange', wake)
+    }
   }, [id, source, period, enabled])
   return state.id === id ? state : { id }
 }
@@ -159,64 +229,10 @@ export function useHistory(t: Target) {
   return { page, busy, failed, more: () => load(page?.next || ''), refresh: () => load('') }
 }
 
-type Watch = { target: Target; since: number; updated: number; recent: Fill[]; seen?: string[] }
-type Saved = { stars: Target[]; books: Book[]; alerts: Watch[] }
 const storage = 'oddsflock.discovery.1'
-function blank(): Saved {
-  return { stars: [], books: [], alerts: [] }
-}
-function isTarget(t: Target) {
-  return (
-    (t.source === 'agent' || t.source === 'wallet') &&
-    /^0x[a-f0-9]{40}$/.test(t.address) &&
-    typeof t.name === 'string'
-  )
-}
-function isFill(t: Fill) {
-  return (
-    typeof t.id === 'string' &&
-    typeof t.token === 'string' &&
-    typeof t.title === 'string' &&
-    typeof t.outcome === 'string' &&
-    (t.side === 'BUY' || t.side === 'SELL') &&
-    [t.price, t.size, t.amount, t.at, t.payout ?? 0, t.mark ?? 0].every(
-      (n) => Number.isSafeInteger(n) && n >= 0,
-    ) &&
-    t.at < 253402300800
-  )
-}
 function loadSaved() {
   const text = localStorage.getItem(storage)
-  if (!text) return blank()
-  const data = JSON.parse(text) as Saved
-  if (
-    !Array.isArray(data.stars) ||
-    !Array.isArray(data.alerts) ||
-    !Array.isArray(data.books) ||
-    !data.stars.every(isTarget) ||
-    !data.alerts.every(
-      (w) =>
-        isTarget(w.target) &&
-        w.target.source === 'wallet' &&
-        [w.since, w.updated].every((n) => Number.isSafeInteger(n) && n > 0 && n < 253402300800) &&
-        Array.isArray(w.recent) &&
-        w.recent.every(isFill) &&
-        (!w.seen || Array.isArray(w.seen)),
-    ) ||
-    !data.books.every(
-      (b) =>
-        isTarget(b.target) &&
-        valid(b.rules) &&
-        Array.isArray(b.fills) &&
-        b.fills.every(isFill) &&
-        (!b.revisions || b.revisions.every((r) => valid(r.rules))) &&
-        [b.started, b.since, b.updated].every(
-          (n) => Number.isSafeInteger(n) && n > 0 && n < 253402300800,
-        ),
-    )
-  )
-    throw Error('DATA')
-  return data
+  return text === null ? blank() : parseSaved(text)
 }
 // Keep a short overlap for delayed index updates. Do not advance through a truncated page.
 async function catchUp(t: Target, after: number, pass?: string, holdings: string[] = []) {
@@ -247,8 +263,7 @@ async function catchUp(t: Target, after: number, pass?: string, holdings: string
   return { rows, at: page.at }
 }
 
-export function useAccounts() {
-  const cloud = useCloud()
+export function useAccounts(cloud: ReturnType<typeof useCloud>) {
   const [saved, set] = useState<Saved>(blank)
   const [ready, init] = useState(false)
   const [error, report] = useState('')
@@ -261,7 +276,9 @@ export function useAccounts() {
         set(loadSaved())
         init(true)
       } catch {
-        report('本机存储不可用，请检查浏览器设置。')
+        set(blank())
+        init(false)
+        report('本机记录无法读取，原记录已保留。请检查记录和浏览器设置。')
       }
     }
     restore()
@@ -273,8 +290,10 @@ export function useAccounts() {
       const prior = loadSaved(),
         next = change(prior)
       if (next !== prior) {
-        localStorage.setItem(storage, JSON.stringify(next))
-        set(next)
+        const text = JSON.stringify(next)
+        const verified = parseSaved(text)
+        localStorage.setItem(storage, text)
+        set(verified)
       }
       report('')
       return true
@@ -289,7 +308,7 @@ export function useAccounts() {
       .map((b) => key(b.target) + b.since)
       .join() + saved.alerts.map((a) => a.since + key(a.target)).join()
   useEffect(() => {
-    if (!ready) return
+    if (!ready || (!cloud.hosted && location.protocol === 'https:')) return
     const running = new Set<string>()
     let disposed = false
     async function run(item: Book | Watch) {
@@ -330,13 +349,9 @@ export function useAccounts() {
             ...state,
             alerts: state.alerts.map((a) => {
               if (key(a.target) !== k || a.since !== item.since || at < a.updated) return a
-              const ids = new Set(a.seen ?? a.recent.map((r) => r.id))
-              const candidates = unique(rows).filter(
-                (t) => t.at > a.since && t.at >= a.updated - 120 && t.at <= at,
-              )
-              fresh = candidates.filter((t) => !ids.has(t.id))
-              const seen = candidates.filter((t) => t.at >= at - 120).map((t) => t.id)
-              return { ...a, updated: at, seen, recent: unique([...fresh, ...a.recent]).slice(0, 50) }
+              const result = mergeWatch(a, rows, at)
+              fresh = result.fresh
+              return result.watch
             }),
           }
         })

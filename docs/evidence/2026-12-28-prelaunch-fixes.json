@@ -1,0 +1,1260 @@
+{
+  "date": "2026-12-28",
+  "timezone": "UTC",
+  "base": "b5e256ad1ab618fa8245a457ae63af0342879277",
+  "candidate": "uncommitted workspace, no deployment",
+  "version": "3.1.0",
+  "boundary": {
+    "temporaryDatabases": true,
+    "productionUsersAccessed": false,
+    "liveMail": false,
+    "realWallet": false,
+    "deployed": false,
+    "unattendedAcceptance": "deferred"
+  },
+  "results": {
+    "passed": 171,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "original": {
+      "unit": 37,
+      "development": 2,
+      "browser": 24,
+      "worker": 4,
+      "d1": 2,
+      "vpsAndUpgrade": 4
+    },
+    "specialist": {
+      "tests": 98,
+      "suites": 0,
+      "pass": 98,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 57267.570787,
+      "groups": {
+        "ranking": 18,
+        "simulation": 33,
+        "account": 20,
+        "browser": 16,
+        "packaging": 3,
+        "syntheticReliability": 8
+      }
+    },
+    "notCounted": [
+      "additional matrices and diagnostics",
+      "build probes",
+      "public source replays",
+      "pre-fix controls",
+      "blocked real-world acceptance"
+    ],
+    "serialConfirmation": {
+      "tests": 98,
+      "suites": 0,
+      "pass": 98,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 93496.379341,
+      "additionalCount": 0,
+      "sameCaseNames": true,
+      "workerSha256": "02b340452a387ea0593dc6344e39e7675418f699f0727cd2e10ce377516d1038"
+    }
+  },
+  "builds": {
+    "node": "v24.24.0",
+    "typescript": true,
+    "eslintMaxWarnings": 0,
+    "prettierFiles": 75,
+    "offlineQA": {
+      "probe": "build-identity",
+      "sameInputs": 59,
+      "equalBuildId": true,
+      "workers": [
+        "02b340452a387ea0593dc6344e39e7675418f699f0727cd2e10ce377516d1038",
+        "02b340452a387ea0593dc6344e39e7675418f699f0727cd2e10ce377516d1038"
+      ],
+      "files": 39,
+      "changed": 0,
+      "normalizedDifferenceCount": 0,
+      "nonmatchingFiles": []
+    },
+    "offlineExample": {
+      "probe": "build-identity",
+      "sameInputs": 59,
+      "equalBuildId": true,
+      "workers": [
+        "61ab03041b51ef4aec7b280d9396750e4daf08d13189c786c912e026f167699c",
+        "61ab03041b51ef4aec7b280d9396750e4daf08d13189c786c912e026f167699c"
+      ],
+      "archives": [
+        "244b91286940ae3f6277d49860ec6eeba9b36f186d64482e5055abdebb2402dc",
+        "244b91286940ae3f6277d49860ec6eeba9b36f186d64482e5055abdebb2402dc"
+      ],
+      "files": 39,
+      "changed": 0,
+      "normalizedDifferenceCount": 0,
+      "nonmatchingFiles": []
+    },
+    "offlineDebugOrigin": {
+      "origin": "https://predictx-sim-26381.bubblymyrtle512.chatgpt.site",
+      "syntheticProject": true,
+      "workerTests": 4,
+      "worker": "bd540f93d92cef59a7e5d935191888db9ea27b8fc73ab4cb32017dcd6055bcf3",
+      "archive": "11da94c14cee3c7f3580ae3f7bb95c656cf82f981465679414908c0ed92ad4ba"
+    }
+  },
+  "liveReadOnly": {
+    "wallet": {
+      "source": "Polymarket Data API v2",
+      "formula": "buys-v1",
+      "amount": "usdc_size",
+      "interval": "(start, cutoff]",
+      "productionPageSize": 500,
+      "maxPagesPerDirection": 10,
+      "oraclePageSize": 397,
+      "productionBudgetMs": 16000,
+      "replayBudgetMs": 135000,
+      "throttleMs": 2500,
+      "unit": "per leaderboard row, not unique users or trades",
+      "totals": {
+        "tested": 84,
+        "matched": 28,
+        "fills": 30980,
+        "overOneCent": 5234,
+        "ranksMatched": 28,
+        "outcomesMatched": 28
+      },
+      "runs": [
+        {
+          "started": "2026-12-28T10:54:12.120Z",
+          "requests": 129,
+          "stopped": false,
+          "ended": "2026-12-28T11:00:25.812Z",
+          "periods": [
+            {
+              "period": "day",
+              "start": 1798365600,
+              "cutoff": 1798452000,
+              "tested": 21,
+              "excluded": {
+                "成交标识重复": 5,
+                "字段或归属无法核对": 1,
+                "成交分页未读完": 1,
+                "期内无买入": 2,
+                "历史不足": 1
+              },
+              "replayed": 11,
+              "matched": 11,
+              "fills": 6579,
+              "pages": 20,
+              "reversePages": 22,
+              "differences": 3276,
+              "extraDecimals": 0,
+              "overOneCent": 3191,
+              "maxRelativeError": 0.047573693985427934,
+              "ranksMatched": 11,
+              "outcomesMatched": 11,
+              "requests": 129,
+              "asOf": "2026-12-28T11:00:25.810Z"
+            }
+          ]
+        },
+        {
+          "started": "2026-12-28T11:04:12.633Z",
+          "requests": 402,
+          "stopped": false,
+          "ended": "2026-12-28T11:24:21.219Z",
+          "periods": [
+            {
+              "period": "week",
+              "start": 1797850800,
+              "cutoff": 1798455600,
+              "tested": 21,
+              "excluded": {
+                "成交标识重复": 2,
+                "期内无买入": 13,
+                "成交分页未读完": 1
+              },
+              "replayed": 5,
+              "matched": 5,
+              "fills": 6505,
+              "pages": 15,
+              "reversePages": 19,
+              "differences": 278,
+              "extraDecimals": 0,
+              "overOneCent": 277,
+              "maxRelativeError": 0.045824995901829424,
+              "ranksMatched": 5,
+              "outcomesMatched": 5,
+              "requests": 92,
+              "asOf": "2026-12-28T11:08:40.203Z"
+            },
+            {
+              "period": "month",
+              "start": 1795863600,
+              "cutoff": 1798455600,
+              "tested": 21,
+              "excluded": {
+                "成交标识重复": 1,
+                "期内无买入": 15
+              },
+              "replayed": 5,
+              "matched": 5,
+              "fills": 6572,
+              "pages": 15,
+              "reversePages": 19,
+              "differences": 1162,
+              "extraDecimals": 0,
+              "overOneCent": 1158,
+              "maxRelativeError": 0.047358043935297064,
+              "ranksMatched": 5,
+              "outcomesMatched": 5,
+              "requests": 172,
+              "asOf": "2026-12-28T11:12:39.433Z"
+            },
+            {
+              "period": "all",
+              "start": 0,
+              "cutoff": 1798416000,
+              "tested": 21,
+              "excluded": {
+                "成交分页未读完": 12,
+                "成交标识重复": 2
+              },
+              "replayed": 7,
+              "matched": 7,
+              "fills": 11324,
+              "pages": 27,
+              "reversePages": 32,
+              "differences": 620,
+              "extraDecimals": 0,
+              "overOneCent": 608,
+              "maxRelativeError": 0.02685869981882013,
+              "ranksMatched": 7,
+              "outcomesMatched": 7,
+              "requests": 402,
+              "asOf": "2026-12-28T11:24:21.218Z"
+            }
+          ]
+        }
+      ],
+      "priorSamplesNotCounted": [
+        {
+          "started": "2026-12-28T10:11:21.221Z",
+          "requests": 110,
+          "stopped": false,
+          "ended": "2026-12-28T10:14:19.289Z",
+          "periods": [
+            {
+              "period": "day",
+              "start": 1798365600,
+              "cutoff": 1798452000,
+              "tested": 7,
+              "excluded": {
+                "成交标识重复": 2,
+                "字段或归属无法核对": 1
+              },
+              "replayed": 4,
+              "matched": 4,
+              "fills": 2658,
+              "pages": 8,
+              "reversePages": 9,
+              "differences": 487,
+              "extraDecimals": 0,
+              "overOneCent": 480,
+              "maxRelativeError": 0.04579388906529838
+            },
+            {
+              "period": "week",
+              "start": 1797847200,
+              "cutoff": 1798452000,
+              "tested": 7,
+              "excluded": {
+                "成交标识重复": 2,
+                "期内无买入": 1
+              },
+              "replayed": 4,
+              "matched": 4,
+              "fills": 6012,
+              "pages": 14,
+              "reversePages": 17,
+              "differences": 277,
+              "extraDecimals": 0,
+              "overOneCent": 276,
+              "maxRelativeError": 0.045824995901829424
+            }
+          ]
+        },
+        {
+          "started": "2026-12-28T10:06:43.588Z",
+          "requests": 148,
+          "stopped": false,
+          "ended": "2026-12-28T10:10:50.046Z",
+          "periods": [
+            {
+              "period": "month",
+              "start": 1795860000,
+              "cutoff": 1798452000,
+              "tested": 6,
+              "excluded": {
+                "成交标识重复": 1,
+                "期内无买入": 1
+              },
+              "replayed": 4,
+              "matched": 4,
+              "fills": 2727,
+              "pages": 7,
+              "reversePages": 9,
+              "differences": 725,
+              "extraDecimals": 0,
+              "overOneCent": 722,
+              "maxRelativeError": 0.047358043935297064
+            },
+            {
+              "period": "all",
+              "start": 0,
+              "cutoff": 1798416000,
+              "tested": 11,
+              "excluded": {
+                "成交分页未读完": 5,
+                "成交标识重复": 2
+              },
+              "replayed": 4,
+              "matched": 4,
+              "fills": 5444,
+              "pages": 14,
+              "reversePages": 16,
+              "differences": 378,
+              "extraDecimals": 0,
+              "overOneCent": 377,
+              "maxRelativeError": 0.02685869981882013
+            }
+          ]
+        }
+      ],
+      "stoppedRunsNotCounted": [
+        {
+          "started": "2026-12-28T10:02:49.102Z",
+          "requests": 104,
+          "stopped": true,
+          "ended": "2026-12-28T10:03:55.365Z",
+          "status": 429,
+          "usedInTotals": false
+        },
+        {
+          "started": "2026-12-28T10:42:21.441Z",
+          "requests": 17,
+          "stopped": true,
+          "ended": "2026-12-28T10:42:54.840Z",
+          "status": 429,
+          "usedInTotals": false
+        }
+      ]
+    },
+    "agents": {
+      "start": "2026-12-28T11:00:58.316Z",
+      "requests": 4,
+      "windows": [
+        {
+          "window": "7d",
+          "at": "2026-12-28T11:00:37.000Z",
+          "sample": 9,
+          "total": 9,
+          "matched": 9,
+          "archived": true,
+          "stale": false
+        },
+        {
+          "window": "30d",
+          "at": "2026-12-28T11:00:37.000Z",
+          "sample": 22,
+          "total": 22,
+          "matched": 22,
+          "archived": true,
+          "stale": false
+        },
+        {
+          "window": "90d",
+          "at": "2026-12-28T11:00:37.000Z",
+          "sample": 37,
+          "total": 37,
+          "matched": 37,
+          "archived": true,
+          "stale": false
+        },
+        {
+          "window": "1y",
+          "at": "2026-12-28T11:00:37.000Z",
+          "sample": 100,
+          "total": 182,
+          "matched": 100,
+          "archived": true,
+          "stale": false
+        }
+      ],
+      "end": "2026-12-28T11:01:04.256Z"
+    },
+    "independentSevenDayAgentCheck": {
+      "start": "2026-12-28T10:26:10.692Z",
+      "requests": 21,
+      "published": "2026-12-28T10:00:37.000Z",
+      "agents": 9,
+      "days": 53,
+      "indexHeight": 99832026,
+      "questions": 44,
+      "emptyDays": 24,
+      "unknownCosts": 0,
+      "unresolved": 0,
+      "bets": 110,
+      "buys": 110,
+      "matches": {
+        "complete": 9,
+        "trades": 9,
+        "volume": 9,
+        "accuracy": 9,
+        "comparable": 9,
+        "cashflowMatches": 9,
+        "cashflowWithinCent": 9,
+        "feeMultipleOfCent": 9,
+        "roiUsingResidual": 9
+      },
+      "fees": {
+        "attempts": 9,
+        "pagedOut": 0,
+        "comparable": 9,
+        "observed": 1266,
+        "pnlMatches": 9,
+        "roiMatches": 9,
+        "deltaCents": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "unmatched": []
+      },
+      "end": "2026-12-28T10:26:31.085Z"
+    }
+  },
+  "synthetic": {
+    "rankings": {
+      "seededBoards": 500,
+      "windowCandidates": 84,
+      "eligible": 64,
+      "excluded": 20,
+      "tamperedRejected": 28,
+      "fifoBoughtShares": 50000
+    },
+    "simulation": {
+      "hosted": 50000,
+      "local": 20000,
+      "generatedDelayedSales": 2000,
+      "integerReference": {
+        "buys": 28049,
+        "sells": 21533,
+        "stops": 3965,
+        "settled": 4394,
+        "partial": 7650,
+        "noTrade": 418
+      },
+      "orderBeforeFix": {
+        "failed": [
+          "T23",
+          "T24",
+          "T25",
+          "T26"
+        ],
+        "example": {
+          "startShares": 100,
+          "added": 50,
+          "sourceFraction": 0.2,
+          "soldBeforeFix": 30,
+          "soldAfterFix": 20,
+          "remaining": 130,
+          "cash": 933,
+          "realized": -2
+        }
+      },
+      "cadence": {
+        "gaps": [
+          1,
+          60,
+          89,
+          90,
+          91
+        ],
+        "intervals": [
+          0,
+          60,
+          120,
+          239,
+          240,
+          241,
+          600,
+          3600,
+          36000
+        ],
+        "total": 180,
+        "incorrect": 0,
+        "results": [
+          {
+            "source": "wallet",
+            "mode": "fixed",
+            "expected": [
+              25,
+              25,
+              25,
+              25,
+              50
+            ],
+            "actual": [
+              [
+                25,
+                25,
+                25,
+                25,
+                50
+              ],
+              [
+                25,
+                25,
+                25,
+                25,
+                50
+              ],
+              [
+                25,
+                25,
+                25,
+                25,
+                50
+              ],
+              [
+                25,
+                25,
+                25,
+                25,
+                50
+              ],
+              [
+                25,
+                25,
+                25,
+                25,
+                50
+              ],
+              [
+                25,
+                25,
+                25,
+                25,
+                50
+              ],
+              [
+                25,
+                25,
+                25,
+                25,
+                50
+              ],
+              [
+                25,
+                25,
+                25,
+                25,
+                50
+              ],
+              [
+                25,
+                25,
+                25,
+                25,
+                50
+              ]
+            ]
+          },
+          {
+            "source": "wallet",
+            "mode": "ratio",
+            "expected": [
+              6,
+              6,
+              6,
+              6,
+              10
+            ],
+            "actual": [
+              [
+                6,
+                6,
+                6,
+                6,
+                10
+              ],
+              [
+                6,
+                6,
+                6,
+                6,
+                10
+              ],
+              [
+                6,
+                6,
+                6,
+                6,
+                10
+              ],
+              [
+                6,
+                6,
+                6,
+                6,
+                10
+              ],
+              [
+                6,
+                6,
+                6,
+                6,
+                10
+              ],
+              [
+                6,
+                6,
+                6,
+                6,
+                10
+              ],
+              [
+                6,
+                6,
+                6,
+                6,
+                10
+              ],
+              [
+                6,
+                6,
+                6,
+                6,
+                10
+              ],
+              [
+                6,
+                6,
+                6,
+                6,
+                10
+              ]
+            ]
+          },
+          {
+            "source": "agent",
+            "mode": "fixed",
+            "expected": [
+              25,
+              25,
+              25,
+              25,
+              50
+            ],
+            "actual": [
+              [
+                25,
+                25,
+                25,
+                25,
+                50
+              ],
+              [
+                25,
+                25,
+                25,
+                25,
+                50
+              ],
+              [
+                25,
+                25,
+                25,
+                25,
+                50
+              ],
+              [
+                25,
+                25,
+                25,
+                25,
+                50
+              ],
+              [
+                25,
+                25,
+                25,
+                25,
+                50
+              ],
+              [
+                25,
+                25,
+                25,
+                25,
+                50
+              ],
+              [
+                25,
+                25,
+                25,
+                25,
+                50
+              ],
+              [
+                25,
+                25,
+                25,
+                25,
+                50
+              ],
+              [
+                25,
+                25,
+                25,
+                25,
+                50
+              ]
+            ]
+          },
+          {
+            "source": "agent",
+            "mode": "ratio",
+            "expected": [
+              6,
+              6,
+              6,
+              6,
+              10
+            ],
+            "actual": [
+              [
+                6,
+                6,
+                6,
+                6,
+                10
+              ],
+              [
+                6,
+                6,
+                6,
+                6,
+                10
+              ],
+              [
+                6,
+                6,
+                6,
+                6,
+                10
+              ],
+              [
+                6,
+                6,
+                6,
+                6,
+                10
+              ],
+              [
+                6,
+                6,
+                6,
+                6,
+                10
+              ],
+              [
+                6,
+                6,
+                6,
+                6,
+                10
+              ],
+              [
+                6,
+                6,
+                6,
+                6,
+                10
+              ],
+              [
+                6,
+                6,
+                6,
+                6,
+                10
+              ],
+              [
+                6,
+                6,
+                6,
+                6,
+                10
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    "migration": {
+      "copied": [
+        2,
+        2,
+        2
+      ],
+      "excludedTables": 3,
+      "oldCookiesRejected": 2,
+      "recovered": 2,
+      "historyAfter": 3,
+      "integrity": "ok"
+    },
+    "processExit": [
+      {
+        "stage": "claim",
+        "walBytes": 251352,
+        "initial": {
+          "revision": 1,
+          "lease": 1800000090,
+          "buys": 1,
+          "cash": 975
+        },
+        "before": {
+          "revision": 1,
+          "lease": 1800000090,
+          "buys": 1,
+          "cash": 975
+        },
+        "recovered": {
+          "revision": 2,
+          "lease": 0,
+          "buys": 2,
+          "cash": 950
+        },
+        "final": {
+          "revision": 3,
+          "lease": 0,
+          "buys": 2,
+          "cash": 950
+        }
+      },
+      {
+        "stage": "portfolio",
+        "walBytes": 251352,
+        "initial": {
+          "revision": 1,
+          "lease": 1800000090,
+          "buys": 1,
+          "cash": 975
+        },
+        "before": {
+          "revision": 1,
+          "lease": 1800000090,
+          "buys": 1,
+          "cash": 975
+        },
+        "recovered": {
+          "revision": 2,
+          "lease": 0,
+          "buys": 2,
+          "cash": 950
+        },
+        "final": {
+          "revision": 3,
+          "lease": 0,
+          "buys": 2,
+          "cash": 950
+        }
+      },
+      {
+        "stage": "history",
+        "walBytes": 251352,
+        "initial": {
+          "revision": 1,
+          "lease": 1800000090,
+          "buys": 1,
+          "cash": 975
+        },
+        "before": {
+          "revision": 1,
+          "lease": 1800000090,
+          "buys": 1,
+          "cash": 975
+        },
+        "recovered": {
+          "revision": 2,
+          "lease": 0,
+          "buys": 2,
+          "cash": 950
+        },
+        "final": {
+          "revision": 3,
+          "lease": 0,
+          "buys": 2,
+          "cash": 950
+        }
+      },
+      {
+        "stage": "commit",
+        "walBytes": 271952,
+        "initial": {
+          "revision": 2,
+          "lease": 0,
+          "buys": 2,
+          "cash": 950
+        },
+        "before": {
+          "revision": 3,
+          "lease": 0,
+          "buys": 2,
+          "cash": 950
+        },
+        "recovered": {
+          "revision": 3,
+          "lease": 0,
+          "buys": 2,
+          "cash": 950
+        },
+        "final": {
+          "revision": 4,
+          "lease": 0,
+          "buys": 2,
+          "cash": 950
+        }
+      }
+    ],
+    "slowLease": {
+      "virtualSeconds": 97.5,
+      "reads": 13,
+      "revision": 1,
+      "failures": 0,
+      "lease": 0
+    },
+    "denseState": {
+      "history": 1,
+      "attemptedBytes": 597409,
+      "revision": 1,
+      "failures": 0,
+      "size": 597409
+    },
+    "historyRead": {
+      "profile": "state-cost",
+      "node": "v24.24.0",
+      "results": [
+        {
+          "batches": 50,
+          "linesPerBatch": 3,
+          "measured": 30,
+          "seededBytes": 35450,
+          "batchesRead": 50,
+          "historyInputBytes": 35450,
+          "linesReturned": 150,
+          "responseBytes": 35950,
+          "inputToOutputRows": 1,
+          "p50ms": 1.379,
+          "p95ms": 2.021
+        },
+        {
+          "batches": 50,
+          "linesPerBatch": 20,
+          "measured": 30,
+          "seededBytes": 236050,
+          "batchesRead": 8,
+          "historyInputBytes": 37768,
+          "linesReturned": 150,
+          "responseBytes": 35950,
+          "inputToOutputRows": 1.0666666666666667,
+          "p50ms": 0.949,
+          "p95ms": 1.645
+        },
+        {
+          "batches": 50,
+          "linesPerBatch": 100,
+          "measured": 30,
+          "seededBytes": 1180050,
+          "batchesRead": 2,
+          "historyInputBytes": 47202,
+          "linesReturned": 150,
+          "responseBytes": 35950,
+          "inputToOutputRows": 1.3333333333333333,
+          "p50ms": 1.449,
+          "p95ms": 2.214
+        },
+        {
+          "batches": 50,
+          "linesPerBatch": 500,
+          "measured": 30,
+          "seededBytes": 5900050,
+          "batchesRead": 1,
+          "historyInputBytes": 118001,
+          "linesReturned": 150,
+          "responseBytes": 35950,
+          "inputToOutputRows": 3.3333333333333335,
+          "p50ms": 2.137,
+          "p95ms": 3.687
+        }
+      ]
+    },
+    "virtualClockOnly": [
+      {
+        "cadence": 3600,
+        "duration": 259200,
+        "pages": 2711,
+        "batches": 411,
+        "first": {
+          "elapsed": 36000,
+          "dense": 0,
+          "slowerWarnings": 0,
+          "maxFastLag": 32400,
+          "maxSlowLag": 32400,
+          "failedRows": 0,
+          "stuckLeases": 0,
+          "minRevision": 1
+        },
+        "last": {
+          "elapsed": 259200,
+          "dense": 0,
+          "slowerWarnings": 0,
+          "maxFastLag": 32400,
+          "maxSlowLag": 32400,
+          "failedRows": 0,
+          "stuckLeases": 0,
+          "minRevision": 7
+        }
+      },
+      {
+        "cadence": 60,
+        "duration": 259200,
+        "pages": 43200,
+        "batches": 3605,
+        "first": {
+          "elapsed": 600,
+          "dense": 0,
+          "slowerWarnings": 0,
+          "maxFastLag": 540,
+          "maxSlowLag": 540,
+          "failedRows": 0,
+          "stuckLeases": 0,
+          "minRevision": 1
+        },
+        "last": {
+          "elapsed": 259200,
+          "dense": 0,
+          "slowerWarnings": 0,
+          "maxFastLag": 540,
+          "maxSlowLag": 540,
+          "failedRows": 0,
+          "stuckLeases": 0,
+          "minRevision": 432
+        }
+      }
+    ]
+  },
+  "gate": {
+    "command": "npm run check:wallet-release",
+    "exit": 1,
+    "blockedBy": [
+      "AUTH-01",
+      "AUTH-02"
+    ],
+    "desktopExtension": "blocked",
+    "iOS": "blocked",
+    "android": "blocked",
+    "officialDomainTested": false
+  },
+  "cases": [
+    "500 seeded boards: independent competition ranks, complete costs, and equal ties",
+    "A10: logout while a close is waiting for quotes invalidates that transaction",
+    "A11: quota overflow preserves the previously delivered code and the exact retry window",
+    "A12: concurrent reservations respect the configured quota with no unissued challenges",
+    "A13: unverified targets, malformed rules, oversized UTF-8 and a foreign logout are rejected",
+    "A14: quotes expire at the API boundary without mutating the saved account",
+    "A15: independent read-only reconciliation detects duplicate events, corrupt balances, incomplete histories and lot mismatches",
+    "A16: a corrupt balance, duplicate lot or missing plan is never displayed, executed or overwritten",
+    "A17: failure in the second history chunk rolls back every line, then all 340 reconcile exactly after retry",
+    "A1: OTP expiry, fifth attempt, resend cooldown, one-time use and session expiration",
+    "A2: two verified users cannot mix favorites, strategy state or history, including stale tabs",
+    "A3: favorite 501 must report the capacity limit, never return success without saving",
+    "A4: account and history commit or roll back together, including a failed history write",
+    "A5: a concurrent close must never pair an old portfolio with a new history entry",
+    "A6: a newly verified email may not log out an unrelated device session",
+    "A7: the 95-message global allowance limits actual delivery even on the 96th distinct registration",
+    "A8: a failed mail handoff cannot authenticate or create an account, successful retry can",
+    "A9: changing an order size should not silently apply the new size to a previously published fill",
+    "B1 chromium: returning user, mobile layout, no provider and no implicit import",
+    "B1 firefox: returning user, mobile layout, no provider and no implicit import",
+    "B1 webkit: returning user, mobile layout, no provider and no implicit import",
+    "B10 chromium: switching accounts supersedes an old favorite through logout, OTP login and reload",
+    "B10 firefox: switching accounts supersedes an old favorite through logout, OTP login and reload",
+    "B10 webkit: switching accounts supersedes an old favorite through logout, OTP login and reload",
+    "B2 chromium: manual close must honor the quantity actually confirmed",
+    "B2 firefox: manual close must honor the quantity actually confirmed",
+    "B2 webkit: manual close must honor the quantity actually confirmed",
+    "B3: an old in-flight favorite response cannot restore the profile after cross-tab logout",
+    "B4: a second visible star click while saving the first is disabled or persisted",
+    "B5: after seven idle hours the board must refresh or become visibly stale on focus",
+    "B6: an offline tab retires an old bid and clears a private dialog at session expiry",
+    "B7: a stale adjustment dialog cannot save settings on a changed account",
+    "B8: storage fallback notifies other tabs without exposing a session or email",
+    "B9: a mismatched board digest cannot replace a verified board or be displayed on first visit",
+    "D1: two registered owners, repeated clocks, isolated fills, restart of a paused strategy",
+    "D2: workerd stores compressed staging privately, resumes at page 11 and commits only once",
+    "D3: D1 history splits by UTF-8 bytes and returns only the 150 newest lines across batch boundaries",
+    "L1: re-observing an id never changes historic size, side or cost and can still settle",
+    "L2: validate stored plans before render or save, leaving an unknown quote unvalued",
+    "L3: notifications survive a missing page and the 50-row display limit without repeating a signal",
+    "P1: public jobs require a single explicit HTTPS origin without credentials or a path",
+    "P2: reject a mismatched origin, Worker, launcher, migration or journal before starting service",
+    "P3: jobs without an origin stop before making a request",
+    "R10: never assign a rank with an incomplete, conflicting or unowned buy tape",
+    "R11: immutable replay uses no upstream reads, rejects corruption, cross-window and expired ids",
+    "R12: distinguish rational returns that coincide as floating point numbers and exclude invalid proofs",
+    "R13: damaged snapshots fail closed, rebuild once and respect source cooldown",
+    "R14: all 21 candidates in four periods, same-cutoff ranking, exclusions and archived replay after one day",
+    "R15: one unavailable candidate cannot mask the published time, stop valid peers forever or enter either ranking",
+    "R16: exactly 5,000 public buys fit both walks, a 5,001st print invalidates the entire return",
+    "R17: preserve a one-micro profit difference even when dollar fields round to the same double",
+    "R1: one short history must not keep a previous ranking after all eligible peers updated",
+    "R2: all-time PnL and denominator must have a common closing observation",
+    "R3: hourly PnL projections must not be reused for another cutoff within the 60s cache",
+    "R4: an upstream Agent snapshot older than the six-hour fallback must not become fresh",
+    "R5: completing a pre-hour draft after HH:04 must not freeze the earlier cutoff for another hour",
+    "R6: a throttled source must not stop an independent healthy leaderboard from refreshing",
+    "R7: even after a six-hour outage no expired payload may be served, and successful retry restores reads",
+    "R8: FIFO attribution on the public detail page conserves cash flows over 50,000 share lots",
+    "R9: two complete opposite walks, exact boundary micros and later position changes",
+    "S1: 30 virtual days of hourly clock pulses for 100 due accounts with open positions",
+    "S2: clock should expose a failed batch when every account scan fails",
+    "S3: slow multi-batch order books must not let a second clock re-claim an in-flight account",
+    "S4: a dense but fully paginated account must be able to save a checkpoint",
+    "S5: VPS exposes the configured alert pass to the Worker for the enabled feature",
+    "S6: online SQLite backup with WAL, restore into isolation and invalidate old sessions and OTPs",
+    "S7: a fresh HTTP flag must not make the preheater accept a previous-hour wallet cutoff",
+    "S8: active paper plans must keep up even after the first full rotation of the queue",
+    "T10: all sources and outcome tokens share the market cost cap, even after a reduction",
+    "T11: a split buy cannot breach the configured ratio cap within 90s, 91s is a separate burst",
+    "T12: resume a 1,051-fill buy/sell tape after restart using the original inventory",
+    "T13: corrupt staged content restarts at the uncommitted lower bound and never invents a fill",
+    "T14: a late claimant cannot release another lease or commit a stale fill",
+    "T15: late buys share the earlier group and its cap after a newer group traded",
+    "T16: stale, future, crossed, duplicate and backwards books never trigger risk sales",
+    "T17: an unconfirmed book, duplicate price or non-decimal price cannot produce a fill",
+    "T18: final payouts require a complete distribution and unambiguous token mapping",
+    "T19: ratio simulation logs both source amounts, executed size, basis and exact cash",
+    "T1: a fill that disappears for one scan must not be copied twice when it returns",
+    "T20: the second strategy only triggers on remaining depth after the first consumes the best bid",
+    "T21: conflicting market attribution cannot bypass the market limit and final trades never reopen a position",
+    "T22: canonical Agent identities, verified Gamma fallback and conflicting final outcomes",
+    "T23: delayed sales cannot sell shares acquired by a later signal, including after restart",
+    "T24: a buy reported after an already observed synchronized exit cannot reopen an old position",
+    "T25: a manual close retires earlier unobserved buys without blocking a genuinely new buy",
+    "T26: a partially filled later sale reduces both older and newer eligible shares pro rata",
+    "T27: 2,000 delayed reductions agree with an independent integer journal over varying prices, ratios and quantities",
+    "T28: a stop protects its own position against late pre-exit signals without blocking other sources",
+    "T2: a delayed sale must account for a later buy already in the overlap",
+    "T3: an outage after a final payout must not reverse it or remove a later funded trade",
+    "T4: closing a single position must not set a missing-book warning on unrelated plans",
+    "T5: six-hour-old depth must not trigger a current stop loss",
+    "T6: an incomplete source page must not commit a partial buy or advance the checkpoint",
+    "T7: no depth response, retry, and repeated scans debit exactly one buy",
+    "T8: allocated market depth must be shared across sources, including partial exits",
+    "T9: a thin best bid can trigger take-profit even though actual proceeds imply a loss",
+    "independent integer ledger: 50,000 hosted buys, sales, partial fills, stops and settlements",
+    "local simulation: 20,000 fills across 100 books, cash, realized and marked value in micros"
+  ],
+  "workingFilesSha256": {
+    ".env.example": "671477be8c211903e7e6c06660a6905184572b3a8dc3da152feaf6271e07a939",
+    "compose.yaml": "80e5ea91ef442fef34b1eff3f45a3239a24860cc6e53753defaacf8fe3580ba8",
+    "next.config.ts": "3153e3e79e73c6dd3379de1546d7a65b1f738fb4901855cc1605976cd141f402",
+    "scripts/build-static.mjs": "207d187a082a0efb0084b5a873a354e772d4b349a492f35959670065658faab2",
+    "scripts/package-site.mjs": "f8c58d0bbbb9d60ad87c77a96d0e44a4f68ae955213aaa7d23034c51bf7e2974",
+    "scripts/paper-clock.mjs": "c630aa7a061729892af2a50e1b72b9ff78eb9b7d5e4c46c9acd109dbfd096423",
+    "scripts/reconcile-paper.mjs": "f12174e14defced0331471c7e82cd8146a08145532e2d6c6b8ea584b173b3237",
+    "scripts/refresh-discovery.mjs": "ea26b24f55b21f193e37c9ecb302fda981f2746b80e6f2247a30485ae208de11",
+    "scripts/release-inputs.mjs": "f3fee3b7404338850f0cb94a1d37aef9d0f036b861c9ce8e7ec199b7920ae6e5",
+    "scripts/task-origin.mjs": "04e1d551834904a2b059cffa39831e13853151df3b8da701848955890bf454d2",
+    "scripts/vps.mjs": "3fb1cc58361fee5ff459dfd61afa3cdf64d0890d12d820a2b686af1ccee0de95",
+    "src/components/bits.tsx": "fb2f6e685d8cdd9fc60689e8a0d2bb8d1bf4021329d551c6e25718be9b93f1fd",
+    "src/features/auth/email-auth.ts": "b1cb27aefac0a6aa45a8653a148b494724cd857d5f8e397ba0dcb607374d6262",
+    "src/features/auth/login.tsx": "e2ec091b10dd28340f6f3cfdfa3e30559794a142cadf306c2817468a112f5c22",
+    "src/features/auth/use-cloud.ts": "c3c3c192459d8b0b98b4a8cc22f7ae9580d20f60716cda8d3fec124258d9b10c",
+    "src/features/copy-trading/backlog.ts": "ed3e79de4e225782de08b1072057d09395ac3a27e4f330486ecf9523db802175",
+    "src/features/copy-trading/engine.ts": "d342d904228ea41ff855248c80d0223606ea6435c4bef722414431162bcf76ed",
+    "src/features/copy-trading/execution.ts": "8dddcbb7c28697650ed58d3d53a9414cb398fdc43c534993a378a4ff88767ad6",
+    "src/features/copy-trading/simulation.ts": "20074283af2bf9946718b13aad3802296892f903061a2f18353dc380703d9d1c",
+    "src/features/dashboard/app.tsx": "55d6ae4cadcfa8232829f63aac19e7867d7d12cc4a990f447862efb6ea5bcecd",
+    "src/features/dashboard/data.ts": "473f0ff71f87949e4a251fe2bf55c4d9f16824a864c4ce52d456ce371fffb7ed",
+    "src/features/dashboard/discover.css": "9bd3e4e79be47bd92b63130b11ecad26f27959d3d25f3c156043235db7794053",
+    "src/features/dashboard/saved.ts": "8ab4f682f8601bbb1eb8cbb1d060e947ac4210d0f70880bbe4eea5fe334b2cf2",
+    "src/features/leaderboard/api.ts": "4543336e2e7070197ae6c8c2d44a7840589579d4915eb233089ad606edb1da8b",
+    "src/features/leaderboard/board.tsx": "dd12bd4fa03ad2dbafeceb8389d87882faeca8870cce30811957c047309aa584",
+    "src/features/leaderboard/integrity.ts": "5daac05db5d76e631039ecaaacf278222fd71aa4512833de2f37cb3d13e9b332",
+    "src/features/leaderboard/period.ts": "41b959738d22201872c42a7a5be5da24c62d6cce21b45a0dd975f0bf43128d47",
+    "src/features/leaderboard/purchases.ts": "90511930ea2b7d6a15993c8d47326b7ab386fbe79d6fcbc7e45468cc55751e7f",
+    "src/features/leaderboard/snapshots.ts": "61cf8d775b08fa12c4b3b39e64fc7bda1e73926f2be68a45115727231acb7e8d",
+    "src/features/portfolio/account-api.ts": "3980ab5ac503852769101d5aaf18d124bf793fd9c1e89b96bbfefc871d41d0c4",
+    "src/features/portfolio/cloud.tsx": "62f1151f563e505b3795cd512a83c857d684898d6525f8ecda24cf919b4ffaba",
+    "src/features/trading/detail.tsx": "f30ae2ce29a806264e604b8fd7ae3a78561ba1c279229515c6a1c77785962667",
+    "src/services/cache/store.ts": "bfde9349f7b7054999f5b362029bb2c921b9ee75de1c7b17aafa6a8d35e72710",
+    "src/services/email/mail.ts": "21a763c1aaeadef455f52da9ff7cb96e682713b1420048b0f0d6b4581e5caa22",
+    "src/services/markets/sources.ts": "6412898016d0502c2864ea07e99f6aba7bfa3708f79d459bf948d776624b7f6b",
+    "src/services/polymarket/source.ts": "33682b2a9e45f483d903381813da5adeae027f31c86897baa422385130912ffc",
+    "src/services/polymarket/trades.ts": "dcf904c05129f12fe0ac837341fefd1571ada44cfaaf139f80551b74a9658d90",
+    "src/types/model.ts": "cb1cbf05aa1a9d72bc2cacb41a5b9e44311afe4b8574c5f35b27d73582c48c26",
+    "tests/audit/account-transfer.mjs": "4b5a531d1e52f092db04fc32ea6284a1204dc023b3b9905c4076a75ad2becfea",
+    "tests/audit/accounts.audit.mjs": "decb0a3e5b85cfeccaae59bd209376b8a260492fe8c6473446b61950452b8270",
+    "tests/audit/agent-board.mjs": "8367595bcb0ee6b8452623f58b6af2e534f89ff73e3e97513bc1d66bc4205701",
+    "tests/audit/agent-coverage.mjs": "63cc02acfe5880105b865794a107cd7138894bbcbf5ab95bdee5b083775e86d9",
+    "tests/audit/agent-settlements.mjs": "b58abe45d796a5512c1754818b1c1fc54c42305557692e94da112657c2986fd7",
+    "tests/audit/backlog.audit.mjs": "38b894d52f40663fcdd59d68e00662f6f8875e4fbd5aad3fd149654f7f70da89",
+    "tests/audit/browser.audit.mjs": "d78752cb6144e89e79f538c92bdc1bde9aaa978587f16bbb43ec2f744a7fa660",
+    "tests/audit/build-identity.mjs": "4fd3aac4c9c03bc117eaba33e404ce4c75dd63eb1da06797d5f72ac86afb5add",
+    "tests/audit/buy-replay.mjs": "2fd5e56066628296b3b92096b5c76ed2f448ff5ec92ef0e3239e783e10078596",
+    "tests/audit/candidates.mjs": "323519ac9ded355f154b11974f674b61220c6c87c99d25f1d6dd3e188e17275e",
+    "tests/audit/cutpoints.mjs": "4edb7c02ce56d444457778511b480144ee956ce6c5b97471a67d9b7839cd72e0",
+    "tests/audit/d1.audit.mjs": "43cdc3aae2b0177708eaec9799c6c61251a28e1ed0cc2d2de4dddb4e98882c08",
+    "tests/audit/fixtures.mjs": "5bf883acd9fbe18849bb621b265d7d6a97fc60b0f6d23cad25d6811cbec155ed",
+    "tests/audit/history-coverage.mjs": "747603c86d9ae46409f7e600aaf9c0fe700a362cbb83754ed534ffa503d60961",
+    "tests/audit/ledger.audit.mjs": "661ed83caad75a763a03857e35170957b2e5ae5d1a574c6a3307156163974448",
+    "tests/audit/operations.audit.mjs": "778aac3153fe467d695eb76a9667885fd8d8160c5044422e34bbfb309955f1c3",
+    "tests/audit/out-of-order.audit.mjs": "2e387809f34ffe4ace3867ddaa7b2fd832e6b5d240387d41e12307da0b227120",
+    "tests/audit/packaging.audit.mjs": "e0baf10c14caa153da99da23a88a3e2c7be0956b9cf912c6aae85a983dce1f5a",
+    "tests/audit/partial.audit.mjs": "10e9d546d876a094a19a55679ce648cba8c46660a2f4df923dde31fd751c47e9",
+    "tests/audit/position-window.mjs": "aa33ac81a430050201150f17b55180e475ae9ced0dd376e4cfc31206cd78bbf9",
+    "tests/audit/public-entry.mjs": "c8e75c6b281ef0d3bef1ca02fcc82092b1c16b4166b9538e69300e4bb8f91044",
+    "tests/audit/public-sample.mjs": "94f4166428905f82056a03d3dca2be8fd5a2cf0cddb8ac784fcafda3be4b6058",
+    "tests/audit/purchases.audit.mjs": "5b83803cd03d92f042e785e5ded284aa628d5d6027d98df96354828c52af155c",
+    "tests/audit/rankings.audit.mjs": "83d29de95cb2400a44f300fa2cdd9c236277dcc21c6f6eb63fea85301aef58fe",
+    "tests/audit/reconciliation.audit.mjs": "9af6228879941eec9982eb39c70ec78f668078ea929c78676bcfbb07d52dd40f",
+    "tests/audit/recovery.audit.mjs": "9483fec1c688ef08e2df6117ed8ec62dc26430de894ca51a1eb499481192d1e1",
+    "tests/audit/run.mjs": "c6422359062c27a29a764dd03782505a62ba46340697e9497d0dfbd45205e3ad",
+    "tests/audit/sample.audit.mjs": "d549240aa8ddf3e911075f321d862e5e0025e70f70422fa1fb337d68fe1865a9",
+    "tests/audit/saved.audit.mjs": "788d7b3852dd3d29e6af39f58b732364a2487b33d44c3e6e4274adf21670c2f3",
+    "tests/audit/scan-cadence.mjs": "432e1f0a8634a82a75124f2b6e36e2b6eda67ac8e5e19a215021439002321560",
+    "tests/audit/state-cost.mjs": "303391e29d984cf041a13d293fa7012b1c72e21287f21f31c2f471ebe83adad8",
+    "tests/audit/trading.audit.mjs": "ffcb4e69b608f359843ec90713ea5359bdc8ea1ac1f75532be98f84c6dd4bb8d",
+    "tests/audit/vps-soak.mjs": "2d9c28c14651c16764e37f5588125a976e611cd6fbe4a94cf0eea81572b3216d",
+    "tests/audit/windows.audit.mjs": "ffae2d5f97dbe5429c59eb4c54343f8f72372cc99fc495df25c8b45a1e02ed4d",
+    "tests/e2e/discovery.e2e.ts": "cb28f7000cf22578cced23535b0d5c7bf754d09f5b00990ddcd2122e6347cfa5",
+    "tests/e2e/public-data.mjs": "586c66875384f3a9350442811debfaa9df8016ac06de330a6f08275794fa1d4a",
+    "tests/integration/d1.integration.ts": "9ee2d7b14c72837351c1869dd9c3a0a825147ee1ea3d7d63cdb07b3abc3bdbc8",
+    "tests/integration/upgrade.test.mjs": "9734df66084ab1b112506820f1344c2aebfdbc8fde42c33db818c11eaef1360d",
+    "tests/integration/worker-guard.test.ts": "809dc9005bf390c4175dca58f96acce50dae85daa1aeae97a871b2c13abbdaf6"
+  }
+}

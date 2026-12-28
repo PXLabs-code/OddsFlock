@@ -2,6 +2,8 @@
 
 每个候选版本单独复制。使用“通过、失败、未测、阻断”四种结论。未填视为未测。只附脱敏摘要。依据见[开发注意事项](development-notes.md)。
 
+本次上线前审查见[基线记录](incidents/2026-12-28-prelaunch-wallet.md)和[修复后复测单](incidents/2026-12-28-prelaunch-wallet-recheck.md)。真实钱包发布仍阻断。
+
 最近的检查见[项目重构离线回归](incidents/project-cleanup.md)、[Sites 34 未结算筛选](incidents/2026-12-28-public-pending.md)、[Sites 33 独立邮箱登录](incidents/2026-12-28-public-email-login.md)、[Sites 32 注册邮件](incidents/2026-12-28-public-mail.md)、[Sites 31 模拟账户](incidents/2026-12-28-public-accounts.md)、[Sites 30 整点核算](incidents/2026-12-28-public-cutoff.md)、[Sites 29 服务器缓存](incidents/2026-12-28-public-cache.md)、[Sites 28 周期收益和交易筛选](incidents/2026-12-28-public-period.md)、[Sites 27 榜单和历史操作](incidents/2026-12-28-public-history.md)、[Sites 26 双榜公开版](incidents/2026-12-28-public-discovery.md)、[本机双榜与跟单](incidents/2026-12-28-discovery-acceptance.md)、[Sites 22](incidents/2026-12-27-public-readonly-22.md)、[Sites 21](incidents/2026-12-27-public-readonly-21.md)、[PR 16 隔离候选](incidents/2026-12-27-public-readonly-pr16.md)、[PR 15 隔离候选](incidents/2026-12-27-public-readonly-pr15.md)、[Sites 20](incidents/2026-12-27-public-readonly-20.md)、[Sites 19](incidents/2026-12-27-public-readonly-19.md) 和[第一阶段报告](incidents/2026-12-27-wallet-auth-acceptance.md)。`AUTH-01`、`AUTH-02` 尚未解除。以下人工步骤只描述将来获准后的验收流程。当前不要在被标记的域名连接或签名。
 
 ## 01　环境、版本与结果

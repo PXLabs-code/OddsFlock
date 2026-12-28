@@ -128,6 +128,7 @@ export class PublicReads {
   private async load<T>(
     route: Route,
     url: string,
+    key: string,
     deadline: number,
     decode: (body: unknown) => T,
     extended: boolean,
@@ -176,7 +177,7 @@ export class PublicReads {
       const value = decode(payload)
       const item = { value, at: this.now() }
       if (this.cache.size >= maxReads) this.cache.delete(this.cache.keys().next().value!)
-      this.cache.set(url, item)
+      this.cache.set(key, item)
       return item
     } finally {
       const next = this.waiters.shift()
@@ -198,8 +199,18 @@ export class PublicReads {
   // never trigger an upstream request, join an in-flight one, or extend TTL.
   cacheOnly(): Pick<PublicReads, 'read'> {
     return {
-      read: async <T>(route: Route, params: Record<string, string>) => {
-        const row = this.lookup<T>(base + route + '?' + new URLSearchParams(params), this.now())
+      read: async <T>(
+        route: Route,
+        params: Record<string, string>,
+        _deadline: number,
+        _decode: (body: unknown) => T,
+        _extended?: boolean,
+        projection = '',
+      ) => {
+        const row = this.lookup<T>(
+          base + route + '?' + new URLSearchParams(params) + '#' + projection,
+          this.now(),
+        )
         if (!row) throw Error('NO_CACHED_READ')
         return row
       },
@@ -212,14 +223,16 @@ export class PublicReads {
     deadline: number,
     decode: (body: unknown) => T,
     extended = false,
+    projection = '',
   ): Promise<Read<T>> {
-    // Each endpoint + query always uses the same decoder. The key includes
-    // user, window, position status and cursor where applicable.
+    // A time projection is local state. Bind both cache and in-flight reads
+    // to it without changing the upstream API query.
     const url = base + route + '?' + new URLSearchParams(params)
+    const key = url + '#' + projection
     const now = this.now()
-    const cached = this.lookup<T>(url, now)
+    const cached = this.lookup<T>(key, now)
     if (cached) return cached
-    let task = this.pending.get(url)
+    let task = this.pending.get(key)
     if (deadline <= now) throw Error('READ_TIMEOUT')
     if (task) {
       // Joining an in-flight deep read must not lend its deadline to a
@@ -231,13 +244,13 @@ export class PublicReads {
         void inflight.then(resolve, reject).finally(() => clearTimeout(timer))
       })
     } else {
-      task = this.load(route, url, deadline, decode, extended)
+      task = this.load(route, url, key, deadline, decode, extended)
         .catch((error) => {
           this.stats.failures++
           throw error
         })
-        .finally(() => this.pending.delete(url))
-      this.pending.set(url, task)
+        .finally(() => this.pending.delete(key))
+      this.pending.set(key, task)
     }
     const row = await task
     return { value: row.value as T, at: Math.floor(row.at / 1000), cached: false }

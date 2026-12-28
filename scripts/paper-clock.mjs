@@ -1,6 +1,7 @@
 // Node 22+. A pulse can only wake due simulations, never select a user or set prices.
 import { setTimeout as wait } from 'node:timers/promises'
-const url = 'https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/api/paper-clock/'
+import { taskOrigin } from './task-origin.mjs'
+const url = taskOrigin() + '/api/paper-clock/'
 async function pulse() {
   for (const delay of [0, 2000, 6000]) {
     if (delay) await wait(delay)

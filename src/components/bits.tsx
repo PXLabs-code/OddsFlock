@@ -71,6 +71,7 @@ export function StarButton({ t, a }: { t: Target; a: Accounts }) {
       title={active ? '取消收藏' : '收藏'}
       aria-label={(active ? '取消收藏 ' : '收藏 ') + name(t)}
       aria-pressed={active}
+      disabled={a.cloud.hosted && a.cloud.busy}
       onClick={() =>
         a.cloud.hosted
           ? void a.cloud.command({
@@ -187,6 +188,7 @@ export type FormProps = {
   hosted?: boolean
   locked?: boolean
   adjusting?: boolean
+  disabled?: boolean
 }
 export function Form({
   t,
@@ -198,6 +200,7 @@ export function Form({
   hosted,
   locked,
   adjusting,
+  disabled,
 }: FormProps) {
   const ratio = r.mode === 'ratio'
   const field = (
@@ -264,7 +267,8 @@ export function Form({
               {field('止损', 'stop', '%')}
             </div>
             <small>
-              止盈止损按持仓成本计算，填 0 关闭。单个市场上限由所有跟单共用，可在「我的跟单」调整。
+              买一价相对持仓成本触发止盈止损，填 0
+              关闭。按可用深度成交，触发止盈也可能亏损。市场上限由所有跟单共用。
             </small>
           </>
         )}
@@ -283,7 +287,7 @@ export function Form({
           </div>
           <small>
             {hosted
-              ? '只跟随开启后的新交易，按发现时的市场盘口模拟。'
+              ? '只跟随开启后的新交易，按发现时的盘口模拟。比例按原成交价与份额的乘积计算，不计额外费用。'
               : '只跟随开启后的新交易，按原成交价模拟'}
           </small>
         </div>
@@ -291,7 +295,7 @@ export function Form({
         <div className="actions">
           <button
             className="primary"
-            disabled={!existing && !(hosted ? riskValid(r) : valid(r))}
+            disabled={disabled || (!existing && !(hosted ? riskValid(r) : valid(r)))}
             onClick={start}
           >
             {adjusting ? '保存调整' : existing ? '管理模拟跟单' : '开始模拟跟单'}

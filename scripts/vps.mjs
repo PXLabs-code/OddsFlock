@@ -1,6 +1,6 @@
 // Node 24, behind a local HTTPS reverse proxy. No Sites SDK or ChatGPT session.
 import { DatabaseSync } from 'node:sqlite'
-import { readFileSync } from 'node:fs'
+import { lstatSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { isIP } from 'node:net'
 import { resolve } from 'node:path'
@@ -8,8 +8,15 @@ import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 
 const artifact = (file) => new URL('../dist/' + file, import.meta.url)
-const read = (file) => readFileSync(artifact(file), 'utf8')
-const release = JSON.parse(read('release.json'))
+const release = JSON.parse(readFileSync(artifact('release.json'), 'utf8'))
+function read(file, url = artifact(file)) {
+  if (!lstatSync(url).isFile()) throw Error('Unexpected artifact type ' + file)
+  const bytes = readFileSync(url)
+  if (createHash('sha256').update(bytes).digest('base64') !== release.sha256?.[file])
+    throw Error('Release digest mismatch ' + file)
+  return bytes.toString('utf8')
+}
+read('scripts/vps.mjs', new URL(import.meta.url))
 
 export function openStore(filename) {
   const sqlite = new DatabaseSync(filename)
@@ -17,7 +24,13 @@ export function openStore(filename) {
   sqlite.exec('CREATE TABLE IF NOT EXISTS odds_migrations(tag TEXT PRIMARY KEY, hash TEXT NOT NULL)')
   sqlite.exec('BEGIN IMMEDIATE')
   try {
-    for (const { tag } of JSON.parse(read('drizzle/meta/_journal.json')).entries) {
+    const journal = JSON.parse(read('drizzle/meta/_journal.json'))
+    if (journal.dialect !== 'sqlite' || !journal.entries?.length) throw Error('Invalid migration journal')
+    const expected = new Set()
+    for (const [idx, { tag, idx: position }] of journal.entries.entries()) {
+      if (idx !== position || !/^\d{4}_[\w-]+$/.test(tag) || expected.has(tag))
+        throw Error('Invalid migration')
+      expected.add(tag)
       const sql = read('drizzle/' + tag + '.sql')
       const hash = createHash('sha256').update(sql).digest('hex')
       const applied = sqlite.prepare('SELECT hash FROM odds_migrations WHERE tag=?').get(tag)
@@ -27,6 +40,13 @@ export function openStore(filename) {
         sqlite.prepare('INSERT INTO odds_migrations(tag,hash) VALUES(?,?)').run(tag, hash)
       }
     }
+    if (
+      sqlite
+        .prepare('SELECT tag FROM odds_migrations')
+        .all()
+        .some((row) => !expected.has(row.tag))
+    )
+      throw Error('Database migrations exceed this release')
     sqlite.exec('COMMIT')
   } catch (error) {
     sqlite.exec('ROLLBACK')
@@ -64,12 +84,17 @@ export function openStore(filename) {
 export async function createApp({ origin, filename, mailUrl, mailSecret }) {
   if (!origin || origin !== release.origin || new URL(origin).protocol !== 'https:')
     throw Error('Build again with WALLET_ORIGIN set to the exact public HTTPS origin')
+  const pins = read('server/index.js').match(/WALLET_ORIGIN:"https:\/\/[^"]+"/g)
+  if (pins?.length !== 1 || pins[0] !== 'WALLET_ORIGIN:' + JSON.stringify(origin))
+    throw Error('Compiled origin does not match the release')
   const { default: worker } = await import(artifact('server/index.js'))
   const db = openStore(filename)
   const env = {
     DB: db,
     ODDSFLOCK_MAIL_SECRET: mailSecret,
     ODDSFLOCK_MAIL_URL: mailUrl,
+    ODDSFLOCK_ALERT_CODES: process.env.ODDSFLOCK_ALERT_CODES,
+    ODDSFLOCK_MAIL_DAILY_LIMIT: process.env.ODDSFLOCK_MAIL_DAILY_LIMIT,
   }
   const dispatch = (request) =>
     worker.fetch(request, env, {

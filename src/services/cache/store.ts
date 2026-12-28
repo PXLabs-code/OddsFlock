@@ -26,11 +26,37 @@ const empty: Entry = {
 }
 const local = new Map<string, Entry>()
 export const seconds = () => Math.floor(Date.now() / 1000)
+function quotaKey(key: string) {
+  if (key.startsWith('board:agent:')) return 'cooldown:olas'
+  if (key.startsWith('detail:agent:')) return 'cooldown:bets'
+  if (key.startsWith('board:wallet:') || key.startsWith('detail:')) return 'cooldown:polymarket'
+  return 'cooldown:' + key
+}
+const archiveLife = 7 * 86400
+export const archiveKey = (key: string, snapshot: string) => 'archive:' + key + ':' + snapshot
+
+function remember(key: string, entry: Entry) {
+  if (!local.has(key) && local.size >= 256) {
+    const now = seconds()
+    for (const [id, row] of local) {
+      if (row.lease > now || (id.startsWith('cooldown:') && row.retry_at > now)) continue
+      if (id.startsWith('board:') && row.expires > now) continue
+      local.delete(id)
+      break
+    }
+    if (local.size >= 256) return false
+  }
+  local.set(key, entry)
+  return true
+}
 
 // The local Node preview has no D1 binding. Hosted workers coordinate through D1,
 // including when two different isolates try to refresh the same key.
 export class SnapshotStore {
-  constructor(private db?: Database) {}
+  private readonly db?: Database
+  constructor(db?: Database) {
+    this.db = db
+  }
   async get(key: string): Promise<Entry> {
     if (!this.db) return local.get(key) ?? empty
     return (
@@ -40,19 +66,12 @@ export class SnapshotStore {
         .first<Entry>()) ?? empty
     )
   }
-  async claim(key: string, now: number, owner: string, revision: number) {
+  async claim(key: string, now: number, owner: string, revision: number, obsolete = false) {
     if (!this.db) {
       const old = local.get(key) ?? empty
-      if (old.lease > now || old.retry_at > now || old.revision !== revision) return false
-      if (local.size >= 256 && !local.has(key)) {
-        for (const [id, row] of local)
-          if (row.lease <= now) {
-            local.delete(id)
-            break
-          }
-      }
-      local.set(key, { ...old, lease: now + 45, owner })
-      return true
+      if ((local.get(quotaKey(key))?.retry_at ?? 0) > now) return false
+      if (old.lease > now || (!obsolete && old.retry_at > now) || old.revision !== revision) return false
+      return remember(key, { ...old, lease: now + 45, owner })
     }
     // Check the cooldown and grant a single lease in one statement. A high
     // number of distinct deep links must not crowd out scheduled board reads.
@@ -60,30 +79,40 @@ export class SnapshotStore {
       .prepare(
         `INSERT INTO discovery_cache(cache_key,lease,owner,touched)
       SELECT ?,?,?,? WHERE NOT EXISTS (
-        SELECT 1 FROM discovery_cache WHERE cache_key='cooldown' AND retry_at>?
+        SELECT 1 FROM discovery_cache WHERE cache_key=? AND retry_at>?
       ) AND (?=1 OR (SELECT count(*) FROM discovery_cache WHERE touched>? AND cache_key LIKE 'detail:%')<16)
       ON CONFLICT(cache_key) DO UPDATE SET lease=excluded.lease,owner=excluded.owner,touched=excluded.touched
-      WHERE lease<=? AND retry_at<=? AND revision=? RETURNING owner`,
+      WHERE lease<=? AND (retry_at<=? OR ?=1) AND revision=? RETURNING owner`,
       )
       .bind(
         key,
         now + 45,
         owner,
         now,
+        quotaKey(key),
         now,
         Number(key.startsWith('board:')),
         now - 10,
         now,
         now,
+        Number(obsolete),
         revision,
       )
       .first()
     return !!row
   }
-  async finish(key: string, owner: string, next: Entry, cooldown = 0) {
+  async finish(key: string, owner: string, next: Entry, cooldown = 0, snapshot?: string) {
     if (!this.db) {
-      if (local.get(key)?.owner === owner) local.set(key, next)
-      return
+      if (local.get(key)?.owner !== owner) return false
+      local.set(key, next)
+      if (snapshot)
+        remember(archiveKey(key, snapshot), { ...next, work: '', expires: seconds() + archiveLife })
+      if (cooldown)
+        remember(quotaKey(key), {
+          ...empty,
+          retry_at: Math.max(local.get(quotaKey(key))?.retry_at ?? 0, seconds() + cooldown),
+        })
+      return true
     }
     const db = this.db
     const now = seconds()
@@ -91,27 +120,36 @@ export class SnapshotStore {
       db
         .prepare(
           `UPDATE discovery_cache SET payload=?, work=?, retry_at=?, expires=?,
-      lease=0, owner='', failures=?, touched=?, revision=revision+1 WHERE cache_key=? AND owner=?`,
+      lease=0, owner='', failures=?, touched=?, revision=revision+1 WHERE cache_key=? AND owner=? RETURNING revision`,
         )
         .bind(next.payload, next.work, next.retry_at, next.expires, next.failures, now, key, owner),
     ]
+    if (snapshot)
+      ops.unshift(
+        db
+          .prepare(
+            `INSERT OR IGNORE INTO discovery_cache(cache_key,payload,expires,touched)
+          SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM discovery_cache WHERE cache_key=? AND owner=?)`,
+          )
+          .bind(archiveKey(key, snapshot), next.payload, now + archiveLife, now, key, owner),
+      )
     if (cooldown)
       ops.push(
         db
           .prepare(
             `INSERT INTO discovery_cache(cache_key,retry_at,touched)
-      VALUES ('cooldown',?,?) ON CONFLICT(cache_key) DO UPDATE SET retry_at=max(retry_at,excluded.retry_at), touched=excluded.touched`,
+      VALUES (?,?,?) ON CONFLICT(cache_key) DO UPDATE SET retry_at=max(retry_at,excluded.retry_at), touched=excluded.touched`,
           )
-          .bind(now + cooldown, now),
+          .bind(quotaKey(key), now + cooldown, now),
       )
     if (key.startsWith('board:') || Math.random() < 0.05)
       ops.push(
         db
           .prepare(
             `DELETE FROM discovery_cache WHERE cache_key IN
-        (SELECT cache_key FROM discovery_cache WHERE touched<? AND retry_at<=? LIMIT 128)`,
+        (SELECT cache_key FROM discovery_cache WHERE touched<? AND retry_at<=? AND (cache_key NOT LIKE 'archive:%' OR expires<=?) LIMIT 128)`,
           )
-          .bind(now - 86400, now),
+          .bind(now - 86400, now, now),
       )
     if (ops.length > 1)
       ops.push(
@@ -123,11 +161,19 @@ export class SnapshotStore {
           )
           .bind(now),
       )
-    await db.batch(ops)
+    const written = (await db.batch(ops)) as { results: unknown[] }[]
+    return written[snapshot ? 1 : 0].results.length > 0
   }
 }
 
-type Result<T> = { data?: T; work?: string; retry?: boolean }
+type Result<T> = {
+  data?: T
+  work?: string
+  retry?: boolean
+  snapshot?: string
+  nextAt?: number
+  expiresAt?: number
+}
 type Refresh<T> = (work: string, failures: number) => Promise<Result<T>>
 export type Snapshot<T> = { value?: T; stale?: boolean; updating?: boolean; retry?: number }
 
@@ -138,21 +184,35 @@ export async function cached<T>(
   maxAge: number,
   refresh: Refresh<T>,
   cooldown: () => number,
+  usable?: (data: T, now: number) => boolean | Promise<boolean>,
 ): Promise<Snapshot<T>> {
   const store = new SnapshotStore(runtime.db)
   const now = seconds()
   const old = await store.get(key)
-  const value: T | undefined = old.payload && old.expires > now ? JSON.parse(old.payload) : undefined
-  if (old.retry_at > now)
+  let value: T | undefined
+  let obsolete = false
+  if (old.payload && old.expires > now) {
+    try {
+      const parsed: T = JSON.parse(old.payload)
+      if (parsed != null && (!usable || (await usable(parsed, now)))) value = parsed
+      else obsolete = true
+    } catch {
+      // Treat a broken payload as a miss, without bypassing an upstream
+      // cooldown or serving the previous calculation method as a fallback.
+      obsolete = true
+    }
+  }
+  if (old.retry_at > now && (!obsolete || old.failures > 0))
     return { value, stale: old.failures > 0, retry: old.failures ? old.retry_at - now : undefined }
   if (old.lease > now) return { value, stale: true, updating: true }
   const owner = crypto.randomUUID()
-  if (!(await store.claim(key, now, owner, old.revision))) {
-    const wait = (await store.get('cooldown')).retry_at - now
+  if (!(await store.claim(key, now, owner, old.revision, obsolete))) {
+    const wait = (await store.get(quotaKey(key))).retry_at - now
     return { value, stale: true, updating: wait <= 0, retry: Math.max(1, wait) }
   }
   async function update(): Promise<Snapshot<T>> {
-    const result: Result<T> = await refresh(old.work, old.failures).catch(() => ({ retry: true }))
+    const work = obsolete ? '' : old.work
+    const result: Result<T> = await refresh(work, old.failures).catch(() => ({ retry: true }))
     const end = seconds()
     const failed = !!result.retry
     const failures = failed ? old.failures + 1 : 0
@@ -162,15 +222,20 @@ export async function cached<T>(
       ...empty,
       revision: old.revision + 1,
       failures,
-      work: result.work ?? (failed ? old.work : ''),
-      payload: publish ? JSON.stringify(result.data) : old.payload,
-      expires: publish ? end + maxAge : old.expires,
-      retry_at: failed ? end + wait : result.work ? 0 : end + ttl,
+      work: result.work ?? (failed ? work : ''),
+      payload: publish ? JSON.stringify(result.data) : obsolete ? '' : old.payload,
+      expires: publish
+        ? Math.min(end + maxAge, result.expiresAt ?? Infinity)
+        : obsolete
+          ? 0
+          : old.expires,
+      retry_at: failed ? end + wait : result.work ? 0 : (result.nextAt ?? end + ttl),
     }
-    await store.finish(key, owner, next, cooldown())
+    if (!(await store.finish(key, owner, next, cooldown(), publish ? result.snapshot : undefined)))
+      return { stale: true, updating: true }
     return {
-      value: publish ? result.data : value,
-      stale: failed,
+      value: next.expires > end ? (publish ? result.data : value) : undefined,
+      stale: failed || !!result.work || (publish && next.retry_at <= end),
       updating: !!result.work && !failed,
       retry: wait,
     }

@@ -3,6 +3,7 @@ import { toMicro } from '@/lib/metrics'
 
 type Print = { token: string; at: number; side: 'BUY' | 'SELL'; priceMicro: number; sizeMicro: number }
 type Trade = Print & {
+  reportedAmount?: number
   owner: string
   transaction: string
   condition: string
@@ -43,6 +44,9 @@ export function tradePage(raw: unknown): Page {
       at,
       side,
       priceMicro: toMicro(price),
+      ...(typeof t.usdc_size === 'number' && Number.isFinite(t.usdc_size) && t.usdc_size >= 0
+        ? { reportedAmount: toMicro(t.usdc_size) }
+        : {}),
       sizeMicro,
       owner: addressOf(t.proxy_wallet),
       transaction: hash(t.transaction_hash),

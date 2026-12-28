@@ -19,11 +19,18 @@ export function fixture(url, asOf) {
       side,
       price,
       size,
+      usdc_size: size * price,
       transaction_hash: hash(age),
       title: 'Coastal wind above 20 knots?',
       outcome: token_id === '1' ? 'Yes' : 'No',
       bio: 'never-save',
     })
+    if (q.get('side') === 'BUY') {
+      const end = Number(q.get('end'))
+      const buy = event(asOf - end + 20, '1', 'BUY', user === wallet(1) ? 240 : 440, 0.5)
+      if (user === wallet(3)) delete buy.usdc_size
+      return Response.json({ data: [buy], pagination: { next_cursor: null, has_more: false } })
+    }
     const data = user
       ? [
           event(1600, '2', 'BUY', 70, 0.29),

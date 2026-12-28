@@ -1,4 +1,4 @@
-import { mailReady, mac, sendRegistrationCode, type MailEnv } from '@/services/email/mail'
+import { dailyLimit, mailReady, mac, sendRegistrationCode, type MailEnv } from '@/services/email/mail'
 import type { Database } from '@/database/store'
 import { blankAccount } from '@/features/copy-trading/engine'
 import { seconds } from '@/services/cache/store'
@@ -79,18 +79,41 @@ async function send(env: AccountEnv, email: string, emailTag: string) {
   while (n >= 4294000000) n = crypto.getRandomValues(new Uint32Array(1))[0]
   const code = String(n % 1000000).padStart(6, '0')
   const digest = await otp(env.ODDSFLOCK_MAIL_SECRET!, challenge, code)
-  const reserved = await db
-    .prepare(
-      `INSERT INTO paper_verification(owner,email_tag,challenge,digest,sent,expires,day,sends)
- VALUES(?,?,?,?,?,?,?,1) ON CONFLICT(owner) DO UPDATE SET email_tag=excluded.email_tag,challenge=excluded.challenge,
+  // Reserve the per-email slot and the deployment allowance atomically.
+  // A request rejected at the quota boundary must not revoke an earlier code.
+  const maximum = dailyLimit(env)
+  const [reserved, total, quota] = (await db.batch([
+    db
+      .prepare(
+        `INSERT INTO paper_verification(owner,email_tag,challenge,digest,sent,expires,day,sends)
+ SELECT ?,?,?,?,?,?,?,1 WHERE NOT EXISTS (
+   SELECT 1 FROM paper_mail_limits WHERE bucket='mail-total' AND expires>? AND hits>=?
+ ) ON CONFLICT(owner) DO UPDATE SET email_tag=excluded.email_tag,challenge=excluded.challenge,
  digest=excluded.digest,sent=excluded.sent,expires=excluded.expires,attempts=0,day=excluded.day,
  sends=CASE WHEN day=excluded.day THEN sends+1 ELSE 1 END
  WHERE sent<=? AND (day!=excluded.day OR sends<10) RETURNING owner`,
-    )
-    .bind(owner, emailTag, challenge, digest, at, 0, day, at - 60)
-    .first()
-  if (!reserved) return error('请间隔 60 秒再发送，每天最多 10 次。', 429)
-  if (!(await limit(db, 'mail-total', 95, 86400))) return error('今日邮件额度已用完，请稍后重试。', 429)
+      )
+      .bind(owner, emailTag, challenge, digest, at, 0, day, at, maximum, at - 60),
+    db
+      .prepare(
+        `INSERT INTO paper_mail_limits(bucket,hits,expires)
+      SELECT 'mail-total',1,? WHERE EXISTS (SELECT 1 FROM paper_verification WHERE owner=? AND challenge=?)
+      ON CONFLICT(bucket) DO UPDATE SET hits=CASE WHEN expires<=? THEN 1 ELSE hits+1 END,
+      expires=CASE WHEN expires<=? THEN excluded.expires ELSE expires END RETURNING hits`,
+      )
+      .bind(at + 86400, owner, challenge, at, at),
+    db.prepare("SELECT hits,expires FROM paper_mail_limits WHERE bucket='mail-total'"),
+  ])) as { results: { hits: number; expires: number }[] }[]
+  if (!reserved.results.length) {
+    const current = quota.results[0]
+    if (current?.hits >= maximum && current.expires > at) {
+      const response = error('今日邮件额度已用完，请稍后重试。', 429)
+      response.headers.set('Retry-After', String(current.expires - at))
+      return response
+    }
+    return error('请间隔 60 秒再发送，每天最多 10 次。', 429)
+  }
+  if (total.results.length !== 1) throw Error('MAIL_QUOTA')
   const sent = await sendRegistrationCode(env, email, code, challenge, at).catch(() => false)
   if (!sent) {
     await db
@@ -172,15 +195,19 @@ export async function identify(
   const digest = raw && /^[a-f0-9]{64}$/.test(raw) ? await tag(raw) : ''
   const guest = () => result({ status: 'anonymous', configured })
   if (input?.action === 'logout') {
+    if (digest && input.sessionId !== digest.slice(0, 24))
+      return error('登录状态已变更，请刷新后重试。', 409)
     if (digest)
       await db.prepare('DELETE FROM paper_sessions WHERE digest=? AND origin=?').bind(digest, site).all()
     return withCookie(guest(), '')
   }
   const session = digest
     ? await db
-        .prepare('SELECT owner,label FROM paper_sessions WHERE digest=? AND origin=? AND expires>?')
+        .prepare(
+          'SELECT owner,label,expires FROM paper_sessions WHERE digest=? AND origin=? AND expires>?',
+        )
         .bind(digest, site, seconds())
-        .first<{ owner: string; label: string }>()
+        .first<{ owner: string; label: string; expires: number }>()
     : null
   if (input?.action === 'send' || input?.action === 'verify') {
     if (session) return error('你已登录，请先退出当前账户。', 409)
@@ -203,5 +230,9 @@ export async function identify(
   if (!session) return input ? error('请先登录', 401) : guest()
   const sessionId = digest.slice(0, 24)
   if (input && input.sessionId !== sessionId) return error('登录状态已变更，请刷新后重试。', 409)
-  return { owner: session.owner, profile: { email: session.label, sessionId, configured } }
+  return {
+    owner: session.owner,
+    digest,
+    profile: { email: session.label, sessionId, expires: session.expires, configured },
+  }
 }

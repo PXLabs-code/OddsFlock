@@ -18,6 +18,8 @@ WALLET_ORIGIN=https://app.example.com npm run build:worker
 - `dist/drizzle/`，包括 SQL 和 `meta/_journal.json`
 - [scripts/vps.mjs](../scripts/vps.mjs)
 
+保留一次构建生成的整套产物，独立留存可信构建收据和原始摘要。启动前校验当前启动脚本、Worker、迁移清单、各迁移文件的 SHA-256 和 Worker 编译来源。混用版本、迁移超前或文件与收据不符会中止。收据随包一同被替换时，本地一致性检查无法证明其来源。部署时还须核对独立保留的摘要。Web 进程对程序目录应只有读权限。
+
 更换域名时重新构建。历史变量名 `WALLET_ORIGIN` 同时用于接口来源检查。VPS 不提供钱包登录或签名入口。所有环境都禁止借迁站绕过尚未解除的钱包安全告警。
 
 ## 运行
@@ -30,7 +32,10 @@ ODDSFLOCK_DB=/var/lib/oddsflock/accounts.sqlite
 PORT=3210
 ODDSFLOCK_MAIL_URL=https://script.google.com/macros/s/DEPLOYMENT_ID/exec
 ODDSFLOCK_MAIL_SECRET=REPLACE_WITH_SCRIPT_SECRET
+ODDSFLOCK_MAIL_DAILY_LIMIT=95
 ```
+
+全站验证码容量与[发件账户额度](google-mail.md#容量配置)一起核定。仅在启用订阅提醒时，另配置 `ODDSFLOCK_ALERT_CODES`，每个凭证为独立随机的 32 至 128 位 URL 安全字符，以英文逗号分隔。修改服务端配置后重启生效。勿把凭证写入 URL、日志或客户端构建。
 
 在 `/etc/systemd/system/oddsflock.service` 配置一个实例。按实际环境调整 Node 24 的路径。
 
@@ -66,7 +71,7 @@ app.example.com {
 }
 ```
 
-新库直接运行 `systemctl daemon-reload` 和 `systemctl enable --now oddsflock`，再加载 Caddy 配置。迁移旧数据时先完成下一节。Node 仅监听本机，启动自动执行未应用的迁移，已执行的 SQL 摘要变化时中止。每分钟检查到期模拟账户，不需要额外启动指向调试站的 paper-clock 容器。不要让多个进程在网络盘上共享此 SQLite 文件。
+新库直接运行 `systemctl daemon-reload` 和 `systemctl enable --now oddsflock`，再加载 Caddy 配置。迁移旧数据时先完成下一节。Node 仅监听本机，启动自动执行未应用的迁移，已执行的 SQL 摘要变化时中止。VPS 进程内已有每分钟一次的唤醒。另行运行 `paper-clock.mjs` 或 `refresh-discovery.mjs` 时必须显式提供同一 `WALLET_ORIGIN`，避免重复调度。公开时钟的 204 仅表示接受唤醒，处理失败或存在延误时服务端会记录汇总。不要让多个进程在网络盘上共享此 SQLite 文件。
 
 ## 保留已有账户
 
@@ -107,3 +112,13 @@ DETACH DATABASE src;
 使用 SQLite 在线备份或停机后一致备份，运行中不要只复制主库而漏掉 WAL。定期做还原演练。恢复备份时在接入流量前清除旧会话和未核销验证码。发信不可用时不能注册或重新登录。正式流量超过 Gmail 配额时需要替换服务端投递模块或增加发信能力。
 
 本地有 OpenSSL、Playwright Chromium、Firefox 和 WebKit 时，构建后运行 `npm run test:vps`。测试使用回环 HTTPS、临时 SQLite 和模拟邮件，不发送真实邮件。HTTP 本机预览使用离线模式。
+
+## 离线账本核对
+
+在获授权的隔离环境中对一致的 SQLite 备份运行[只读对账工具](../scripts/reconcile-paper.mjs)。禁止用网页下载的数据库或把用户数据带入仓库。使用 Node 24 执行以下命令，文件路径换成该环境内的备份。
+
+```sh
+node scripts/reconcile-paper.mjs --read-only /secure/backup.sqlite
+```
+
+工具在只读事务内核查完整性、外键、账户平衡、成交身份重复、持仓份额、成本分摊、现金和已实现损益。对含对应跟单份额的新流水，还检查实际卖出没有超过原成交比例。仅输出汇总。先按迁移前的授权统计核对账户数和流水总量，空库本身也可以内部一致。退出 0 只代表库内核对通过。退出 1 表示发现差异或旧流水证据不足，退出 2 表示无法完成检查。`legacy` 需要人工复核，工具不会补写成交、推测原持仓或覆盖历史。旧账恢复或纠偏前先保留原库和可回退副本。

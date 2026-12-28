@@ -1,5 +1,6 @@
 'use client'
 import { Login } from '@/features/auth/login'
+import { useCloud } from '@/features/auth/use-cloud'
 import { Unified, Legacy } from '@/features/portfolio/cloud'
 import { useState, useEffect } from 'react'
 import {
@@ -36,8 +37,36 @@ type Tab = (typeof tabs)[number][0]
 type Overlay = 'rules' | 'alerts' | 'setup' | 'adjust' | null
 const simple = (r: Target): Target => ({ source: r.source, address: r.address, name: r.name })
 export function Discover() {
-  const a = useAccounts()
+  const cloud = useCloud()
   const [tab, setTab] = useState<Tab>('wallet')
+  const [dark, theme] = useState(false)
+  // Never carry open dialogs, draft trade amounts or subscription credentials
+  // from one authenticated session into another.
+  return (
+    <Dashboard
+      key={cloud.profile?.sessionId ?? 'guest'}
+      cloud={cloud}
+      tab={tab}
+      setTab={setTab}
+      dark={dark}
+      theme={theme}
+    />
+  )
+}
+function Dashboard({
+  cloud,
+  tab,
+  setTab,
+  dark,
+  theme,
+}: {
+  cloud: ReturnType<typeof useCloud>
+  tab: Tab
+  setTab: (tab: Tab) => void
+  dark: boolean
+  theme: (dark: boolean) => void
+}) {
+  const a = useAccounts(cloud)
   const [reload, load] = useState(0)
   const [periods, period] = useState({ wallet: 'month', agent: '30d' })
   const [metric, sort] = useState<Metric>('pnl')
@@ -50,7 +79,6 @@ export function Discover() {
   const [dialog, modal] = useState<Overlay>(null)
   const [notify, alertFor] = useState<Target | null>(null)
   const [active, select] = useState('')
-  const [dark, theme] = useState(false)
   const [config, change] = useState<Record<Source, Rules>>({
     wallet: defaults('wallet'),
     agent: defaults('agent'),
@@ -161,6 +189,7 @@ export function Discover() {
       t={current}
       rules={currentRules}
       hosted={a.cloud.hosted}
+      disabled={a.cloud.busy}
       locked={!!account?.capital}
       change={(v) => {
         if (!opened) pick(current.address)
@@ -350,7 +379,7 @@ export function Discover() {
           </div>
         ) : tab === 'books' ? (
           a.cloud.hosted ? (
-            <Unified key={a.cloud.profile?.sessionId ?? 'guest'} a={a} home={() => go('wallet')} />
+            <Unified a={a} home={() => go('wallet')} />
           ) : (
             <Portfolio
               a={a}
@@ -452,13 +481,16 @@ export function Discover() {
           ) : (
             <>
               <p>
-                从 Polymarket
-                同期榜单选取候选钱包，按本站核算的收益额或收益率重排。周期收益额为期末累计已实现盈亏与浮盈亏之和，减去期初同一数值。按整点快照计算，不重复累加买卖。
+                从 Polymarket 同期榜单最多取前 21
+                个钱包，在资料完整的样本内重排。周期收益额为期末累计已实现盈亏与浮盈亏之和，减去期初同一数值。24
+                小时、7 天和 30 天取整点，全部周期取 UTC 零点的日线，期初按零计算。
               </p>
               <p>
-                周期收益率按收益额除以期内有操作的头寸估算买入成本计算。盈利占比按盈利头寸数除以已结束头寸数计算，包含已平仓和已结算仍持有的头寸。成本缺失或未读完的账户不参与排名。
+                收益率为周期收益额除以同一时间窗内公开买入成交额之和，不含起点，含截止时刻。逐笔核对正反两次查询。没有买入、分页不全、金额或归属无法核对的钱包不排名。分子可能含期初已持仓的盈亏，不能视为本金回报率。
               </p>
-              <p>地址可能包含人工和多策略交易。点击名称查看逐笔记录，在详情中可订阅新操作提醒。</p>
+              <p>
+                盈利占比取生成快照时可见的已结束头寸，其中包括已平仓和已结算仍持有的头寸。头寸后续变化可能影响这个比例。地址可能包含人工和多策略交易。
+              </p>
             </>
           )}
           <small>各来源单独排名。历史表现不能保证未来收益。</small>

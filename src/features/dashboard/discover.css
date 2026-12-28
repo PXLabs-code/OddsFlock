@@ -279,6 +279,21 @@
     padding: 8px 12px;
     background: var(--soft);
     border-radius: 8px;
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
+  & .summary-line details {
+    min-width: 0;
+    flex: auto;
+  }
+  & .summary-line summary {
+    cursor: pointer;
+  }
+  & .summary-line details div {
+    color: var(--muted);
+    margin: 6px 0;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
   }
   & .rank-grid {
     display: grid;

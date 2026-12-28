@@ -20,15 +20,37 @@ export type Row = Target & {
   trend: number[]
   cost: number | null
   reason?: string
+  proof?: WalletProof
+}
+export type WalletProof = {
+  start: number
+  cutoff: number
+  openingMicro: number
+  closingMicro: number
+  buyCount: number
+  buyMicro: number
+  verifiedPages: number
+  pages: { count: number; amount: number; digest: string }[]
 }
 export type Board = {
   rows: Row[]
   at: number
   total: number
+  sample?: number
+  source?: Source
+  window?: string
   stale?: boolean
   partial?: boolean
   refreshing?: boolean
+  cutoff?: number
+  formula?: 'buys-v1' | 'olas-v1'
+  snapshot?: string
+  excluded?: Record<string, number>
 }
+export function boardRefreshAt(source: Source, data: Board) {
+  return source === 'wallet' ? Math.floor(data.at / 3600) * 3600 + 3840 : Math.floor(data.at) + 5400
+}
+export const boardMaxAge = 6 * 3600
 export type Fill = {
   id: string
   at: number
@@ -44,6 +66,9 @@ export type Fill = {
   price: number
   size: number
   amount: number
+  // Source-reported USD transfer, which may differ from the fee-free notional.
+  reportedAmount?: number
+  estimatedAmount?: boolean
   hash: string
   live?: boolean
   payout: number | null

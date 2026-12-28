@@ -100,7 +100,13 @@ test('a populated pre-cleanup database reopens with its original session and unm
     const data = await response.json()
     assert.equal(data.status, 'active')
     assert.equal(data.revision, 7)
-    assert.deepEqual(data.account, { ...account, plans: [{ ...plan, seen: [] }] })
+    // A historical bid must be hidden from the current valuation. The raw
+    // database must still match the complete original snapshot below.
+    assert.deepEqual(data.account, {
+      ...account,
+      lots: [{ ...lot, bid: null }],
+      plans: [{ ...plan, seen: [] }],
+    })
     assert.deepEqual(data.stars, [star])
     assert.deepEqual(data.history, [line])
     const guest = await dispatch(

@@ -43,6 +43,7 @@ test('Sites archives only the checked Worker, D1 migrations and hosting metadata
   for (const script of [
     'scripts/build-worker.mjs',
     'scripts/build-static.mjs',
+    'scripts/vps.mjs',
     'scripts/package-site.mjs',
     'scripts/release-inputs.mjs',
   ])

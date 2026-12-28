@@ -1,11 +1,12 @@
-import { measureClosed, toMicro, windowStart, type ClosedRow } from '@/lib/metrics'
+import { toMicro, windowStart } from '@/lib/metrics'
+import { safe } from '@/lib/accounting'
 import { addressOf, check } from '@/services/polymarket/fields'
-import { walkClosed } from '@/services/polymarket/closed'
 import { limits, type PublicReads } from '@/services/polymarket/source'
 import type { Period } from '@/types/markets'
-import { unit } from '@/types/model'
+import { unit, type WalletProof } from '@/types/model'
+import { purchases } from '@/features/leaderboard/purchases'
+import { closingTime } from '@/features/leaderboard/integrity'
 
-type Holding = ClosedRow & { settled: boolean }
 function object(value: unknown) {
   check(value && typeof value === 'object' && !Array.isArray(value))
   return value as Record<string, unknown>
@@ -15,7 +16,7 @@ function number(value: unknown) {
   return value
 }
 
-function heldPage(raw: unknown, user: string) {
+function resultsPage(raw: unknown, user: string, status: 'CLOSED' | 'OPEN') {
   const { data, pagination } = object(raw)
   check(Array.isArray(data) && data.length <= limits.pageSize)
   const { next_cursor: cursor, has_more: more } = object(pagination)
@@ -24,62 +25,92 @@ function heldPage(raw: unknown, user: string) {
       (typeof cursor === 'string' && cursor.length && cursor.length <= 4096 && data.length),
   )
   check(more === undefined || more === !!cursor)
-  const rows = data.map((item): Holding => {
+  const rows = data.map((item) => {
     const r = object(item)
-    const settled = r.status === 'REDEEMABLE' || r.status === 'REDEEMABLE_LOST'
-    check(settled || r.status === 'OPEN' || r.status === 'MERGEABLE')
-    check(addressOf(r.proxy_wallet) === user && typeof r.token_id === 'string')
+    const redeemed = r.status === 'REDEEMABLE' || r.status === 'REDEEMABLE_LOST'
+    check(
+      status === 'CLOSED'
+        ? r.status === 'CLOSED'
+        : redeemed || r.status === 'OPEN' || r.status === 'MERGEABLE',
+    )
+    check(
+      addressOf(r.proxy_wallet) === user &&
+        typeof r.token_id === 'string' &&
+        /^\d{1,90}$/.test(r.token_id),
+    )
+    const at = number(r.last_event_at)
+    check(Number.isSafeInteger(at))
     return {
-      token_id: r.token_id,
-      avg_price: number(r.avg_price),
-      total_size: number(r.total_size),
-      last_event_at: number(r.last_event_at),
-      settled,
-      realized_pnl: number(r.realized_pnl) + (settled ? number(r.unrealized_pnl) : 0),
+      token: r.token_id.replace(/^0+(?=\d)/, ''),
+      at,
+      finished: redeemed || status === 'CLOSED',
+      gain: safe(toMicro(number(r.realized_pnl)) + (redeemed ? toMicro(number(r.unrealized_pnl)) : 0)),
     }
   })
   return { rows, cursor }
 }
 
-async function held(reads: PublicReads, user: string, period: Period, at: number, deadline: number) {
-  const start = windowStart(period, at)
-  const params: Record<string, string> = {
-    user,
-    status: 'OPEN',
-    sort_by: 'TIMESTAMP',
-    sort_direction: 'DESC',
-    limit: String(limits.pageSize),
-    end: String(at),
-    ...(start >= 0 ? { start: String(start + 1) } : {}),
-  }
-  let before = at
-  const rows: Holding[] = []
-  const seen = new Set<string>()
-  for (let i = 0; i < limits.pages; i++) {
-    const { value } = await reads.read('positions', params, deadline, (raw) => heldPage(raw, user))
-    for (const row of value.rows) {
-      check(row.last_event_at <= before)
-      before = row.last_event_at
-      if (before > start) rows.push(row)
+// This descriptive metric is observed when the board is built. Re-reading
+// mutable positions later must not alter the frozen revenue or cost inputs.
+async function results(
+  reads: PublicReads,
+  user: string,
+  start: number,
+  cutoff: number,
+  deadline: number,
+) {
+  const tokens = new Set<string>()
+  let count = 0,
+    wins = 0
+  for (const status of ['CLOSED', 'OPEN'] as const) {
+    const params: Record<string, string> = {
+      user,
+      status,
+      sort_by: 'TIMESTAMP',
+      sort_direction: 'DESC',
+      limit: String(limits.pageSize),
+      end: String(cutoff),
+      start: String(start + 1),
     }
-    if (!value.cursor || before <= start) return rows
-    check(!seen.has(value.cursor))
-    seen.add(value.cursor)
-    params.cursor = value.cursor
+    let before = cutoff
+    const seen = new Set<string>()
+    for (let i = 0; i < limits.pages; i++) {
+      const { value } = await reads.read(
+        'positions',
+        params,
+        deadline,
+        (raw) => resultsPage(raw, user, status),
+        false,
+        'outcomes',
+      )
+      for (const row of value.rows) {
+        check(row.at <= before && row.at > start && !tokens.has(row.token))
+        tokens.add(row.token)
+        before = row.at
+        if (row.finished) {
+          count++
+          if (row.gain > 0) wins++
+        }
+      }
+      if (!value.cursor) break
+      if (seen.has(value.cursor) || i === limits.pages - 1) return null
+      seen.add(value.cursor)
+      params.cursor = value.cursor
+    }
   }
-  return null
+  return { count, wins, accuracy: count ? wins / count : null }
 }
 
-// A 1m response contains 720 hourly observations (719 changes). Request a
-// longer series so the opening observation is included, even across a sale.
+// Request a longer series so the opening observation is included.
 const intervals = { day: '1w', week: '1m', month: 'all', all: 'all' } as const
-export function changes(raw: unknown, user: string, period: Period, at: number) {
+class ShortHistory extends Error {}
+function projection(raw: unknown, user: string, period: Period, at: number) {
   const series = object(object(raw).data)
   check(addressOf(series.proxy_wallet) === user && series.interval === intervals[period])
   check(series.fidelity === (period === 'all' ? '1d' : '1h') && Array.isArray(series.points))
   const start = windowStart(period, at)
-  let last = 0
-  let cutoff = 0
+  let last = 0,
+    cutoff = 0
   const values: number[] = []
   for (const item of series.points) {
     const p = object(item)
@@ -87,49 +118,54 @@ export function changes(raw: unknown, user: string, period: Period, at: number) 
     check(Number.isSafeInteger(time) && time > last)
     last = time
     if (time < start || time > at) continue
-    if (!values.length && period !== 'all') check(time === start)
+    if (!values.length && period !== 'all' && time !== start) throw new ShortHistory()
     cutoff = time
-    const total = toMicro(number(p.realized_pnl)) + toMicro(number(p.unrealized_pnl))
-    check(Number.isSafeInteger(total))
-    values.push(total)
+    values.push(safe(toMicro(number(p.realized_pnl)) + toMicro(number(p.unrealized_pnl))))
   }
-  // A trailing live observation may follow the last complete hour.
-  check(values.length && (period === 'all' ? cutoff >= at - 86400 : cutoff === at))
-  const base = period === 'all' ? 0 : values[0]
+  if (!values.length) throw new ShortHistory()
+  // A trailing live point is not a substitute for the required boundary.
+  if (cutoff !== at) throw Error('MISSING_CLOSE')
+  const openingMicro = period === 'all' ? 0 : values[0]
+  const closingMicro = values.at(-1)!
   const trend = values
     .filter((_, i) => !(i % Math.ceil(values.length / 64)) || i === values.length - 1)
-    .map((v) => (v - base) / unit)
-  return { pnl: trend.at(-1)!, trend }
+    .map((v) => safe(v - openingMicro) / unit)
+  return { pnl: trend.at(-1)!, trend, openingMicro, closingMicro }
+}
+
+export function changes(raw: unknown, user: string, period: Period, at: number) {
+  const { pnl, trend } = projection(raw, user, period, closingTime(period, at))
+  return { pnl, trend }
 }
 
 export async function periodStats(reads: PublicReads, user: string, period: Period, now: number) {
-  const at = Math.floor(now / 3600) * 3600
-  const deadline = reads.deadline()
-  const closed = await walkClosed(reads, user, period, at, deadline)
-  if (!closed.sample || (closed.closed.reason && closed.closed.reason !== 'empty'))
-    return { reason: closed.coverage?.missingCost ? '成本缺失' : '数据不完整' }
-  const holdings = await held(reads, user, period, at, deadline)
-  if (!holdings) return { reason: '数据不完整' }
-  const combined = [...closed.sample, ...holdings]
-  if (!combined.length) return { reason: '暂无操作' }
-  const { costMicro } = measureClosed(combined, period, at, true)
-  if (!costMicro) return { reason: '成本缺失' }
-  const finished = [...closed.sample, ...holdings.filter((h) => h.settled)]
-  const wins = finished.filter((p) => p.realized_pnl > 0).length
-  const { value } = await reads.read(
-    'user-pnl',
-    { user, interval: intervals[period], fidelity: period === 'all' ? '1d' : '1h' },
-    reads.deadline(),
-    (raw) => changes(raw, user, period, at),
-    true,
-  )
-  const cost = costMicro / unit
-  return {
-    ...value,
-    cost,
-    roi: value.pnl / cost,
-    count: finished.length,
-    wins,
-    accuracy: finished.length ? wins / finished.length : null,
+  const cutoff = closingTime(period, now)
+  const start = Math.max(0, windowStart(period, cutoff))
+  try {
+    const deadline = reads.deadline()
+    const orders = await purchases(reads, user, start, cutoff, deadline)
+    if (orders.reason !== undefined) return { reason: orders.reason }
+    const { value } = await reads.read(
+      'user-pnl',
+      { user, interval: intervals[period], fidelity: period === 'all' ? '1d' : '1h' },
+      deadline,
+      (raw) => projection(raw, user, period, cutoff),
+      true,
+      period + '/' + cutoff,
+    )
+    const outcome = await results(reads, user, start, cutoff, deadline)
+    if (!outcome) return { reason: '头寸分页未读完' }
+    const { pnl, trend, openingMicro, closingMicro } = value
+    const proof: WalletProof = { start, cutoff, openingMicro, closingMicro, ...orders }
+    const roi = safe(closingMicro - openingMicro) / proof.buyMicro
+    return { pnl, trend, ...outcome, cost: proof.buyMicro / unit, roi, proof }
+  } catch (error) {
+    if (error instanceof ShortHistory) return { reason: '历史不足' }
+    if (
+      error instanceof Error &&
+      ['BAD_POLYMARKET_RESPONSE', 'INVALID_AMOUNT', 'INCONSISTENT_PAPER_DATA'].includes(error.message)
+    )
+      return { reason: '字段或归属无法核对' }
+    throw error
   }
 }

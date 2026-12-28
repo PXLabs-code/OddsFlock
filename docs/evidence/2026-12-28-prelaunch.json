@@ -1,0 +1,1162 @@
+{
+  "scope": "Anonymous aggregates only. No credentials, addresses, per-user history, or database export.",
+  "code": "b5e256ad1ab618fa8245a457ae63af0342879277",
+  "publicVersion": 34,
+  "site": "https://predictx-sim-26381.bubblymyrtle512.chatgpt.site",
+  "siteCommit": "ec5a0a9bfeaecfae5f24e7856fd4ca4676a657f9",
+  "entryPoint": {
+    "at": "2026-12-28T08:13:21.618Z",
+    "home": {
+      "status": 200,
+      "hasBrand": true,
+      "setCookie": true,
+      "appSession": false,
+      "edgeCookie": true,
+      "scriptFiles": 10,
+      "outsideNext": 0,
+      "inline": 6,
+      "inlineWithoutCspHash": 1,
+      "unmatchedWithEdgeMarker": 1,
+      "hasSelfConnect": true,
+      "noFrames": true,
+      "coop": "same-origin-allow-popups",
+      "etagMatchesBody": null
+    },
+    "bookmark": {
+      "status": 404,
+      "pointsHome": false
+    },
+    "guest": {
+      "status": 200,
+      "anonymous": true,
+      "configured": true,
+      "setCookie": true,
+      "appSession": false,
+      "edgeCookie": true,
+      "privateNoStore": true,
+      "returnedAccount": false
+    }
+  },
+  "comparison": {
+    "start": "2026-12-28T07:46:53.928Z",
+    "end": "2026-12-28T07:48:11.165Z",
+    "requests": 145,
+    "near": {
+      "pnlUsd": 0.005,
+      "costUsd": 0.005,
+      "roiPercentagePoints": 0.005,
+      "operator": "strictly less than"
+    },
+    "boards": [
+      {
+        "source": "wallet",
+        "window": "day",
+        "at": "2026-12-28T04:43:24.000Z",
+        "rows": 15,
+        "total": 21,
+        "stale": true,
+        "partial": false,
+        "refreshing": true,
+        "wrongRank": 0,
+        "distinct": 15,
+        "invalid": 0,
+        "inCurrentSample": 7,
+        "ratioMatches": 15
+      },
+      {
+        "source": "wallet",
+        "window": "week",
+        "at": "2026-12-28T06:08:05.000Z",
+        "rows": 6,
+        "total": 21,
+        "stale": true,
+        "partial": false,
+        "refreshing": false,
+        "wrongRank": 0,
+        "distinct": 6,
+        "invalid": 0,
+        "inCurrentSample": 6,
+        "ratioMatches": 6
+      },
+      {
+        "source": "wallet",
+        "window": "month",
+        "at": "2026-12-28T07:08:59.000Z",
+        "rows": 5,
+        "total": 21,
+        "stale": false,
+        "partial": false,
+        "refreshing": false,
+        "wrongRank": 0,
+        "distinct": 5,
+        "invalid": 0,
+        "inCurrentSample": 5,
+        "ratioMatches": 5
+      },
+      {
+        "source": "wallet",
+        "window": "all",
+        "at": "2026-12-28T07:11:46.000Z",
+        "rows": 15,
+        "total": 21,
+        "stale": false,
+        "partial": false,
+        "refreshing": false,
+        "wrongRank": 0,
+        "distinct": 15,
+        "invalid": 0,
+        "inCurrentSample": 15,
+        "ratioMatches": 15
+      },
+      {
+        "source": "agent",
+        "window": "7d",
+        "at": "2026-12-28T07:00:38.000Z",
+        "rows": 9,
+        "total": 9,
+        "stale": true,
+        "partial": false,
+        "refreshing": false,
+        "wrongRank": 0,
+        "distinct": 9,
+        "invalid": 0,
+        "olasAt": "2026-12-28T07:00:38.000Z",
+        "olasValid": 9,
+        "sameVersion": true,
+        "exact": 9
+      },
+      {
+        "source": "agent",
+        "window": "30d",
+        "at": "2026-12-28T07:00:38.000Z",
+        "rows": 22,
+        "total": 22,
+        "stale": true,
+        "partial": false,
+        "refreshing": false,
+        "wrongRank": 0,
+        "distinct": 22,
+        "invalid": 0,
+        "olasAt": "2026-12-28T07:00:38.000Z",
+        "olasValid": 22,
+        "sameVersion": true,
+        "exact": 22
+      },
+      {
+        "source": "agent",
+        "window": "90d",
+        "at": "2026-12-28T07:00:38.000Z",
+        "rows": 37,
+        "total": 37,
+        "stale": true,
+        "partial": false,
+        "refreshing": false,
+        "wrongRank": 0,
+        "distinct": 37,
+        "invalid": 0,
+        "olasAt": "2026-12-28T07:00:38.000Z",
+        "olasValid": 37,
+        "sameVersion": true,
+        "exact": 37
+      },
+      {
+        "source": "agent",
+        "window": "1y",
+        "at": "2026-12-28T07:00:38.000Z",
+        "rows": 100,
+        "total": 182,
+        "stale": true,
+        "partial": false,
+        "refreshing": false,
+        "wrongRank": 0,
+        "distinct": 100,
+        "invalid": 0,
+        "olasAt": "2026-12-28T07:00:38.000Z",
+        "olasValid": 100,
+        "sameVersion": true,
+        "exact": 100
+      }
+    ],
+    "walletChecks": [
+      {
+        "window": "day",
+        "cutoff": "2026-12-28T04:00:00.000Z",
+        "published": 15,
+        "pnlMatch": 15,
+        "costMatch": 1,
+        "roiMatch": 2,
+        "winsAndCountMatch": 14,
+        "comparable": 15,
+        "positions": 2662,
+        "pnlRead": 15,
+        "errors": {}
+      },
+      {
+        "window": "week",
+        "cutoff": "2026-12-28T06:00:00.000Z",
+        "published": 6,
+        "pnlMatch": 6,
+        "costMatch": 6,
+        "roiMatch": 6,
+        "winsAndCountMatch": 6,
+        "comparable": 6,
+        "positions": 303,
+        "pnlRead": 6,
+        "errors": {}
+      },
+      {
+        "window": "month",
+        "cutoff": "2026-12-28T07:00:00.000Z",
+        "published": 5,
+        "pnlMatch": 5,
+        "costMatch": 5,
+        "roiMatch": 5,
+        "winsAndCountMatch": 5,
+        "comparable": 5,
+        "positions": 545,
+        "pnlRead": 5,
+        "errors": {}
+      },
+      {
+        "window": "all",
+        "cutoff": "2026-12-28T07:00:00.000Z",
+        "published": 15,
+        "pnlMatch": 15,
+        "costMatch": 15,
+        "roiMatch": 15,
+        "winsAndCountMatch": 15,
+        "comparable": 15,
+        "positions": 413,
+        "pnlRead": 15,
+        "errors": {}
+      }
+    ],
+    "atypicalPnlEndpoints": [
+      {
+        "at": "2026-12-28T00:00:00.000Z",
+        "window": "all",
+        "number": 15,
+        "nonzeroDelta": 0
+      }
+    ],
+    "walletDifferences": [
+      {
+        "window": "day",
+        "rank": 1,
+        "costDelta": -548591.28,
+        "roiDeltaPp": 12.2673,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 3,
+        "costDelta": -442.85,
+        "roiDeltaPp": 0.0023,
+        "countDelta": -1,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 4,
+        "costDelta": -15000,
+        "roiDeltaPp": 204.516,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 5,
+        "costDelta": -20063.77,
+        "roiDeltaPp": 0.6398,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 6,
+        "costDelta": -18569.82,
+        "roiDeltaPp": 11.237,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 7,
+        "costDelta": -13395,
+        "roiDeltaPp": 17.241,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 8,
+        "costDelta": -39709.28,
+        "roiDeltaPp": 1.8502,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 9,
+        "costDelta": -9621.44,
+        "roiDeltaPp": -0.5596,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 10,
+        "costDelta": -27097.58,
+        "roiDeltaPp": -0.1233,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 11,
+        "costDelta": -54133.68,
+        "roiDeltaPp": -2.0129,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 12,
+        "costDelta": -87916.88,
+        "roiDeltaPp": -8.6058,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 13,
+        "costDelta": -562817.96,
+        "roiDeltaPp": -3.1866,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 14,
+        "costDelta": -263882.77,
+        "roiDeltaPp": -3.2145,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 15,
+        "costDelta": -871357.82,
+        "roiDeltaPp": -7.8737,
+        "countDelta": 0,
+        "winsDelta": 0
+      }
+    ]
+  },
+  "candidateReplay": [
+    {
+      "start": "2026-12-28T07:48:18.716Z"
+    },
+    {
+      "period": "day",
+      "candidate": 18,
+      "stage": "user-pnl",
+      "diagnostic": {
+        "points": 10,
+        "opening": false,
+        "closing": true,
+        "latestVsCutoff": 0,
+        "earliestVsStart": 54000,
+        "unsorted": false
+      },
+      "error": "BAD_POLYMARKET_RESPONSE"
+    },
+    {
+      "period": "day",
+      "cutoff": "2026-12-28T07:00:00.000Z",
+      "stats": {
+        "rankable": 16,
+        "成本缺失": 4,
+        "failed": 1
+      },
+      "reads": {
+        "decodedBytes": 5969895,
+        "requests": 66,
+        "positions": 48,
+        "hits": 0,
+        "joined": 0,
+        "peak": 1,
+        "rejected": 0,
+        "failures": 1,
+        "http429": 0
+      }
+    },
+    {
+      "period": "week",
+      "cutoff": "2026-12-28T07:00:00.000Z",
+      "stats": {
+        "rankable": 6,
+        "成本缺失": 15
+      },
+      "reads": {
+        "decodedBytes": 7925350,
+        "requests": 34,
+        "positions": 27,
+        "hits": 0,
+        "joined": 0,
+        "peak": 1,
+        "rejected": 0,
+        "failures": 0,
+        "http429": 0
+      }
+    },
+    {
+      "fills": {
+        "count": 500,
+        "same": 222,
+        "maxDollarDiff": 1868.25,
+        "overOneCent": 56,
+        "parseErrors": 0
+      },
+      "requests": 105,
+      "stopped": false,
+      "end": "2026-12-28T07:49:19.668Z"
+    }
+  ],
+  "controlledPositionReads": [
+    [
+      {
+        "cutoff": "2026-12-28T07:57:26.000Z",
+        "sample": 3
+      },
+      {
+        "sample": 1,
+        "initial": 15,
+        "repeated": 15,
+        "missing": 0,
+        "movedToLaterWindow": 0,
+        "dollarDelta": 0
+      },
+      {
+        "sample": 2,
+        "initial": 533,
+        "repeated": 533,
+        "missing": 0,
+        "movedToLaterWindow": 0,
+        "dollarDelta": 0
+      },
+      {
+        "sample": 3,
+        "incomplete": true
+      },
+      {
+        "count": 21,
+        "end": "2026-12-28T08:00:39.454Z"
+      }
+    ],
+    [
+      {
+        "cutoff": "2026-12-28T08:01:24.000Z",
+        "sample": 5,
+        "hours": 1
+      },
+      {
+        "sample": 1,
+        "initial": 19,
+        "repeated": 15,
+        "missing": 4,
+        "movedToLaterWindow": 4,
+        "dollarDelta": -718.47
+      },
+      {
+        "sample": 2,
+        "initial": 6,
+        "repeated": 6,
+        "missing": 0,
+        "movedToLaterWindow": 0,
+        "dollarDelta": 0
+      },
+      {
+        "sample": 3,
+        "initial": 20,
+        "repeated": 20,
+        "missing": 0,
+        "movedToLaterWindow": 0,
+        "dollarDelta": 0
+      },
+      {
+        "sample": 4,
+        "initial": 2,
+        "repeated": 2,
+        "missing": 0,
+        "movedToLaterWindow": 0,
+        "dollarDelta": 0
+      },
+      {
+        "sample": 5,
+        "initial": 0,
+        "repeated": 0,
+        "missing": 0,
+        "movedToLaterWindow": 0,
+        "dollarDelta": 0
+      },
+      {
+        "count": 52,
+        "end": "2026-12-28T08:04:43.028Z"
+      }
+    ]
+  ],
+  "tradeCoverage": {
+    "at": "2026-12-28T08:05:57.379Z",
+    "requests": 55,
+    "candidates": 21,
+    "invalid": 0,
+    "completeHistory": 2,
+    "nextCursor": 19,
+    "dense": {
+      "60": 0,
+      "3600": 0,
+      "36000": 3
+    },
+    "shortestSpanSeconds": 8989,
+    "note": "dense counts source pages with next_cursor unable to reach a scan interval plus 120 seconds, for each interval in seconds."
+  },
+  "olasYearCoverage": {
+    "at": "2026-12-28T08:13:56.232Z",
+    "published": "2026-12-28T08:00:37.000Z",
+    "requests": 2,
+    "total": 182,
+    "eligible": 182,
+    "inside": 100,
+    "cover": [
+      {
+        "top": 1,
+        "includingTies": 1,
+        "absentFromPnlSample": 0
+      },
+      {
+        "top": 10,
+        "includingTies": 10,
+        "absentFromPnlSample": 0
+      },
+      {
+        "top": 25,
+        "includingTies": 25,
+        "absentFromPnlSample": 0
+      },
+      {
+        "top": 50,
+        "includingTies": 50,
+        "absentFromPnlSample": 2
+      },
+      {
+        "top": 100,
+        "includingTies": 100,
+        "absentFromPnlSample": 29
+      }
+    ]
+  },
+  "olasSevenDay": {
+    "method": "Independent recomputation for a later release of the Olas 7d leaderboard; public daily statistics, binary equity cash flows, indexed questions, and mech requests. USD 0.01 per request. Exact timestamps vary by source. No fee receipts or site users.",
+    "firstPass": {
+      "start": "2026-12-28T08:31:04.108Z",
+      "requests": 21,
+      "published": "2026-12-28T08:00:37.000Z",
+      "agents": 9,
+      "days": 52,
+      "indexHeight": 99827422,
+      "questions": 44,
+      "emptyDays": 23,
+      "unknownCosts": 0,
+      "unresolved": 0,
+      "bets": 110,
+      "buys": 110,
+      "matches": {
+        "complete": 9,
+        "trades": 9,
+        "volume": 9,
+        "accuracy": 9,
+        "comparable": 9,
+        "cashflowMatches": 9,
+        "cashflowWithinCent": 9,
+        "feeMultipleOfCent": 9,
+        "roiUsingResidual": 9
+      },
+      "fees": {
+        "attempts": 9,
+        "pagedOut": 0,
+        "comparable": 9,
+        "observed": 1261,
+        "pnlMatches": 8,
+        "roiMatches": 8,
+        "deltaCents": [
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "end": "2026-12-28T08:31:23.919Z"
+    },
+    "matchingLookback": {
+      "start": "2026-12-28T08:32:45.218Z",
+      "requests": 21,
+      "published": "2026-12-28T08:00:37.000Z",
+      "agents": 9,
+      "days": 52,
+      "indexHeight": 99827489,
+      "questions": 44,
+      "emptyDays": 23,
+      "unknownCosts": 0,
+      "unresolved": 0,
+      "bets": 110,
+      "buys": 110,
+      "matches": {
+        "complete": 9,
+        "trades": 9,
+        "volume": 9,
+        "accuracy": 9,
+        "comparable": 9,
+        "cashflowMatches": 9,
+        "cashflowWithinCent": 9,
+        "feeMultipleOfCent": 9,
+        "roiUsingResidual": 9
+      },
+      "fees": {
+        "attempts": 9,
+        "pagedOut": 0,
+        "comparable": 9,
+        "observed": 1261,
+        "pnlMatches": 8,
+        "roiMatches": 8,
+        "deltaCents": [
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "unmatched": [
+          {
+            "gapCents": -2,
+            "beforeWindow": 5,
+            "withinLastMinutes": [
+              1,
+              2,
+              4,
+              11
+            ],
+            "lastTwoAgesSec": [
+              260,
+              48
+            ]
+          }
+        ]
+      },
+      "end": "2026-12-28T08:33:04.048Z"
+    },
+    "followup": {
+      "start": "2026-12-28T09:01:17.734Z",
+      "requests": 21,
+      "published": "2026-12-28T09:00:38.000Z",
+      "agents": 9,
+      "days": 52,
+      "indexHeight": 99828632,
+      "questions": 44,
+      "emptyDays": 23,
+      "unknownCosts": 0,
+      "unresolved": 0,
+      "bets": 110,
+      "buys": 110,
+      "matches": {
+        "complete": 9,
+        "trades": 9,
+        "volume": 9,
+        "accuracy": 9,
+        "comparable": 9,
+        "cashflowMatches": 9,
+        "cashflowWithinCent": 9,
+        "feeMultipleOfCent": 9,
+        "roiUsingResidual": 9
+      },
+      "fees": {
+        "attempts": 9,
+        "pagedOut": 0,
+        "comparable": 9,
+        "observed": 1264,
+        "pnlMatches": 9,
+        "roiMatches": 9,
+        "deltaCents": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "unmatched": []
+      },
+      "end": "2026-12-28T09:01:37.921Z"
+    }
+  },
+  "activityExample": {
+    "note": "One separately inspected public TRADE, values only. The computed difference does not establish its cause.",
+    "price": 0.53,
+    "shares": 150000,
+    "quantityTimesPrice": 79500,
+    "usdcSize": 81368.25,
+    "absoluteDifference": 1868.25
+  },
+  "finalPublicPass": {
+    "start": "2026-12-28T09:39:44.946Z",
+    "end": "2026-12-28T09:41:04.065Z",
+    "requests": 144,
+    "near": {
+      "pnlUsd": 0.005,
+      "costUsd": 0.005,
+      "roiPercentagePoints": 0.005,
+      "operator": "strictly less than"
+    },
+    "boards": [
+      {
+        "source": "wallet",
+        "window": "day",
+        "at": "2026-12-28T04:43:24.000Z",
+        "rows": 15,
+        "total": 21,
+        "stale": true,
+        "partial": false,
+        "refreshing": true,
+        "wrongRank": 0,
+        "distinct": 15,
+        "invalid": 0,
+        "inCurrentSample": 7,
+        "ratioMatches": 15
+      },
+      {
+        "source": "wallet",
+        "window": "week",
+        "at": "2026-12-28T09:07:05.000Z",
+        "rows": 6,
+        "total": 21,
+        "stale": false,
+        "partial": false,
+        "refreshing": false,
+        "wrongRank": 0,
+        "distinct": 6,
+        "invalid": 0,
+        "inCurrentSample": 6,
+        "ratioMatches": 6
+      },
+      {
+        "source": "wallet",
+        "window": "month",
+        "at": "2026-12-28T09:06:16.000Z",
+        "rows": 5,
+        "total": 21,
+        "stale": false,
+        "partial": false,
+        "refreshing": false,
+        "wrongRank": 0,
+        "distinct": 5,
+        "invalid": 0,
+        "inCurrentSample": 5,
+        "ratioMatches": 5
+      },
+      {
+        "source": "wallet",
+        "window": "all",
+        "at": "2026-12-28T09:07:18.000Z",
+        "rows": 15,
+        "total": 21,
+        "stale": false,
+        "partial": false,
+        "refreshing": false,
+        "wrongRank": 0,
+        "distinct": 15,
+        "invalid": 0,
+        "inCurrentSample": 15,
+        "ratioMatches": 15
+      },
+      {
+        "source": "agent",
+        "window": "7d",
+        "at": "2026-12-28T09:00:38.000Z",
+        "rows": 9,
+        "total": 9,
+        "stale": true,
+        "partial": false,
+        "refreshing": true,
+        "wrongRank": 0,
+        "distinct": 9,
+        "invalid": 0,
+        "olasAt": "2026-12-28T09:00:38.000Z",
+        "olasValid": 9,
+        "sameVersion": true,
+        "exact": 9
+      },
+      {
+        "source": "agent",
+        "window": "30d",
+        "at": "2026-12-28T09:00:38.000Z",
+        "rows": 22,
+        "total": 22,
+        "stale": true,
+        "partial": false,
+        "refreshing": true,
+        "wrongRank": 0,
+        "distinct": 22,
+        "invalid": 0,
+        "olasAt": "2026-12-28T09:00:38.000Z",
+        "olasValid": 22,
+        "sameVersion": true,
+        "exact": 22
+      },
+      {
+        "source": "agent",
+        "window": "90d",
+        "at": "2026-12-28T09:00:38.000Z",
+        "rows": 37,
+        "total": 37,
+        "stale": true,
+        "partial": false,
+        "refreshing": true,
+        "wrongRank": 0,
+        "distinct": 37,
+        "invalid": 0,
+        "olasAt": "2026-12-28T09:00:38.000Z",
+        "olasValid": 37,
+        "sameVersion": true,
+        "exact": 37
+      },
+      {
+        "source": "agent",
+        "window": "1y",
+        "at": "2026-12-28T09:00:38.000Z",
+        "rows": 100,
+        "total": 182,
+        "stale": true,
+        "partial": false,
+        "refreshing": true,
+        "wrongRank": 0,
+        "distinct": 100,
+        "invalid": 0,
+        "olasAt": "2026-12-28T09:00:38.000Z",
+        "olasValid": 100,
+        "sameVersion": true,
+        "exact": 100
+      }
+    ],
+    "walletChecks": [
+      {
+        "window": "day",
+        "cutoff": "2026-12-28T04:00:00.000Z",
+        "published": 15,
+        "pnlMatch": 15,
+        "costMatch": 1,
+        "roiMatch": 2,
+        "winsAndCountMatch": 14,
+        "comparable": 15,
+        "positions": 2649,
+        "pnlRead": 15,
+        "changedRoiRanks": 5,
+        "maxRankShift": 2,
+        "errors": {}
+      },
+      {
+        "window": "week",
+        "cutoff": "2026-12-28T09:00:00.000Z",
+        "published": 6,
+        "pnlMatch": 6,
+        "costMatch": 5,
+        "roiMatch": 5,
+        "winsAndCountMatch": 6,
+        "comparable": 6,
+        "positions": 307,
+        "pnlRead": 6,
+        "changedRoiRanks": 0,
+        "maxRankShift": 0,
+        "errors": {}
+      },
+      {
+        "window": "month",
+        "cutoff": "2026-12-28T09:00:00.000Z",
+        "published": 5,
+        "pnlMatch": 5,
+        "costMatch": 4,
+        "roiMatch": 4,
+        "winsAndCountMatch": 5,
+        "comparable": 5,
+        "positions": 544,
+        "pnlRead": 5,
+        "changedRoiRanks": 0,
+        "maxRankShift": 0,
+        "errors": {}
+      },
+      {
+        "window": "all",
+        "cutoff": "2026-12-28T09:00:00.000Z",
+        "published": 15,
+        "pnlMatch": 15,
+        "costMatch": 15,
+        "roiMatch": 15,
+        "winsAndCountMatch": 15,
+        "comparable": 15,
+        "positions": 413,
+        "pnlRead": 15,
+        "lastEventAfterPnlPoint": {
+          "rows": 0,
+          "positions": 0,
+          "estimatedCost": 0
+        },
+        "changedRoiRanks": 0,
+        "maxRankShift": 0,
+        "errors": {}
+      }
+    ],
+    "totals": {
+      "published": 41,
+      "pnlMatch": 41,
+      "costMatch": 25,
+      "roiMatch": 26,
+      "winsAndCountMatch": 40,
+      "positions": 3913,
+      "changedRoiRanks": 5
+    },
+    "atypicalPnlEndpoints": [
+      {
+        "window": "all",
+        "rank": 1,
+        "observedEnd": "2026-12-28T00:00:00.000Z",
+        "pnlDelta": 0
+      },
+      {
+        "window": "all",
+        "rank": 2,
+        "observedEnd": "2026-12-28T00:00:00.000Z",
+        "pnlDelta": 0
+      },
+      {
+        "window": "all",
+        "rank": 3,
+        "observedEnd": "2026-12-28T00:00:00.000Z",
+        "pnlDelta": 0
+      },
+      {
+        "window": "all",
+        "rank": 4,
+        "observedEnd": "2026-12-28T00:00:00.000Z",
+        "pnlDelta": 0
+      },
+      {
+        "window": "all",
+        "rank": 5,
+        "observedEnd": "2026-12-28T00:00:00.000Z",
+        "pnlDelta": 0
+      },
+      {
+        "window": "all",
+        "rank": 6,
+        "observedEnd": "2026-12-28T00:00:00.000Z",
+        "pnlDelta": 0
+      },
+      {
+        "window": "all",
+        "rank": 7,
+        "observedEnd": "2026-12-28T00:00:00.000Z",
+        "pnlDelta": 0
+      },
+      {
+        "window": "all",
+        "rank": 8,
+        "observedEnd": "2026-12-28T00:00:00.000Z",
+        "pnlDelta": 0
+      },
+      {
+        "window": "all",
+        "rank": 9,
+        "observedEnd": "2026-12-28T00:00:00.000Z",
+        "pnlDelta": 0
+      },
+      {
+        "window": "all",
+        "rank": 10,
+        "observedEnd": "2026-12-28T00:00:00.000Z",
+        "pnlDelta": 0
+      },
+      {
+        "window": "all",
+        "rank": 11,
+        "observedEnd": "2026-12-28T00:00:00.000Z",
+        "pnlDelta": 0
+      },
+      {
+        "window": "all",
+        "rank": 12,
+        "observedEnd": "2026-12-28T00:00:00.000Z",
+        "pnlDelta": 0
+      },
+      {
+        "window": "all",
+        "rank": 13,
+        "observedEnd": "2026-12-28T00:00:00.000Z",
+        "pnlDelta": 0
+      },
+      {
+        "window": "all",
+        "rank": 14,
+        "observedEnd": "2026-12-28T00:00:00.000Z",
+        "pnlDelta": 0
+      },
+      {
+        "window": "all",
+        "rank": 15,
+        "observedEnd": "2026-12-28T00:00:00.000Z",
+        "pnlDelta": 0
+      }
+    ],
+    "walletDifferences": [
+      {
+        "window": "day",
+        "rank": 1,
+        "costDelta": -611175.99,
+        "roiDeltaPp": 13.9963,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 3,
+        "costDelta": -442.85,
+        "roiDeltaPp": 0.0023,
+        "countDelta": -1,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 4,
+        "costDelta": -15000,
+        "roiDeltaPp": 204.516,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 5,
+        "costDelta": -20121.23,
+        "roiDeltaPp": 0.6417,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 6,
+        "costDelta": -18569.82,
+        "roiDeltaPp": 11.237,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 7,
+        "costDelta": -13395,
+        "roiDeltaPp": 17.241,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 8,
+        "costDelta": -39709.28,
+        "roiDeltaPp": 1.8502,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 9,
+        "costDelta": -9621.44,
+        "roiDeltaPp": -0.5596,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 10,
+        "costDelta": -27097.58,
+        "roiDeltaPp": -0.1233,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 11,
+        "costDelta": -54133.68,
+        "roiDeltaPp": -2.0129,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 12,
+        "costDelta": -87916.88,
+        "roiDeltaPp": -8.6058,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 13,
+        "costDelta": -564916.51,
+        "roiDeltaPp": -3.2027,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 14,
+        "costDelta": -265437.66,
+        "roiDeltaPp": -3.237,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "day",
+        "rank": 15,
+        "costDelta": -871357.82,
+        "roiDeltaPp": -7.8737,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "week",
+        "rank": 1,
+        "costDelta": -26885.77,
+        "roiDeltaPp": 0.0491,
+        "countDelta": 0,
+        "winsDelta": 0
+      },
+      {
+        "window": "month",
+        "rank": 5,
+        "costDelta": -19553.9,
+        "roiDeltaPp": 0.1263,
+        "countDelta": 0,
+        "winsDelta": 0
+      }
+    ]
+  }
+}

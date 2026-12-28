@@ -1,6 +1,30 @@
 import type { Period } from '@/types/markets'
-import { type Board, type Row, type Source, type Fill, type Pending, isOpen } from '@/types/model'
-import { cached, seconds, type Runtime, type Snapshot } from '@/services/cache/store'
+import {
+  type Board,
+  type Source,
+  type Fill,
+  type Pending,
+  isOpen,
+  boardMaxAge,
+  boardRefreshAt,
+} from '@/types/model'
+import {
+  archiveKey,
+  cached,
+  seconds,
+  SnapshotStore,
+  type Runtime,
+  type Snapshot,
+} from '@/services/cache/store'
+import {
+  fingerprint,
+  closingTime,
+  validSnapshot,
+  ranked,
+  verified,
+  walletCandidates,
+} from '@/features/leaderboard/integrity'
+export { ranked } from '@/features/leaderboard/integrity'
 import {
   retryAfter,
   agents,
@@ -11,35 +35,60 @@ import {
   wallets,
 } from '@/services/markets/sources'
 
-export function ranked(board: Board): Board {
-  const rows = board.rows.filter(
-    (r) => !r.reason && r.pnl !== null && r.roi !== null && r.cost !== null && r.cost > 0,
-  )
-  const rank = (r: Row, metric: 'pnl' | 'roi') =>
-    1 + rows.filter((other) => other[metric]! > r[metric]!).length
-  return {
-    ...board,
-    rows: rows
-      .map((r) => ({ ...r, rank: rank(r, 'pnl'), roiRank: rank(r, 'roi') }))
-      .sort((a, b) => a.rank - b.rank),
+type Draft = { board: Board; queue: number[]; retries: number[]; attempts: number }
+function resume(saved: string, period: Period): Draft | null {
+  if (!saved) return null
+  try {
+    const draft: Draft = JSON.parse(saved)
+    const { board, queue, retries } = draft
+    const now = seconds()
+    if (
+      board.formula !== 'buys-v1' ||
+      board.window !== period ||
+      board.source !== 'wallet' ||
+      !Array.isArray(board.rows) ||
+      !board.rows.length ||
+      board.rows.length > walletCandidates ||
+      board.rows.length !== board.total ||
+      !Array.isArray(queue) ||
+      !queue.length ||
+      !Array.isArray(retries) ||
+      new Set([...queue, ...retries]).size !== queue.length + retries.length ||
+      new Set(board.rows.map((r) => r.address)).size !== board.rows.length ||
+      !board.rows.every(
+        (r) =>
+          r.source === 'wallet' &&
+          /^0x[0-9a-f]{40}$/.test(r.address) &&
+          (r.pnl === null || verified(board, r)),
+      ) ||
+      board.at > now ||
+      now - board.at >= 1200 ||
+      Math.floor(board.at / 3600) !== Math.floor(now / 3600) ||
+      board.cutoff !== closingTime(period, now) ||
+      !Number.isSafeInteger(draft.attempts) ||
+      ![...queue, ...retries].every((i) => Number.isInteger(i) && !!board.rows[i])
+    )
+      return null
+    return draft
+  } catch {
+    return null
   }
 }
 
-type Draft = { board: Board; queue: number[]; retries: number[] }
-async function calculate(period: Period, saved: string, persistent: boolean) {
-  const prior: Draft | null = saved ? JSON.parse(saved) : null
-  const draft =
-    prior && seconds() - prior.board.at < 1200
-      ? prior
-      : await wallets(period).then((board) => ({
-          board,
-          queue: board.rows.map((_, i) => i),
-          retries: [] as number[],
-        }))
+type Calculation = { data?: Board; retry?: boolean; work?: string }
+async function calculate(period: Period, saved: string, persistent: boolean): Promise<Calculation> {
+  const draft: Draft =
+    resume(saved, period) ??
+    (await wallets(period).then((board) => ({
+      board: { ...board, source: 'wallet' as const, window: period },
+      queue: board.rows.map((_, i) => i),
+      retries: [],
+      attempts: 0,
+    })))
   const { board, queue, retries } = draft
   if (!board.rows.length) throw Error('EMPTY_CANDIDATES')
-  // Each candidate can consume up to 11 upstream requests. Checkpoint batches
-  // separately from the last published board, including the original cutoff.
+  // Save each small batch separately from the last published board. No
+  // observation from an earlier hour is carried into a new candidate pool.
   do {
     const batch = queue.splice(0, 3)
     await Promise.all(
@@ -53,36 +102,69 @@ async function calculate(period: Period, saved: string, persistent: boolean) {
         }
       }),
     )
+    if (Math.floor(board.at / 3600) !== Math.floor(seconds() / 3600)) return { work: '{}' }
   } while (!persistent && queue.length && !retryAfter())
   if (queue.length) return { work: JSON.stringify(draft), retry: !!retryAfter() }
   const result = ranked(board)
   if (retries.length) {
     draft.queue = retries
     draft.retries = []
-    return {
-      data: result.rows.length ? { ...result, partial: true } : undefined,
-      work: JSON.stringify(draft),
-      retry: true,
-    }
+    draft.attempts++
+    // Keep the last complete version during transient errors. If one feed
+    // stays down, explicitly publish only covered rows and revisit soon.
+    const partial = result.rows.length ? { ...result, partial: true } : undefined
+    if (draft.attempts >= 3 && partial && !retryAfter()) return { data: partial }
+    return { data: partial, work: JSON.stringify(draft), retry: true }
   }
   return { data: result }
 }
 
-export function boardSnapshot(runtime: Runtime, source: Source, window: string) {
-  const now = seconds()
-  // Wallet PnL is hourly. Allow four minutes for the new source observations.
-  const ttl = source === 'wallet' ? 3600 - (now % 3600) + 240 : 900
-  return cached<Board>(
+const cacheKey = (source: Source, window: string) => 'board:' + source + ':' + window
+export async function archivedBoard(runtime: Runtime, source: Source, window: string, id: string) {
+  const stored = await new SnapshotStore(runtime.db).get(archiveKey(cacheKey(source, window), id))
+  if (!stored.payload || stored.expires <= seconds()) return
+  try {
+    const board: Board = JSON.parse(stored.payload)
+    if (board?.snapshot === id && (await validSnapshot(board, source, window))) return board
+  } catch {
+    // Never silently replace a damaged archive with the current leaderboard.
+    return
+  }
+}
+
+export async function boardSnapshot(runtime: Runtime, source: Source, window: string) {
+  const snapshot = await cached<Board>(
     runtime,
-    'board:' + source + ':' + window,
-    ttl,
-    21600,
-    async (work) =>
-      source === 'agent'
-        ? { data: ranked(await agents(window)) }
-        : calculate(window as Period, work, !!runtime.db),
-    retryAfter,
+    cacheKey(source, window),
+    900,
+    boardMaxAge,
+    async (work) => {
+      const result: Calculation =
+        source === 'agent'
+          ? { data: ranked({ ...(await agents(window)), source, window }) }
+          : await calculate(window as Period, work, !!runtime.db)
+      if (!result.data) return result
+      const data = result.data
+      const snapshot = await fingerprint(data)
+      const nextAt = data.partial
+        ? seconds() + 60
+        : source === 'wallet'
+          ? boardRefreshAt(source, data)
+          : seconds() + 900
+      return {
+        ...result,
+        data: { ...data, snapshot },
+        snapshot,
+        nextAt,
+        expiresAt: Math.floor(data.at) + boardMaxAge,
+      }
+    },
+    () => retryAfter(source),
+    (b, now) => b.at <= now + 60 && b.at + boardMaxAge > now && validSnapshot(b, source, window),
   )
+  if (snapshot.value && (snapshot.value.partial || boardRefreshAt(source, snapshot.value) <= seconds()))
+    snapshot.stale = true
+  return snapshot
 }
 export function tradeSnapshot(runtime: Runtime, source: Source, address: string, cursor: string) {
   return cached(
@@ -93,7 +175,7 @@ export function tradeSnapshot(runtime: Runtime, source: Source, address: string,
     async () => ({
       data: await (source === 'agent' ? agentPage(address, cursor) : walletPage(address, cursor)),
     }),
-    retryAfter,
+    () => retryAfter(source === 'agent' ? 'bets' : 'wallet'),
   )
 }
 export function positionSnapshot(runtime: Runtime, address: string) {

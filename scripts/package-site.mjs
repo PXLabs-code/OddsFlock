@@ -4,7 +4,7 @@ import { applied, releaseInputs } from './release-inputs.mjs'
 import { strict as assert } from 'node:assert'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { chmod, lstat, mkdir, mkdtemp, readFile, rename, rm, utimes, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
@@ -71,7 +71,12 @@ const stage = await mkdtemp(join(root, 'dist/.site-'))
 try {
   for (const [path, bytes] of files) {
     await mkdir(join(stage, dirname(path)), { recursive: true })
-    await writeFile(join(stage, path), bytes, { flag: 'wx' })
+    const file = join(stage, path)
+    await writeFile(file, bytes, { flag: 'wx' })
+    // Keep the tar metadata reproducible in the pinned build image. Only
+    // the private staging copies are touched, never sources or the receipt.
+    await chmod(file, 0o644)
+    await utimes(file, 946684800, 946684800) // 2000-01-01 UTC
   }
   const options = { cwd: stage, env: { PATH: process.env.PATH } }
   const paths = [...files.keys()]

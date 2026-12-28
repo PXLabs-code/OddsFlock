@@ -23,6 +23,7 @@ export async function releaseInputs(root) {
     'postcss.config.mjs',
     'scripts/build-worker.mjs',
     'scripts/build-static.mjs',
+    'scripts/vps.mjs',
     'public/mark.svg',
     'scripts/package-site.mjs',
     'scripts/release-inputs.mjs',

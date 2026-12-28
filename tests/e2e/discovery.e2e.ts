@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { createHash } from 'node:crypto'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 async function fits(page: Page) {
@@ -56,11 +57,27 @@ test('first visit reads only public data, ranks known costs and shows public his
   })
   await page.goto('/')
   await expect(page.getByTestId('rank-row')).toHaveCount(2)
+  const coverage = page.locator('.summary-line')
+  await expect(coverage).toContainText('入榜 2/4')
+  await expect(coverage).toContainText('截至')
+  await expect(coverage).toContainText('UTC')
+  await coverage.locator('summary').click()
+  await expect(coverage).toContainText('买入金额缺失 1')
+  await expect(coverage).toContainText('读取未完成 1')
+  await expect(coverage).toContainText('同一时间窗的公开买入额')
+  await coverage.locator('summary').click()
   await expect(page.locator('footer, .public-note, .setup .outline')).toHaveCount(0)
   await expect(page.locator('.rail')).toContainText('Birch')
   await page.getByTestId('rank-row').last().locator('strong').first().click()
   await expect(page.locator('.rail')).toContainText('Atlas')
   await button(page, '操作详细 Atlas').click()
+  const proof = page.locator('details').filter({ hasText: '核算明细' })
+  await expect(proof.locator('summary')).toContainText('公开买入 1 笔')
+  await expect(proof.locator('summary')).toContainText('$120.00')
+  await proof.locator('summary').click()
+  await expect(proof).toContainText('正向 1 页与反向 1 页')
+  await expect(proof).toContainText('未计费用')
+  await proof.locator('summary').click()
   await expect(button(page, '逐笔操作')).toHaveAttribute('aria-pressed', 'true')
   await button(page, '历史操作').click()
   await expect(page.locator('.operation')).toHaveCount(3)
@@ -257,8 +274,25 @@ test('retries transient board errors and keeps only the same period on throttlin
     if (limited) return route.fulfill({ status: 429, headers: { 'Retry-After': '60' } })
     if (++attempts === 1) return route.fulfill({ status: 502 })
     const response = await route.fetch()
-    const board = await response.json()
-    await route.fulfill({ response, json: { ...board, partial: false, stale: false } })
+    // Delta intentionally fails in the general fixture. For this cache test
+    // model a complete two-candidate sample using only the verified rows.
+    const { rows, at, cutoff, formula, source, window } = await response.json()
+    const board = {
+      rows,
+      at,
+      cutoff,
+      formula,
+      source,
+      window,
+      sample: rows.length,
+      total: rows.length,
+      excluded: {},
+    }
+    const snapshot = createHash('sha256').update(JSON.stringify(board)).digest('hex')
+    await route.fulfill({
+      json: { ...board, snapshot, stale: false, refreshing: false },
+      headers: { 'x-cache-status': 'fresh' },
+    })
   })
   await page.goto('/')
   const rows = page.getByTestId('rank-row')

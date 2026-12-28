@@ -1,0 +1,1080 @@
+{
+  "code": "b5e256ad1ab618fa8245a457ae63af0342879277",
+  "checkedAt": "2026-12-28T08:18:22Z",
+  "environment": "Node 24.24.0, Next.js 16.5.3, isolated Docker, HTTPS loopback, mocked email delivery and public feeds, disposable databases",
+  "workerSha256": "34f4e5be1155a7871bd118a52b6f8dc291d0c3186222a2f502fa25b5ed6b78c3",
+  "origin": "https://oddsflock.invalid",
+  "baseline": {
+    "checkExit": 0,
+    "qaExit": 0,
+    "typecheck": true,
+    "lint": true,
+    "unit": 37,
+    "dev": 2,
+    "prodE2E": 24,
+    "workerAndArchive": 4,
+    "workerdD1": 2,
+    "vpsAndUpgrade": 4,
+    "pass": 73,
+    "fail": 0,
+    "skipped": 0
+  },
+  "offlineDebug": {
+    "origin": "https://predictx-sim-26381.bubblymyrtle512.chatgpt.site",
+    "workerSha256": "f716770c154cc602c80f385ba8708b0513dab4f6cc709df4b6b7828348585205",
+    "testArchiveSha256": "05b5a07dc324008f27ca139bd266261c948acedf56b0cf87f50d497d307918ed",
+    "syntheticSiteId": true,
+    "workerAndArchivePass": 4,
+    "walletGuardExit": 1,
+    "walletGuard": "WALLET_RELEASE_BLOCKED: AUTH-01 / AUTH-02",
+    "deployed": false
+  },
+  "audit": {
+    "exit": 1,
+    "pass": 23,
+    "fail": 26,
+    "skipped": 0,
+    "cancelled": 0,
+    "assertionsOnly": true,
+    "tests": [
+      {
+        "status": "pass",
+        "name": "A1: OTP expiry, fifth attempt, resend cooldown, one-time use and session expiration"
+      },
+      {
+        "status": "pass",
+        "name": "A2: two verified users cannot mix favorites, strategy state or history, including stale tabs"
+      },
+      {
+        "status": "fail",
+        "name": "A3: favorite 501 must report the capacity limit, never return success without saving"
+      },
+      {
+        "status": "pass",
+        "name": "A4: account and history commit or roll back together, including a failed history write"
+      },
+      {
+        "status": "fail",
+        "name": "A5: a concurrent close must never pair an old portfolio with a new history entry"
+      },
+      {
+        "status": "pass",
+        "name": "A6: a newly verified email may not log out an unrelated device session"
+      },
+      {
+        "status": "pass",
+        "name": "A7: the 95-message global allowance limits actual delivery even on the 96th distinct registration"
+      },
+      {
+        "status": "pass",
+        "name": "A8: a failed mail handoff cannot authenticate or create an account, successful retry can"
+      },
+      {
+        "status": "fail",
+        "name": "A9: changing an order size should not silently apply the new size to a previously published fill"
+      },
+      {
+        "status": "fail",
+        "name": "S8: active paper plans must keep up even after the first full rotation of the queue"
+      },
+      {
+        "status": "pass",
+        "name": "B1 chromium: returning user, mobile layout, no provider and no implicit import"
+      },
+      {
+        "status": "fail",
+        "name": "B2 chromium: manual close must honor the quantity actually confirmed"
+      },
+      {
+        "status": "pass",
+        "name": "B1 firefox: returning user, mobile layout, no provider and no implicit import"
+      },
+      {
+        "status": "fail",
+        "name": "B2 firefox: manual close must honor the quantity actually confirmed"
+      },
+      {
+        "status": "pass",
+        "name": "B1 webkit: returning user, mobile layout, no provider and no implicit import"
+      },
+      {
+        "status": "fail",
+        "name": "B2 webkit: manual close must honor the quantity actually confirmed"
+      },
+      {
+        "status": "fail",
+        "name": "B3: an old in-flight favorite response cannot restore the profile after cross-tab logout"
+      },
+      {
+        "status": "fail",
+        "name": "B4: a second visible star click while saving the first is disabled or persisted"
+      },
+      {
+        "status": "fail",
+        "name": "B5: after seven idle hours the board must refresh or become visibly stale on focus"
+      },
+      {
+        "status": "pass",
+        "name": "D1: two registered owners, repeated clocks, isolated fills, restart of a paused strategy"
+      },
+      {
+        "status": "pass",
+        "name": "independent integer ledger: 50,000 hosted buys, sales, partial fills, stops and settlements"
+      },
+      {
+        "status": "pass",
+        "name": "local simulation: 20,000 fills across 100 books, cash, realized and marked value in micros"
+      },
+      {
+        "status": "pass",
+        "name": "S1: 30 virtual days of hourly clock pulses for 100 due accounts with open positions"
+      },
+      {
+        "status": "fail",
+        "name": "S2: clock should expose a failed batch when every account scan fails"
+      },
+      {
+        "status": "fail",
+        "name": "S3: slow multi-batch order books must not let a second clock re-claim an in-flight account"
+      },
+      {
+        "status": "fail",
+        "name": "S4: a dense but fully paginated account must be able to save a checkpoint"
+      },
+      {
+        "status": "fail",
+        "name": "S7: a fresh HTTP flag must not make the preheater accept a previous-hour wallet cutoff"
+      },
+      {
+        "status": "fail",
+        "name": "S5: VPS exposes the configured alert pass to the Worker for the enabled feature"
+      },
+      {
+        "status": "pass",
+        "name": "S6: online SQLite backup with WAL, restore into isolation and invalidate old sessions and OTPs"
+      },
+      {
+        "status": "pass",
+        "name": "R8: FIFO attribution on the public detail page conserves cash flows over 50,000 share lots"
+      },
+      {
+        "status": "fail",
+        "name": "R1: one short history must not keep a previous ranking after all eligible peers updated"
+      },
+      {
+        "status": "fail",
+        "name": "R2: all-time PnL and denominator must have a common closing observation"
+      },
+      {
+        "status": "fail",
+        "name": "R3: hourly PnL projections must not be reused for another cutoff within the 60s cache"
+      },
+      {
+        "status": "fail",
+        "name": "R4: an upstream Agent snapshot older than the six-hour fallback must not become fresh"
+      },
+      {
+        "status": "pass",
+        "name": "500 seeded boards: independent competition ranks, complete costs, and equal ties"
+      },
+      {
+        "status": "fail",
+        "name": "T1: a fill that disappears for one scan must not be copied twice when it returns"
+      },
+      {
+        "status": "fail",
+        "name": "T2: a delayed sale must account for a later buy already in the overlap"
+      },
+      {
+        "status": "fail",
+        "name": "T3: an outage after a final payout must not reverse it or remove a later funded trade"
+      },
+      {
+        "status": "fail",
+        "name": "T4: closing a single position must not set a missing-book warning on unrelated plans"
+      },
+      {
+        "status": "fail",
+        "name": "T5: six-hour-old depth must not trigger a current stop loss"
+      },
+      {
+        "status": "pass",
+        "name": "T6: an incomplete source page must not commit a partial buy or advance the checkpoint"
+      },
+      {
+        "status": "pass",
+        "name": "T7: no depth response, retry, and repeated scans debit exactly one buy"
+      },
+      {
+        "status": "pass",
+        "name": "T8: allocated market depth must be shared across sources, including partial exits"
+      },
+      {
+        "status": "pass",
+        "name": "T9: a thin best bid can trigger take-profit even though actual proceeds imply a loss"
+      },
+      {
+        "status": "pass",
+        "name": "T10: all sources and outcome tokens share the market cost cap, even after a reduction"
+      },
+      {
+        "status": "pass",
+        "name": "T11: a split buy cannot breach the configured ratio cap within 90s, 91s is a separate burst"
+      },
+      {
+        "status": "fail",
+        "name": "R5: completing a pre-hour draft after HH:04 must not freeze the earlier cutoff for another hour"
+      },
+      {
+        "status": "fail",
+        "name": "R6: a throttled source must not stop an independent healthy leaderboard from refreshing"
+      },
+      {
+        "status": "pass",
+        "name": "R7: even after a six-hour outage no expired payload may be served, and successful retry restores reads"
+      }
+    ]
+  },
+  "reference": {
+    "hosted": {
+      "steps": 50000,
+      "buys": 28049,
+      "sellsIncludingSettlements": 21533,
+      "stopOrTakeTriggers": 3965,
+      "settlements": 4394,
+      "partialExits": 7650,
+      "noLog": 418
+    },
+    "local": {
+      "books": 100,
+      "fills": 20000
+    },
+    "fifo": {
+      "rounds": 100,
+      "purchasedShares": 50000
+    },
+    "ranking": {
+      "boards": 500,
+      "candidatesPerBoard": 21
+    }
+  },
+  "diagnostics": {
+    "A3": {
+      "limit": 500,
+      "attempt": 501,
+      "http": 200,
+      "saved": 500
+    },
+    "A5": {
+      "response": [
+        0,
+        1,
+        1
+      ],
+      "valid": [
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          0,
+          1
+        ]
+      ],
+      "order": [
+        "revision",
+        "positions",
+        "history"
+      ]
+    },
+    "A9": {
+      "earlierSize": 10,
+      "laterSize": 100,
+      "executed": 100
+    },
+    "B2": {
+      "confirmedMaxShares": 50,
+      "sold": 100,
+      "engines": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ]
+    },
+    "R1": {
+      "failures": 4,
+      "queued": 1,
+      "qualifying": 1,
+      "previousPnl": 99,
+      "calculatedPnl": 10
+    },
+    "R2": {
+      "cutoffPnl": 5,
+      "originalCost": 10,
+      "combinedCost": 110,
+      "displayedRatio": 0.045454545454545456
+    },
+    "R3": {
+      "observed": 10,
+      "newCutoff": 36,
+      "reads": 1
+    },
+    "R4": {
+      "sourceAgeHours": 72,
+      "markedFresh": true
+    },
+    "R5": {
+      "cutoffLag": 3600,
+      "nextEligible": 3840,
+      "oldPnl": 10,
+      "stale": false
+    },
+    "T1": {
+      "initial": 1000,
+      "expected": 990,
+      "actual": 980
+    },
+    "T2": {
+      "sharesExpected": 80,
+      "sharesActual": 83.333334
+    },
+    "T3": {
+      "expectedCash": 25,
+      "actualCash": 0,
+      "expectedRealized": 25,
+      "actualRealized": 0
+    },
+    "T5": {
+      "quoteAgeHours": 6,
+      "realized": -5
+    },
+    "T9": {
+      "cost": 50,
+      "bestBidMark": 60,
+      "proceeds": 20.4,
+      "realized": -29.6
+    },
+    "S1": {
+      "virtualDays": 30,
+      "accounts": 100,
+      "reads": 7200,
+      "unvisitedAfterFirstPulse": 90,
+      "minRevisions": 72,
+      "maxRevisions": 72,
+      "failures": 0,
+      "leases": 0
+    },
+    "S2": {
+      "http": 204,
+      "failures": 1,
+      "accounts": 1
+    },
+    "S3": {
+      "virtualSeconds": 195,
+      "bookReads": 26,
+      "revision": 1,
+      "failures": 0,
+      "lease": 0
+    },
+    "S4": {
+      "history": 0,
+      "attemptedBytes": 1784549,
+      "revision": 0,
+      "failures": 1,
+      "originalBytes": 5791
+    },
+    "S8": {
+      "virtualHours": 72,
+      "accounts": 100,
+      "simulatedSourceTradeIntervalsSeconds": [
+        60,
+        3600
+      ],
+      "perInterval": 50,
+      "hourly": {
+        "sourcePages": 2085,
+        "batches": 400,
+        "initialRotationDense": 10,
+        "dense": 50,
+        "slowerWarnings": 0,
+        "maxFastLagSec": 259200,
+        "maxSlowLagSec": 32400,
+        "failedRows": 0,
+        "stuckLeases": 0,
+        "minRevision": 7
+      },
+      "minutely": {
+        "sourcePages": 43200,
+        "batches": 25155,
+        "dense": 0,
+        "slowerWarnings": 0,
+        "maxFastLagSec": 540,
+        "maxSlowLagSec": 540,
+        "failedRows": 0,
+        "stuckLeases": 0,
+        "minRevision": 432
+      }
+    }
+  },
+  "repeat": {
+    "files": [
+      "accounts",
+      "browser",
+      "d1"
+    ],
+    "additionalRuns": 2,
+    "perRun": {
+      "pass": 10,
+      "fail": 9,
+      "skipped": 0,
+      "cancelled": 0,
+      "exit": 1
+    },
+    "sameFailuresEachTime": [
+      "A3",
+      "A5",
+      "A9",
+      "B2 chromium",
+      "B2 firefox",
+      "B2 webkit",
+      "B3",
+      "B4",
+      "B5"
+    ]
+  },
+  "dependencyAudit": [
+    {
+      "file": "package-lock.json",
+      "total": 509,
+      "knownVulnerabilities": 0
+    },
+    {
+      "file": "docker/d1/package-lock.json",
+      "total": 61,
+      "knownVulnerabilities": 0
+    }
+  ],
+  "historyCost": [
+    {
+      "profile": "state-cost",
+      "node": "v24.24.0",
+      "results": [
+        {
+          "batches": 50,
+          "linesPerBatch": 3,
+          "measured": 30,
+          "historyInputBytes": 35450,
+          "linesReturned": 150,
+          "responseBytes": 35911,
+          "inputToOutputRows": 1,
+          "p50ms": 0.999,
+          "p95ms": 1.716
+        },
+        {
+          "batches": 50,
+          "linesPerBatch": 20,
+          "measured": 30,
+          "historyInputBytes": 236050,
+          "linesReturned": 150,
+          "responseBytes": 35911,
+          "inputToOutputRows": 6.666666666666667,
+          "p50ms": 1.862,
+          "p95ms": 2.958
+        },
+        {
+          "batches": 50,
+          "linesPerBatch": 100,
+          "measured": 30,
+          "historyInputBytes": 1180050,
+          "linesReturned": 150,
+          "responseBytes": 35911,
+          "inputToOutputRows": 33.333333333333336,
+          "p50ms": 6.409,
+          "p95ms": 8.568
+        },
+        {
+          "batches": 50,
+          "linesPerBatch": 500,
+          "measured": 30,
+          "historyInputBytes": 5900050,
+          "linesReturned": 150,
+          "responseBytes": 35911,
+          "inputToOutputRows": 166.66666666666666,
+          "p50ms": 29.356,
+          "p95ms": 33.509
+        }
+      ]
+    },
+    {
+      "profile": "state-cost",
+      "node": "v24.24.0",
+      "results": [
+        {
+          "batches": 50,
+          "linesPerBatch": 3,
+          "measured": 30,
+          "historyInputBytes": 35450,
+          "linesReturned": 150,
+          "responseBytes": 35911,
+          "inputToOutputRows": 1,
+          "p50ms": 0.968,
+          "p95ms": 1.738
+        },
+        {
+          "batches": 50,
+          "linesPerBatch": 20,
+          "measured": 30,
+          "historyInputBytes": 236050,
+          "linesReturned": 150,
+          "responseBytes": 35911,
+          "inputToOutputRows": 6.666666666666667,
+          "p50ms": 1.823,
+          "p95ms": 2.951
+        },
+        {
+          "batches": 50,
+          "linesPerBatch": 100,
+          "measured": 30,
+          "historyInputBytes": 1180050,
+          "linesReturned": 150,
+          "responseBytes": 35911,
+          "inputToOutputRows": 33.333333333333336,
+          "p50ms": 6.398,
+          "p95ms": 8.57
+        },
+        {
+          "batches": 50,
+          "linesPerBatch": 500,
+          "measured": 30,
+          "historyInputBytes": 5900050,
+          "linesReturned": 150,
+          "responseBytes": 35911,
+          "inputToOutputRows": 166.66666666666666,
+          "p50ms": 29.329,
+          "p95ms": 33.307
+        }
+      ]
+    }
+  ],
+  "fullRerun": {
+    "at": "2026-12-28T08:37:35Z",
+    "origin": "https://oddsflock.invalid",
+    "workerSha256": "19453e77917d4cbb7473c76e3d2ff35822219a972d68240709ffbc365a238bd8",
+    "baselineCheckExit": 0,
+    "baselineQaExit": 0,
+    "prettier": true,
+    "unit": 37,
+    "pass": 23,
+    "fail": 26,
+    "skipped": 0,
+    "cancelled": 0,
+    "exit": 1,
+    "sameFailures": true,
+    "note": "Final S2 also accepts internal warning or error telemetry. No public failure count is required."
+  },
+  "buildConsistency": {
+    "probe": "build-identity",
+    "sameInputs": 54,
+    "equalBuildId": false,
+    "workers": [
+      "9dba525408a4cdabbeaef83a2dab44ea85e9d3d3ee6018476da4f3b013cc83ad",
+      "38e178cf9345e3b610e3ceabc320de766fd47c2a6702f67c14607c4dddd60047"
+    ],
+    "files": 39,
+    "changed": 10,
+    "normalizedDifferenceCount": 0,
+    "nonmatchingFiles": []
+  },
+  "scanCadence": {
+    "script": "tests/audit/scan-cadence.mjs",
+    "method": "Two distinct $10 trades with constant depth and price, real tick and isolated SQLite. Each actual row is an interval in seconds, columns are event gaps in seconds. 0 means both copied in one scan. Costs in simulated USD. Diagnostics separate from the 49 assertions.",
+    "repeatedIdentically": true,
+    "exit": 1,
+    "gaps": [
+      1,
+      60,
+      89,
+      90,
+      91
+    ],
+    "intervals": [
+      0,
+      60,
+      120,
+      239,
+      240,
+      241,
+      600,
+      3600,
+      36000
+    ],
+    "total": 180,
+    "incorrect": 64,
+    "results": [
+      {
+        "source": "wallet",
+        "mode": "fixed",
+        "expected": [
+          25,
+          25,
+          25,
+          25,
+          50
+        ],
+        "actual": [
+          [
+            25,
+            25,
+            25,
+            25,
+            50
+          ],
+          [
+            25,
+            25,
+            25,
+            25,
+            50
+          ],
+          [
+            25,
+            25,
+            25,
+            25,
+            50
+          ],
+          [
+            25,
+            25,
+            25,
+            25,
+            50
+          ],
+          [
+            25,
+            25,
+            25,
+            25,
+            50
+          ],
+          [
+            50,
+            50,
+            50,
+            50,
+            50
+          ],
+          [
+            50,
+            50,
+            50,
+            50,
+            50
+          ],
+          [
+            50,
+            50,
+            50,
+            50,
+            50
+          ],
+          [
+            50,
+            50,
+            50,
+            50,
+            50
+          ]
+        ]
+      },
+      {
+        "source": "wallet",
+        "mode": "ratio",
+        "expected": [
+          6,
+          6,
+          6,
+          6,
+          10
+        ],
+        "actual": [
+          [
+            6,
+            6,
+            6,
+            6,
+            10
+          ],
+          [
+            6,
+            6,
+            6,
+            6,
+            10
+          ],
+          [
+            6,
+            6,
+            6,
+            6,
+            10
+          ],
+          [
+            6,
+            6,
+            6,
+            6,
+            10
+          ],
+          [
+            6,
+            6,
+            6,
+            6,
+            10
+          ],
+          [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          [
+            10,
+            10,
+            10,
+            10,
+            10
+          ]
+        ]
+      },
+      {
+        "source": "agent",
+        "mode": "fixed",
+        "expected": [
+          25,
+          25,
+          25,
+          25,
+          50
+        ],
+        "actual": [
+          [
+            25,
+            25,
+            25,
+            25,
+            50
+          ],
+          [
+            25,
+            25,
+            25,
+            25,
+            50
+          ],
+          [
+            25,
+            25,
+            25,
+            25,
+            50
+          ],
+          [
+            25,
+            25,
+            25,
+            25,
+            50
+          ],
+          [
+            25,
+            25,
+            25,
+            25,
+            50
+          ],
+          [
+            50,
+            50,
+            50,
+            50,
+            50
+          ],
+          [
+            50,
+            50,
+            50,
+            50,
+            50
+          ],
+          [
+            50,
+            50,
+            50,
+            50,
+            50
+          ],
+          [
+            50,
+            50,
+            50,
+            50,
+            50
+          ]
+        ]
+      },
+      {
+        "source": "agent",
+        "mode": "ratio",
+        "expected": [
+          6,
+          6,
+          6,
+          6,
+          10
+        ],
+        "actual": [
+          [
+            6,
+            6,
+            6,
+            6,
+            10
+          ],
+          [
+            6,
+            6,
+            6,
+            6,
+            10
+          ],
+          [
+            6,
+            6,
+            6,
+            6,
+            10
+          ],
+          [
+            6,
+            6,
+            6,
+            6,
+            10
+          ],
+          [
+            6,
+            6,
+            6,
+            6,
+            10
+          ],
+          [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          [
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          [
+            10,
+            10,
+            10,
+            10,
+            10
+          ]
+        ]
+      }
+    ],
+    "runs": 3
+  },
+  "processRecovery": {
+    "script": "tests/audit/cutpoints.mjs",
+    "method": "One disposable SQLite WAL per child. One $25 buy before the next pending $25 buy. Direct exit with no explicit database close at a selected point inside the second tick. Parent reopens, verifies at +89s, +90s and +3600s. All timestamps are synthetic. Separate from the 49 audit assertions.",
+    "exit": 0,
+    "rerunSame": true,
+    "cases": [
+      {
+        "stage": "claim",
+        "walBytes": 251352,
+        "initial": {
+          "revision": 1,
+          "lease": 1800000090,
+          "buys": 1,
+          "cash": 975
+        },
+        "before": {
+          "revision": 1,
+          "lease": 1800000090,
+          "buys": 1,
+          "cash": 975
+        },
+        "recovered": {
+          "revision": 2,
+          "lease": 0,
+          "buys": 2,
+          "cash": 950
+        },
+        "final": {
+          "revision": 3,
+          "lease": 0,
+          "buys": 2,
+          "cash": 950
+        }
+      },
+      {
+        "stage": "portfolio",
+        "walBytes": 251352,
+        "initial": {
+          "revision": 1,
+          "lease": 1800000090,
+          "buys": 1,
+          "cash": 975
+        },
+        "before": {
+          "revision": 1,
+          "lease": 1800000090,
+          "buys": 1,
+          "cash": 975
+        },
+        "recovered": {
+          "revision": 2,
+          "lease": 0,
+          "buys": 2,
+          "cash": 950
+        },
+        "final": {
+          "revision": 3,
+          "lease": 0,
+          "buys": 2,
+          "cash": 950
+        }
+      },
+      {
+        "stage": "history",
+        "walBytes": 251352,
+        "initial": {
+          "revision": 1,
+          "lease": 1800000090,
+          "buys": 1,
+          "cash": 975
+        },
+        "before": {
+          "revision": 1,
+          "lease": 1800000090,
+          "buys": 1,
+          "cash": 975
+        },
+        "recovered": {
+          "revision": 2,
+          "lease": 0,
+          "buys": 2,
+          "cash": 950
+        },
+        "final": {
+          "revision": 3,
+          "lease": 0,
+          "buys": 2,
+          "cash": 950
+        }
+      },
+      {
+        "stage": "commit",
+        "walBytes": 271952,
+        "initial": {
+          "revision": 2,
+          "lease": 0,
+          "buys": 2,
+          "cash": 950
+        },
+        "before": {
+          "revision": 3,
+          "lease": 0,
+          "buys": 2,
+          "cash": 950
+        },
+        "recovered": {
+          "revision": 3,
+          "lease": 0,
+          "buys": 2,
+          "cash": 950
+        },
+        "final": {
+          "revision": 4,
+          "lease": 0,
+          "buys": 2,
+          "cash": 950
+        }
+      }
+    ]
+  },
+  "firstThreeFinal": {
+    "at": "2026-12-28 09:43:49 UTC",
+    "scope": "Rankings, copy simulation, account data. No operations suite in this rerun. The 41 audit cases are a subset of the prior 49. Transfer assertions run inside the existing D1 case.",
+    "prettier": true,
+    "typecheck": true,
+    "lint": true,
+    "unit": 37,
+    "buildWorker": true,
+    "exit": 1,
+    "tests": 41,
+    "pass": 21,
+    "fail": 20,
+    "assertionErrors": 20,
+    "skipped": 0,
+    "cancelled": 0,
+    "sameResults": true,
+    "transfer": {
+      "script": "tests/audit/account-transfer.mjs",
+      "source": "Local workerd and D1 emulator with two synthetic accounts and mock email. Copy to temporary SQLite via the three verified inserts in docs/vps.md. No live accounts.",
+      "tables": [
+        "accounts",
+        "favorites",
+        "history"
+      ],
+      "copied": [
+        2,
+        2,
+        2
+      ],
+      "excludedTables": 3,
+      "oldCookiesRejected": 2,
+      "recovered": 2,
+      "historyAfter": 3,
+      "integrity": "ok",
+      "sameOnRepeat": true
+    }
+  }
+}

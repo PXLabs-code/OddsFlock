@@ -30,9 +30,12 @@
 ```sh
 docker compose run --rm --build check
 docker compose run --rm --build qa
+docker compose run --rm --build qa node tests/audit/run.mjs --isolated
 ```
 
 第一条检查 TypeScript、ESLint 和单元测试。第二条检查开发首屏、生产构建、三种浏览器、静态 Worker、安全边界、打包、D1、HTTPS 邮箱账户和旧库升级。测试容器断网，使用合成行情、模拟邮件和临时数据库。真实邮件、实际调度、正式域名和设备需在目标环境另行验收。
+
+第三条运行[上线前专项](tests/audit/README.md)，验证缺页排除、快照回放、多来源跟单、会话隔离、故障恢复和合成账户迁移。钱包榜采用同一时间窗的公开买入成交额作分母，无法逐笔核对的地址不参与排名。详见[修复与复测报告](docs/incidents/2026-12-28-prelaunch-fixes.md)。真实站点的长期运行验收单独进行。
 
 ## 历史与回退
 

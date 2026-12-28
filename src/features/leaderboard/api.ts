@@ -2,6 +2,7 @@ import type { Runtime, Snapshot } from '@/services/cache/store'
 import { windows } from '@/types/model'
 import { retryAfter } from '@/services/markets/sources'
 import {
+  archivedBoard,
   boardSnapshot,
   tradeSnapshot,
   positionSnapshot,
@@ -73,6 +74,7 @@ export async function discover(
     'source',
     'action',
     ...(['board', 'stats', 'positions'].includes(action) ? ['window'] : []),
+    ...(action === 'board' ? ['snapshot'] : []),
     ...(['board', 'access', 'plans'].includes(action) ? [] : ['address']),
     ...(['trades', 'alerts'].includes(action) ? ['cursor'] : []),
   ]
@@ -102,6 +104,15 @@ export async function discover(
   try {
     if (action === 'board' || action === 'stats') {
       if (action === 'stats' && source !== 'wallet') return denied()
+      if (q.has('snapshot')) {
+        const id = q.get('snapshot')!
+        if (!/^[a-f0-9]{64}$/.test(id)) return denied()
+        const archived = await archivedBoard(options, source, window, id)
+        if (!archived) return response({ error: 'SNAPSHOT_UNAVAILABLE' }, 404)
+        const result = response({ ...archived, stale: true, refreshing: false })
+        result.headers.set('X-Cache-Status', 'archived')
+        return result
+      }
       const snapshot = await boardSnapshot(options, source, window)
       if (!snapshot.value) return respond(snapshot)
       const board = { ...snapshot.value, stale: !!snapshot.stale, refreshing: !!snapshot.updating }
@@ -120,7 +131,7 @@ export async function discover(
     if (action === 'pending') return respond(await pendingSnapshot(options, address))
     return respond(await positionSnapshot(options, address))
   } catch {
-    const wait = source === 'wallet' ? retryAfter() : 0
+    const wait = retryAfter(source === 'agent' && action === 'trades' ? 'bets' : source)
     const unavailable = response({ error: 'SOURCE_UNAVAILABLE' }, wait ? 429 : 502)
     if (wait) unavailable.headers.set('Retry-After', String(wait))
     return unavailable

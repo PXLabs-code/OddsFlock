@@ -42,8 +42,11 @@ services:
     init: true
     restart: unless-stopped
     read_only: true
+    environment:
+      WALLET_ORIGIN: "${WALLET_ORIGIN:-}"
     volumes:
       - ./scripts/paper-clock.mjs:/app/paper-clock.mjs:ro
+      - ./scripts/task-origin.mjs:/app/task-origin.mjs:ro
     command: ["sh", "-c", "while true; do node /app/paper-clock.mjs; sleep 60; done"]
 
   check:

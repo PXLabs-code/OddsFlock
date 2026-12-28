@@ -1,6 +1,7 @@
 import { check, addressOf, label, publicList, openPositions } from '@/services/polymarket/fields'
 import { PublicReads, json } from '@/services/polymarket/source'
 import { periodStats } from '@/features/leaderboard/period'
+import { closingTime, walletCandidates as boardSize } from '@/features/leaderboard/integrity'
 import { tradePage } from '@/services/polymarket/trades'
 import { mulFloor, safe } from '@/lib/accounting'
 import type { Period } from '@/types/markets'
@@ -8,9 +9,10 @@ import { type Board, type Fill, type Page, type Row, type WalletPosition, unit }
 
 // Older Worker runtimes reject redirect: 'error'. Manual never follows
 // redirects, and the shared JSON validator rejects every non-2xx response.
-let rateLimitUntil = 0
+const limited = new Map<string, number>()
 const fetcher: typeof fetch = async (url, init) => {
-  if (rateLimitUntil > Date.now()) throw Error('UPSTREAM_COOLDOWN')
+  const origin = new URL(url instanceof Request ? url.url : url).origin
+  if ((limited.get(origin) ?? 0) > Date.now()) throw Error('UPSTREAM_COOLDOWN')
   const options = { ...init, redirect: 'manual' as const }
   // Keep the byte limit on the original JSON across different edge runtimes.
   const headers = new Headers(options.headers)
@@ -19,14 +21,27 @@ const fetcher: typeof fetch = async (url, init) => {
   if (response.status === 429) {
     const delay = response.headers.get('retry-after')?.trim() || '15'
     const until = /^\d+$/.test(delay) ? Date.now() + Number(delay) * 1000 : Date.parse(delay)
-    rateLimitUntil = Math.max(rateLimitUntil, Number.isSafeInteger(until) ? until : Date.now() + 15000)
+    limited.set(
+      origin,
+      Math.max(limited.get(origin) ?? 0, Number.isSafeInteger(until) ? until : Date.now() + 15000),
+    )
   }
   if (!response.ok) console.warn('Discovery upstream HTTP', response.status)
   return response
 }
 const poly = new PublicReads({ fetcher, budgetMs: 16000, requestMs: 12000 })
-export const retryAfter = () =>
-  Math.max(poly.retryAfter(), Math.ceil((rateLimitUntil - Date.now()) / 1000))
+export const retryAfter = (source: 'wallet' | 'agent' | 'bets' = 'wallet') => {
+  const host =
+    source === 'wallet'
+      ? 'https://data-api.polymarket.com'
+      : source === 'agent'
+        ? 'https://predict.olas.network'
+        : 'https://subgraph.autonolas.tech'
+  return Math.max(
+    source === 'wallet' ? poly.retryAfter() : 0,
+    Math.ceil(((limited.get(host) ?? 0) - Date.now()) / 1000),
+  )
+}
 export async function positions(user: string) {
   const limit = 250
   const result = await poly.read(
@@ -56,7 +71,6 @@ export async function positions(user: string) {
   )
   return result.value
 }
-const boardSize = 21
 const pageSize = 100
 const indexed = 'https://subgraph.autonolas.tech/squid/predict-polymarket/graphql'
 const ranking = 'https://predict.olas.network/api/leaderboard?'
@@ -146,7 +160,9 @@ export async function agents(window: string) {
     ranking +
       new URLSearchParams({ agentType: 'polystrat', rankBy: 'pnl', window, offset: '0', limit: '100' }),
   )
-  return agentBoard(raw, window)
+  const board = agentBoard(raw, window)
+  check(board.at > Date.now() / 1000 - 21600)
+  return { ...board, formula: 'olas-v1' as const, cutoff: board.at }
 }
 export async function wallets(period: Period): Promise<Board> {
   const list = await poly.read(
@@ -154,10 +170,14 @@ export async function wallets(period: Period): Promise<Board> {
     { time_period: period, limit: String(boardSize) },
     poly.deadline(),
     (v) => publicList(v, 500),
+    false,
+    'candidates/' + Math.floor(Date.now() / 3600000),
   )
   check(list.value.length <= boardSize)
   return {
     at: list.at,
+    formula: 'buys-v1',
+    cutoff: closingTime(period, list.at),
     total: list.value.length,
     rows: list.value.map((r) => ({
       source: 'wallet',
@@ -194,7 +214,7 @@ export function agentTrades(raw: unknown, address: string, end: number, skip: nu
       size = Math.abs(int(b.shares)),
       amount = Math.abs(int(b.amount))
     const hash = String(b.transactionHash).toLowerCase(),
-      id = String(b.id),
+      id = String(b.id).toLowerCase(),
       condition = String(b.questionId)
     check(
       addressOf(b.bettorId) === address &&
@@ -232,7 +252,7 @@ export function agentTrades(raw: unknown, address: string, end: number, skip: nu
   check(new Set(rows.map((x) => x.id)).size === rows.length)
   return { rows, next: bets.length > pageSize ? end + ':' + (skip + pageSize) : null, at: end }
 }
-export async function agentPage(address: string, cursor: string) {
+export async function agentPage(address: string, cursor: string, checkpoint?: () => Promise<void>) {
   const [end, skip] = cursor ? cursor.split(':').map(Number) : [Math.floor(Date.now() / 1000), 0]
   check(end > 0 && end <= Date.now() / 1000 && skip >= 0 && skip <= 1_000_000)
   const page = agentTrades(
@@ -247,10 +267,13 @@ export async function agentPage(address: string, cursor: string) {
   const prices = await quotes(
     page.rows.map((f) => f.token.split(':')[0]),
     true,
+    checkpoint,
   )
   for (const f of page.rows) {
     const quote = prices.get(f.token)
     if (!quote) continue
+    if (f.payout !== null && quote.payout !== null) check(f.payout === quote.payout)
+    f.payout ??= quote.payout
     f.asset = quote.asset
     f.eventSlug = quote.eventSlug
     f.marketSlug = quote.marketSlug
@@ -270,29 +293,57 @@ type Quote = Pick<Fill, 'asset' | 'mark' | 'payout' | 'eventSlug' | 'marketSlug'
 export function marks(raw: unknown, tokens: string[], agent = false) {
   check(Array.isArray(raw) && raw.length <= 100)
   const map = new Map<string, Quote>()
+  const ambiguous = new Set<string>()
   for (const entry of raw) {
     const m = obj(entry)
     if (typeof m.clobTokenIds !== 'string' || typeof m.outcomePrices !== 'string') continue
     const ids = JSON.parse(m.clobTokenIds),
       prices = JSON.parse(m.outcomePrices)
-    if (!Array.isArray(ids) || !Array.isArray(prices) || ids.length !== prices.length) continue
+    if (
+      !Array.isArray(ids) ||
+      !Array.isArray(prices) ||
+      ids.length !== prices.length ||
+      !ids.every((id) => typeof id === 'string' && /^[1-9]\d{0,89}$/.test(id)) ||
+      new Set(ids).size !== ids.length
+    )
+      continue
     const condition = String(m.conditionId).toLowerCase()
     const event = Array.isArray(m.events) && m.events[0] ? obj(m.events[0]) : null
     const eventSlug = slug(event?.slug)
     const marketSlug = slug(m.slug)
     const outcomes = typeof m.outcomes === 'string' ? JSON.parse(m.outcomes) : []
+    const payouts = prices.map((p) =>
+      (typeof p === 'string' || typeof p === 'number') &&
+      /^(?:0(?:\.\d{1,6})?|1(?:\.0{1,6})?)$/.test(String(p))
+        ? Math.round(Number(p) * unit)
+        : null,
+    )
+    const complete =
+      payouts.length >= 2 &&
+      payouts.every((x) => x !== null) &&
+      payouts.reduce((sum, x) => sum + x, 0) === unit
     const resolved =
       m.closed === true &&
+      complete &&
       (m.umaResolutionStatus === 'resolved' ||
-        (m.automaticallyResolved === true &&
-          prices.filter((p) => Number(p) === 1).length === 1 &&
-          prices.every((p) => p === '0' || p === '1')))
+        (m.automaticallyResolved === true && payouts.filter((p) => p === unit).length === 1))
     ids.forEach((id, i) => {
-      if (!tokens.includes(agent ? condition : id) || !/^\d+(\.\d+)?$/.test(String(prices[i]))) return
+      if (
+        !tokens.includes(agent ? condition : id) ||
+        !['number', 'string'].includes(typeof prices[i]) ||
+        !/^\d+(\.\d+)?$/.test(String(prices[i]))
+      )
+        return
       const value = Number(prices[i])
       if (value < 0 || value > 1) return
       const mark = Math.round(value * unit)
-      map.set(agent ? condition + ':' + i : id, {
+      const key = agent ? condition + ':' + i : id
+      if (map.has(key) || ambiguous.has(key)) {
+        map.delete(key)
+        ambiguous.add(key)
+        return
+      }
+      map.set(key, {
         ...(agent ? { asset: String(id) } : {}),
         mark,
         payout: resolved ? mark : null,
@@ -305,7 +356,7 @@ export function marks(raw: unknown, tokens: string[], agent = false) {
   return map
 }
 // Gamma excludes closed markets by default. Query only the outstanding IDs again.
-export async function quotes(ids: string[], agent = false) {
+export async function quotes(ids: string[], agent = false, checkpoint?: () => Promise<void>) {
   const prices = new Map<string, Quote>()
   const keys = [...new Set(ids)]
   for (let i = 0; i < keys.length; i += 25) {
@@ -313,6 +364,7 @@ export async function quotes(ids: string[], agent = false) {
     for (const closed of [false, true]) {
       const missing = group.filter((id) => !prices.has(agent ? id + ':0' : id))
       if (!missing.length) break
+      await checkpoint?.()
       const query = new URLSearchParams({ limit: '50' })
       if (closed) query.set('closed', 'true')
       for (const id of missing) query.append(agent ? 'condition_ids' : 'clob_token_ids', id)
@@ -346,12 +398,15 @@ export async function walletPage(
   cursor: string,
   includeQuotes = true,
   conditions?: string[],
+  range?: { start: number; end: number },
 ): Promise<Page> {
   const page = await poly.read(
     'activity',
     {
       user,
-      full_history: 'true',
+      ...(range
+        ? { start: String(Math.max(1, range.start)), end: String(range.end) }
+        : { full_history: 'true' }),
       ...(conditions && { condition: conditions.join(',') }),
       type: 'TRADE',
       limit: String(pageSize),
@@ -364,7 +419,7 @@ export async function walletPage(
   check(rows.length <= pageSize)
   const tokens = [...new Set(rows.map((t) => t.token))]
   const prices = includeQuotes ? await quotes(tokens) : new Map<string, Quote>()
-  let before = page.at + 60
+  let before = range?.end ?? page.at + 60
   const fills = rows.map((r): Fill => {
     check(r.owner === user && r.at <= before && (!conditions || conditions.includes(r.condition)))
     before = r.at
@@ -379,6 +434,9 @@ export async function walletPage(
       size,
       price,
       amount: mulFloor(price, size, unit),
+      ...(r.reportedAmount !== undefined
+        ? { reportedAmount: r.reportedAmount }
+        : { estimatedAmount: true }),
       outcome: r.outcome || '—',
       title: r.title || '未命名预测',
       payout: null,
