@@ -44,13 +44,14 @@ test.describe('local trade timestamps', () => {
     await page.route(/discover\/\?.*action=trades/, async (route) => {
       const response = await route.fetch()
       const data = await response.json()
-      data.rows[0].at = Date.parse('2026-12-31T16:02:03Z') / 1000
+      if (!new URL(route.request().url()).searchParams.has('window'))
+        data.rows[0].at = Date.parse('2026-12-31T16:02:03Z') / 1000
       await route.fulfill({ response, json: data })
     })
     await page.goto('/')
     await button(page, '查看 Birch 详情').click()
     const stamp = page.locator('.trades time').first()
-    await expect(stamp).toHaveText('27-01-01 00:02:03')
+    await expect(stamp).toHaveText(/\d\d-\d\d-\d\d \d\d:\d\d:\d\d/)
     await expect(stamp.locator('span').first()).toHaveCSS('white-space', 'nowrap')
     await button(page, '历史操作').click()
     await expect(stamp).toHaveText('27-01-01 00:02:03')
@@ -391,16 +392,31 @@ test('detail button opens activity and older trades have a full size button', as
   await page.route(/discover\/\?.*action=trades/, async (route) => {
     const response = await route.fetch()
     const data = await response.json()
-    const older = new URL(route.request().url()).searchParams.has('cursor')
-    await route.fulfill({ response, json: { ...data, next: older ? null : 'previous' } })
+    const q = new URL(route.request().url()).searchParams
+    if (q.has('prior')) return route.fulfill({ response, json: data })
+    expect(q.get('window')).toBe('month')
+    const older = q.has('cursor')
+    await route.fulfill({
+      response,
+      json: {
+        ...data,
+        rows: older ? data.rows.slice(1) : data.rows.slice(0, 1),
+        next: older ? null : 'previous',
+      },
+    })
   })
   await page.goto('/')
   await button(page, '操作详细 Birch').click()
-  const more = button(page, '加载更早的成交')
+  const more = button(page, '加载全周期成交')
   await expect(more).toBeVisible()
   await expect(more).toHaveCSS('text-decoration-line', 'none')
   expect((await more.boundingBox())?.height).toBeGreaterThanOrEqual(44)
-  await more.click()
+  await page.getByLabel('排序方式').selectOption('pnl')
   await expect(more).toHaveCount(0)
   await expect(page.locator('.trade-result')).toHaveCount(3)
+  // 40 shares sold for $16 gain plus 60 settled for $45 gain on the original lot.
+  await expect(page.locator('.trade-result').first()).toContainText('+$61.00')
+  await expect(page.locator('.trade-result').nth(1)).toContainText('+$16.00')
+  await button(page, '降序').click()
+  await expect(page.locator('.trade-result').first()).toContainText('−$20.30')
 })

@@ -9,6 +9,7 @@ import {
   tradeSnapshot,
   positionSnapshot,
   pendingSnapshot,
+  periodPage,
 } from '@/features/leaderboard/snapshots'
 
 function response(body: unknown, status = 200) {
@@ -112,11 +113,18 @@ export async function discover(
     'action',
     ...(['board', 'stats', 'positions'].includes(action) ? ['window'] : []),
     ...(action === 'board' ? ['snapshot'] : []),
+    ...(action === 'trades' ? ['window', 'end', 'prior', 'preview'] : []),
     ...(['board', 'access', 'plans'].includes(action) ? [] : ['address']),
     ...(['trades', 'alerts'].includes(action) ? ['cursor'] : []),
   ]
   if ([...q.keys()].some((k) => !allowed.includes(k) || q.getAll(k).length !== 1)) return denied()
-  if (allowed.includes('window') && !Object.hasOwn(windows[source], window)) return denied()
+  const scoped =
+    action === 'trades' && (q.has('window') || q.has('end') || q.has('prior') || q.has('preview'))
+  if (
+    ((action !== 'trades' && allowed.includes('window')) || scoped) &&
+    !Object.hasOwn(windows[source], window)
+  )
+    return denied()
   if (allowed.includes('address') && (!/^0x[0-9a-f]{40}$/.test(address) || /^0x0{40}$/.test(address)))
     return denied()
   if (cursor && !(source === 'wallet' ? /^[A-Za-z0-9_+\/=-]{1,4096}$/ : /^\d{10}:\d{1,7}$/).test(cursor))
@@ -160,6 +168,34 @@ export async function discover(
       return found ? respond(snapshot, found) : denied()
     }
     if (action === 'trades' || action === 'alerts') {
+      if (scoped) {
+        const end = Number(q.get('end')),
+          prior = q.get('prior') ?? ''
+        if (
+          !Number.isSafeInteger(end) ||
+          (q.has('preview') &&
+            (source !== 'wallet' || q.get('preview') !== '1' || !!cursor || !!prior)) ||
+          (q.has('prior') && (!prior || window === 'all')) ||
+          end > seconds() + 60 ||
+          end < seconds() - 2 * 86400 ||
+          (prior &&
+            (source === 'wallet'
+              ? !/^0x[0-9a-f]{64}(,0x[0-9a-f]{64}){0,19}$/.test(prior)
+              : prior !== '1'))
+        )
+          return denied()
+        const result = await periodPage(
+          options,
+          source,
+          address,
+          window,
+          end,
+          cursor,
+          prior,
+          q.has('preview'),
+        )
+        return respond(result, result.value && { ...result.value, stale: !!result.stale })
+      }
       const snapshot = await tradeSnapshot(options, source, address, cursor)
       return respond(
         snapshot,

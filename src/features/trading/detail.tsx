@@ -1,17 +1,17 @@
-import { useState, useEffect } from 'react'
+import { usePeriod } from './use-period'
+import { periodStart } from './period-activity'
+import { useState, useEffect, useMemo } from 'react'
 import { ArrowUpRight, ChevronDown, Copy, RefreshCw, Layers, Play, Pause } from 'lucide-react'
 import {
   type Target,
   type Fill,
   type Row,
   type WalletPosition,
-  type Pending,
   isOpen,
   unit,
   windows,
 } from '@/types/model'
 import {
-  pendingActivity,
   tradeLines,
   sortedLines,
   type TradeLine,
@@ -73,7 +73,7 @@ function Outcome({ line }: { line: TradeLine }) {
   return (
     <div className="trade-result">
       {pnl === null ? (
-        <small>{missing ? '缺少买入记录' : '待估值'}</small>
+        <small>{missing ? '暂无法核算' : '待估值'}</small>
       ) : (
         <>
           <Gain value={pnl / unit} />/
@@ -168,6 +168,7 @@ function TradeGroup({ rows, first }: { rows: Fill[]; first: boolean }) {
     cost = 0,
     proceeds = 0
   for (const f of rows) {
+    if (f.opening) continue
     const buy = f.side === 'BUY'
     if (buy) cost += f.amount
     else proceeds += f.amount
@@ -180,7 +181,7 @@ function TradeGroup({ rows, first }: { rows: Fill[]; first: boolean }) {
         <Market f={latest} />
         <span className={latest.outcome.toLowerCase() === 'no' ? 'no' : 'yes'}>{latest.outcome}</span>
         <small>
-          {rows.length} 笔{latest.payout !== null ? ' · 已结算' : ''}
+          {rows.filter((f) => !f.opening).length} 笔{latest.payout !== null ? ' · 已结算' : ''}
         </small>
         <ChevronDown size={17} />
       </summary>
@@ -500,6 +501,7 @@ function Current({
 
 export type View = 'activity' | 'positions' | 'replay'
 export function Detail({
+  end,
   t,
   row,
   view,
@@ -509,6 +511,7 @@ export function Detail({
   alert,
 }: {
   t: Target
+  end: number
   row?: Row
   view: View
   show: (v: View) => void
@@ -516,7 +519,6 @@ export function Detail({
   a: Accounts
   alert: () => void
 }) {
-  const { page, busy, failed, more, refresh } = useHistory(t)
   const [copied, copy] = useState('')
   const [revision, reload] = useState(0)
   const [filter, choose] = useState('')
@@ -525,36 +527,36 @@ export function Detail({
   const [sort, setSort] = useState<TradeSort>('time')
   const [ascending, setAscending] = useState(false)
   const [grouped, setGrouped] = useState(false)
-  const pending = view === 'activity' && status === 'pending' && t.source === 'wallet'
-  const [extra, setExtra] = useState<Pending | null>()
-  useEffect(() => {
-    if (!pending) return
-    const c = new AbortController()
-    void read<Pending>({ action: 'pending', source: 'wallet', address: t.address }, c.signal)
-      .then((data) => {
-        if (!c.signal.aborted) setExtra(data)
-      })
-      .catch(() => {
-        if (!c.signal.aborted) setExtra(null)
-      })
-    return () => c.abort()
-  }, [pending, t.address, revision])
-  const activity = pending && extra ? pendingActivity(page?.rows ?? [], extra) : undefined
-  const matches = (title: string) => title.toLowerCase().includes(filter.trim().toLowerCase())
-  const unmatched = activity?.unmatched.filter((p) => matches(p.title)) ?? []
-  const byToken = new Map<string, Fill[]>()
-  for (const f of activity?.rows ?? page?.rows ?? []) {
-    if (!byToken.has(f.token)) byToken.set(f.token, [])
-    byToken.get(f.token)!.push(f)
-  }
-  const groups = [...byToken.values()].filter((items) => matches(items[0].title))
-  const displayed = groups.filter(
-    (g) =>
-      status === 'all' ||
-      (status === 'settled'
-        ? g[0].payout !== null
-        : g[0].payout === null && (g[0].live || g[0].mark !== null)),
+  const scoped = view === 'activity'
+  const history = useHistory(t, !scoped && (view === 'replay' || t.source === 'agent'))
+  const periodData = usePeriod(
+    t,
+    period,
+    end,
+    scoped,
+    sort !== 'time' || ascending || grouped || status !== 'all' || !!filter.trim(),
   )
+  const { page, busy, failed, more, refresh } = scoped ? periodData : history
+  const [limit, setLimit] = useState(100)
+  const query = filter.trim().toLowerCase()
+  const matches = (title: string) => title.toLowerCase().includes(query)
+  const { groups, displayed, lines } = useMemo(() => {
+    const byToken = new Map<string, Fill[]>()
+    for (const f of page?.rows ?? []) {
+      if (!byToken.has(f.token)) byToken.set(f.token, [])
+      byToken.get(f.token)!.push(f)
+    }
+    const groups = [...byToken.values()].filter((items) => items[0].title.toLowerCase().includes(query))
+    const displayed = groups.filter(
+      (g) =>
+        status === 'all' ||
+        (status === 'settled'
+          ? g[0].payout !== null
+          : g[0].payout === null && (g[0].live || g[0].mark !== null)),
+    )
+    const lines = scoped && !grouped ? sortedLines(displayed, sort, ascending) : []
+    return { groups, displayed, lines }
+  }, [page, query, status, sort, ascending, scoped, grouped])
   const labels: Record<string, string> = windows[t.source]
   return (
     <div className="column">
@@ -634,11 +636,10 @@ export function Detail({
           <button
             title="刷新记录"
             aria-label="刷新记录"
-            disabled={busy}
+            disabled={busy && !(view === 'positions' && t.source === 'wallet')}
             className="icon"
             onClick={() => {
-              if (t.source === 'wallet' && (view === 'positions' || pending)) {
-                setExtra(undefined)
+              if (t.source === 'wallet' && view === 'positions') {
                 reload(revision + 1)
               }
               if (view !== 'positions' || t.source !== 'wallet') refresh()
@@ -647,6 +648,27 @@ export function Detail({
             <RefreshCw size={16} />
           </button>
         </div>
+        {scoped && end > 0 && (
+          <div className="hint" role="status">
+            {labels[period]} ·{' '}
+            {period === 'all' ? '全部历史' : time(periodStart({ window: period, end })) + ' 后'} 至{' '}
+            {time(end)}（本地时间） ·{' '}
+            {busy
+              ? '正在核对成交和期初成本，已读取 ' + periodData.count + ' 笔'
+              : failed
+                ? '读取不完整，已暂停排名'
+                : periodData.page?.next
+                  ? '仅预览最近 ' + periodData.page.count + ' 笔，排序时自动加载全周期'
+                  : '已遍历周期内成交 ' + (periodData.page?.count ?? 0) + ' 笔'}
+            {periodData.page &&
+              !periodData.page.next &&
+              !!periodData.page.uncertain &&
+              '，其中 ' + periodData.page.uncertain + ' 笔成交或成本无法核实'}
+            <p>
+              单笔盈亏按公开成交先进先出估算，未平仓按读取时行情估值。买卖行可能对应同一收益，不可相加。无可靠金额或估值的记录排在末尾。榜单为账户级盈亏。
+            </p>
+          </div>
+        )}
         <div className="history-filter inline">
           <input
             type="search"
@@ -659,7 +681,6 @@ export function Detail({
             aria-label="结算状态"
             value={status}
             onChange={(e) => {
-              setExtra(undefined)
               setStatus(e.target.value as Settlement | 'unknown')
             }}
           >
@@ -739,32 +760,20 @@ export function Detail({
                   <>
                     {displayed.length ? (
                       grouped ? (
-                        displayed.map((g, i) => <TradeGroup key={g[0].token} rows={g} first={i === 0} />)
+                        displayed
+                          .slice(0, limit)
+                          .map((g, i) => <TradeGroup key={g[0].token} rows={g} first={i === 0} />)
                       ) : (
-                        <TradeTable lines={sortedLines(displayed, sort, ascending)} />
+                        <TradeTable lines={lines.slice(0, limit)} />
                       )
-                    ) : unmatched.length || (pending && (!extra || extra.partial)) ? null : (
-                      <p className="empty">
-                        {page.next ? '已加载的成交中没有匹配记录' : '暂无匹配的成交'}
-                      </p>
+                    ) : (
+                      <p className="empty">暂无匹配的成交</p>
                     )}
-                    {unmatched.length > 0 && (
-                      <HoldingList title="未平仓 · 暂缺买入明细" rows={unmatched} />
+                    {(grouped ? displayed.length : lines.length) > limit && (
+                      <button className="more outline" onClick={() => setLimit((n) => n + 100)}>
+                        显示更多结果
+                      </button>
                     )}
-                    {pending && extra === undefined && (
-                      <p className="hint" role="status">
-                        正在核对未平仓的历史成交…
-                      </p>
-                    )}
-                    {pending && extra === null && (
-                      <p className="hint" role="alert">
-                        未能核对未平仓记录，请刷新重试。
-                      </p>
-                    )}
-                    {pending && extra?.partial && (
-                      <p className="hint">部分未结算成交尚未加载，可继续查看更早的成交。</p>
-                    )}
-                    {pending && extra?.stale && <p className="hint">未平仓记录使用上次快照。</p>}
                   </>
                 ) : view === 'replay' ? (
                   <Timeline
@@ -813,7 +822,7 @@ export function Detail({
                 {page.missing && <p className="hint">部分市场估值或结算信息缺失，已保留未知状态。</p>}
                 {page.next && !busy && (
                   <button className="more outline" onClick={more}>
-                    加载更早的成交 <ChevronDown size={16} />
+                    {scoped ? '加载全周期成交' : '加载更早的成交'} <ChevronDown size={16} />
                   </button>
                 )}
               </>

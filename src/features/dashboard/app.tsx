@@ -328,6 +328,7 @@ function Dashboard({
           <div className="layout">
             {opened ? (
               <Detail
+                end={Math.floor((metric === 'roi' ? row?.proof?.cutoff : undefined) ?? data?.at ?? 0)}
                 key={key(opened)}
                 t={opened}
                 row={row}

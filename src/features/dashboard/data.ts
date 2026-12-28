@@ -243,7 +243,7 @@ export function pageOf(t: Target, cursor: string, signal?: AbortSignal, pass?: s
     pass,
   )
 }
-export function useHistory(t: Target) {
+export function useHistory(t: Target, enabled = true) {
   const [page, setPage] = useState<Page>()
   const [busy, setBusy] = useState(true)
   const [failed, fail] = useState(false)
@@ -275,12 +275,13 @@ export function useHistory(t: Target) {
     [address, source, name],
   )
   useEffect(() => {
+    if (!enabled) return
     const c = new AbortController()
     void Promise.resolve().then(() => {
       if (!c.signal.aborted) return load('', c.signal)
     })
     return () => c.abort()
-  }, [load])
+  }, [load, enabled])
   return { page, busy, failed, more: () => load(page?.next || ''), refresh: () => load('') }
 }
 

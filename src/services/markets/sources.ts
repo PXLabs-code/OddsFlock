@@ -393,9 +393,9 @@ export async function quotes(ids: string[], agent = false, checkpoint?: () => Pr
 
 // Stick to the same wallet activity feed across all pages. Deposits, redemptions
 // and other non-trade activity must never enter a paper account.
-export function activityPage(raw: unknown) {
+export function activityPage(raw: unknown, limit = pageSize) {
   const { data } = obj(raw)
-  check(Array.isArray(data) && data.length <= pageSize && data.every((row) => obj(row).type === 'TRADE'))
+  check(Array.isArray(data) && data.length <= limit && data.every((row) => obj(row).type === 'TRADE'))
   const page = tradePage(raw)
   return {
     ...page,
@@ -412,7 +412,10 @@ export async function walletPage(
   includeQuotes = true,
   conditions?: string[],
   range?: { start: number; end: number },
+  periodScan = false,
+  preview = false,
 ): Promise<Page> {
+  const limit = periodScan ? 500 : pageSize
   const page = await poly.read(
     'activity',
     {
@@ -422,16 +425,34 @@ export async function walletPage(
         : { full_history: 'true' }),
       ...(conditions && { condition: conditions.join(',') }),
       type: 'TRADE',
-      limit: String(pageSize),
+      limit: String(limit),
+      ...(periodScan ? { sort_by: 'TIMESTAMP', sort_direction: 'DESC' } : {}),
       ...(cursor ? { cursor } : {}),
     },
     poly.deadline(),
-    activityPage,
+    (v) => {
+      if (periodScan) check(typeof obj(obj(v).pagination).has_more === 'boolean')
+      return activityPage(v, limit)
+    },
+    false,
+    periodScan ? 'period-v1' : '',
   )
   const { rows, next } = page.value
-  check(rows.length <= pageSize)
+  check(rows.length <= limit)
   const tokens = [...new Set(rows.map((t) => t.token))]
-  const prices = includeQuotes ? await quotes(tokens) : new Map<string, Quote>()
+  const prices = new Map<string, Quote>()
+  if (includeQuotes && !(preview && next)) {
+    const width = periodScan ? 100 : tokens.length
+    for (let i = 0; i < tokens.length; i += width) {
+      const batch = tokens.slice(i, i + width)
+      const maps = await Promise.all(
+        Array.from({ length: periodScan ? Math.ceil(batch.length / 25) : 1 }, (_, j) =>
+          quotes(periodScan ? batch.slice(j * 25, j * 25 + 25) : batch),
+        ),
+      )
+      for (const map of maps) for (const [id, q] of map) prices.set(id, q)
+    }
+  }
   let before = range?.end ?? page.at + 60
   const fills = rows.map((r): Fill => {
     check(r.owner === user && r.at <= before && (!conditions || conditions.includes(r.condition)))
@@ -460,9 +481,9 @@ export async function walletPage(
     }
   })
   return {
-    rows: [...new Map(fills.map((f) => [f.id, f])).values()],
+    rows: periodScan ? fills : [...new Map(fills.map((f) => [f.id, f])).values()],
     next,
     at: page.at,
-    missing: prices.size < tokens.length,
+    missing: !(preview && next) && prices.size < tokens.length,
   }
 }

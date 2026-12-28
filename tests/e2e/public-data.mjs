@@ -15,7 +15,10 @@ export function fixture(url, asOf) {
       proxy_wallet: user || wallet(8),
       condition_id: hash(1),
       token_id,
-      timestamp: asOf - age,
+      timestamp:
+        (q.get('sort_direction') === 'DESC' && !q.has('side') && Number(q.get('start')) > 1
+          ? Math.min(asOf, Number(q.get('end')))
+          : asOf) - age,
       side,
       price,
       size,

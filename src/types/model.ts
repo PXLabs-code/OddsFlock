@@ -53,6 +53,8 @@ export function boardRefreshAt(source: Source, data: Board) {
 }
 export const boardMaxAge = 6 * 3600
 export type Fill = {
+  opening?: boolean
+  unverified?: boolean
   id: string
   at: number
   token: string

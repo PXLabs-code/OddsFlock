@@ -94,12 +94,22 @@ export type TradeLine = {
 
 export function tradeLines(rows: Fill[]): TradeLine[] {
   const results = tradeResults(rows)
-  return rows.map((fill) => {
-    const { action, missing, realized, open } = results.get(fill.id)!
-    const pnl = missing || open?.pnl === null ? null : (realized?.pnl ?? 0) + (open?.pnl ?? 0)
-    const cost = (realized?.cost ?? 0) + (open?.cost ?? 0)
-    return { fill, action, missing, pnl, roi: cost && pnl !== null ? pnl / cost : null }
-  })
+  return rows
+    .filter((f) => !f.opening)
+    .map((fill) => {
+      const { action, missing, realized, open } = results.get(fill.id)!
+      if (fill.unverified)
+        return {
+          fill,
+          action: fill.side === 'BUY' ? '买入' : '卖出',
+          missing: true,
+          pnl: null,
+          roi: null,
+        }
+      const pnl = missing || open?.pnl === null ? null : (realized?.pnl ?? 0) + (open?.pnl ?? 0)
+      const cost = (realized?.cost ?? 0) + (open?.cost ?? 0)
+      return { fill, action, missing, pnl, roi: cost && pnl !== null ? pnl / cost : null }
+    })
 }
 
 export function sortedLines(groups: Fill[][], sort: TradeSort, ascending: boolean) {

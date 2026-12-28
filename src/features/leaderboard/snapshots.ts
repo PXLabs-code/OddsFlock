@@ -1,4 +1,5 @@
 import type { Period } from '@/types/markets'
+import { periodStart } from '@/features/trading/period-activity'
 import {
   type Board,
   type Source,
@@ -196,6 +197,50 @@ export async function boardSnapshot(runtime: Runtime, source: Source, window: st
   if (snapshot.value && (snapshot.value.partial || boardRefreshAt(source, snapshot.value) <= seconds()))
     snapshot.stale = true
   return snapshot
+}
+export async function periodPage(
+  runtime: Runtime,
+  source: Source,
+  address: string,
+  window: string,
+  end: number,
+  cursor: string,
+  prior: string,
+  preview = false,
+) {
+  const boundary = periodStart({ window, end })
+  const from = prior ? 0 : boundary,
+    to = prior ? boundary : end
+  if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 0 || to <= from)
+    throw Error('BAD_RANGE')
+  const id = await fingerprint([address, window, end, cursor, prior, preview])
+  return cached(
+    { db: runtime.db },
+    'detail:' + source + ':period:' + id,
+    900,
+    3600,
+    async () => {
+      if (source === 'agent' && cursor && Number(cursor.split(':')[0]) !== to) throw Error('CURSOR')
+      const page =
+        source === 'wallet'
+          ? await walletPage(
+              address,
+              cursor,
+              !prior,
+              prior ? prior.split(',') : undefined,
+              { start: from + 1, end: to },
+              true,
+              preview,
+            )
+          : await agentPage(address, cursor || to + ':0')
+      if (page.next && (page.next === cursor || !page.rows.length)) throw Error('CURSOR')
+      if (source === 'wallet' && page.rows.some((f) => f.at <= from || f.at > to))
+        throw Error('OUTSIDE_PERIOD')
+      const rows = page.rows.filter((f) => f.at > from && f.at <= to)
+      return { data: { ...page, rows, next: rows.length === page.rows.length ? page.next : null } }
+    },
+    () => retryAfter(source === 'agent' ? 'bets' : 'wallet'),
+  )
 }
 export function tradeSnapshot(runtime: Runtime, source: Source, address: string, cursor: string) {
   return cached(

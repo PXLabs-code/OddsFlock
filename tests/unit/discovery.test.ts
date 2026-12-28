@@ -1,4 +1,5 @@
 import { cached } from '@/services/cache/store'
+import { scanPeriod, periodStart, type FetchPage } from '@/features/trading/period-activity'
 import { ranked } from '@/features/leaderboard/snapshots'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -49,6 +50,77 @@ function buy(at: number, overrides: Partial<Fill> = {}): Fill {
     ...overrides,
   }
 }
+const range = { window: 'month', end: 1800000000 }
+const start = periodStart(range)
+const scan = (load: FetchPage, full = true) => scanPeriod('wallet', range, load, full, () => {})
+test('period scans bring in FIFO inventory without ranking prior buys', async () => {
+  const sale = buy(range.end, { side: 'SELL', condition: hash, reportedAmount: 85 * unit })
+  const old = buy(start, { condition: hash, reportedAmount: 20 * unit })
+  const recent = buy(start + 10, { condition: hash, reportedAmount: 70 * unit, mark: unit })
+  const load: FetchPage = async (cursor, prior) => ({
+    rows: prior ? [old] : cursor ? [recent] : [sale],
+    at: range.end,
+    next: cursor || prior ? null : 'older',
+  })
+  const preview = await scan(load, false)
+  assert.equal(sortedLines([preview.rows], 'pnl', false)[0].pnl, null)
+  const result = await scan(load)
+  assert.equal(result.count, 2)
+  assert.deepEqual(
+    sortedLines([result.rows], 'pnl', false).map((l) => l.pnl),
+    [65 * unit, null],
+  )
+  assert.equal(periodStart({ window: 'all', end: range.end }), 0)
+  for (const [window, days] of Object.entries({
+    day: 1,
+    week: 7,
+    month: 30,
+    '7d': 7,
+    '30d': 30,
+    '90d': 90,
+    '1y': 365,
+  }))
+    assert.equal(periodStart({ window, end: range.end }), range.end - days * 86400)
+})
+test('missing pages, cursor cycles and violations of the period cannot yield rankings', async () => {
+  const row = buy(start + 1, { reportedAmount: unit })
+  const page = { rows: [row], next: 'next', at: range.end }
+  await assert.rejects(
+    scan(async () => page),
+    /CURSOR/,
+  )
+  await assert.rejects(
+    scan(async (cursor) => {
+      if (cursor) throw Error('offline')
+      return page
+    }),
+    /offline/,
+  )
+  for (const at of [start, range.end + 1])
+    await assert.rejects(
+      scan(async () => ({ ...page, rows: [buy(at)] })),
+      /TIME_ORDER/,
+    )
+  await assert.rejects(
+    scan(async () => ({ ...page, stale: true })),
+    /INCOMPLETE/,
+  )
+})
+test('duplicate observations and absent amounts stay unranked while other tokens remain usable', async () => {
+  const r = buy(start + 3, { reportedAmount: unit, payout: unit })
+  const result = await scan(async () => ({
+    rows: [
+      r,
+      r,
+      buy(start + 2, { token: '2' }),
+      buy(start + 1, { token: '3', reportedAmount: unit, payout: unit }),
+    ],
+    next: null,
+    at: range.end,
+  }))
+  assert.equal(result.uncertain, 2)
+  assert.equal(result.rows.find((f) => f.token === '3')?.unverified, undefined)
+})
 test('wallet activity only accepts trades and preserves the pagination cursor', () => {
   const entry = {
     type: 'TRADE',
