@@ -13,6 +13,6 @@
 
 ## 部署边界
 
-- [站点发信模块](../src/v7/mail.ts)只使用服务端 Web Crypto 和 fetch。脚本只返回请求编号和处理结果，服务器仅对 Google 指定的[内容回执](https://developers.google.com/apps-script/guides/content)发起不带请求体的 GET，不向登录页面或第三方转发验证码。
+- [站点发信模块](../src/services/email/mail.ts)只使用服务端 Web Crypto 和 fetch。脚本只返回请求编号和处理结果，服务器仅对 Google 指定的[内容回执](https://developers.google.com/apps-script/guides/content)发起不带请求体的 GET，不向登录页面或第三方转发验证码。
 - 邮件服务无须 Gmail 密码。更换密钥会使未完成的验证码失效。密钥泄露时停用部署、轮换两端密钥并复核配额。停用邮件时移除站点配置并重新部署。已有会话在过期或退出前仍可继续使用，暂停发信期间不能注册或重新登录。
 - VPS 上可复用发信模块和 Apps Script，也可以替换为自己的邮件投递服务。系统使用独立的邮箱验证码和数据库会话，忽略平台身份头。迁移时保留账户、收藏和交易历史，重新验证邮箱。开发与正式环境请使用独立脚本和密钥，见 [VPS 部署](vps.md)。

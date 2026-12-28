@@ -76,7 +76,7 @@
 - **复现和实际**　用同一有效会话或同一个已放弃的挑战 Cookie 并发申请三次。对照的放弃挑战路径可得到三份新挑战。
 - **预期和根因**　应只有一个请求可以替换旧凭据。读取旧状态和签发操作分离，且已移除的旧记录不能为后到请求提供互斥。
 - **修复和文件**　`src/web3/auth/store.ts` 与 `server.ts` 对会话快照执行条件更新，待处理凭据按旧摘要保留 15 秒替换窗口，冲突返回 `409` 且无新 Cookie。过期后仍允许显式恢复。
-- **回归、验收和剩余风险**　`tests/wallet-auth.test.ts` 和 `tests/d1.integration.ts` 均验证一个成功、两个冲突。没有共同 Cookie 的全新标签页需结合 Web Locks 与最终身份读回，不能靠服务器猜测浏览器身份。兼容旧客户端省略 `expected` 的边界见[协议](auth.md)。
+- **回归、验收和剩余风险**　`tests/wallet-auth.test.ts` 和 `tests/d1.integration.ts` 均验证一个成功、两个冲突。没有共同 Cookie 的全新标签页需结合 Web Locks 与最终身份读回，不能靠服务器猜测浏览器身份。兼容旧客户端省略 `expected` 的边界见[协议](https://github.com/PXLabs-code/OddsFlock/blob/da99f5e24b52bf4a9e685407b540224f2785f334/docs/auth.md)。
 
 ## AUTH-09 · 来源与会话错误分类
 
@@ -124,7 +124,7 @@
 
 - **复现和实际**　会话接口可用，但 `127.0.0.1` 首次载入后钱包按钮仍禁用。Windows 浏览器的首轮开发页登录回归 8/12，4 项失败或超时。相同服务在 `localhost` 能交互。
 - **预期和根因**　两个入口都应完成页面初始化。观察到 `/_next/hmr` 在 IPv4 地址下无接收帧且发生连接错误，开发服务器记录了来源阻断，客户端尚未发起会话查询。
-- **修复和文件**　[next.config.ts](../next.config.ts)给开发资源增加精确的 `127.0.0.1` 例外。钱包 API 无变化。新增[开发模式测试配置](../scripts/docker-dev.config.ts)并由 [QA 入口](../docker/wallet-qa.sh)调用。
+- **修复和文件**　[next.config.ts](../next.config.ts)给开发资源增加精确的 `127.0.0.1` 例外。钱包 API 无变化。新增[开发模式测试配置](https://github.com/PXLabs-code/OddsFlock/blob/da99f5e24b52bf4a9e685407b540224f2785f334/scripts/docker-dev.config.ts)并由 [QA 入口](https://github.com/PXLabs-code/OddsFlock/blob/da99f5e24b52bf4a9e685407b540224f2785f334/docker/wallet-qa.sh)调用。
 - **回归、验收和剩余风险**　两种主机的开发连接均收到帧且无连接错误，钱包入口可交互。Windows 宿主机和 Linux 容器分别独立跑过 12/12。该检查不覆盖真正的扩展或移动钱包。
 
 ## DEV-03 · Compose Watch 首次同步过慢

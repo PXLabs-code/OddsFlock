@@ -1,8 +1,7 @@
-// Only the public Next export and the wallet and agent handlers are bundled.
+// Only the public Next export and the discovery and paper-account handlers are bundled.
 // Never copy the project tree or .env files.
-import { releaseInputs } from './release-inputs.mjs'
+import { applied, releaseInputs } from './release-inputs.mjs'
 import { build } from 'esbuild'
-import { verifySdk } from './build-sdk.mjs'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, writeFile, readdir, rename, lstat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -25,15 +24,12 @@ assert(!origin.username && !origin.password)
 assert(!process.env.NEXT_PUBLIC_BASE_PATH, 'Worker requires a root deployment')
 assert(
   !process.env.NEXT_PUBLIC_SUPABASE_URL && !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-  'The wallet-only Worker does not use Supabase. Remove Supabase settings before building.',
+  'The Worker does not use Supabase. Remove Supabase settings before building.',
 )
 if (!process.env.WALLET_ORIGIN)
   console.warn('Local build only: public sign-in disabled. Set WALLET_ORIGIN for deployment.')
 const hash = (data) => createHash('sha256').update(data).digest('base64')
 const types = {
-  '.py': 'text/plain; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.sha256': 'text/plain; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
@@ -43,29 +39,8 @@ const types = {
 }
 
 // The CSP permits self-hosted scripts. Only ship Next's generated assets,
-// the ETH pages and their RSC payloads, the brand mark and local fonts.
-const routes = [
-  '.',
-  'markets',
-  'en',
-  'docs',
-  'en/docs',
-  'agents',
-  'en/agents',
-  'delegate',
-  'en/delegate',
-  'status',
-  'en/status',
-  'positions',
-  'en/positions',
-  'verify',
-  'en/verify',
-  'eth',
-  'en/eth',
-  'portfolio',
-  'web3',
-  'web3/receipts',
-]
+// the dashboard and its RSC payloads, the brand mark and local fonts.
+const routes = ['.']
 const pages = new Set([...routes, '404', '_not-found'])
 // Next 16.5 exports nested segment files with native separators on Windows.
 // Map only the exact known page/segment pairs to the browser's flat filenames.
@@ -79,7 +54,6 @@ const windowsSegments = new Map(
 )
 function isPublicAsset(path) {
   if (path.split('/').some((p) => p.startsWith('.'))) return false
-  if (/^sdk\/(?:(?:v[23]|delegate)\.mjs|oddsflock\.py)(?:\.sha256)?$/.test(path)) return true
   if (path === '404.html' || path === 'mark.svg') return true
   const file = basename(path)
   const dir = dirname(path)
@@ -131,12 +105,7 @@ for (const relative of paths) {
   assert(info.isFile() && isPublicAsset(path), 'Unexpected public file: ' + path)
   const type = types[extname(path)]
   assert(type, 'Unknown public file type: ' + path)
-  // English entry points must have the right document language before hydration too.
-  const source = await readFile(file)
-  const raw =
-    path.startsWith('en/') && path.endsWith('.html')
-      ? Buffer.from(source.toString('utf8').replace('<html lang="zh-CN"', '<html lang="en"'))
-      : source
+  const raw = await readFile(file)
   const binary = !type.startsWith('text/') && type !== 'image/svg+xml'
   const data = raw.toString(binary ? 'base64' : 'utf8')
   const entry = { binary, type, data, etag: '"' + hash(raw) + '"' }
@@ -166,10 +135,7 @@ for (const route of [
   ...routes.map((dir) => posix.join('/', dir, 'index.html')),
 ])
   assert(assets[route], route + ' missing')
-await verifySdk(join(input, 'sdk'))
-// Contracts and networks may change between a local build and packaging.
-// Freeze these inputs before esbuild reads them so an older release cannot
-// be packaged using new deployment coordinates.
+// Bind packaging to the exact input files used for this build.
 const sha256 = {}
 for (const path of await releaseInputs(root)) {
   const source = join(root, path)
@@ -204,32 +170,18 @@ assert((await lstat(join(root, journalPath))).isFile(), 'Expected a regular migr
 const journalBytes = await readFile(join(root, journalPath))
 const journal = JSON.parse(journalBytes.toString('utf8'))
 assert.equal(journal.dialect, 'sqlite')
-assert.equal(journal.entries[0]?.tag, '0000_wallet')
-assert.equal(journal.entries[1]?.tag, '0001_observations')
-assert.equal(journal.entries[2]?.tag, '0002_agent_forecasts')
+for (const [idx, [tag]] of applied.entries()) assert.equal(journal.entries[idx]?.tag, tag)
 for (const [index, entry] of journal.entries.entries()) {
   assert.equal(entry.idx, index)
   assert(/^\d{4}_[\w-]+$/.test(entry.tag))
   const path = 'drizzle/' + entry.tag + '.sql'
   assert(!files.has(path) && (await lstat(join(root, path))).isFile(), 'Unexpected migration: ' + path)
   const sql = await readFile(join(root, path))
-  if (index === 2)
+  if (index < applied.length)
     assert.equal(
       createHash('sha256').update(sql).digest('hex'),
-      '5f66211fec9b88aa8f0e7a76e9e9384c8b983b7f2af850a261786d3a0602d1a0',
-      'Never change the forecast migration',
-    )
-  if (index === 1)
-    assert.equal(
-      createHash('sha256').update(sql).digest('hex'),
-      '11f45e3711fb0749507f10562304c31bc9786dd80a21a93504a4188004dc3bc4',
-      'Never change the applied oracle observation migration',
-    )
-  if (!index)
-    assert.equal(
-      createHash('sha256').update(sql).digest('hex'),
-      '58d6ecbea62ff78d94d40e5cd99cd0ae2d9b217aa210535c074cb2a5dfa878ad',
-      'Never change the applied wallet migration',
+      applied[index][1],
+      'Modified applied migration: ' + path,
     )
   files.set(path, sql)
 }
@@ -237,7 +189,7 @@ files.set(journalPath, journalBytes)
 // Local receipt only. Packaging checks for stale or mixed builds and never
 // includes this receipt, the source tree or the rest of dist/ in site.tar.
 for (const [path, bytes] of files) sha256[path] = hash(bytes)
-files.set('release.json', JSON.stringify({ origin: origin.origin, chainId: 84538453, sha256 }) + '\n')
+files.set('release.json', JSON.stringify({ origin: origin.origin, sha256 }) + '\n')
 for (const dir of ['', 'server', 'drizzle', 'drizzle/meta']) {
   const path = join(output, dir)
   await mkdir(path, { recursive: true })

@@ -68,7 +68,6 @@ export async function createApp({ origin, filename, mailUrl, mailSecret }) {
   const db = openStore(filename)
   const env = {
     DB: db,
-    WALLET_READ_ONLY: '1',
     ODDSFLOCK_MAIL_SECRET: mailSecret,
     ODDSFLOCK_MAIL_URL: mailUrl,
   }
