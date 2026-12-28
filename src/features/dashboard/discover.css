@@ -311,6 +311,9 @@
   }
   & .rank-grid > :nth-child(3),
   & .rank-grid > :nth-child(4) {
+    font-family: Arial, 'Liberation Sans', sans-serif;
+    font-variant-numeric: lining-nums tabular-nums;
+    font-kerning: none;
     text-align: right;
     justify-content: flex-end;
     padding-right: 6%;
@@ -327,7 +330,7 @@
     font-weight: 610;
   }
   & .labels > :nth-child(2) {
-    padding-left: 12px;
+    padding-left: 8px;
   }
   & .rank-actions {
     display: grid;
@@ -349,7 +352,7 @@
   }
   & .rank-row strong {
     font-size: clamp(14px, 1.21vw, 19px);
-    letter-spacing: -0.45px;
+    letter-spacing: normal;
     white-space: nowrap;
   }
   & .rank-row:hover {
@@ -392,11 +395,13 @@
     padding-left: 8px;
   }
   & .person > button:first-child {
+    flex: 1;
     min-width: 0;
     text-align: left;
   }
   & .person .icon {
-    align-self: flex-start;
+    flex: 0 0 24px;
+    align-self: center;
     color: var(--muted);
     min-width: 24px;
     height: 24px;
@@ -405,6 +410,9 @@
     gap: 12px;
     min-width: 0;
     text-align: left;
+  }
+  & .person .identity svg {
+    flex-shrink: 0;
   }
   & .identity > div {
     min-width: 0;
@@ -650,7 +658,7 @@
   }
   & .numbers {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 16px;
     margin-top: 20px;
@@ -660,6 +668,8 @@
     color: var(--muted);
   }
   & .numbers > div {
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
     flex: 1;
     display: grid;
     gap: 3px;
@@ -947,7 +957,8 @@
       padding: 0 8px;
       grid-template-columns: 5% minmax(0, 1.8fr) 18% 18% 10% 13% 11%;
     }
-    & .person {
+    & .person,
+    & .labels > :nth-child(2) {
       padding-left: 4px;
     }
     & .identity {
@@ -1200,7 +1211,7 @@
     }
     & .rank-grid {
       display: grid;
-      grid-template-columns: 9% minmax(0, 1fr) 31% 58px;
+      grid-template-columns: 9% minmax(0, 1fr) max(112px, 31%) 58px;
       grid-template-rows: 1fr 1fr;
       min-height: 73px;
       padding: 8px;
@@ -1253,7 +1264,8 @@
       height: 24px;
       font-size: 12px;
     }
-    & .person {
+    & .person,
+    & .labels > :nth-child(2) {
       padding: 0;
     }
     & .person .identity svg {
@@ -1407,7 +1419,7 @@
   }
   .discovery .rank-grid {
     padding-inline: 5px;
-    grid-template-columns: 8% minmax(0, 1fr) 34% 54px;
+    grid-template-columns: 8% minmax(0, 1fr) max(106px, 34%) 54px;
   }
   .discovery .rank-grid strong {
     font-size: 12px;
@@ -1520,9 +1532,7 @@
     & .group tbody td:first-child time {
       width: auto;
     }
-    & tbody td:first-child time::after {
-      content: ' UTC';
-    }
+
     & .group td:nth-child(2),
     & .journal td:nth-child(3) {
       justify-self: end;
@@ -1751,5 +1761,101 @@
   }
   .discovery .plan.account-entry {
     padding: 6px 7px;
+  }
+}
+.discovery .history {
+  & table {
+    font-variant-numeric: tabular-nums;
+  }
+  & td time span {
+    white-space: nowrap;
+    display: inline-block;
+  }
+  & .positions .prediction {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 130px;
+    width: 48%;
+    font-size: 14px;
+  }
+  & .positions .prediction a {
+    display: inline;
+  }
+  & .positions td:nth-child(2) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-width: 150px;
+  }
+  & .position-heading {
+    margin-block: 16px 10px;
+  }
+  & .playback {
+    margin-block: 0 16px;
+    gap: 12px;
+  }
+  & .playback small {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+}
+@media (min-width: 761px) {
+  .discovery .history {
+    & td time span {
+      display: block;
+    }
+    & td time span + span {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 3px;
+    }
+    & .trade-result {
+      font-size: 0;
+    }
+    & .trade-result strong,
+    & .trade-result small {
+      display: block;
+      font-size: 13px;
+    }
+    & .trade-result strong + strong {
+      font-size: 12px;
+      font-weight: 500;
+    }
+    & .trades .prediction {
+      width: 32%;
+      overflow-wrap: anywhere;
+    }
+    & .trades td {
+      font-size: 13px;
+    }
+  }
+}
+@media (max-width: 760px) {
+  .discovery .history {
+    & .positions .position-row {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    & .positions .position-row .prediction {
+      width: 100%;
+      grid-column: 1/-1;
+    }
+    & .positions td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      margin-bottom: 3px;
+    }
+    & .positions td:nth-child(odd):not(:first-child) {
+      text-align: right;
+    }
+    & .positions td:nth-child(2) {
+      max-width: none;
+    }
+    & .positions td time {
+      width: auto;
+    }
+    & .playback input {
+      min-width: 0;
+    }
   }
 }

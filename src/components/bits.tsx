@@ -9,7 +9,18 @@ import type { Accounts } from '@/features/dashboard/data'
 
 export const short = (address: string) => address.slice(0, 6) + '…' + address.slice(-4)
 export const name = (t: Target) => (/^0x[\da-f]{40}$/i.test(t.name) ? short(t.name) : t.name)
-export const time = (s: number) => new Date(s * 1000).toISOString().slice(5, 16).replace('T', ' ')
+export function localStamp(seconds: number) {
+  const d = new Date(seconds * 1000)
+  const two = (n: number) => String(n).padStart(2, '0')
+  return {
+    date: [d.getFullYear() % 100, d.getMonth() + 1, d.getDate()].map(two).join('-'),
+    clock: [d.getHours(), d.getMinutes(), d.getSeconds()].map(two).join(':'),
+  }
+}
+export function time(seconds: number) {
+  const { date, clock } = localStamp(seconds)
+  return date.replaceAll('-', '\u2011') + ' ' + clock.slice(0, 5)
+}
 const money = (n: number, d = 2) =>
   Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })
 export const usd = (n: number, d = 2) => (n < 0 ? '−' : '') + '$' + money(n, d)
@@ -25,7 +36,7 @@ export function Gain({
   rate?: boolean
   d?: number
 }) {
-  if (value === null) return <>—</>
+  if (value === null) return <strong>—</strong>
   return (
     <strong className={value > 0 ? 'gain' : value < 0 ? 'loss' : ''}>
       {value < 0 ? '−' : value > 0 ? '+' : ''}

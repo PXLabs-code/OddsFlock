@@ -96,9 +96,8 @@ export function Portfolio({
             </div>
           </div>
           <p className="hint">
-            开始于 {time(b.started)} UTC ·{' '}
-            {b.updated > b.started ? '同步至 ' + time(b.updated) : '等待同步'} ·{' '}
-            {b.target.source === 'agent' ? 'Olas' : 'Polymarket'}
+            开始于 {time(b.started)} · {b.updated > b.started ? '同步至 ' + time(b.updated) : '等待同步'}{' '}
+            · {b.target.source === 'agent' ? 'Olas' : 'Polymarket'}
           </p>
           <div className="split">
             <span>
@@ -255,7 +254,7 @@ export function AlertPanel({
                 </button>
               </div>
               <p className="hint">
-                {a.messages['alerts' + key(w.target)] || '检查至 ' + time(w.updated) + ' UTC'}
+                {a.messages['alerts' + key(w.target)] || '检查至 ' + time(w.updated)}
               </p>
               {w.recent.length === 0 && <small>等待该钱包的新交易</small>}
               {w.recent.map((f) => (

@@ -147,7 +147,7 @@ export function Unified({ a, home }: { a: Accounts; home: () => void }) {
               <div>
                 <Identity t={p.target} />
                 <small>
-                  {p.paused ? '已暂停跟随' : '同步至 ' + time(p.checked) + ' UTC'} ·{' '}
+                  {p.paused ? '已暂停跟随' : '同步至 ' + time(p.checked)} ·{' '}
                   {r.mode === 'fixed' ? '$' + r.value + ' / 笔' : r.value + '% · 上限 $' + r.cap} · 止盈{' '}
                   {r.take ? r.take + '%' : '关闭'} · 止损 {r.stop ? r.stop + '%' : '关闭'}
                 </small>
@@ -211,7 +211,7 @@ export function Unified({ a, home }: { a: Accounts; home: () => void }) {
               <small>
                 {sourceName(h.target)} · {qty(h.shares)} 份 · 成本 {micro(h.cost)} · 买一{' '}
                 {h.bid === null ? '暂无' : price(h.bid)}
-                {h.marked > 0 && ' · ' + time(h.marked) + ' UTC'}
+                {h.marked > 0 && ' · ' + time(h.marked)}
               </small>
               {h.liquid && (
                 <small>
@@ -242,7 +242,7 @@ export function Unified({ a, home }: { a: Accounts; home: () => void }) {
                 {r.action} · {r.title} · {r.outcome}
               </b>
               <small>
-                {sourceName(r.target)} · {time(r.at)} UTC
+                {sourceName(r.target)} · {time(r.at)}
               </small>
               {r.cashAfter !== undefined && (
                 <details className="hint">
@@ -253,7 +253,7 @@ export function Unified({ a, home }: { a: Accounts; home: () => void }) {
                   </small>
                   {r.sourceAt && (
                     <small>
-                      来源成交 {time(r.sourceAt)} UTC · 价量金额 {micro(r.sourceAmount ?? 0, 6)}
+                      来源成交 {time(r.sourceAt)} · 价量金额 {micro(r.sourceAmount ?? 0, 6)}
                       {r.reportedAmount !== undefined && ' · 公开成交额 ' + micro(r.reportedAmount, 6)}
                     </small>
                   )}
@@ -264,7 +264,7 @@ export function Unified({ a, home }: { a: Accounts; home: () => void }) {
                         ' · 对应跟单持仓 ' + qty(r.eligibleShares) + ' 份'}
                     </small>
                   )}
-                  {r.quoteAt && <small>行情 {time(r.quoteAt)} UTC</small>}
+                  {r.quoteAt && <small>行情 {time(r.quoteAt)}</small>}
                   {r.rule && (
                     <small>
                       规则版本 {r.rulesVersion} ·{' '}

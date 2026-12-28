@@ -203,7 +203,7 @@ export function Ranking({
             {!roi && data.profitRows
               ? '平台采集截至 ' + time(data.at)
               : '截至 ' + time(data.cutoff ?? data.at)}{' '}
-            UTC
+            本地时间
           </small>
         </div>
       )}

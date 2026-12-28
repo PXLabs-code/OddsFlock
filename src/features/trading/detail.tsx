@@ -27,6 +27,7 @@ import {
   price,
   qty,
   time,
+  localStamp,
   Portrait,
   name,
   short,
@@ -35,9 +36,13 @@ import {
 
 function tradeTime(at: number) {
   const iso = new Date(at * 1000).toISOString()
+  const { date, clock } = localStamp(at)
   return (
-    <time dateTime={iso} title={iso}>
-      {iso.slice(0, 19).replace('T', ' ')}
+    <time
+      dateTime={iso}
+      title={date + ' ' + clock + ' · ' + Intl.DateTimeFormat().resolvedOptions().timeZone}
+    >
+      <span>{date}</span> <span>{clock}</span>
     </time>
   )
 }
@@ -60,6 +65,9 @@ function Market({ f }: { f: Pick<Fill, 'eventSlug' | 'marketSlug' | 'title'> }) 
   )
 }
 
+function quantity(n: number) {
+  return n.toLocaleString('en-US', { maximumFractionDigits: Math.abs(n) < 0.01 ? 6 : 2 })
+}
 function Outcome({ line }: { line: TradeLine }) {
   const { pnl, roi, missing } = line
   return (
@@ -91,7 +99,7 @@ function TradeTable({
       <table className={grouped ? 'legs' : 'trades'}>
         <thead>
           <tr>
-            <th>时间 (UTC)</th>
+            <th>时间 (本地)</th>
             {!grouped && <th>预测事件</th>}
             <th>操作 · 方向</th>
             <th>成交价</th>
@@ -123,9 +131,11 @@ function TradeTable({
                   </span>
                 </td>
                 <td data-label="成交价">{price(f.price)}</td>
-                <td data-label="份额">{qty(f.size)}</td>
-                <td data-label="成交额">
-                  {micro(f.reportedAmount ?? f.amount, 3)}
+                <td data-label="份额" title={qty(f.size)}>
+                  {quantity(f.size / unit)}
+                </td>
+                <td data-label="成交额" title={micro(f.reportedAmount ?? f.amount, 6)}>
+                  {micro(f.reportedAmount ?? f.amount, (f.reportedAmount ?? f.amount) < 10000 ? 6 : 2)}
                   {f.estimatedAmount && <small>按价量估算</small>}
                 </td>
                 {!history && (
@@ -231,7 +241,7 @@ export function Ledger({ result }: { result: Result }) {
           <table className="journal">
             <thead>
               <tr>
-                {['时间 (UTC)', '预测事件', '操作', '原单成交', '模拟成交', '结果'].map((s) => (
+                {['时间 (本地)', '预测事件', '操作', '原单成交', '模拟成交', '结果'].map((s) => (
                   <th key={s}>{s}</th>
                 ))}
               </tr>
@@ -296,7 +306,7 @@ export function Ledger({ result }: { result: Result }) {
     </>
   )
 }
-function Timeline({ rows }: { rows: Fill[] }) {
+function Timeline({ rows, sort, ascending }: { rows: TradeLine[]; sort: TradeSort; ascending: boolean }) {
   const [step, seek] = useState(rows.length)
   const [playing, play] = useState(false)
   useEffect(() => {
@@ -307,7 +317,7 @@ function Timeline({ rows }: { rows: Fill[] }) {
     }, 850)
     return () => clearTimeout(timer)
   }, [playing, step, rows.length])
-  if (!rows.length) return <p className="empty">暂无公开成交</p>
+  if (!rows.length) return <p className="empty">暂无匹配的成交</p>
   return (
     <>
       {rows.length > 1 && (
@@ -340,37 +350,114 @@ function Timeline({ rows }: { rows: Fill[] }) {
       )}
       <TradeTable
         history
-        lines={rows.slice(rows.length - step).map((fill) => ({
-          fill,
-          action: fill.side === 'BUY' ? '买入' : '卖出',
-          pnl: null,
-          roi: null,
-        }))}
+        lines={rows
+          .slice(rows.length - step)
+          .sort((a, b) => {
+            const x = sort === 'time' ? a.fill.at : a[sort],
+              y = sort === 'time' ? b.fill.at : b[sort]
+            if (x === null || y === null) return Number(x === null) - Number(y === null)
+            return (ascending ? 1 : -1) * (x - y)
+          })
+          .map((line) => ({ ...line, action: line.fill.side === 'BUY' ? '买入' : '卖出' }))}
       />
     </>
   )
 }
-function HoldingList({ title, rows }: { title: string; rows: WalletPosition[] }) {
+type PositionSort = 'size' | 'title' | 'valueMicro' | 'pnlMicro' | 'at'
+type Holding = Pick<WalletPosition, 'title' | 'outcome' | 'size' | 'marketSlug' | 'slug'> &
+  Partial<Pick<WalletPosition, 'valueMicro' | 'pnlMicro'>> & { at?: number }
+function orderHoldings<T extends Holding>(rows: T[], sort: PositionSort, ascending: boolean) {
+  return [...rows].sort((a, b) => {
+    const x = a[sort],
+      y = b[sort]
+    if (x == null || y == null) return Number(x == null) - Number(y == null)
+    return (ascending ? 1 : -1) * (typeof x === 'string' ? x.localeCompare(String(y)) : x - Number(y))
+  })
+}
+function HoldingList({
+  title,
+  rows,
+  estimated = false,
+}: {
+  title: string
+  rows: Holding[]
+  estimated?: boolean
+}) {
   return (
     <>
       <h3 className="position-heading">
         {title} · {rows.length}
       </h3>
+      <div className="scroll">
+        <table className="positions">
+          <thead>
+            <tr>
+              <th>预测事件</th>
+              <th>方向</th>
+              <th>份额</th>
+              {estimated ? (
+                <th>最近交易 (本地)</th>
+              ) : (
+                <>
+                  <th>市值</th>
+                  <th>盈亏</th>
+                </>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((p, i) => (
+              <tr className="position-row" key={i}>
+                <td className="prediction">
+                  <Market
+                    f={{ title: p.title, eventSlug: p.slug ?? undefined, marketSlug: p.marketSlug }}
+                  />
+                </td>
+                <td data-label="方向">
+                  <span className={p.outcome.toLowerCase() === 'no' ? 'no' : 'yes'}>{p.outcome}</span>
+                </td>
+                <td data-label="份额" title={String(p.size)}>
+                  {quantity(p.size)}
+                </td>
+                {estimated ? (
+                  <td data-label="最近交易">{p.at ? tradeTime(p.at) : '—'}</td>
+                ) : (
+                  <>
+                    <td
+                      data-label="市值"
+                      title={p.valueMicro == null ? undefined : micro(p.valueMicro, 6)}
+                    >
+                      {p.valueMicro == null ? '—' : micro(p.valueMicro)}
+                    </td>
+                    <td data-label="盈亏">
+                      <Gain value={p.pnlMicro == null ? null : p.pnlMicro / unit} />
+                    </td>
+                  </>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {!rows.length && <p className="hint">暂无{title}</p>}
-      {rows.map((p, i) => (
-        <div className="holding" key={i}>
-          <Market f={{ title: p.title, eventSlug: p.slug ?? undefined, marketSlug: p.marketSlug }} />
-          <span>{p.outcome}</span>
-          <span>{p.size} 份</span>
-          <span>市值 {micro(p.valueMicro)}</span>
-          <Gain value={p.pnlMicro === null ? null : p.pnlMicro / unit} />
-        </div>
-      ))}
     </>
   )
 }
-
-function Current({ t, period }: { t: Target; period: string }) {
+function Current({
+  t,
+  period,
+  matches,
+  status,
+  sort,
+  ascending,
+}: {
+  t: Target
+  period: string
+  matches: (title: string) => boolean
+  status: string
+  sort: PositionSort
+  ascending: boolean
+}) {
   const [positions, set] = useState<WalletPosition[] | null>()
   useEffect(() => {
     const c = new AbortController()
@@ -392,14 +479,21 @@ function Current({ t, period }: { t: Target; period: string }) {
         {positions === null ? '持仓暂不可用' : positions ? '暂无公开持仓' : '读取中…'}
       </p>
     )
-  const active = positions.filter(isOpen)
-  const settled = positions.filter((p) => !active.includes(p))
+  const filtered = orderHoldings(
+    positions.filter((p) => matches(p.title)),
+    sort,
+    ascending,
+  )
+  const active = filtered.filter(isOpen)
+  const settled = filtered.filter((p) => !isOpen(p))
 
   return (
     <>
       {positions.length === 250 && <p className="hint">仅展示前 250 项持仓。</p>}
-      <HoldingList title="未平仓" rows={active} />
-      {settled.length > 0 && <HoldingList title="已结算 · 仍持有份额" rows={settled} />}
+      {status !== 'settled' && <HoldingList title="未平仓" rows={active} />}
+      {(status === 'settled' || (status === 'all' && settled.length > 0)) && (
+        <HoldingList title="已结算 · 仍持有份额" rows={settled} />
+      )}
     </>
   )
 }
@@ -426,7 +520,8 @@ export function Detail({
   const [copied, copy] = useState('')
   const [revision, reload] = useState(0)
   const [filter, choose] = useState('')
-  const [status, setStatus] = useState<Settlement>('all')
+  const [status, setStatus] = useState<Settlement | 'unknown'>('all')
+  const [positionSort, setPositionSort] = useState<PositionSort>('size')
   const [sort, setSort] = useState<TradeSort>('time')
   const [ascending, setAscending] = useState(false)
   const [grouped, setGrouped] = useState(false)
@@ -452,7 +547,7 @@ export function Detail({
     if (!byToken.has(f.token)) byToken.set(f.token, [])
     byToken.get(f.token)!.push(f)
   }
-  const groups = [...byToken.values()].filter((items) => view !== 'activity' || matches(items[0].title))
+  const groups = [...byToken.values()].filter((items) => matches(items[0].title))
   const displayed = groups.filter(
     (g) =>
       status === 'all' ||
@@ -491,7 +586,7 @@ export function Detail({
             ) : (
               <span className="badge">Olas · Polystrat</span>
             )}
-            {page?.rows[0] && <small>最近交易 {time(page.rows[0].at)} UTC</small>}
+            {page?.rows[0] && <small>最近交易 {time(page.rows[0].at)} 本地时间</small>}
           </div>
         </div>
         {row && <Stats row={row} period={labels[period]} />}
@@ -502,7 +597,7 @@ export function Detail({
             </summary>
             <p>
               {row.proof.start ? time(row.proof.start) + ' 之后' : '全部历史'}，截至{' '}
-              {time(row.proof.cutoff)} UTC。
+              {time(row.proof.cutoff)} 本地时间。
             </p>
             <p>
               期初累计盈亏 {micro(row.proof.openingMicro, 6)}，期末 {micro(row.proof.closingMicro, 6)}
@@ -518,7 +613,21 @@ export function Detail({
       <section className="panel history">
         <div className="tabs">
           {(['activity', 'positions', 'replay'] as const).map((v, i) => (
-            <button key={v} aria-pressed={view === v} onClick={() => show(v)}>
+            <button
+              key={v}
+              aria-pressed={view === v}
+              onClick={() => {
+                if (v !== view) {
+                  choose('')
+                  setStatus('all')
+                  setSort('time')
+                  setPositionSort('size')
+                  setGrouped(false)
+                  setAscending(false)
+                  show(v)
+                }
+              }}
+            >
               {['逐笔操作', t.source === 'agent' ? '持仓推算' : '当前持仓', '历史操作'][i]}
             </button>
           ))}
@@ -538,8 +647,82 @@ export function Detail({
             <RefreshCw size={16} />
           </button>
         </div>
+        <div className="history-filter inline">
+          <input
+            type="search"
+            aria-label="筛选预测事件"
+            placeholder="筛选预测事件"
+            value={filter}
+            onChange={(e) => choose(e.target.value)}
+          />
+          <select
+            aria-label="结算状态"
+            value={status}
+            onChange={(e) => {
+              setExtra(undefined)
+              setStatus(e.target.value as Settlement | 'unknown')
+            }}
+          >
+            <option value="all">全部状态</option>
+            {view === 'positions' && t.source === 'agent' ? (
+              <option value="unknown">状态未知</option>
+            ) : (
+              <option value="settled">已结算</option>
+            )}
+            <option value="pending">未结算</option>
+          </select>
+          <select
+            aria-label="排序方式"
+            value={view === 'positions' ? positionSort : grouped ? 'group' : sort}
+            onChange={(e) => {
+              if (view === 'positions') {
+                setPositionSort(e.target.value as PositionSort)
+                setAscending(false)
+                return
+              }
+              setGrouped(e.target.value === 'group')
+              if (e.target.value !== 'group') setSort(e.target.value as TradeSort)
+              setAscending(false)
+            }}
+          >
+            {view === 'positions' ? (
+              <>
+                <option value="size">按份额</option>
+                <option value="title">按预测事件</option>
+                {t.source === 'wallet' ? (
+                  <>
+                    <option value="valueMicro">按市值</option>
+                    <option value="pnlMicro">按收益额</option>
+                  </>
+                ) : (
+                  <option value="at">按时间</option>
+                )}
+              </>
+            ) : (
+              <>
+                <option value="time">按时间</option>
+                <option value="pnl">按收益额</option>
+                <option value="roi">按收益率</option>
+                {view === 'activity' && <option value="group">按预测分组</option>}
+              </>
+            )}
+          </select>
+          {!grouped && (
+            <button className="link" onClick={() => setAscending(!ascending)}>
+              {ascending ? '升序' : '降序'}
+            </button>
+          )}
+        </div>
         {view === 'positions' && t.source === 'wallet' ? (
-          <Current key={revision} t={t} period={period} />
+          <Current
+            key={revision}
+            t={t}
+            period={period}
+            matches={matches}
+            status={status}
+            sort={positionSort}
+            ascending={ascending}
+          />
         ) : (
           <>
             {failed && (
@@ -554,46 +737,6 @@ export function Detail({
               <>
                 {view === 'activity' ? (
                   <>
-                    <div className="history-filter inline">
-                      <input
-                        type="search"
-                        aria-label="筛选预测事件"
-                        placeholder="筛选预测事件"
-                        value={filter}
-                        onChange={(e) => choose(e.target.value)}
-                      />
-                      <select
-                        aria-label="结算状态"
-                        value={status}
-                        onChange={(e) => {
-                          setExtra(undefined)
-                          setStatus(e.target.value as Settlement)
-                        }}
-                      >
-                        <option value="all">全部状态</option>
-                        <option value="settled">已结算</option>
-                        <option value="pending">未结算</option>
-                      </select>
-                      <select
-                        aria-label="排序方式"
-                        value={grouped ? 'group' : sort}
-                        onChange={(e) => {
-                          setGrouped(e.target.value === 'group')
-                          if (e.target.value !== 'group') setSort(e.target.value as TradeSort)
-                          setAscending(false)
-                        }}
-                      >
-                        <option value="time">按时间</option>
-                        <option value="pnl">按收益额</option>
-                        <option value="roi">按收益率</option>
-                        <option value="group">按预测分组</option>
-                      </select>
-                      {!grouped && (
-                        <button className="link" onClick={() => setAscending(!ascending)}>
-                          {ascending ? '升序' : '降序'}
-                        </button>
-                      )}
-                    </div>
                     {displayed.length ? (
                       grouped ? (
                         displayed.map((g, i) => <TradeGroup key={g[0].token} rows={g} first={i === 0} />)
@@ -624,26 +767,49 @@ export function Detail({
                     {pending && extra?.stale && <p className="hint">未平仓记录使用上次快照。</p>}
                   </>
                 ) : view === 'replay' ? (
-                  <Timeline key={page.rows.length} rows={page.rows} />
+                  <Timeline
+                    key={JSON.stringify([filter, status, page.rows.length, revision])}
+                    rows={sortedLines(displayed, 'time', false)}
+                    sort={sort}
+                    ascending={ascending}
+                  />
                 ) : (
                   <>
                     <p className="hint">根据已加载买卖推算未结算净份额，无法证明完整账户持仓。</p>
-                    {groups
-                      .filter((g) => g[0].payout === null)
-                      .map((g) => {
-                        const size = g.reduce((n, f) => n + (f.side === 'BUY' ? f.size : -f.size), 0)
-                        return size > 0 ? (
-                          <div className="holding" key={g[0].token}>
-                            <b>{g[0].title}</b>
-                            <span>{g[0].outcome}</span>
-                            <span>{qty(size)} 份</span>
-                          </div>
-                        ) : null
-                      })}
-                    {!groups.some((g) => g[0].payout === null) && <p className="empty">暂无未结算记录</p>}
+                    <HoldingList
+                      estimated
+                      title="推算持仓"
+                      rows={orderHoldings(
+                        groups.flatMap((g) => {
+                          const f = g[0]
+                          const known = f.live || f.mark !== null
+                          if (
+                            f.payout !== null ||
+                            (status === 'unknown' && known) ||
+                            (status === 'pending' && !known)
+                          )
+                            return []
+                          const size = g.reduce((n, x) => n + (x.side === 'BUY' ? x.size : -x.size), 0)
+                          return size > 0
+                            ? [
+                                {
+                                  title: f.title,
+                                  slug: f.eventSlug ?? null,
+                                  marketSlug: f.marketSlug,
+                                  outcome: f.outcome,
+                                  size: size / unit,
+                                  at: f.at,
+                                },
+                              ]
+                            : []
+                        }),
+                        positionSort,
+                        ascending,
+                      )}
+                    />
                   </>
                 )}
-                {page.stale && <p className="hint">正在显示上次成交快照 · {time(page.at)} UTC</p>}
+                {page.stale && <p className="hint">正在显示上次成交快照 · {time(page.at)} 本地时间</p>}
                 {page.missing && <p className="hint">部分市场估值或结算信息缺失，已保留未知状态。</p>}
                 {page.next && !busy && (
                   <button className="more outline" onClick={more}>

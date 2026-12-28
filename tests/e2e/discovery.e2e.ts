@@ -2,6 +2,60 @@ import { test, expect, type Page } from '@playwright/test'
 import { createHash } from 'node:crypto'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
+test('equal digit counts align amounts and fixed star columns', async ({ page }) => {
+  await page.route(/discover\/\?.*action=board/, async (route) => {
+    const response = await route.fetch()
+    const { snapshot, stale, refreshing, ...board } = await response.json()
+    expect(snapshot).toBeTruthy()
+    board.profitRows[0].pnl = 4119329.1
+    board.profitRows[1].pnl = 2748773.35
+    board.profitRows[1].name = 'A much longer wallet name'
+    const digest = createHash('sha256').update(JSON.stringify(board)).digest('hex')
+    await route.fulfill({ json: { ...board, snapshot: digest, stale, refreshing } })
+  })
+  await page.goto('/')
+  const rows = page.getByTestId('rank-row')
+  await expect(rows.first()).toContainText('+$4,119,329.10')
+  await expect(rows.nth(1)).toContainText('+$2,748,773.35')
+  for (const width of [1600, 1024, 390, 360]) {
+    await page.setViewportSize({ width, height: 850 })
+    const boxes = await rows.evaluateAll((items) =>
+      items.slice(0, 2).map((row) => {
+        const rect = (sel: string) => row.querySelector(sel)!.getBoundingClientRect()
+        const amount = rect(':scope > :nth-child(3) strong')
+        return {
+          left: amount.left,
+          right: amount.right,
+          gap: amount.left - rect('.person').right,
+          star: rect('.person .icon').left,
+          avatar: rect('.identity svg').left,
+        }
+      }),
+    )
+    for (const key of ['left', 'right', 'star', 'avatar'] as const)
+      expect(Math.abs(boxes[0][key] - boxes[1][key])).toBeLessThan(1)
+    expect(boxes[0].gap).toBeGreaterThanOrEqual(0)
+    await fits(page)
+  }
+})
+test.describe('local trade timestamps', () => {
+  test.use({ timezoneId: 'Asia/Shanghai' })
+  test('keeps the local date together across a year boundary', async ({ page }) => {
+    await page.route(/discover\/\?.*action=trades/, async (route) => {
+      const response = await route.fetch()
+      const data = await response.json()
+      data.rows[0].at = Date.parse('2026-12-31T16:02:03Z') / 1000
+      await route.fulfill({ response, json: data })
+    })
+    await page.goto('/')
+    await button(page, '查看 Birch 详情').click()
+    const stamp = page.locator('.trades time').first()
+    await expect(stamp).toHaveText('27-01-01 00:02:03')
+    await expect(stamp.locator('span').first()).toHaveCSS('white-space', 'nowrap')
+    await button(page, '历史操作').click()
+    await expect(stamp).toHaveText('27-01-01 00:02:03')
+  })
+})
 async function fits(page: Page) {
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
@@ -60,7 +114,7 @@ test('first visit reads only public data, ranks known costs and shows public his
   const coverage = page.locator('.summary-line')
   await expect(coverage).toContainText('入榜 4/4')
   await expect(coverage).toContainText('截至')
-  await expect(coverage).toContainText('UTC')
+  await expect(coverage).toContainText('本地时间')
   await coverage.locator('summary').click()
   await expect(coverage).toContainText('买入金额缺失 1')
   await expect(coverage).toContainText('读取未完成 1')
@@ -107,7 +161,7 @@ test('first visit reads only public data, ranks known costs and shows public his
   await expect(page.locator('.operation')).toHaveCount(3)
   await expect(page.locator('.history')).toContainText('卖出')
   await expect(page.locator('.history th')).toHaveText([
-    '时间 (UTC)',
+    '时间 (本地)',
     '预测事件',
     '操作 · 方向',
     '成交价',
@@ -159,9 +213,24 @@ test('mobile trade details show open returns, partial sales and separate settled
   await expect(page.locator('.trade-result').first()).toHaveText('+$16.00/+160%')
   await fits(page)
   await button(page, '当前持仓').click()
+  await expect(page.locator('.positions').first().locator('th')).toHaveText([
+    '预测事件',
+    '方向',
+    '份额',
+    '市值',
+    '盈亏',
+  ])
+  await status.selectOption('settled')
+  await expect(page.locator('.positions tbody tr')).toHaveCount(1)
+  await status.selectOption('all')
   await expect(page.locator('.position-heading')).toHaveText(['未平仓 · 1', '已结算 · 仍持有份额 · 1'])
   await button(page, '历史操作').click()
   await expect(page.locator('.operation')).toHaveCount(3)
+  await page.getByLabel('筛选预测事件').fill('nothing-matches-123')
+  await expect(page.locator('.operation')).toHaveCount(0)
+  await page.getByLabel('筛选预测事件').fill('')
+  await status.selectOption('settled')
+  await expect(page.locator('.operation')).toHaveCount(1)
   await button(page, '我的跟单').first().click()
   await expect(page.getByText('还没有模拟跟单')).toBeVisible()
 })
@@ -173,6 +242,11 @@ test('mobile Agent history, simulation, revision, reload and pause', async ({ pa
   await fits(page)
   await button(page, '操作详细 Zephyr').click()
   await expect(button(page, '逐笔操作')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, '持仓推算').click()
+  await expect(page.locator('.positions th')).toHaveText(['预测事件', '方向', '份额', '最近交易 (本地)'])
+  await page.getByLabel('排序方式').selectOption('at')
+  await page.getByLabel('筛选预测事件').fill('no-such-prediction-123')
+  await expect(page.locator('.positions tbody tr')).toHaveCount(0)
   await button(page, '历史操作').click()
   await expect(page.locator('.operation')).toHaveCount(4)
   await expect(page.locator('.journal, .ledger-tabs')).toHaveCount(0)
