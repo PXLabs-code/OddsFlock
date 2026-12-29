@@ -75,6 +75,15 @@ export class SnapshotStore {
         .first<Entry>()) ?? empty
     )
   }
+  async pausedUntil(key: string) {
+    const id = quotaKey(key)
+    if (!this.db) return local.get(id)?.retry_at ?? 0
+    const row = await this.db
+      .prepare('SELECT retry_at FROM discovery_cache WHERE cache_key=?')
+      .bind(id)
+      .first<{ retry_at: number }>()
+    return row?.retry_at ?? 0
+  }
   async pauseSource(key: string, until: number) {
     const now = seconds()
     if (until <= now) return

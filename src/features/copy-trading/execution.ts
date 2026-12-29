@@ -13,11 +13,12 @@ import {
   applyScan,
   quoteLifetime,
 } from '@/features/copy-trading/engine'
-import { walletPage, agentPage, quotes } from '@/services/markets/sources'
+import { getActivityInventory } from './activity-inventory'
+import { walletPage, agentPage, quotes, retryAfter } from '@/services/markets/sources'
 import { json } from '@/services/polymarket/source'
 import { toMicro } from '@/lib/metrics'
 import { unique } from '@/features/copy-trading/simulation'
-import { seconds } from '@/services/cache/store'
+import { seconds, SnapshotStore } from '@/services/cache/store'
 import type { Database } from '@/database/store'
 import { load, type Stored } from '@/features/reconciliation/publications'
 import { ticket, validTape, tapeAfter } from '@/features/reconciliation/signals'
@@ -196,6 +197,7 @@ async function recent(
   db?: Database,
   remember?: (head: SignalHead) => void,
   trace?: PlanTrace,
+  held?: Set<string>,
 ) {
   if (plan.signalVersion === 'orders-v1') {
     const wallet = plan.target.address
@@ -217,6 +219,10 @@ async function recent(
       .filter((f) => incoming.has(f.id))
       .map((fill) => ({ fill, plan, before: fill.sourceBefore }))
   }
+  const currentInventory = () =>
+    plan.activityVersion
+      ? getActivityInventory(plan.target.address, checkpoint, trace)
+      : inventory(plan.target.address, checkpoint, trace)
   const tape = await loadBacklog(plan)
   const cutoff = Math.max(plan.since, plan.checked - overlap)
   const list = tape.rows
@@ -248,7 +254,7 @@ async function recent(
       // Capture remaining shares on the same round as the newest page.
       // Later buys must not inflate the denominator for historical sales.
       if (!tape.inventory && (plan.rules.sync || plan.revisions?.some((r) => r.rules.sync)))
-        tape.inventory = [...(await inventory(plan.target.address, checkpoint, trace))]
+        tape.inventory = [...(await currentInventory())]
       plan.backlog = await saveBacklog(tape)
       return []
     }
@@ -265,16 +271,26 @@ async function recent(
     if (!f.asset) throw Error('UNKNOWN_ASSET')
   }
   const { incoming, sales } = await admitted(plan, rows, until, trace)
-  const remaining = !sales
-    ? null
-    : tape.inventory
-      ? new Map(tape.inventory)
-      : await inventory(plan.target.address, checkpoint, trace)
+  const remaining = !sales ? null : tape.inventory ? new Map(tape.inventory) : await currentInventory()
   // Rebuild the source's inventory with *all* later trades, including those
   // already copied. Only the newly observed identities may hit the ledger.
   const result = signals(plan, rows, remaining).filter((e) => incoming.has(e.fill.id))
-  if (result.some((e) => e.fill.side === 'SELL' && ruleAt(plan, e.fill.at).rules.sync && !e.before))
+  // An absent public position cannot establish the seller's prior quantity.
+  // No denominator is required when a sale cannot affect the user's balance:
+  // no shares and no preceding buy for the same token in this batch.
+  const exposure = plan.activityVersion ? new Set(held) : undefined
+  for (const { fill, before } of result) {
+    if (fill.side === 'BUY') {
+      if (fill.asset) exposure?.add(fill.asset)
+      continue
+    }
+    if (!ruleAt(plan, fill.at).rules.sync || before) continue
+    if (exposure && fill.asset && !remaining?.has(fill.asset)) {
+      if (exposure.has(fill.asset)) throw Error('INVENTORY_UNOBSERVED')
+      continue
+    }
     throw Error('INCOMPLETE_INVENTORY')
+  }
   plan.checked = until
   delete plan.backlog
   return result
@@ -319,8 +335,28 @@ async function runScan(
       if (plan.paused) continue
       await checkpoint?.()
       const next = structuredClone(plan)
+      const quota = plan.activityVersion && db ? new SnapshotStore(db) : undefined
+      const scope = 'detail:wallet:follow'
+      // Public follow and discovery share the same data host. Check each
+      // page, even across different Workers, without affecting the order tape.
+      const guard = quota
+        ? async () => {
+            await checkpoint?.()
+            const at = seconds()
+            const retryAt = Math.max(at + retryAfter(), await quota.pausedUntil(scope))
+            if (retryAt > at) {
+              if (current) current.row.retryAt = retryAt
+              throw Error('UPSTREAM_COOLDOWN')
+            }
+          }
+        : checkpoint
       try {
-        const incoming = await recent(next, checkpoint, db, (head) => used.set(next, head), current)
+        const held = plan.activityVersion
+          ? new Set(
+              a.lots.filter((h) => h.target === key(plan.target) && h.shares > 0).map((h) => h.asset),
+            )
+          : undefined
+        const incoming = await recent(next, guard, db, (head) => used.set(next, head), current, held)
         if (next.backlog) {
           const previous = plan.backlog
           plan.backlog = next.backlog
@@ -337,6 +373,13 @@ async function runScan(
         for (const e of incoming) events.push({ ...e, plan })
       } catch (error) {
         current?.block(error)
+        if (quota && error instanceof Error && error.message === 'UPSTREAM_COOLDOWN') {
+          const retryAt = seconds() + retryAfter()
+          if (retryAt > seconds()) {
+            if (current) current.row.retryAt = Math.max(current.row.retryAt ?? 0, retryAt)
+            await quota.pauseSource(scope, retryAt)
+          }
+        }
         plan.warning = plan.signalVersion
           ? orderWarning(error instanceof Error ? error.message : '')
           : error instanceof Error && error.message === 'AMBIGUOUS'
@@ -378,6 +421,7 @@ async function runScan(
     book,
     seconds(),
     manual,
+    trace?.decision,
   )
   if (manual && entries.every((e) => e.action.startsWith('未成交'))) throw Error('NO_QUOTE')
   for (const p of a.plans) {

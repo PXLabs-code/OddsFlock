@@ -52,6 +52,19 @@ export const retryAfter = (source: 'wallet' | 'agent' | 'bets' = 'wallet') => {
   // D1 stores whole seconds. Never round a shared deadline down.
   return until > now ? Math.ceil(until / 1000) - Math.floor(now / 1000) : 0
 }
+// Standalone pages must come from the same, fresh cursor chain. Reuse the
+// public data host's 429 fence, never a cached snapshot or any credentials.
+export async function readActivityInventory(params: URLSearchParams) {
+  const response = await fetcher(walletOrigin + '/v2/positions?' + params, {
+    method: 'GET',
+    cache: 'no-store',
+    credentials: 'omit',
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(8000),
+  })
+  return (await json(response)).payload
+}
+
 export async function positions(user: string) {
   const limit = 250
   const result = await poly.read(

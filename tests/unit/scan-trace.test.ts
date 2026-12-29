@@ -4,10 +4,18 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { beforeEach, test } from 'node:test'
 import type { Database } from '@/database/store'
-import { blankAccount, type Strategy } from '@/features/copy-trading/engine'
+import {
+  applyScan,
+  blankAccount,
+  signals,
+  type Quote,
+  type SilentDecision,
+  type Strategy,
+} from '@/features/copy-trading/engine'
+import { TraceBatch } from '@/features/copy-trading/scan-trace'
 import { scan, type ScanTrace, type SignalHead } from '@/features/copy-trading/execution'
 import { fingerprint } from '@/features/leaderboard/integrity'
-import { defaults } from '@/types/model'
+import { defaults, type Fill } from '@/types/model'
 import { addr, end, id } from './reconciliation-fixture'
 import { orderFixture } from './reconciliation-orders'
 
@@ -232,11 +240,149 @@ test('public wallet activity preserves totals beyond the event sample and hashes
   assert(row.events.every((event) => event.sourceRef?.startsWith('sha256:')))
   assert.equal(row.events[0].sourceRef, digest(entries[0].sourceId!))
   assert.equal(row.events[0].result, 'FOLLOW_BUY')
+  assert(row.events.slice(1).every((event) => event.result === 'FIXED_GROUP'))
   assert(!JSON.stringify(row).includes(secret))
   const replay: ScanTrace[] = []
   await scan(a, undefined, undefined, undefined, [], replay)
   assert.equal(replay[0].newRows, 0)
   assert.equal(replay[0].replayedRows, 15)
+})
+
+function source(changes: Partial<Fill> = {}): Fill {
+  return {
+    id: secret,
+    token: '1',
+    asset: '1',
+    condition: id(9),
+    at: end - 1,
+    price: 5e5,
+    size: 2e6,
+    amount: 1e6,
+    side: 'BUY',
+    hash: id(10),
+    title: secret,
+    outcome: secret,
+    payout: null,
+    mark: null,
+    ...changes,
+  }
+}
+function market() {
+  return new Map<string, Quote>([
+    [
+      '1',
+      {
+        bids: [{ price: 4e5, size: 500e6 }],
+        asks: [{ price: 5e5, size: 500e6 }],
+        payout: null,
+        observedAt: now,
+      },
+    ],
+  ])
+}
+
+test('silent engine decisions report only the actual branch and preserve ledger, state and depth', async () => {
+  const config = plan().rules
+  const sale = source({ side: 'SELL' })
+  const cases: [SilentDecision, Strategy, Fill][] = [
+    ['SALE_WITHOUT_HOLDING', plan(), sale],
+    ['SYNC_DISABLED', plan({ rules: { ...config, sync: false } }), sale],
+    ['ZERO_DESIRED', plan({ rules: { ...config, mode: 'ratio' } }), source({ amount: 1 })],
+    ['SETTLED', plan(), source({ payout: 0 })],
+    ['PLAN_PAUSED', plan({ paused: true }), source()],
+    ['BEFORE_PLAN', plan({ since: end - 1 }), source()],
+    ['FIXED_GROUP', plan({ bursts: { 1: { spent: 25e6, at: end - 91 } } }), source()],
+  ]
+  for (const [reason, strategy, fill] of cases) {
+    const plain = account(strategy),
+      observed = structuredClone(plain),
+      tracedPlan = observed.plans[0]
+    const traces: ScanTrace[] = []
+    const batch = new TraceBatch(traces, 1),
+      trace = batch.start(tracedPlan)!
+    await trace.discover([fill], [], new Set([fill.id]), async (value) => digest(value).slice(7))
+    const book = market(),
+      baseline = market()
+    const events = [{ plan: tracedPlan, fill }]
+    batch.quotes(events, book, [])
+    const entries = applyScan(observed, events, book, now, undefined, batch.decision)
+    batch.finish(entries)
+    assert.deepEqual(entries, applyScan(plain, [{ plan: strategy, fill }], baseline, now))
+    assert.deepEqual(entries, [])
+    assert.deepEqual(plain, observed)
+    assert.deepEqual(book, baseline)
+    assert.equal(traces[0].events[0].result, reason)
+    assert.equal(traces[0].ledgerRows, 0)
+    assert.equal(traces[0].followFills, 0)
+    assert(!JSON.stringify(traces).includes(secret))
+  }
+})
+
+test('already handled asset is distinct from a ledger-backed close and a blocked plan', async () => {
+  const strategy = plan()
+  const a = account(strategy)
+  applyScan(a, [{ plan: strategy, fill: source({ id: 'earlier', at: end - 5 }) }], market(), end - 5)
+  strategy.rules.stop = 10
+  const fill = source()
+  const events = [{ plan: strategy, fill }]
+  const traces: ScanTrace[] = []
+  const batch = new TraceBatch(traces, 1),
+    trace = batch.start(strategy)!
+  await trace.discover([fill], [], new Set([fill.id]), async (value) => digest(value).slice(7))
+  const book = market()
+  batch.quotes(events, book, a.lots)
+  const entries = applyScan(a, events, book, now, undefined, batch.decision)
+  batch.finish(entries)
+  assert.deepEqual(
+    entries.map((e) => e.action),
+    ['止损'],
+  )
+  assert.equal(entries[0].sourceId, undefined)
+  assert.equal(traces[0].ledgerRows, 1)
+  assert.equal(traces[0].followFills, 0)
+  assert.equal(traces[0].events[0].result, 'ASSET_ALREADY_HANDLED')
+})
+
+test('dedicated activity requires explicit end inventory for each sold token without changing legacy feeds', () => {
+  const activity = plan({ signalVersion: undefined, activityVersion: 'public-activity-v1' })
+  const sale = source({ side: 'SELL' })
+  const other = source({ id: 'other', asset: '2', token: '2', side: 'SELL', at: end - 2 })
+  const balances = new Map([['2', 0]])
+  const rows = signals(activity, [sale, other], balances)
+  assert.deepEqual(
+    rows.map((r) => r.before),
+    [other.size, undefined],
+  )
+  assert.deepEqual([...balances], [['2', 0]])
+  const explicit = signals(activity, [sale], new Map([['1', 3e6]]))
+  assert.equal(explicit[0].before, 3e6 + sale.size)
+  for (const strategy of [
+    plan(),
+    plan({ signalVersion: undefined }),
+    plan({
+      signalVersion: undefined,
+      target: { source: 'agent', address: wallet, name: secret },
+    }),
+  ])
+    assert.equal(signals(strategy, [sale], new Map())[0].before, sale.size)
+})
+
+test('inventory and cooldown diagnostics are opt-in and cannot retain arbitrary event results', async () => {
+  const strategy = plan({ signalVersion: undefined, activityVersion: 'public-activity-v1' })
+  const traces: ScanTrace[] = []
+  const batch = new TraceBatch(traces, 1),
+    trace = batch.start(strategy)!
+  const { inventoryPages, inventoryRows, inventoryComplete, retryAt } = trace.row
+  assert.deepEqual([inventoryPages, inventoryRows, inventoryComplete, retryAt], [0, 0, false, null])
+  const fill = source()
+  await trace.discover([fill], [], new Set([fill.id]), async (value) => digest(value).slice(7))
+  batch.decision(strategy, fill, secret as SilentDecision)
+  assert.equal(trace.row.events[0].result, 'NOT_PROCESSED')
+  trace.block(Error('INVENTORY_UNOBSERVED'))
+  assert.equal(trace.row.reason, 'INVENTORY_UNOBSERVED')
+  batch.finish([])
+  assert.equal(trace.row.events[0].result, 'PLAN_BLOCKED')
+  assert(!JSON.stringify(traces).includes(secret))
 })
 
 test('a quote-only outage records HTTP status without disclosing positions', async (t) => {

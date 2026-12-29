@@ -210,6 +210,19 @@ export function assertLedger(a: Account) {
 export type Level = { price: number; size: number }
 export type Quote = { asks: Level[]; bids: Level[]; payout: number | null; observedAt?: number }
 export type Signal = { plan: Strategy; fill: Fill; before?: number }
+// These paths intentionally create no RecordLine. Report the branch actually
+// taken, without changing the ledger or inferring it later from a missing row.
+export const silentDecisions = [
+  'PLAN_PAUSED',
+  'BEFORE_PLAN',
+  'SETTLED',
+  'ASSET_ALREADY_HANDLED',
+  'SYNC_DISABLED',
+  'SALE_WITHOUT_HOLDING',
+  'FIXED_GROUP',
+  'ZERO_DESIRED',
+] as const
+export type SilentDecision = (typeof silentDecisions)[number]
 export function ruleAt(plan: Strategy, time: number) {
   return plan.revisions?.find((entry) => time <= entry.until) ?? plan
 }
@@ -244,7 +257,9 @@ export function signals(plan: Strategy, latestFirst: Fill[], remaining: Map<stri
   for (const fill of latestFirst) {
     const id = fill.asset
     let before: number | undefined
-    if (id && after && !invalid.has(id)) {
+    // The dedicated public-activity feed requires an observed balance. An
+    // omitted token on the open-positions endpoint is not an explicit zero.
+    if (id && after && !invalid.has(id) && (!plan.activityVersion || after.has(id))) {
       const size = after.get(id) ?? 0
       if (fill.side === 'SELL') {
         before = safe(size + fill.size)
@@ -306,6 +321,7 @@ export function applyScan(
   quotes: Map<string, Quote>,
   at: number,
   manual?: Lot,
+  decision?: (plan: Strategy, fill: Fill, reason: SilentDecision) => void,
 ) {
   const log: RecordLine[] = []
   let signal: Fill | undefined
@@ -414,7 +430,10 @@ export function applyScan(
     (x, y) => x.fill.at - y.fill.at || (x.fill.sequence ?? 0) - (y.fill.sequence ?? 0),
   )) {
     const target = key(plan.target)
-    if (plan.paused || fill.at <= plan.since) continue
+    if (plan.paused || fill.at <= plan.since) {
+      decision?.(plan, fill, plan.paused ? 'PLAN_PAUSED' : 'BEFORE_PLAN')
+      continue
+    }
     signal = fill
     eligibleShares = undefined
     const config = ruleAt(plan, fill.at)
@@ -430,7 +449,14 @@ export function applyScan(
       continue
     }
     const q = quotes.get(asset)
-    if (q?.payout != null || fill.payout != null || blocked.has(target + ':' + asset)) continue
+    if (q?.payout != null || fill.payout != null) {
+      decision?.(plan, fill, 'SETTLED')
+      continue
+    }
+    if (blocked.has(target + ':' + asset)) {
+      decision?.(plan, fill, 'ASSET_ALREADY_HANDLED')
+      continue
+    }
     if (a.lots.some((l) => l.asset === asset && l.market !== market)) {
       note(label, '跳过 · 市场标识不一致')
       continue
@@ -444,7 +470,10 @@ export function applyScan(
     }
     if (fill.side === 'SELL') {
       separateBuys(plan, asset, fill.at)
-      if (!r.sync || !h?.shares) continue
+      if (!r.sync || !h?.shares) {
+        decision?.(plan, fill, !r.sync ? 'SYNC_DISABLED' : 'SALE_WITHOUT_HOLDING')
+        continue
+      }
       if (!before || before < fill.size) {
         note(h, '跳过 · 原持仓无法核实')
         continue
@@ -456,13 +485,19 @@ export function applyScan(
       continue
     }
     const burst = buyGroup(plan, asset, fill.at)
-    if (r.mode === 'fixed' && burst.spent) continue
+    if (r.mode === 'fixed' && burst.spent) {
+      decision?.(plan, fill, 'FIXED_GROUP')
+      continue
+    }
     const cost = a.lots.filter((l) => l.market === market).reduce((n, l) => safe(n + l.cost), 0)
     const desired =
       r.mode === 'fixed'
         ? toMicro(r.value)
         : Math.min(toMicro(r.cap) - burst.spent, mulFloor(fill.amount, toMicro(r.value), 100 * unit))
-    if (desired <= 0) continue
+    if (desired <= 0) {
+      decision?.(plan, fill, 'ZERO_DESIRED')
+      continue
+    }
     if (state && 'sales' in state && state.sales.some((t) => t > fill.at && ruleAt(plan, t).rules.sync)) {
       note(label, '跳过 · 已观察到后续同步卖出')
       continue

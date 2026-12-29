@@ -4,7 +4,15 @@ import { key, type Fill, type Source } from '@/types/model'
 import { seconds } from '@/services/cache/store'
 import type { Wire } from '@/features/reconciliation/publications'
 import type { Tape } from '@/features/reconciliation/signals'
-import type { Lot, Quote, RecordLine, Signal, Strategy } from './engine'
+import {
+  silentDecisions,
+  type Lot,
+  type Quote,
+  type RecordLine,
+  type Signal,
+  type SilentDecision,
+  type Strategy,
+} from './engine'
 
 const maxPlans = 20
 const maxEvents = 12
@@ -29,6 +37,7 @@ const reasons = [
   'AMBIGUOUS',
   'UNKNOWN_ASSET',
   'INCOMPLETE_INVENTORY',
+  'INVENTORY_UNOBSERVED',
   'INVENTORY',
   'INCOMPLETE',
   'SCAN_DEADLINE',
@@ -72,6 +81,10 @@ export type ScanTrace = {
   activityHttp: number | null
   inventoryStartedAt: number | null
   inventoryHttp: number | null
+  inventoryPages: number
+  inventoryRows: number
+  inventoryComplete: boolean
+  retryAt: number | null
   bookTimeout: boolean
   bookHttpErrors: number[]
   pages: number
@@ -148,6 +161,10 @@ export class PlanTrace {
       activityHttp: null,
       inventoryStartedAt: null,
       inventoryHttp: null,
+      inventoryPages: 0,
+      inventoryRows: 0,
+      inventoryComplete: false,
+      retryAt: null,
       bookTimeout: false,
       bookHttpErrors: [],
       pages: 0,
@@ -291,6 +308,11 @@ export class PlanTrace {
     if (q && (q.payout !== null || fill.payout !== null)) event.result = 'SETTLED'
   }
 
+  decision(fill: Fill, reason: SilentDecision) {
+    const event = this.sampled.get(fill.id)
+    if (event && silentDecisions.includes(reason)) event.result = reason
+  }
+
   entry(line: RecordLine) {
     this.row.ledgerRows++
     if (!line.sourceId) return
@@ -321,6 +343,10 @@ export class TraceBatch {
     this.output.push(trace.row)
     this.byTarget.set(key(plan.target), trace)
     return trace
+  }
+
+  readonly decision = (plan: Strategy, fill: Fill, reason: SilentDecision) => {
+    this.byTarget.get(key(plan.target))?.decision(fill, reason)
   }
 
   bookError(assets: string[], status?: number, error?: unknown) {

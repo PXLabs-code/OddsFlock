@@ -1,0 +1,1131 @@
+// Offline audit of follow-cohort.mjs and observe-follow.ts exports. No credentials,
+// remote calls, clock, account store or application code are used. All times are
+// server/observer epoch seconds. Quantities in the internal ledger are millionths.
+import { createHash } from 'node:crypto'
+import { lstatSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { isDeepStrictEqual } from 'node:util'
+
+const orders = 'orders-v1',
+  activity = 'public-activity-v1'
+const channels = [orders, activity]
+const size = 100
+const capital = 1_000_000_000n
+const micro = 1_000_000n
+const natural = (v) => Number.isSafeInteger(v) && v >= 0
+const second = (v) => natural(v) && v > 0 && v < 253402300800
+const wallet = (v) => typeof v === 'string' && /^0x[0-9a-f]{40}$/.test(v) && !/^0x0{40}$/.test(v)
+const ref = (v) => typeof v === 'string' && /^sha256:[a-zA-Z0-9+/]{43}=$/.test(v)
+const hash = (v) => 'sha256:' + createHash('sha256').update(v).digest('base64')
+const digest = (v) => createHash('sha256').update(v).digest('hex')
+const sum = (list, fn) => list.reduce((s, x) => s + fn(x), 0)
+const count = (list, fn) => list.filter(fn).length
+const byId = (m) => [...m.values()].sort((a, b) => a.id - b.id)
+const add = (group, key, n = 1) => {
+  group[key] = (group[key] ?? 0) + n
+}
+const codes = new Set(
+  'ORDERS_PENDING ORDERS_STALE ORDERS_INVALID ORDERS_INCOMPLETE ORDERS_BEHIND ORDERS_GAP SIGNALS_PENDING BUSY UPSTREAM_COOLDOWN READ_QUEUE_FULL READ_TIMEOUT LOCAL_RATE_LIMIT BAD_POLYMARKET_RESPONSE POLYMARKET_TOO_LARGE POLYMARKET_UNAVAILABLE DENSE CLOCK AMBIGUOUS UNKNOWN_ASSET INCOMPLETE_INVENTORY INVENTORY_UNOBSERVED INVENTORY INCOMPLETE SCAN_DEADLINE LEASE_LOST BOOK_LEVEL SOURCE_ERROR SCAN_ERROR MISSING_BOOK UNBALANCED FULL SIGNAL_OR_ACCOUNT_CHANGED NO_QUOTE TEST_DISABLED TIMEOUT NETWORK PAGE_LIMIT REQUEST_LIMIT TIME_LIMIT WRONG_ORDER CURSOR_CYCLE INVALID_JSON INVALID_CONDITION INVALID_TOKEN INVALID_PRICE OUTSIDE_WINDOW WRONG_WALLET INVALID_AMOUNT'.split(
+    ' ',
+  ),
+)
+function code(v) {
+  if (codes.has(v) || (typeof v === 'string' && /^(STOPPED_)?HTTP_[1-5]\d\d$/.test(v))) return v
+  return 'UNKNOWN'
+}
+const outcomes = new Map([
+  ['跟随买入', 'FOLLOW_BUY'],
+  ['跟随卖出', 'FOLLOW_SELL'],
+  ['跟随卖出 · 部分成交', 'PARTIAL_SELL'],
+  ['未成交 · 无买盘', 'NO_BID'],
+  ['跳过 · 无可成交卖盘', 'NO_ASK'],
+  ['跳过 · 市场标识不完整', 'MISSING_MARKET'],
+  ['跳过 · 市场标识不一致', 'MARKET_CONFLICT'],
+  ['跳过 · 已执行平仓或风控', 'ALREADY_CLOSED'],
+  ['跳过 · 原持仓无法核实', 'UNVERIFIED_INVENTORY'],
+  ['跳过 · 低于模拟精度', 'BELOW_PRECISION'],
+  ['跳过 · 卖出时尚无跟单持仓', 'NO_ELIGIBLE_SHARES'],
+  ['跳过 · 已观察到后续同步卖出', 'LATER_SALE'],
+  ['跳过 · 市场投入上限', 'MARKET_LIMIT'],
+  ['跳过 · 余额不足', 'INSUFFICIENT_CASH'],
+  ['结算', 'SETTLEMENT'],
+])
+const fills = new Set(['FOLLOW_BUY', 'FOLLOW_SELL', 'PARTIAL_SELL'])
+// A blocked attempt can be retried. Legacy NO_LEDGER gives no evidence of
+// which rule fired. Neither is a known decision or a ledger-backed skip.
+const silent = new Set([
+  'PLAN_PAUSED',
+  'BEFORE_PLAN',
+  'SETTLED',
+  'ASSET_ALREADY_HANDLED',
+  'SYNC_DISABLED',
+  'SALE_WITHOUT_HOLDING',
+  'FIXED_GROUP',
+  'ZERO_DESIRED',
+])
+const claimKey = (c) => [c.revision, c.claimed, c.due, c.lease].join('/')
+const check = (v) => {
+  if (!v) throw Error('INVALID_EXPORT')
+}
+
+function observations(packets) {
+  const result = new Map()
+  for (const p of packets) {
+    check(
+      wallet(p.address) &&
+        second(p.from) &&
+        second(p.through) &&
+        p.through > p.from &&
+        Array.isArray(p.rows) &&
+        Array.isArray(p.receipts) &&
+        p.rows.length <= 5000,
+    )
+    const { address, from, through, rows } = p
+    const refs = new Map()
+    let valid =
+      p.scale === 1_000_000 &&
+      p.ok === true &&
+      p.complete === true &&
+      p.reason === null &&
+      p.ambiguousRows === 0 &&
+      second(p.readAt) &&
+      p.readAt >= through &&
+      p.pages > 0 &&
+      p.pages <= 50 &&
+      p.pages === p.receipts.length &&
+      p.receipts.every(
+        (r, i) =>
+          r.status === 200 &&
+          natural(r.rows) &&
+          r.rows <= 100 &&
+          (r.rows > 0 || p.pages === 1) &&
+          second(r.requestedAt) &&
+          r.requestedAt >= through &&
+          r.requestedAt <= p.readAt &&
+          r.more === i + 1 < p.pages &&
+          /^[0-9a-f]{64}$/.test(r.bodySha256) &&
+          /^[0-9a-f]{64}$/.test(r.querySha256),
+      ) &&
+      sum(p.receipts, (r) => r.rows) === rows.length
+    if (valid) {
+      const q = new URLSearchParams({
+        user: address,
+        start: String(from + 1),
+        end: String(through),
+        type: 'TRADE',
+        limit: '100',
+        sort_by: 'TIMESTAMP',
+        sort_direction: 'DESC',
+      })
+      valid = p.receipts[0].querySha256 === digest('/v2/activity?' + q)
+    }
+    let previous = through
+    for (const r of rows) {
+      const { transaction, token, side, at, size, price, condition, sourceRef } = r
+      if (!(
+        typeof transaction === 'string' &&
+        /^0x[a-f0-9]{64}$/.test(transaction) &&
+        typeof token === 'string' &&
+        /^[1-9]\d{0,89}$/.test(token) &&
+        typeof condition === 'string' &&
+        /^0x([a-f0-9]{64}|03[a-f0-9]{60})$/.test(condition) &&
+        r.shortCondition === (condition.length === 64) &&
+        second(at) &&
+        at > from &&
+        at <= previous &&
+        ['BUY', 'SELL'].includes(side) &&
+        natural(size) &&
+        size > 0 &&
+        natural(price) &&
+        price <= 1e6 &&
+        natural(r.amount) &&
+        BigInt(r.amount) === (BigInt(size) * BigInt(price)) / micro &&
+        (r.reportedAmount === null || natural(r.reportedAmount)) &&
+        sourceRef === hash([transaction, token, side, at, size, price].join('/')) &&
+        !refs.has(sourceRef) &&
+        r.ambiguous === false
+      ))
+        valid = false
+      previous = at
+      refs.set(sourceRef, r)
+    }
+    const info = {
+      address,
+      from,
+      through,
+      readAt: second(p.readAt) ? p.readAt : null,
+      pages: natural(p.pages) ? p.pages : null,
+      rows: rows.length,
+      unique: refs.size,
+      ambiguousRows: count(rows, (r) => r.ambiguous === true),
+      complete: valid,
+      reason: valid ? null : p.reason ? code(p.reason) : 'INVALID_OBSERVER',
+    }
+    if (result.has(address)) {
+      const old = result.get(address)
+      if (!isDeepStrictEqual(old.packet, p)) {
+        old.info.complete = false
+        old.info.reason = 'CONFLICTING_OBSERVER'
+      }
+    } else result.set(address, { info, refs, packet: p })
+  }
+  return result
+}
+
+function collect(lines) {
+  const slots = Array.from({ length: size }, (_, i) => ({
+    slot: i + 1,
+    events: new Map(),
+    history: new Map(),
+    accepted: [],
+    errors: new Set(),
+    gaps: new Set(),
+    rereads: { events: 0, history: 0 },
+    clientFailures: 0,
+  }))
+  const owners = { events: new Map(), history: new Map() }
+  let run,
+    pulse204 = 0
+  for (const line of lines) {
+    if (line.action === 'INITIALIZED') check(line.size === size)
+    if (line.action === 'RESPONSE' && line.operation === 'pulse' && line.status === 204) pulse204++
+    if (!['ACCEPTED', 'SNAPSHOT', 'FAILED'].includes(line.action)) continue
+    check(natural(line.slot) && line.slot > 0 && line.slot <= size)
+    const s = slots[line.slot - 1]
+    if (line.action === 'FAILED') {
+      s.clientFailures++
+      continue
+    }
+    if (line.action === 'ACCEPTED') {
+      check(wallet(line.address) && channels.includes(line.feed) && second(line.since))
+      s.accepted.push(line)
+      continue
+    }
+    const p = line.progress
+    check(
+      p.slot === s.slot &&
+        typeof p.run === 'string' &&
+        p.run &&
+        second(line.serverAt) &&
+        natural(p.revision) &&
+        typeof p.stopped === 'boolean' &&
+        Array.isArray(p.plans) &&
+        p.plans.length <= 2,
+    )
+    run ??= p.run
+    check(p.run === run)
+    if (s.last && p.revision < s.last.progress.revision) s.errors.add('REVISION_REGRESSED')
+    s.last = line
+    for (const key of ['events', 'history']) {
+      check(Array.isArray(line[key]))
+      let before = 0
+      for (const row of line[key]) {
+        check(natural(row.id) && row.id > 0 && second(row.recorded))
+        if (row.id <= before) s.errors.add('PAGE_ORDER')
+        before = row.id
+        if (owners[key].has(row.id) && owners[key].get(row.id) !== s.slot) {
+          s.errors.add('CROSS_SLOT_ID')
+          slots[owners[key].get(row.id) - 1].errors.add('CROSS_SLOT_ID')
+        }
+        owners[key].set(row.id, s.slot)
+        const old = s[key].get(row.id)
+        if (!old) s[key].set(row.id, row)
+        else if (isDeepStrictEqual(old, row)) s.rereads[key]++
+        else s.errors.add(key === 'events' ? 'EVENT_ID_CONFLICT' : 'HISTORY_ID_CONFLICT')
+      }
+    }
+  }
+  return { slots, pulse204 }
+}
+
+// Replay every chunk in history id order, with a shared cash balance per account.
+// A settlement may have zero proceeds. An actual copied trade must have nonzero
+// shares and proceeds. Repeated ledger rows are errors, unlike repeated reads.
+function ledger(s) {
+  const lots = new Map()
+  const batches = new Map()
+  const seen = new Set()
+  let cash = capital,
+    realized = 0n,
+    entries = 0,
+    duplicates = 0
+  function apply(row) {
+    const result = outcomes.get(row.action)
+    const settlement = result === 'SETTLEMENT'
+    const fill = fills.has(result)
+    const buy = result === 'FOLLOW_BUY'
+    if (
+      !result ||
+      !second(row.at) ||
+      ![row.amount, row.basis, row.shares, row.cashAfter].every(natural) ||
+      !Number.isSafeInteger(row.gain)
+    ) {
+      s.errors.add('INVALID_ENTRY')
+      return
+    }
+    if (
+      settlement
+        ? row.sourceRef != null || row.sourceAt != null
+        : !ref(row.sourceRef) || !second(row.sourceAt) || row.sourceAt > row.at
+    )
+      s.errors.add('ENTRY_SOURCE')
+    if (!settlement) {
+      const key = row.target + '/' + row.sourceRef
+      if (seen.has(key)) {
+        s.errors.add('DUPLICATE_LEDGER_SOURCE')
+        duplicates++
+      }
+      seen.add(key)
+    }
+    const asset = row.target + '/' + row.assetRef
+    const lot = lots.get(asset) ?? { shares: 0n, cost: 0n, market: row.marketRef }
+    const shares = BigInt(row.shares),
+      amount = BigInt(row.amount),
+      basis = BigInt(row.basis)
+    if (fill || settlement) {
+      if (
+        !ref(row.assetRef) ||
+        !ref(row.marketRef) ||
+        lot.market !== row.marketRef ||
+        !shares ||
+        !natural(row.price) ||
+        row.price > 1e6 ||
+        !natural(row.remaining)
+      )
+        s.errors.add('ENTRY_POSITION')
+      if (
+        fill &&
+        (!amount ||
+          !shares ||
+          BigInt(row.price ?? 0) !== (amount * micro) / shares ||
+          !second(row.quoteAt) ||
+          row.quoteAt < row.at - 120 ||
+          row.quoteAt > row.at + 15)
+      )
+        s.errors.add('ENTRY_EXECUTION')
+      if (buy) {
+        const cost = [...lots.values()]
+          .filter((l) => l.market === row.marketRef)
+          .reduce((n, l) => n + l.cost, 0n)
+        if (amount > 25n * micro || amount + cost > 250n * micro || basis !== amount || row.gain !== 0)
+          s.errors.add('BUY_RULES')
+        lot.cost += amount
+        lot.shares += shares
+        cash -= amount
+      } else {
+        if (
+          !lot.shares ||
+          shares > lot.shares ||
+          basis !== (lot.cost * shares) / lot.shares ||
+          BigInt(row.gain) !== amount - basis ||
+          (settlement && (shares !== lot.shares || amount !== (shares * BigInt(row.price ?? 0)) / micro))
+        )
+          s.errors.add('SELL_BASIS')
+        lot.cost -= basis
+        lot.shares -= shares
+        cash += amount
+        realized += BigInt(row.gain)
+      }
+      if (lot.shares) lots.set(asset, lot)
+      else lots.delete(asset)
+    } else if (shares || amount || basis || row.gain || row.price !== null)
+      s.errors.add('SKIP_MOVED_FUNDS')
+    if (row.remaining != null && (!natural(row.remaining) || BigInt(row.remaining) !== lot.shares))
+      s.errors.add('REMAINING')
+    if (cash < 0n || BigInt(row.cashAfter) !== cash) s.errors.add('CASH_AFTER')
+  }
+  for (const h of byId(s.history)) {
+    check(Array.isArray(h.entries) && h.entries.length > 0 && h.entries.length <= 150)
+    if (!batches.has(h.recorded)) batches.set(h.recorded, [])
+    batches.get(h.recorded).push(...h.entries)
+    entries += h.entries.length
+  }
+  function totals(p) {
+    const cost = [...lots.values()].reduce((n, l) => n + l.cost, 0n)
+    if (
+      p.capital !== Number(capital) ||
+      !natural(p.cash) ||
+      BigInt(p.cash) !== cash ||
+      !Number.isSafeInteger(p.realized) ||
+      BigInt(p.realized) !== realized ||
+      !natural(p.cost) ||
+      BigInt(p.cost) !== cost ||
+      p.positions !== lots.size ||
+      cash + cost !== capital + realized
+    )
+      s.errors.add('LEDGER_TOTALS')
+  }
+  return { batches, apply, totals, entries, duplicates: () => duplicates }
+}
+
+// Only a SCANNED receipt commits a calculated line. FAILED and LOST may carry
+// full diagnostics, including a tentative fill and a speculative watermark.
+function newPlan(s, p, observer) {
+  check(
+    wallet(p.address) &&
+      channels.includes(p.feed) &&
+      second(p.since) &&
+      second(p.checked) &&
+      p.checked >= p.since &&
+      natural(p.version) &&
+      p.version > 0,
+  )
+  const byRef = new Map()
+  const reasons = {},
+    books = {},
+    statuses = {},
+    actions = {},
+    silentReasons = {},
+    transport = {},
+    nonCommitReasons = {}
+  const inventory = { reads: 0, pages: 0, rows: 0, complete: 0 }
+  let latestRetryAt = null
+  const publicFeed = p.feed === activity
+  let checked = p.since,
+    cutoff = null,
+    truncated = 0,
+    newRows = 0,
+    scanned = 0,
+    committed = 0,
+    failed = 0,
+    lost = 0,
+    repeats = 0
+  let ledgerRows = 0,
+    followFills = 0,
+    skipped = 0,
+    silentSkips = 0,
+    unexplainedNoLedger = 0,
+    blockedAttempts = 0,
+    settlements = 0,
+    linkedFills = 0
+  const errors = s.errors,
+    gaps = s.gaps
+  function trace(t, e, rows) {
+    const commit = e.kind === 'SCANNED'
+    if (!t) {
+      if (commit) gaps.add('MISSING_TRACE')
+      return
+    }
+    check(
+      Array.isArray(t.events) && natural(t.newRows) && natural(t.ledgerRows) && natural(t.followFills),
+    )
+    if (
+      t.address !== p.address ||
+      t.source !== 'wallet' ||
+      t.since !== p.since ||
+      t.mode !== 'fixed' ||
+      t.feed !== (publicFeed ? 'wallet-activity' : orders)
+    )
+      errors.add('TRACE_PLAN')
+    for (const [source, value] of [
+      ['activity', t.activityHttp],
+      ['inventory', t.inventoryHttp],
+      ...(Array.isArray(t.bookHttpErrors) ? t.bookHttpErrors.map((http) => ['book', http]) : []),
+    ]) {
+      if (Number.isInteger(value) && value >= 100 && value < 600) add(transport, source + '_' + value)
+    }
+    if (t.bookTimeout === true) add(transport, 'book_TIMEOUT')
+    if (second(t.retryAt)) latestRetryAt = Math.max(latestRetryAt ?? 0, t.retryAt)
+    // Count only instrumented inventory reads. Older traces do not establish
+    // either how many pages were read or whether the cursor chain ended.
+    if (
+      second(t.inventoryStartedAt) &&
+      natural(t.inventoryPages) &&
+      natural(t.inventoryRows) &&
+      typeof t.inventoryComplete === 'boolean'
+    ) {
+      inventory.reads++
+      inventory.pages += t.inventoryPages
+      inventory.rows += t.inventoryRows
+      if (t.inventoryComplete) inventory.complete++
+    }
+    if (!commit) {
+      add(nonCommitReasons, code(e.payload.reason))
+      if (e.kind === 'FAILED') failed++
+      else lost++
+    } else {
+      committed++
+      const ok = t.status === 'SCANNED'
+      if (!['SCANNED', 'BLOCKED', 'BACKLOG'].includes(t.status)) errors.add('TRACE_STATUS')
+      else add(statuses, t.status)
+      if (t.reason) add(reasons, code(t.reason))
+      if (t.truncated !== false || t.events.length < t.newRows) {
+        truncated++
+        gaps.add('TRUNCATED_TRACE')
+      }
+      if (t.events.length > t.newRows || t.events.length > 12) errors.add('TRACE_COUNT')
+      if (
+        t.checkedBefore !== checked ||
+        !second(t.checkedAfter) ||
+        t.checkedAfter < t.checkedBefore ||
+        (!ok && t.checkedAfter !== t.checkedBefore)
+      )
+        errors.add('CHECKPOINT')
+      if (
+        !second(t.startedAt) ||
+        t.startedAt < e.payload.claim.claimed ||
+        !second(t.finishedAt) ||
+        t.finishedAt < t.startedAt ||
+        t.finishedAt > e.recorded
+      )
+        errors.add('TRACE_TIME')
+      if (ok) {
+        scanned++
+        newRows += t.newRows
+        if (
+          !second(t.cutoff) ||
+          t.cutoff !== t.checkedAfter ||
+          t.cutoff > e.recorded ||
+          !second(t.discoveredAt) ||
+          t.discoveredAt < t.startedAt ||
+          t.discoveredAt > t.finishedAt ||
+          !natural(t.coverageStart) ||
+          t.coverageStart > t.checkedBefore
+        )
+          errors.add('SOURCE_COVERAGE')
+        if (
+          publicFeed
+            ? t.coverageStart !== Math.max(p.since, t.checkedBefore - 120)
+            : t.orderStatus !== 'VERIFIED' ||
+              !second(t.generation) ||
+              t.generation < t.cutoff ||
+              t.generation > e.recorded ||
+              t.expires !== t.cutoff + 120 ||
+              t.expires <= e.recorded
+        )
+          errors.add('SOURCE_PROVENANCE')
+      }
+      cutoff = second(t.cutoff) ? t.cutoff : null
+      checked = t.checkedAfter
+      if (
+        t.ledgerRows !== rows.length ||
+        t.followFills !== count(rows, (r) => fills.has(outcomes.get(r.action)) && r.shares > 0)
+      )
+        errors.add('TRACE_LEDGER_COUNT')
+    }
+    const sampled = new Set()
+    for (const event of t.events) {
+      const { sourceRef, sourceAt, side } = event
+      if (!ref(sourceRef)) {
+        if (sourceRef !== null) errors.add('INVALID_TRACE_SOURCE')
+        else if (commit) gaps.add('UNIDENTIFIED_EVENT')
+        continue
+      }
+      check(second(sourceAt) && ['BUY', 'SELL'].includes(side))
+      if (sampled.has(sourceRef)) errors.add('DUPLICATE_TRACE_SOURCE')
+      sampled.add(sourceRef)
+      if (
+        !second(t.discoveredAt) ||
+        sourceAt <= p.since ||
+        sourceAt > t.cutoff ||
+        sourceAt > t.discoveredAt ||
+        (publicFeed ? sourceAt < t.checkedBefore - 120 : sourceAt <= t.checkedBefore)
+      )
+        errors.add('SOURCE_TIME')
+      if (!byRef.has(sourceRef))
+        byRef.set(sourceRef, {
+          sourceRef,
+          sourceAt,
+          side,
+          firstDiscoveredAt: null,
+          firstCommittedDiscoveryAt: null,
+          result: null,
+          ledgerAt: null,
+          nonCommitAttempts: 0,
+        })
+      const r = byRef.get(sourceRef)
+      if (r.sourceAt !== sourceAt || r.side !== side) errors.add('SOURCE_CHANGED')
+      if (second(t.discoveredAt))
+        r.firstDiscoveredAt = Math.min(r.firstDiscoveredAt ?? Infinity, t.discoveredAt)
+      if (!commit) {
+        r.nonCommitAttempts++
+        continue
+      }
+      if (r.firstCommittedDiscoveryAt) repeats++
+      r.firstCommittedDiscoveryAt ??= second(t.discoveredAt) ? t.discoveredAt : null
+      if (r.result && r.result !== 'PLAN_BLOCKED') errors.add('REPROCESSED_SOURCE')
+      const book = [
+        'READY',
+        'EMPTY',
+        'MISSING',
+        'STALE',
+        'INVALID',
+        'SETTLED',
+        'NOT_CHECKED',
+        'ERROR',
+        'TIMEOUT',
+      ].includes(event.book)
+        ? event.book
+        : 'UNKNOWN'
+      add(books, book)
+      const linked = rows.filter((row) => row.sourceRef === sourceRef)
+      const row = linked[0]
+      if (!row) {
+        const decision = event.result
+        if (!silent.has(decision) && decision !== 'PLAN_BLOCKED' && decision !== 'NO_LEDGER') {
+          errors.add('MISSING_LEDGER_ENTRY')
+          r.result = 'UNMATCHED'
+          continue
+        }
+        r.result = decision
+        if (decision === 'PLAN_BLOCKED') {
+          if (t.status !== 'BLOCKED') errors.add('BLOCK_OUTCOME')
+          else blockedAttempts++
+        } else if (t.status !== 'SCANNED') errors.add('BLOCK_OUTCOME')
+        else if (decision === 'NO_LEDGER') unexplainedNoLedger++
+        else if (
+          (['FIXED_GROUP', 'ZERO_DESIRED'].includes(decision) && side !== 'BUY') ||
+          (['SALE_WITHOUT_HOLDING', 'SYNC_DISABLED'].includes(decision) && side !== 'SELL')
+        )
+          errors.add('DECISION_SIDE')
+        else {
+          silentSkips++
+          add(silentReasons, decision)
+        }
+        continue
+      }
+      const action = outcomes.get(row.action)
+      if (
+        linked.length !== 1 ||
+        !action ||
+        event.result !== action ||
+        row.sourceAt !== sourceAt ||
+        (row.quoteAt ?? null) !== event.quoteAt ||
+        t.status !== 'SCANNED' ||
+        row.at < t.discoveredAt ||
+        row.at > t.finishedAt ||
+        (fills.has(action) && (book !== 'READY' || (action === 'FOLLOW_BUY') !== (side === 'BUY')))
+      )
+        errors.add('TRACE_ENTRY')
+      else if (fills.has(action) && row.shares > 0) linkedFills++
+      r.result = action ?? 'UNMATCHED'
+      r.ledgerAt = second(row.at) ? row.at : null
+      const observed = observer?.refs.get(sourceRef)
+      if (
+        publicFeed &&
+        observer?.info.complete &&
+        observed &&
+        (row.assetRef !== hash(observed.token) || row.marketRef !== hash(observed.condition))
+      )
+        errors.add('PUBLIC_ASSET')
+    }
+    if (!commit) return
+    for (const row of rows) {
+      ledgerRows++
+      const action = outcomes.get(row.action)
+      if (
+        row.rulesVersion !== p.version ||
+        row.at > e.recorded ||
+        row.at < t.startedAt ||
+        row.at > t.finishedAt
+      )
+        errors.add('LEDGER_PLAN')
+      if (action === 'SETTLEMENT') {
+        settlements++
+        continue
+      }
+      if (!action) continue
+      if (!sampled.has(row.sourceRef)) {
+        if (t.truncated || t.events.some((event) => !ref(event.sourceRef))) gaps.add('UNSAMPLED_LEDGER')
+        else errors.add('MISSING_TRACE_ENTRY')
+      }
+      if (
+        t.status !== 'SCANNED' ||
+        row.sourceAt <= p.since ||
+        row.sourceAt > t.checkedAfter ||
+        (publicFeed ? row.sourceAt < t.coverageStart : row.sourceAt <= t.checkedBefore)
+      )
+        errors.add('LEDGER_COVERAGE')
+      add(actions, action)
+      if (fills.has(action)) {
+        if (row.shares > 0) followFills++
+      } else skipped++
+    }
+  }
+  function finish(end, stopped, claims) {
+    if (checked !== p.checked) gaps.add('UNPROVEN_CHECKPOINT')
+    const confirmedThrough = Math.min(p.checked, checked, end)
+    const obs = observer?.info
+    const full = !!obs?.complete && obs.from <= p.since && obs.through >= end
+    const observed = observer?.packet.rows.filter((r) => r.at > p.since && r.at <= end) ?? []
+    let matched = 0,
+      covered = 0,
+      tail = 0,
+      notSeen = 0,
+      lookback = 0,
+      unknown = 0,
+      traceOnly = 0
+    const events = [...byRef.values()].sort((a, b) => a.sourceAt - b.sourceAt)
+    for (const e of events) {
+      e.delaySeconds = e.firstDiscoveredAt === null ? null : e.firstDiscoveredAt - e.sourceAt
+      e.committedDelaySeconds =
+        e.firstCommittedDiscoveryAt === null ? null : e.firstCommittedDiscoveryAt - e.sourceAt
+      if (!publicFeed || !obs?.complete || e.sourceAt <= obs.from || e.sourceAt > obs.through) continue
+      const row = observer.refs.get(e.sourceRef)
+      if (!row) traceOnly++
+      else if (row.at !== e.sourceAt || row.side !== e.side) errors.add('PUBLIC_SOURCE')
+    }
+    const unmatched = []
+    let attemptOnly = 0
+    if (obs?.complete)
+      for (const row of observed) {
+        if (row.at > confirmedThrough || !scanned) {
+          tail++
+          continue
+        }
+        covered++
+        if (!publicFeed) continue
+        const r = byRef.get(row.sourceRef)
+        if (r) {
+          if (r.firstCommittedDiscoveryAt && r.result !== 'PLAN_BLOCKED' && r.result !== 'UNMATCHED')
+            matched++
+          else attemptOnly++
+          continue
+        }
+        // Public activity can be indexed late. The next scan still overlaps the
+        // last 120 seconds. Even a mature difference is not a proven missed fill.
+        if (!full || !stopped || gaps.size || errors.size) unknown++
+        else if (row.at >= confirmedThrough - 120) lookback++
+        else {
+          notSeen++
+          unmatched.push(row.sourceRef)
+        }
+      }
+    const relevant = claims.filter((c) => c.revision >= p.version && c.claimed >= p.since)
+    const first = relevant[0]
+    const delays = events
+      .filter((e) => e.delaySeconds !== null)
+      .sort((a, b) => a.firstDiscoveredAt - b.firstDiscoveredAt || a.sourceAt - b.sourceAt)
+    const state = !first
+      ? 'NOT_CLAIMED'
+      : !committed
+        ? 'NO_COMMIT'
+        : !scanned
+          ? 'NO_COVERAGE'
+          : !newRows
+            ? 'NO_NEW_SIGNALS'
+            : followFills
+              ? 'LEDGER_FILLS'
+              : skipped
+                ? 'LEDGER_SKIPS'
+                : silentSkips && !unexplainedNoLedger
+                  ? 'SILENT_SKIPS'
+                  : 'NO_LEDGER'
+    return {
+      slot: s.slot,
+      channel: p.feed,
+      address: p.address,
+      since: p.since,
+      checked: p.checked,
+      lastCutoff: cutoff,
+      stopped,
+      end,
+      confirmedThrough,
+      uncoveredSeconds: end - confirmedThrough,
+      state,
+      claims: relevant.length,
+      firstDue: first?.due ?? null,
+      firstClaimed: first?.claimed ?? null,
+      claimDelaySeconds: first ? first.claimed - first.due : null,
+      committed,
+      scanned,
+      failedTraces: failed,
+      lostTraces: lost,
+      nonCommitReasons,
+      statuses,
+      reasons,
+      books,
+      transport,
+      inventory,
+      latestRetryAt,
+      truncated,
+      newRows,
+      distinctDiscovered: events.length,
+      repeatedDiscovery: repeats,
+      firstDiscoveryDelaySeconds: delays[0]?.delaySeconds ?? null,
+      ledgerRows,
+      followFills,
+      linkedFills,
+      skipped,
+      silentSkips,
+      silentReasons,
+      unexplainedNoLedger,
+      blockedAttempts,
+      settlements,
+      actions,
+      observation: {
+        complete: full,
+        publicRows: obs?.complete ? observed.length : null,
+        covered: obs?.complete ? covered : null,
+        tail: obs?.complete ? tail : null,
+        comparison: publicFeed
+          ? { matched, attemptOnly, notSeen, lookback, unknown, traceOnly, unmatched }
+          : null,
+      },
+      events,
+    }
+  }
+  return { p, trace, finish }
+}
+
+// Events and history have separate global sequences. Join only within a slot
+// and exact commit second. There is no exported batch id, so reject collisions.
+function account(s, observations) {
+  const { slot, errors, gaps } = s
+  const final = s.last?.progress
+  const events = byId(s.events)
+  const stopped = final?.stopped === true
+  const stop = events.filter((e) => e.kind === 'STOPPED')
+  const end = stopped && stop.length === 1 ? stop[0].recorded : (s.last?.serverAt ?? null)
+  if (!final) gaps.add('NO_SNAPSHOT')
+  if (!stopped || !stop.length) gaps.add('NO_FINAL_STOP')
+  if (stop.length > 1 || (stop.length && !stopped) || (stopped && (final.due || final.lease)))
+    errors.add('STOP_STATE')
+  if (s.last?.events.length >= 40 || s.last?.history.length >= 2) gaps.add('PAGE_PENDING')
+  const enrolled = events.some((e) => e.kind === 'ENROLLED')
+  const loggedIn = events.some((e) => e.kind === 'PASSWORD_LOGIN')
+  if (!enrolled || !loggedIn) gaps.add('NO_ACCOUNT_RECEIPT')
+  const plans = new Map()
+  const byTarget = new Map()
+  for (const p of final?.plans ?? []) {
+    if (plans.has(p.feed) || byTarget.has('wallet-' + p.address) || p.paused !== false || p.checked > end)
+      errors.add('PLAN_STATE')
+    const plan = newPlan(s, p, observations.get(p.address))
+    plans.set(p.feed, plan)
+    byTarget.set('wallet-' + p.address, plan)
+  }
+  if (plans.size !== 2) gaps.add('PARTIAL_PLANS')
+  for (const saved of s.accepted) {
+    const p = plans.get(saved.feed)?.p
+    if (!p) gaps.add('ACCEPTED_NOT_READ_BACK')
+    else if (p.address !== saved.address || p.since !== saved.since || saved.revision !== p.version)
+      errors.add('ACCEPTED_CHANGED')
+  }
+  const book = ledger(s),
+    open = new Map(),
+    claims = [],
+    followed = new Set(),
+    seenBatches = new Set()
+  const failures = {}
+  let revision = 0,
+    due = 0,
+    committed = 0,
+    failed = 0,
+    lost = 0
+  for (const e of events) {
+    const { kind, payload: a, recorded } = e
+    if (kind === 'ENROLLED' || kind === 'PASSWORD_LOGIN') continue
+    if (kind === 'STOPPED') {
+      revision++
+      due = 0
+      continue
+    }
+    if (kind === 'CLAIMED') {
+      check(natural(a.revision) && second(a.claimed) && second(a.due) && second(a.lease))
+      if (
+        a.claimed !== recorded ||
+        a.claimed < a.due ||
+        a.lease !== a.claimed + 90 ||
+        a.revision !== revision ||
+        a.due !== due ||
+        open.has(claimKey(a))
+      )
+        errors.add('CLAIM_STATE')
+      open.set(claimKey(a), a)
+      claims.push(a)
+      continue
+    }
+    if (!['FOLLOW', 'SCANNED', 'FAILED', 'LOST'].includes(kind)) {
+      gaps.add('UNSUPPORTED_MUTATION')
+      continue
+    }
+    if (kind !== 'FOLLOW') {
+      const k = claimKey(a.claim)
+      if (!open.delete(k)) {
+        if (kind !== 'LOST') gaps.add('CLAIM_NOT_RECORDED')
+      }
+      if (a.claim.claimed > recorded || (kind !== 'LOST' && a.claim.revision !== revision))
+        errors.add('CLAIM_RESULT')
+      check(Array.isArray(a.traces))
+      if (kind === 'FAILED' || kind === 'LOST') {
+        add(failures, code(a.reason))
+        if (kind === 'FAILED') {
+          failed++
+          check(second(a.retryAt))
+          due = a.retryAt
+        } else lost++
+        for (const t of a.traces) byTarget.get('wallet-' + t.address)?.trace(t, e, [])
+        continue
+      }
+    }
+    if (a.revision !== revision + 1) gaps.add('REVISION_GAP')
+    if (a.due !== recorded + 60) errors.add('DUE')
+    revision = a.revision
+    due = a.due
+    check(Array.isArray(a.plans) && natural(a.entries))
+    const active = a.plans.map((p) => plans.get(p.feed))
+    if (
+      active.length !== count([...plans.values()], (q) => q.p.version <= revision) ||
+      new Set(active).size !== active.length
+    )
+      errors.add('COMMIT_PLANS')
+    for (const state of a.plans) {
+      const p = plans.get(state.feed)?.p
+      if (
+        !p ||
+        p.address !== state.address ||
+        p.since !== state.since ||
+        p.version !== state.version ||
+        state.paused !== false ||
+        state.version > revision
+      )
+        errors.add('PLAN_CHANGED')
+    }
+    if (kind === 'FOLLOW') {
+      const plan = byTarget.get('wallet-' + a.address)
+      if (
+        !plan ||
+        plan.p.version !== revision ||
+        followed.has(plan) ||
+        a.entries !== 0 ||
+        !a.plans.some((p) => p.address === a.address && p.since === p.checked)
+      )
+        errors.add('FOLLOW_STATE')
+      followed.add(plan)
+      if (
+        a.rules?.mode !== 'fixed' ||
+        a.rules.value !== 25 ||
+        a.rules.capital !== 1000 ||
+        a.rules.limit !== 250 ||
+        a.rules.sync !== true ||
+        a.rules.stop !== 0 ||
+        a.rules.take !== 0
+      )
+        errors.add('RULES')
+    } else {
+      committed++
+      if (seenBatches.has(recorded)) errors.add('AMBIGUOUS_BATCH')
+      seenBatches.add(recorded)
+      const rows = book.batches.get(recorded) ?? []
+      book.batches.delete(recorded)
+      if (rows.length !== a.entries) errors.add('BATCH_ENTRY_COUNT')
+      for (const r of rows) {
+        if (!active.includes(byTarget.get(r.target))) errors.add('UNKNOWN_TARGET')
+        book.apply(r)
+      }
+      if (
+        a.traces.length !== active.length ||
+        new Set(a.traces.map((t) => t.address)).size !== a.traces.length
+      )
+        errors.add('TRACE_PLANS')
+      for (const state of a.plans) {
+        const t = a.traces.find((t) => t.address === state.address)
+        if (t && t.checkedAfter !== state.checked) errors.add('COMMIT_CHECKPOINT')
+        plans.get(state.feed)?.trace(
+          t,
+          e,
+          rows.filter((r) => r.target === 'wallet-' + state.address),
+        )
+      }
+    }
+    book.totals(a)
+  }
+  if (final) {
+    if (revision !== final.revision || due !== final.due) gaps.add('INCOMPLETE_REVISION')
+    if (final.plans.length) book.totals(final)
+  }
+  if (book.batches.size) errors.add('UNMATCHED_HISTORY')
+  if (open.size) gaps.add('UNFINISHED_CLAIM')
+  if (followed.size !== plans.size) gaps.add('MISSING_FOLLOW')
+  const list = [...plans.values()].map((plan) => plan.finish(end, stopped, claims))
+  const first = claims[0]
+  const status = errors.size ? 'MISMATCH' : gaps.size ? 'INCOMPLETE' : 'CONSISTENT'
+  for (const p of list) {
+    p.accountAudit = status
+    if (status !== 'CONSISTENT' && p.observation.comparison) {
+      const c = p.observation.comparison
+      c.unknown += c.notSeen + c.lookback
+      c.notSeen = 0
+      c.lookback = 0
+      c.unmatched = []
+    }
+  }
+  return {
+    list,
+    summary: {
+      slot,
+      status,
+      enrolled,
+      loggedIn,
+      accepted: new Set(s.accepted.map((p) => p.feed)).size,
+      plans: list.length,
+      missingChannels: channels.filter((c) => !plans.has(c)),
+      stopped,
+      end,
+      clientFailures: s.clientFailures,
+      claims: claims.length,
+      firstDue: first?.due ?? null,
+      firstClaimed: first?.claimed ?? null,
+      claimDelaySeconds: first ? first.claimed - first.due : null,
+      committed,
+      failed,
+      lost,
+      failures,
+      openClaims: open.size,
+      historyChunks: s.history.size,
+      entries: book.entries,
+      duplicateSources: book.duplicates(),
+      rereads: s.rereads,
+      followFills: sum(list, (p) => p.followFills),
+      errors: [...errors],
+      gaps: [...gaps],
+    },
+  }
+}
+
+function summarize(plans, channel) {
+  const states = {},
+    reasons = {},
+    actions = {},
+    silentReasons = {},
+    transport = {}
+  for (const p of plans) {
+    add(states, p.state)
+    for (const [k, n] of Object.entries(p.reasons)) add(reasons, k, n)
+    for (const [k, n] of Object.entries(p.actions)) add(actions, k, n)
+    for (const [k, n] of Object.entries(p.silentReasons)) add(silentReasons, k, n)
+    for (const [k, n] of Object.entries(p.transport)) add(transport, k, n)
+  }
+  const delays = plans
+    .flatMap((p) => p.events.map((e) => e.delaySeconds))
+    .filter((n) => n !== null)
+    .sort((a, b) => a - b)
+  const quantile = (q) => (delays.length ? delays[Math.ceil(q * delays.length) - 1] : null)
+  return {
+    expectedPlans: size,
+    plans: plans.length,
+    claimed: count(plans, (p) => p.claims),
+    scanned: count(plans, (p) => p.scanned),
+    plansWithFills: count(plans, (p) => p.followFills),
+    plansWithCompleteObservation: count(plans, (p) => p.observation.complete),
+    publicRowsAcrossPlans: sum(plans, (p) => p.observation.publicRows ?? 0),
+    coveredAcrossPlans: sum(plans, (p) => p.observation.covered ?? 0),
+    tailAcrossPlans: sum(plans, (p) => p.observation.tail ?? 0),
+    newRows: sum(plans, (p) => p.newRows),
+    followFills: sum(plans, (p) => p.followFills),
+    linkedFills: sum(plans, (p) => p.linkedFills),
+    skipped: sum(plans, (p) => p.skipped),
+    silentSkips: sum(plans, (p) => p.silentSkips),
+    silentReasons,
+    unexplainedNoLedger: sum(plans, (p) => p.unexplainedNoLedger),
+    blockedAttempts: sum(plans, (p) => p.blockedAttempts),
+    settlements: sum(plans, (p) => p.settlements),
+    discoveryDelaySeconds: {
+      samples: delays.length,
+      p50: quantile(0.5),
+      p95: quantile(0.95),
+      max: delays.at(-1) ?? null,
+    },
+    comparison:
+      channel === activity
+        ? Object.fromEntries(
+            ['matched', 'attemptOnly', 'notSeen', 'unknown', 'lookback', 'traceOnly'].map((k) => [
+              k,
+              sum(plans, (p) => p.observation.comparison[k]),
+            ]),
+          )
+        : null,
+    reconciledFills: sum(plans, (p) => (p.accountAudit === 'CONSISTENT' ? p.linkedFills : 0)),
+    states,
+    reasons,
+    actions,
+    transport,
+  }
+}
+
+export function reconcileFollow(client, observer) {
+  const { slots, pulse204 } = collect(client)
+  const packets = observations(observer)
+  const results = slots.map((s) => account(s, packets))
+  const accounts = results.map((r) => r.summary)
+  const plans = results.flatMap((r) => r.list)
+  const targets = new Set([...plans.map((p) => p.address), ...packets.keys()])
+  const wallets = [...targets].sort().map((address) => ({
+    ...(packets.get(address)?.info ?? { address, complete: false, rows: null, reason: 'NO_OBSERVER' }),
+    plans: count(plans, (p) => p.address === address),
+  }))
+  const issues = {}
+  for (const a of accounts) for (const k of [...a.errors, ...a.gaps]) add(issues, k)
+  const mismatch = count(accounts, (a) => a.status === 'MISMATCH')
+  const incomplete = count(accounts, (a) => a.status === 'INCOMPLETE')
+  return {
+    version: 1,
+    scope: 'PAPER_ONLY',
+    timeUnit: 'epoch_seconds',
+    pulse204,
+    denominators: {
+      accounts: size,
+      plans: size * 2,
+      enrolled: count(accounts, (a) => a.enrolled),
+      loggedIn: count(accounts, (a) => a.loggedIn),
+      bothPlans: count(accounts, (a) => a.plans === 2),
+      stopped: count(accounts, (a) => a.stopped),
+      claimed: count(accounts, (a) => a.claims),
+      committed: count(accounts, (a) => a.committed),
+      accountsWithFills: count(accounts, (a) => a.followFills),
+      mismatch,
+      incomplete,
+      configuredPlans: plans.length,
+      uniqueTargets: new Set(plans.map((p) => p.address)).size,
+      observedWallets: count(wallets, (w) => w.complete),
+      publicRows: sum(wallets, (w) => (w.complete ? w.rows : 0)),
+      committedFollowFills: sum(accounts, (a) => a.followFills),
+      failedClaims: sum(accounts, (a) => a.failed),
+      lostClaims: sum(accounts, (a) => a.lost),
+    },
+    channels: Object.fromEntries(
+      channels.map((c) => [
+        c,
+        summarize(
+          plans.filter((p) => p.channel === c),
+          c,
+        ),
+      ]),
+    ),
+    issues,
+    wallets,
+    accounts,
+    plans,
+  }
+}
+
+function load(path) {
+  const stat = lstatSync(path)
+  check(stat.isFile() && stat.size <= 256 * 1024 * 1024)
+  const bytes = readFileSync(path)
+  check(bytes.length === stat.size)
+  const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  return {
+    sha256: digest(bytes),
+    lines: text
+      .split(/\r?\n/)
+      .filter((s) => s.trim())
+      .map((s) => JSON.parse(s)),
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    check(process.argv.length === 4)
+    const client = load(process.argv[2]),
+      observer = load(process.argv[3])
+    const report = reconcileFollow(client.lines, observer.lines)
+    console.log(
+      JSON.stringify({ ...report, sha256: { client: client.sha256, observer: observer.sha256 } }),
+    )
+  } catch {
+    console.log(JSON.stringify({ error: 'INVALID_EXPORT' }))
+    process.exitCode = 1
+  }
+}

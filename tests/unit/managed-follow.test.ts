@@ -9,6 +9,7 @@ import type { Database, Statement } from '@/database/store'
 import { blankAccount, type RecordLine, type Summary } from '@/features/copy-trading/engine'
 import type { ScanTrace } from '@/features/copy-trading/execution'
 import { accountApi, tick } from '@/features/portfolio/account-api'
+import { SnapshotStore } from '@/services/cache/store'
 import { defaults, key } from '@/types/model'
 import { applied, checkMigration } from '../../scripts/release-inputs.mjs'
 import { addr, id } from './reconciliation-fixture'
@@ -83,7 +84,7 @@ function adapter(sql: DatabaseSync): Database {
   }
 }
 
-function fixture(t: TestContext) {
+function fixture(t: TestContext, upstreamWarnings?: unknown[][]) {
   const sql = new DatabaseSync(':memory:')
   t.after(() => sql.close())
   sql.exec('PRAGMA foreign_keys=ON')
@@ -98,6 +99,10 @@ function fixture(t: TestContext) {
   t.mock.method(Date, 'now', () => now * 1000)
   // The public clock may report only aggregate counters for incomplete scans.
   t.mock.method(console, 'warn', (...args: unknown[]) => {
+    if (upstreamWarnings && args[0] === 'Discovery upstream HTTP') {
+      upstreamWarnings.push(args)
+      return
+    }
     assert.equal(args.length, 2)
     assert.equal(args[0], 'Paper scan incomplete')
     const counters = args[1] as Record<string, number>
@@ -108,7 +113,7 @@ function fixture(t: TestContext) {
     reads: [] as URL[],
     books: 0,
     buyAt: 0,
-    beforeReply: undefined as (() => Promise<void>) | undefined,
+    beforeReply: undefined as (() => Promise<Response | void>) | undefined,
   }
   let unexpected = 0
   t.mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
@@ -121,7 +126,8 @@ function fixture(t: TestContext) {
       url.searchParams.get('type') === 'TRADE'
     ) {
       network.reads.push(url)
-      await network.beforeReply?.()
+      const override = await network.beforeReply?.()
+      if (override) return override
       const data = network.buyAt
         ? [
             {
@@ -570,4 +576,100 @@ test('a failed SCANNED receipt rolls back portfolio and history together', async
   assert.equal(retry.progress.failures, 0)
   assert.equal(retry.history.length, 1)
   assert.equal(retry.history[0].entries.length, 1)
+})
+
+test('a shared discovery cooldown blocks only the public plan and resumes at the saved cursor', async (t) => {
+  const f = fixture(t)
+  const a = f.session(11)
+  const since = f.now()
+  await a.ok(a.follow(0, 91))
+  await a.ok(a.follow(1, 92, activity))
+  const until = since + 120
+  f.sql
+    .prepare('INSERT INTO discovery_cache(cache_key,retry_at,touched) VALUES(?,?,?)')
+    .run('cooldown:polymarket', until, since)
+  f.advance()
+  await f.tick()
+  const blocked = await a.log()
+  assert.deepEqual(kinds(blocked), ['FOLLOW', 'FOLLOW', 'CLAIMED', 'SCANNED'])
+  const [pending, paused] = traces(blocked)
+  assert.equal(pending.feed, orders)
+  assert.equal(pending.orderStatus, 'PENDING')
+  assert.equal(pending.reason, 'ORDERS_PENDING')
+  assert.equal(pending.retryAt, null)
+  assert.equal(paused.feed, 'wallet-activity')
+  assert.equal(paused.status, 'BLOCKED')
+  assert.equal(paused.reason, 'UPSTREAM_COOLDOWN')
+  assert.equal(paused.retryAt, until)
+  assert.equal(paused.activityHttp, null)
+  assert.equal(paused.sourceStartedAt, null)
+  assert.equal(paused.checkedBefore, since)
+  assert.equal(paused.checkedAfter, since)
+  assert.equal(blocked.progress.plans[1].checked, since)
+  assert.equal(blocked.progress.plans[1].warning, true)
+  assert.equal(blocked.progress.failures, 0)
+  assert.equal(f.network.reads.length, 0)
+  assert.equal(f.network.books, 0)
+  assert.deepEqual(blocked.history, [])
+
+  f.advance()
+  assert.equal(f.now(), until)
+  await f.tick()
+  const resumed = await a.log(blocked.events.at(-1)!.id)
+  assert.deepEqual(kinds(resumed), ['CLAIMED', 'SCANNED'])
+  const [stillPending, current] = traces(resumed)
+  assert.equal(stillPending.reason, 'ORDERS_PENDING')
+  assert.equal(current.status, 'SCANNED')
+  assert.equal(current.retryAt, null)
+  assert.equal(current.checkedBefore, since)
+  assert.equal(current.checkedAfter, until)
+  assert.equal(resumed.progress.plans[1].checked, until)
+  assert.equal(resumed.progress.plans[1].warning, false)
+  assert.equal(f.network.reads.length, 1)
+  const query = f.network.reads[0].searchParams
+  assert.equal(query.get('user'), addr(92))
+  assert.equal(query.get('start'), String(since))
+  assert.equal(query.get('end'), String(until))
+})
+
+test('a managed activity 429 publishes its Retry-After to discovery and keeps both cursors', async (t) => {
+  const warnings: unknown[][] = []
+  const f = fixture(t, warnings)
+  // The origin cooldown also lives in module memory. Keep its entire lifetime
+  // before wall time, including if an assertion fails before the clock resets.
+  f.advance(-3600)
+  const a = f.session(12)
+  const since = f.now()
+  await a.ok(a.follow(0, 101))
+  await a.ok(a.follow(1, 102, activity))
+  const discovery = new SnapshotStore(adapter(f.sql))
+  assert.equal(await discovery.pausedUntil('board:wallet:day'), 0)
+  f.network.beforeReply = async () =>
+    new Response(null, { status: 429, headers: { 'Retry-After': '73' } })
+  f.advance()
+  const until = f.now() + 73
+  await f.tick()
+  f.network.beforeReply = undefined
+  const blocked = await a.log()
+  const [pending, rejected] = traces(blocked)
+  assert.equal(pending.reason, 'ORDERS_PENDING')
+  assert.equal(rejected.reason, 'UPSTREAM_COOLDOWN')
+  assert.equal(rejected.activityHttp, 429)
+  assert.equal(rejected.retryAt, until)
+  assert.deepEqual(
+    blocked.progress.plans.map((p) => p.checked),
+    [since, since],
+  )
+  assert.deepEqual(blocked.history, [])
+  assert.equal(f.network.reads.length, 1)
+  assert.equal(f.network.reads[0].searchParams.get('user'), addr(102))
+  assert.equal(f.network.books, 0)
+  assert.deepEqual(warnings, [['Discovery upstream HTTP', 429]])
+  assert.equal(await discovery.pausedUntil('board:wallet:day'), until)
+  assert.equal(await discovery.pausedUntil('board:agent:30d'), 0)
+  assert.equal(
+    f.sql.prepare('SELECT retry_at FROM discovery_cache WHERE cache_key=?').get('cooldown:polymarket')
+      ?.retry_at,
+    until,
+  )
 })
