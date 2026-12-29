@@ -189,6 +189,20 @@ async function admitted(plan: Strategy, recentRows: Fill[], until: number, trace
   return { incoming, sales: toSell.length }
 }
 
+// The official user+condition query accepts at most 20 different markets.
+// Read the whole inventory for larger sets or nonstandard condition ids.
+function saleInventoryScope(plan: Strategy, rows: Fill[], incoming: Set<string>) {
+  const scope = new Map<string, string>()
+  for (const row of rows) {
+    if (row.side !== 'SELL' || !incoming.has(row.id) || !ruleAt(plan, row.at).rules.sync) continue
+    if (!row.asset || !row.condition || !/^0x[0-9a-f]{64}$/.test(row.condition)) return
+    scope.set(row.asset, row.condition)
+  }
+  for (const { asset, condition } of rows)
+    if (asset && scope.has(asset) && scope.get(asset) !== condition) throw Error('AMBIGUOUS')
+  if (scope.size && new Set(scope.values()).size <= 20) return scope
+}
+
 const signalPages = 10
 export type SignalHead = Pick<Stored, 'stream' | 'generation' | 'cutoff' | 'expires' | 'digest'>
 async function recent(
@@ -219,10 +233,11 @@ async function recent(
       .filter((f) => incoming.has(f.id))
       .map((fill) => ({ fill, plan, before: fill.sourceBefore }))
   }
-  const currentInventory = () =>
-    plan.activityVersion
-      ? getActivityInventory(plan.target.address, checkpoint, trace)
-      : inventory(plan.target.address, checkpoint, trace)
+  const currentInventory = (scope?: ReadonlyMap<string, string>) => {
+    if (!plan.activityVersion) return inventory(plan.target.address, checkpoint, trace)
+    if (trace) trace.row.inventoryConditions = scope ? new Set(scope.values()).size : 0
+    return getActivityInventory(plan.target.address, checkpoint, trace, scope)
+  }
   const tape = await loadBacklog(plan)
   const cutoff = Math.max(plan.since, plan.checked - overlap)
   const list = tape.rows
@@ -271,7 +286,18 @@ async function recent(
     if (!f.asset) throw Error('UNKNOWN_ASSET')
   }
   const { incoming, sales } = await admitted(plan, rows, until, trace)
-  const remaining = !sales ? null : tape.inventory ? new Map(tape.inventory) : await currentInventory()
+  // A complete, filtered inventory is sufficient when every incoming sync
+  // sale has a known market. A staged replay must keep the snapshot at its
+  // original cutoff. Never substitute a later filtered read for that snapshot.
+  const scope =
+    sales && plan.activityVersion && !tape.inventory
+      ? saleInventoryScope(plan, rows, incoming)
+      : undefined
+  const remaining = !sales
+    ? null
+    : tape.inventory
+      ? new Map(tape.inventory)
+      : await currentInventory(scope)
   // Rebuild the source's inventory with *all* later trades, including those
   // already copied. Only the newly observed identities may hit the ledger.
   const result = signals(plan, rows, remaining).filter((e) => incoming.has(e.fill.id))

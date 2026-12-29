@@ -65,17 +65,27 @@ function prepare(
   const calls: string[] = []
   const pagination = { next_cursor: null, has_more: false }
   t.mock.method(globalThis, 'fetch', async (raw: string | URL | Request) => {
-    const { pathname } = new URL(raw instanceof Request ? raw.url : raw)
+    const { pathname, searchParams } = new URL(raw instanceof Request ? raw.url : raw)
     calls.push(pathname)
     if (pathname === '/v2/activity') return Response.json({ data: page, pagination })
-    if (pathname === '/v2/positions')
+    if (pathname === '/v2/positions') {
+      assert.equal(searchParams.get('condition'), base.condition_id)
       return Response.json({
         data:
           remaining === null
             ? []
-            : [{ proxy_wallet: address, token_id: '123', status: 'OPEN', current_size: remaining }],
+            : [
+                {
+                  proxy_wallet: address,
+                  token_id: '123',
+                  condition_id: base.condition_id,
+                  status: 'OPEN',
+                  current_size: remaining,
+                },
+              ],
         pagination,
       })
+    }
     if (pathname === '/books')
       return Response.json([
         {
@@ -122,6 +132,11 @@ test('an explicitly visible remaining balance sizes the sale, and the quote supp
   const { a, plan, at } = prepare(t, 706, true, 30)
   const traces: ScanTrace[] = []
   const [sale] = await scan(a, undefined, undefined, undefined, [], traces)
+  assert.equal(traces[0].inventoryConditions, 1)
+  assert.equal(traces[0].inventoryPages, 1)
+  assert.equal(traces[0].inventoryRows, 1)
+  assert.equal(sale.sourceShares, 10e6)
+  assert.equal(sale.eligibleShares, 40e6)
   assert.equal(sale.sourceBefore, 40e6)
   assert.equal(sale.shares, 10e6)
   assert.equal(a.lots[0].shares, 30e6)

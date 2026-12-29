@@ -219,6 +219,88 @@ test('inventory failure reports only accepted pages and its own HTTP status, wit
   assert.doesNotMatch(JSON.stringify(trace.row), /private-/)
 })
 
+const market = (n: number) => '0x' + n.toString(16).padStart(64, '0')
+const held = (id: number, n: number) => ({ ...position(id), condition_id: market(n) })
+const scopeFor = (n: number) =>
+  new Map(Array.from({ length: n }, (_, i) => [String(i + 1), market(i + 1)] as const))
+
+test('scope pins up to 20 distinct markets across pages and admits other outcomes without filling missing balances', async (t) => {
+  const scope = scopeFor(20)
+  scope.set('21', market(1))
+  const query = [...new Set(scope.values())].join(',')
+  const { calls, trace, progress } = fixture(
+    t,
+    page([held(1, 1), held(25, 2)], cursor),
+    page([held(20, 20), held(21, 1)]),
+  )
+  const result = await getActivityInventory(
+    user,
+    async () => {
+      scope.clear()
+    },
+    trace,
+    scope,
+  )
+  assert.deepEqual([...result.keys()], ['1', '25', '20', '21'])
+  assert.equal(result.get('2'), undefined)
+  assert.deepEqual(progress(), [2, 4, true])
+  assert.deepEqual(
+    calls.map((url) => url.searchParams.get('cursor')),
+    [null, cursor],
+  )
+  for (const url of calls) {
+    assert.deepEqual(url.searchParams.getAll('condition'), [query])
+    for (const [k, v] of Object.entries({
+      user,
+      status: 'OPEN',
+      filter_amount: '0',
+      filter_type: 'TOKENS',
+      include_archived: 'true',
+      limit: '1000',
+    }))
+      assert.equal(url.searchParams.get(k), v)
+  }
+  assert(!JSON.stringify(trace.row).includes(market(1)))
+})
+
+test('bad token and market scopes fail before issuing any request', async (t) => {
+  const { calls, trace } = fixture(t)
+  const invalid = [
+    scopeFor(0),
+    scopeFor(21),
+    ...['0', '01', '-2', '1.0', '1'.repeat(91)].map((token) => new Map([[token, market(1)]])),
+    ...[
+      '',
+      market(1).slice(0, -2),
+      market(10).toUpperCase(),
+      '0x' + 'A'.repeat(64),
+      market(1) + ',' + market(2),
+    ].map((condition) => new Map([['1', condition]])),
+  ]
+  for (const scope of invalid)
+    await assert.rejects(getActivityInventory(user, undefined, trace, scope), /^Error: INVENTORY$/)
+  assert.equal(calls.length, 0)
+})
+
+test('reject out-of-scope outcomes, mismatched token binding, cross-page duplicates and reused cursors', async (t) => {
+  const bad = [held(1, 2), held(3, 3), position(2), { ...held(2, 2), condition_id: null }, held(3, 1)]
+  const first = page([held(3, 1)], cursor)
+  const { trace, progress, calls } = fixture(
+    t,
+    ...bad.flatMap((item) => [first, page([item])]),
+    first,
+    page([held(2, 2)], cursor),
+  )
+  const read = () => getActivityInventory(user, undefined, trace, scopeFor(2))
+  for (let i = 0; i < bad.length; i++) {
+    await assert.rejects(read(), /^Error: INVENTORY$/)
+    assert.deepEqual(progress(), [1, 1, false])
+  }
+  await assert.rejects(read(), /^Error: INCOMPLETE_INVENTORY$/)
+  assert.deepEqual(progress(), [1, 1, false])
+  assert.equal(calls.length, 2 * (bad.length + 1))
+})
+
 test('429 is attributed to inventory and the shared Retry-After fence prevents repeat reads', async (t) => {
   let now = 1_700_000_000_001
   t.mock.method(Date, 'now', () => now)

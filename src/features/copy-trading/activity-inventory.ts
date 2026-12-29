@@ -6,6 +6,8 @@ import type { PlanTrace } from './scan-trace'
 
 const pageSize = 1000
 const maxPages = 5
+const validToken = (value: unknown): value is string =>
+  typeof value === 'string' && /^[1-9]\d{0,89}$/.test(value)
 
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('INVENTORY')
@@ -28,6 +30,7 @@ export async function getActivityInventory(
   user: string,
   checkpoint?: () => Promise<void>,
   trace?: PlanTrace,
+  scope?: ReadonlyMap<string, string>,
 ): Promise<Map<string, number>> {
   const row = trace?.row
   if (row) {
@@ -48,6 +51,18 @@ export async function getActivityInventory(
     filter_amount: '0',
     include_archived: 'true',
   })
+  // Freeze both sides of the token/condition binding before any async work.
+  const expected = scope === undefined ? undefined : new Map(scope)
+  const conditions = new Set<string>()
+  if (expected) {
+    for (const [token, condition] of expected) {
+      if (!validToken(token) || typeof condition !== 'string' || !/^0x[0-9a-f]{64}$/.test(condition))
+        throw Error('INVENTORY')
+      conditions.add(condition)
+    }
+    if (!conditions.size || conditions.size > 20) throw Error('INVENTORY')
+    params.set('condition', [...conditions].join(','))
+  }
   for (let i = 0; i < maxPages; i++) {
     await checkpoint?.()
     const result = await readActivityInventory(params).catch((error: unknown) => {
@@ -73,12 +88,21 @@ export async function getActivityInventory(
     )
       throw Error('INCOMPLETE_INVENTORY')
     for (const item of data) {
-      const { proxy_wallet: wallet, token_id: token, current_size: size, status } = object(item)
+      const {
+        proxy_wallet: wallet,
+        token_id: token,
+        current_size: size,
+        status,
+        condition_id: condition,
+      } = object(item)
       if (
         typeof wallet !== 'string' ||
         wallet.toLowerCase() !== user ||
-        typeof token !== 'string' ||
-        !/^[1-9]\d{0,89}$/.test(token) ||
+        !validToken(token) ||
+        (expected &&
+          (typeof condition !== 'string' ||
+            !conditions.has(condition) ||
+            (expected.has(token) && expected.get(token) !== condition))) ||
         balances.has(token) ||
         (status !== 'OPEN' && status !== 'REDEEMABLE')
       )

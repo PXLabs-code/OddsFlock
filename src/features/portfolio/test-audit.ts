@@ -177,6 +177,9 @@ export async function readTest(db: Database, s: Session, input: Record<string, u
           basis,
           sourceId,
           sourceAt,
+          sourceShares,
+          sourceBefore,
+          eligibleShares,
           quoteAt,
           cashAfter,
           remaining,
@@ -194,6 +197,9 @@ export async function readTest(db: Database, s: Session, input: Record<string, u
           basis,
           sourceId,
           sourceAt,
+          ...(action === '跟随卖出' || action === '跟随卖出 · 部分成交'
+            ? { sourceShares, sourceBefore, eligibleShares }
+            : {}),
           quoteAt,
           cashAfter,
           remaining,

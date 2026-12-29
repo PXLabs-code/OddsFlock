@@ -81,6 +81,7 @@ export type ScanTrace = {
   expires: number | null
   activityHttp: number | null
   inventoryStartedAt: number | null
+  inventoryConditions: number | null
   inventoryHttp: number | null
   inventoryPages: number
   inventoryRows: number
@@ -162,6 +163,7 @@ export class PlanTrace {
       expires: null,
       activityHttp: null,
       inventoryStartedAt: null,
+      inventoryConditions: null,
       inventoryHttp: null,
       inventoryPages: 0,
       inventoryRows: 0,
