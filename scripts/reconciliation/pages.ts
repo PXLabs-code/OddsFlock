@@ -7,7 +7,6 @@ import {
   hash,
   integer,
   requireFact,
-  SCALE,
 } from '@/features/reconciliation/amount'
 import { isToken, type BuyObservation } from '@/features/reconciliation/model'
 import { observationKey } from '@/features/reconciliation/transactions'
@@ -65,7 +64,10 @@ export function natural(v: unknown) {
   requireFact(/^(0|[1-9]\d{0,15})$/.test(value), 'INTEGER_FIELD')
   return integer(Number(value))
 }
-export function decodePage(raw: string, w: Window, limit = 500, side?: 'BUY' | 'SELL') {
+// Data v2 can publish a price with more than six fractional digits. Keep it
+// out of BuyObservation until the strict ledger conversion below succeeds.
+export type PublishedTrade = Omit<BuyObservation, 'price'> & { priceDecimal: string }
+export function publishedPage(raw: string, w: Window, limit = 500, side?: 'BUY' | 'SELL') {
   validateWindow(w)
   const body = object(lossless(raw)),
     page = object(body.pagination)
@@ -80,14 +82,15 @@ export function decodePage(raw: string, w: Window, limit = 500, side?: 'BUY' | '
       (!next || body.data.length > 0),
     'PAGE_SHAPE',
   )
-  const rows = body.data.map((v): BuyObservation => {
+  const rows = body.data.map((v): PublishedTrade => {
     const r = object(v)
     const at = natural(r.timestamp)
     const token = field(r.token_id)
     const tx = hash(field(r.transaction_hash).toLowerCase())
     const condition = hash(field(r.condition_id).toLowerCase())
     const quantity = decimal(field(r.size)),
-      price = decimal(field(r.price))
+      price = field(r.price)
+    requireFact(price.length <= 100 && /^(?:0(?:\.\d+)?|1(?:\.0+)?)$/.test(price), 'INVALID_DECIMAL')
     const amount = r.usdc_size == null ? null : decimal(field(r.usdc_size))
     requireFact(
       address(field(r.proxy_wallet).toLowerCase()) === w.wallet &&
@@ -97,8 +100,6 @@ export function decodePage(raw: string, w: Window, limit = 500, side?: 'BUY' | '
         isToken(token) &&
         atoms(token, false) > 0n &&
         quantity > 0n &&
-        price >= 0n &&
-        price <= SCALE &&
         (amount === null || amount >= 0n),
       'ACTIVITY_SCHEMA',
     )
@@ -110,11 +111,19 @@ export function decodePage(raw: string, w: Window, limit = 500, side?: 'BUY' | '
       at,
       side: r.side,
       quantity: String(quantity),
-      price: String(price),
+      priceDecimal: price.includes('.') ? price.replace(/0+$/, '').replace(/\.$/, '') : price,
       amount: amount === null ? null : String(amount),
     }
   })
   return { rows, next }
+}
+export function decodePage(raw: string, w: Window, limit = 500, side?: 'BUY' | 'SELL') {
+  const page = publishedPage(raw, w, limit, side)
+  const rows = page.rows.map(({ priceDecimal, ...row }): BuyObservation => ({
+    ...row,
+    price: String(decimal(priceDecimal)),
+  }))
+  return { rows, next: page.next }
 }
 
 export function walk(pages: Page[], w: Window, direction: Direction, limit = 500, side?: 'BUY' | 'SELL') {
@@ -155,14 +164,21 @@ export function walk(pages: Page[], w: Window, direction: Direction, limit = 500
 export function comparePages(desc: Page[], asc: Page[], w: Window, limit = 500, side?: 'BUY' | 'SELL') {
   const left = walk(desc, w, 'DESC', limit, side),
     right = walk(asc, w, 'ASC', limit, side)
+  return {
+    rows: left.rows,
+    locations: left.locations,
+    retries: left.retries + right.retries,
+    refs: [...left.refs, ...right.refs],
+    ...compareKeys(left.rows.map(observationKey), right.rows.map(observationKey)),
+  }
+}
+export function compareKeys(left: string[], right: string[]) {
   const counts = new Map<string, number>()
-  for (const row of left.rows) {
-    const id = observationKey(row)
+  for (const id of left) {
     counts.set(id, (counts.get(id) ?? 0) + 1)
   }
   const collisions = [...counts].filter(([, n]) => n > 1).map(([key, count]) => ({ key, count }))
-  for (const row of right.rows) {
-    const id = observationKey(row)
+  for (const id of right) {
     const n = counts.get(id)
     requireFact(n, 'PAGE_MISMATCH')
     if (n === 1) counts.delete(id)
@@ -170,12 +186,8 @@ export function comparePages(desc: Page[], asc: Page[], w: Window, limit = 500, 
   }
   requireFact(!counts.size, 'PAGE_MISMATCH')
   return {
-    rows: left.rows,
-    locations: left.locations,
-    retries: left.retries + right.retries,
     collisions,
-    refs: [...left.refs, ...right.refs],
-    enumeration: digest(canonical(left.rows.map(observationKey).sort())),
+    enumeration: digest(canonical(left.sort())),
   }
 }
 
