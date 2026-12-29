@@ -22,8 +22,10 @@ import type { Database } from '@/database/store'
 import { load, type Stored } from '@/features/reconciliation/publications'
 import { ticket, validTape, tapeAfter } from '@/features/reconciliation/signals'
 import { orderWarning, requireCoverage } from './signal-readiness'
+import { type PlanTrace, type ScanTrace, TraceBatch } from './scan-trace'
+export type { ScanTrace } from './scan-trace'
 
-async function publicData(url: string, body?: string) {
+async function publicData(url: string, body?: string, failed?: (status: number) => void) {
   const response = await fetch(url, {
     method: body ? 'POST' : 'GET',
     headers: body ? { 'Content-Type': 'application/json' } : { Accept: 'application/json' },
@@ -33,17 +35,23 @@ async function publicData(url: string, body?: string) {
     cache: 'no-store',
     signal: AbortSignal.timeout(8000),
   })
+  if (!response.ok) failed?.(response.status)
   return (await json(response)).payload
 }
 
 type Checkpoint = () => Promise<void>
-async function inventory(user: string, checkpoint?: Checkpoint) {
+async function inventory(user: string, checkpoint?: Checkpoint, trace?: PlanTrace) {
+  if (trace) trace.row.inventoryStartedAt = seconds()
   const after = new Map<string, number>()
   const cursors = new Set<string>()
   const params = new URLSearchParams({ user, status: 'OPEN', limit: '250' })
   for (let i = 0; i < 5; i++) {
     await checkpoint?.()
-    const result = (await publicData('https://data-api.polymarket.com/v2/positions?' + params)) as {
+    const result = (await publicData(
+      'https://data-api.polymarket.com/v2/positions?' + params,
+      undefined,
+      trace ? (code) => (trace.row.inventoryHttp = code) : undefined,
+    )) as {
       data: Array<{ proxy_wallet: string; token_id: string; current_size: number }>
       pagination: { has_more?: boolean; next_cursor: string | null }
     }
@@ -79,7 +87,7 @@ async function inventory(user: string, checkpoint?: Checkpoint) {
 
 export { quoteLifetime }
 const fresh = (at: number) => at >= seconds() - quoteLifetime && at <= seconds() + 15
-export async function marketQuotes(ids: string[], checkpoint?: Checkpoint) {
+export async function marketQuotes(ids: string[], checkpoint?: Checkpoint, trace?: TraceBatch) {
   const assets = [...new Set(ids)]
   const result = new Map<string, Quote>()
   for (let i = 0; i < assets.length; i += 25) {
@@ -89,25 +97,39 @@ export async function marketQuotes(ids: string[], checkpoint?: Checkpoint) {
     const raw = await publicData(
       'https://clob.polymarket.com/books',
       JSON.stringify(batch.map((token_id) => ({ token_id }))),
-    ).catch(() => null)
+      trace ? (code) => trace.bookError(batch, code) : undefined,
+    ).catch((error: unknown) => {
+      trace?.bookError(batch, undefined, error)
+      return null
+    })
     if (Array.isArray(raw)) {
       const observed = new Set<string>()
       for (const r of raw as Depth[]) {
-        if (!r || !batch.includes(r.asset_id) || !Array.isArray(r.asks) || !Array.isArray(r.bids))
+        if (!r || !batch.includes(r.asset_id)) continue
+        if (!Array.isArray(r.asks) || !Array.isArray(r.bids)) {
+          trace?.issues.set(r.asset_id, 'INVALID')
           continue
+        }
         const observedAt = bookTime(r.timestamp)
-        if (observedAt === null || !fresh(observedAt)) continue
+        if (observedAt === null || !fresh(observedAt)) {
+          trace?.issues.set(r.asset_id, observedAt === null ? 'INVALID' : 'STALE')
+          continue
+        }
         if (observed.has(r.asset_id)) {
+          trace?.issues.set(r.asset_id, 'INVALID')
           result.delete(r.asset_id)
           continue
         }
         observed.add(r.asset_id)
         const asks = side(r.asks, true),
           bids = side(r.bids, false)
-        if (asks.length && bids.length && bids[0].price > asks[0].price) continue
+        if (asks.length && bids.length && bids[0].price > asks[0].price) {
+          trace?.issues.set(r.asset_id, 'INVALID')
+          continue
+        }
         result.set(r.asset_id, { asks, bids, observedAt, payout: null })
       }
-    }
+    } else if (trace && raw !== null) for (const id of batch) trace.issues.set(id, 'INVALID')
     const missing = batch.filter((id) => !result.get(id)?.bids.length || !result.get(id)?.asks.length)
     if (missing.length) {
       const marks = await quotes(missing, false, checkpoint)
@@ -117,7 +139,10 @@ export async function marketQuotes(ids: string[], checkpoint?: Checkpoint) {
     }
   }
   for (const [id, q] of result) {
-    if (q.payout === null && !fresh(q.observedAt!)) result.delete(id)
+    if (q.payout === null && !fresh(q.observedAt!)) {
+      trace?.issues.set(id, 'STALE')
+      result.delete(id)
+    }
   }
   return result
 }
@@ -126,12 +151,12 @@ const overlap = 120
 const encoder = new TextEncoder()
 // Prefix the stable identity with event time. A temporarily missing row must
 // survive until it can no longer be admitted by this plan's replay window.
-async function compact(id: string) {
-  if (id.length <= 96) return id
+async function compact(id: string, alwaysHash = false) {
+  if (id.length <= 96 && !alwaysHash) return id
   const bytes = await crypto.subtle.digest('SHA-256', encoder.encode(id))
   return btoa(String.fromCharCode(...new Uint8Array(bytes)))
 }
-async function admitted(plan: Strategy, recentRows: Fill[], until: number) {
+async function admitted(plan: Strategy, recentRows: Fill[], until: number, trace?: PlanTrace) {
   const known = new Map<string, number>()
   for (const entry of plan.seen) {
     const split = entry.indexOf('#')
@@ -152,6 +177,7 @@ async function admitted(plan: Strategy, recentRows: Fill[], until: number) {
     else missing.delete(id)
     known.set(id, f.at)
   }
+  if (trace) await trace.discover(recentRows, keys, incoming, (id) => compact(id, true))
   const toSell = recentRows.filter(
     (f) => incoming.has(f.id) && f.side === 'SELL' && ruleAt(plan, f.at).rules.sync,
   )
@@ -169,16 +195,20 @@ async function recent(
   checkpoint?: Checkpoint,
   db?: Database,
   remember?: (head: SignalHead) => void,
+  trace?: PlanTrace,
 ) {
   if (plan.signalVersion === 'orders-v1') {
     const wallet = plan.target.address
+    if (trace) trace.row.sourceStartedAt = seconds()
     const [wire] = await load(db, [ticket(wallet)], seconds(), validTape)
+    trace?.orders(wire)
     requireCoverage(wire, plan.checked)
     const rows = tapeAfter(wire.frame, wallet, plan.since, plan.checked, seconds())
     const { incoming } = await admitted(
       plan,
       wire.frame.body.rows.filter((r) => r.at > plan.since && r.at >= plan.checked - overlap).reverse(),
       wire.frame.cutoff,
+      trace,
     )
     plan.checked = wire.frame.cutoff
     const { stream, generation, cutoff, expires } = wire.frame
@@ -194,12 +224,19 @@ async function recent(
   let cursor = tape.cursors.at(-1) ?? ''
   const until = tape.until || seconds()
   tape.until = until
+  if (trace) {
+    trace.row.cutoff = until
+    if (plan.target.source === 'wallet') trace.row.coverageStart = cutoff
+    trace.page(list, true)
+  }
   for (let i = 0; i < signalPages; i++) {
     await checkpoint?.()
+    if (trace) trace.row.sourceStartedAt ??= seconds()
     const page =
       plan.target.source === 'wallet'
         ? await walletPage(plan.target.address, cursor, false, undefined, { start: cutoff, end: until })
         : await agentPage(plan.target.address, cursor || until + ':0', checkpoint)
+    trace?.page(page.rows, false, page.at)
     if (page.rows.length && list.length && page.rows[0].at > list.at(-1)!.at) throw Error('DENSE')
     list.push(...page.rows)
     if (!page.next || (list.length && list[list.length - 1].at < cutoff)) break
@@ -211,7 +248,7 @@ async function recent(
       // Capture remaining shares on the same round as the newest page.
       // Later buys must not inflate the denominator for historical sales.
       if (!tape.inventory && (plan.rules.sync || plan.revisions?.some((r) => r.rules.sync)))
-        tape.inventory = [...(await inventory(plan.target.address, checkpoint))]
+        tape.inventory = [...(await inventory(plan.target.address, checkpoint, trace))]
       plan.backlog = await saveBacklog(tape)
       return []
     }
@@ -227,12 +264,12 @@ async function recent(
     if (plan.target.source === 'wallet') f.asset = f.token
     if (!f.asset) throw Error('UNKNOWN_ASSET')
   }
-  const { incoming, sales } = await admitted(plan, rows, until)
+  const { incoming, sales } = await admitted(plan, rows, until, trace)
   const remaining = !sales
     ? null
     : tape.inventory
       ? new Map(tape.inventory)
-      : await inventory(plan.target.address, checkpoint)
+      : await inventory(plan.target.address, checkpoint, trace)
   // Rebuild the source's inventory with *all* later trades, including those
   // already copied. Only the newly observed identities may hit the ledger.
   const result = signals(plan, rows, remaining).filter((e) => incoming.has(e.fill.id))
@@ -243,23 +280,47 @@ async function recent(
   return result
 }
 
-export async function scan(
+export function scan(
   a: Account,
   manual?: Lot,
   checkpoint?: Checkpoint,
   db?: Database,
   guards?: SignalHead[],
+  traces?: ScanTrace[],
+) {
+  if (!traces || manual) return runScan(a, manual, checkpoint, db, guards)
+  const batch = new TraceBatch(traces, a.plans.length)
+  return runScan(a, manual, checkpoint, db, guards, batch).then(
+    (entries) => {
+      batch.finish(entries)
+      return entries
+    },
+    (error: unknown) => {
+      batch.finish(null, error)
+      throw error
+    },
+  )
+}
+
+async function runScan(
+  a: Account,
+  manual?: Lot,
+  checkpoint?: Checkpoint,
+  db?: Database,
+  guards?: SignalHead[],
+  trace?: TraceBatch,
 ) {
   const pending = new Map<Strategy, Strategy>()
   const used = new Map<Strategy, SignalHead>()
   const events: Signal[] = []
   if (!manual) {
     for (const plan of a.plans) {
+      const current = trace?.start(plan)
       if (plan.paused) continue
       await checkpoint?.()
       const next = structuredClone(plan)
       try {
-        const incoming = await recent(next, checkpoint, db, (head) => used.set(next, head))
+        const incoming = await recent(next, checkpoint, db, (head) => used.set(next, head), current)
         if (next.backlog) {
           const previous = plan.backlog
           plan.backlog = next.backlog
@@ -269,11 +330,13 @@ export async function scan(
             throw Error('DENSE')
           }
           plan.warning = '正在分批核对积压成交，核对完成前不执行该批跟单'
+          if (current) current.row.status = 'BACKLOG'
           continue
         }
         pending.set(plan, next)
         for (const e of incoming) events.push({ ...e, plan })
       } catch (error) {
+        current?.block(error)
         plan.warning = plan.signalVersion
           ? orderWarning(error instanceof Error ? error.message : '')
           : error instanceof Error && error.message === 'AMBIGUOUS'
@@ -287,12 +350,16 @@ export async function scan(
   const assets = manual
     ? [manual.asset]
     : [...a.lots.map((h) => h.asset), ...events.map((e) => e.fill.asset!)]
-  const book = await marketQuotes(assets, checkpoint)
+  const book = await marketQuotes(assets, checkpoint, trace)
   await checkpoint?.()
   for (const h of a.lots) {
     const q = book.get(h.asset)
-    if (q && q.payout === null && q.observedAt! < h.marked && fresh(h.marked)) book.delete(h.asset)
+    if (q && q.payout === null && q.observedAt! < h.marked && fresh(h.marked)) {
+      trace?.issues.set(h.asset, 'STALE')
+      book.delete(h.asset)
+    }
   }
+  trace?.quotes(events, book, a.lots)
   if (manual && !book.has(manual.asset)) throw Error('NO_QUOTE')
   // Missing order books must not advance the affected strategy past unpriced fills.
   for (const [plan, next] of pending) {

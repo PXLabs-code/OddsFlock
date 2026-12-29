@@ -3,68 +3,12 @@ import type { Database } from '@/database/store'
 import { blankAccount } from '@/features/copy-trading/engine'
 import { seconds } from '@/services/cache/store'
 
-export type AccountEnv = MailEnv & { DB: Database }
-const encoder = new TextEncoder()
-const tag = async (value: string) =>
-  Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value))), (x) =>
-    x.toString(16).padStart(2, '0'),
-  ).join('')
-export function result(value: unknown, status = 200) {
-  return Response.json(value, {
-    status,
-    headers: {
-      'Cache-Control': 'private,no-store',
-      'Cross-Origin-Resource-Policy': 'same-origin',
-      'X-Content-Type-Options': 'nosniff',
-    },
-  })
-}
-export const error = (message: string, status = 400) => result({ error: message }, status)
+import { tag, limit, error, result, normalize, withCookie, cookie, lifetime } from './session'
+import { passwordEnabled, testSuffix, type PasswordEnv } from './password'
+import { enrollTestAccount, passwordLogin, setPassword } from './password-api'
 
-const cookie = '__Host-oddsflock'
-const lifetime = 7 * 86400
-
-function withCookie(response: Response, token: string) {
-  response.headers.set(
-    'Set-Cookie',
-    cookie + '=' + token + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + (token ? lifetime : 0),
-  )
-  return response
-}
-
-function normalize(raw: unknown) {
-  if (typeof raw !== 'string') return ''
-  const email = raw.trim().toLowerCase()
-  const parts = email.split('@')
-  if (
-    parts.length !== 2 ||
-    email.length > 254 ||
-    parts[0].length > 64 ||
-    !/^[a-z0-9_%+.'!-]+$/.test(parts[0]) ||
-    parts[0].startsWith('.') ||
-    parts[0].endsWith('.') ||
-    parts[0].includes('..')
-  )
-    return ''
-  const labels = parts[1].split('.')
-  return labels.length >= 2 &&
-    labels.every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
-    ? email
-    : ''
-}
-
-async function limit(db: Database, key: string, maximum: number, window: number) {
-  const at = seconds()
-  const seen = await db
-    .prepare(
-      `INSERT INTO paper_mail_limits(bucket,hits,expires) VALUES(?,1,?)
- ON CONFLICT(bucket) DO UPDATE SET hits=CASE WHEN expires<=? THEN 1 ELSE hits+1 END,
- expires=CASE WHEN expires<=? THEN excluded.expires ELSE expires END WHERE expires<=? OR hits<? RETURNING hits`,
-    )
-    .bind(key, at + window, at, at, at, maximum)
-    .first()
-  return !!seen
-}
+export { error, result } from './session'
+export type AccountEnv = MailEnv & PasswordEnv & { DB: Database }
 
 function otp(key: string, challenge: string, code: string) {
   return mac(key, 'oddsflock-otp-v1:' + challenge + ':' + code)
@@ -148,6 +92,7 @@ async function verify(env: AccountEnv, email: string, emailTag: string, code: un
   const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) =>
     n.toString(16).padStart(2, '0'),
   ).join('')
+  const session = await tag(token)
   const label = email.slice(0, 1) + '***@' + email.split('@')[1]
   // The same conditional proof gates both account creation and the new session.
   // Consume the OTP in the batch but keep the cooldown and daily counter.
@@ -166,7 +111,17 @@ async function verify(env: AccountEnv, email: string, emailTag: string, code: un
         `INSERT INTO paper_sessions(owner,digest,origin,label,expires)
  SELECT owner,?,?,?,? FROM paper_accounts WHERE email_tag IN (${proof}) RETURNING owner`,
       )
-      .bind(await tag(token), site, label, now + lifetime, ...args),
+      .bind(session, site, label, now + lifetime, ...args),
+    ...(passwordEnabled(env)
+      ? [
+          db
+            .prepare(
+              `INSERT INTO paper_password_grants(session_digest,owner,expires)
+     SELECT digest,owner,? FROM paper_sessions WHERE digest=? AND origin=?`,
+            )
+            .bind(now + 300, session, site),
+        ]
+      : []),
     db
       .prepare(
         "UPDATE paper_verification SET expires=0,digest='' WHERE owner=? AND challenge=? AND digest=? AND expires>?",
@@ -193,7 +148,9 @@ export async function identify(
     .find((c) => c.startsWith(cookie + '='))
     ?.slice(cookie.length + 1)
   const digest = raw && /^[a-f0-9]{64}$/.test(raw) ? await tag(raw) : ''
-  const guest = () => result({ status: 'anonymous', configured })
+  const enabled = passwordEnabled(env)
+  const guest = () =>
+    result({ status: 'anonymous', configured, ...(enabled && { passwordEnabled: true }) })
   if (input?.action === 'logout') {
     if (digest && input.sessionId !== digest.slice(0, 24))
       return error('登录状态已变更，请刷新后重试。', 409)
@@ -204,16 +161,36 @@ export async function identify(
   const session = digest
     ? await db
         .prepare(
-          'SELECT owner,label,expires FROM paper_sessions WHERE digest=? AND origin=? AND expires>?',
+          enabled
+            ? `SELECT s.owner,s.label,s.expires,
+          EXISTS(SELECT 1 FROM paper_passwords p WHERE p.owner=s.owner) AS has_password,
+          COALESCE((SELECT g.expires FROM paper_password_grants g WHERE g.owner=s.owner AND g.session_digest=s.digest AND g.expires>?3),0) AS setup_until,
+          EXISTS(SELECT 1 FROM paper_test_accounts t WHERE t.owner=s.owner) AS managed
+          FROM paper_sessions s WHERE s.digest=?1 AND s.origin=?2 AND s.expires>?3
+          AND NOT EXISTS(SELECT 1 FROM paper_test_accounts t WHERE t.owner=s.owner AND t.expires<=?3)`
+            : "SELECT owner,label,expires FROM paper_sessions WHERE digest=? AND origin=? AND expires>? AND owner NOT LIKE 'test:%'",
         )
         .bind(digest, site, seconds())
-        .first<{ owner: string; label: string; expires: number }>()
+        .first<{
+          owner: string
+          label: string
+          expires: number
+          has_password?: number
+          setup_until?: number
+          managed?: number
+        }>()
     : null
+  if (input?.action === 'test-enroll' || input?.action === 'password-login') {
+    if (session) return error('你已登录，请先退出当前账户。', 409)
+    return input.action === 'test-enroll'
+      ? enrollTestAccount(env, input, site)
+      : passwordLogin(env, input, site, peer)
+  }
   if (input?.action === 'send' || input?.action === 'verify') {
     if (session) return error('你已登录，请先退出当前账户。', 409)
     if (!configured) return error('邮件服务尚未配置。', 503)
     const email = normalize(input.email)
-    if (!email) return error('请输入有效的邮箱地址。')
+    if (!email || email.endsWith(testSuffix)) return error('请输入有效的邮箱地址。')
     const emailTag = await tag(email)
     const sendCode = input.action === 'send'
     if (!(await limit(db, input.action + ':' + (await tag(peer)), sendCode ? 12 : 40, 600)))
@@ -230,9 +207,21 @@ export async function identify(
   if (!session) return input ? error('请先登录', 401) : guest()
   const sessionId = digest.slice(0, 24)
   if (input && input.sessionId !== sessionId) return error('登录状态已变更，请刷新后重试。', 409)
+  if (input?.action === 'password-set') return setPassword(env, input, site, session.owner, digest)
   return {
     owner: session.owner,
     digest,
-    profile: { email: session.label, sessionId, expires: session.expires, configured },
+    profile: {
+      email: session.label,
+      sessionId,
+      expires: session.expires,
+      configured,
+      ...(enabled && {
+        passwordEnabled: true,
+        hasPassword: !!session.has_password,
+        passwordSetupUntil: session.setup_until ?? 0,
+        managedTest: !!session.managed,
+      }),
+    },
   }
 }

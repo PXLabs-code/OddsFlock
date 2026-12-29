@@ -8,23 +8,32 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { TestContext } from 'node:test'
 import type { Database } from '@/database/store'
-import { applyScan, type Strategy } from '@/features/copy-trading/engine'
+import { applyScan, blankAccount, type Strategy } from '@/features/copy-trading/engine'
 import { key } from '@/types/model'
 import { account, fill, strategy } from '../audit/fixtures.mjs'
 import { applied, checkMigration } from '../../scripts/release-inputs.mjs'
 import { verifyRestore } from '../../scripts/reconciliation/restore-check'
 
-// The fixture uses text, null and safe integers only. The other eleven
-// application tables must remain empty in both independent databases.
+// The fixture uses text, null and safe integers only. Unlisted tables must
+// remain empty in both independent databases. Use only synthetic credentials.
 const columns = {
   paper_accounts: 'owner,email_tag,created,revision,portfolio,batch_id,due,lease,failures',
   paper_history: 'id,owner,recorded,entries',
   paper_favorites: 'owner,target,profile,created',
+  paper_sessions: 'digest,owner,origin,label,expires',
+  paper_passwords: 'owner,salt,digest,iterations,changed',
+  paper_password_grants: 'session_digest,owner,expires',
+  paper_test_accounts: 'owner,run,slot,created,expires',
+  paper_test_events: 'id,owner,recorded,kind,payload',
   pnl_publications: 'stream,generation,cutoff,expires,digest,payload,revoked',
 }
 type Row = Record<string, number | string | null>
-const sequence = "SELECT seq FROM sqlite_sequence WHERE name='paper_history'"
-const advance = "UPDATE sqlite_sequence SET seq=? WHERE name='paper_history'"
+const sequences = [
+  { name: 'paper_history', seq: 17 },
+  { name: 'paper_test_events', seq: 29 },
+]
+const sequence = 'SELECT name,seq FROM sqlite_sequence ORDER BY name'
+const advance = 'UPDATE sqlite_sequence SET seq=? WHERE name=?'
 const sha = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex')
 
 export async function seedAccount(db: Database) {
@@ -56,8 +65,16 @@ export async function seedAccount(db: Database) {
     db
       .prepare("INSERT INTO paper_favorites VALUES('demo',?,?,42)")
       .bind(key(plan.target), JSON.stringify(plan.target)),
+    db.prepare("INSERT INTO paper_sessions VALUES('mock','demo','https://example.invalid','mock',300)"),
+    db.prepare("INSERT INTO paper_passwords VALUES('demo','fixture','mock',100000,30)"),
+    db.prepare("INSERT INTO paper_password_grants VALUES('mock','demo',120)"),
+    db
+      .prepare("INSERT INTO paper_accounts(owner,email_tag,created,portfolio) VALUES('test','slot',1,?)")
+      .bind(JSON.stringify(blankAccount())),
+    db.prepare("INSERT INTO paper_test_accounts VALUES('test','example',1,30,300)"),
+    db.prepare("INSERT INTO paper_test_events VALUES(5,'test',40,'check','{}')"),
     // The high-water mark must not be inferred from MAX(id).
-    db.prepare(advance).bind(17),
+    ...sequences.map(({ name, seq }) => db.prepare(advance).bind(seq, name)),
   ])
 }
 
@@ -100,11 +117,9 @@ async function materialize(db: Database, path: string) {
         insert.run(...data)
       }
     }
-    const seq = await db
-      .prepare('SELECT name,seq FROM sqlite_sequence')
-      .all<{ name: string; seq: number }>()
-    assert.deepEqual(seq.results, [{ name: 'paper_history', seq: 17 }])
-    assert.equal(offline.prepare(advance).run(seq.results[0].seq).changes, 1)
+    const { results } = await db.prepare(sequence).all<{ name: string; seq: number }>()
+    assert.deepEqual(results, sequences)
+    for (const { name, seq } of results) assert.equal(offline.prepare(advance).run(seq, name).changes, 1)
   } finally {
     offline.close()
   }
@@ -134,9 +149,12 @@ export async function referenceCopy(t: TestContext, db: Database) {
           )
         }
       }
-      const high = copy.prepare(sequence).get()?.seq
-      assert.equal(high, 17)
-      batch.push(fresh.prepare(advance).bind(high))
+      const saved = copy
+        .prepare(sequence)
+        .all()
+        .map((r) => ({ ...r }))
+      assert.deepEqual(saved, sequences)
+      for (const { name, seq } of sequences) batch.push(fresh.prepare(advance).bind(seq, name))
       await fresh.batch(batch)
     } finally {
       copy.close()
@@ -145,12 +163,15 @@ export async function referenceCopy(t: TestContext, db: Database) {
     const actual = await materialize(fresh, restored)
     const result = await verifyRestore(reference, digest, restored, actual)
     assert.equal(result.status, 'MATCH')
-    assert.equal(result.applicationTables, 15)
-    assert.equal(result.ledger.accounts, 1)
+    assert.equal(result.applicationTables, 19)
+    assert.equal(result.migration, '0007_account_security')
+    assert.equal(result.ledger.accounts, 2)
     assert.equal(result.ledger.lines, 1)
     assert.equal(result.historyBatches, 1)
     assert.equal(result.favorites, 1)
     assert.equal(result.publications, 2)
+    assert.equal(result.reviewCredentials, true)
+    assert.equal(result.reviewTestAccounts, true)
     assert.equal(result.productionVerified, false)
     assert.equal(result.cutoverAuthorized, false)
   }

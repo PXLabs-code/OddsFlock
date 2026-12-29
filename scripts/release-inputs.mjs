@@ -34,6 +34,11 @@ export const applied = [
     '976aae897637a7bf4d459c6261af508a7fa65f02427f87d0cf2823fc8250d7c0',
     1798473600000,
   ],
+  [
+    '0007_account_security',
+    '4ac29b30f748885959857214907eb6a1d2aeba8c60c90fbb4f08cc85a9dabc95',
+    1798551360000,
+  ],
 ]
 
 export function checkJournal(journal) {

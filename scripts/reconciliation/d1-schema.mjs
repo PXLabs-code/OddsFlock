@@ -16,10 +16,10 @@ function schema(db) {
 
 // SQL and identifiers below are derived only from repository files with pinned digests.
 // Reject any schema drift (including triggers, views, absent indexes or edited constraints).
-function reference() {
+function reference(count) {
   const db = new DatabaseSync(':memory:')
   try {
-    for (const [index, [tag]] of applied.entries()) {
+    for (const [index, [tag]] of applied.slice(0, count).entries()) {
       const bytes = readFileSync(new URL('../../drizzle/' + tag + '.sql', import.meta.url))
       checkMigration(index, tag, bytes)
       db.exec(bytes.toString('utf8'))
@@ -69,10 +69,29 @@ function reference() {
     db.close()
   }
 }
-let expected
+// D1 has no migration ledger. Match one complete, pinned schema, and never
+// interpret a partially restored 0007 database as the previous release.
+const references = new Map()
+function pinned(count) {
+  if (!references.has(count)) references.set(count, reference(count))
+  return references.get(count)
+}
 export function assertPublishedSchema(db) {
-  expected ??= reference()
-  if (!isDeepStrictEqual(schema(db), expected.structure)) throw Error('D1_SCHEMA_MISMATCH')
+  const actual = schema(db)
+  for (const count of [8, 7]) if (isDeepStrictEqual(actual, pinned(count).structure)) return count
+  throw Error('D1_SCHEMA_MISMATCH')
+}
+
+// The standalone server also supports pre-publication (0005) copies. Its
+// migration ledger identifies the exact expected prefix before any restore.
+export function assertAccountSchema(db, count) {
+  const actual = schema(db).filter(
+    (row) =>
+      !(row.type === 'table' && row.name === 'odds_migrations') &&
+      !(row.type === 'index' && row.name === 'sqlite_autoindex_odds_migrations_1'),
+  )
+  if (![6, 7, 8].includes(count) || !isDeepStrictEqual(actual, pinned(count).structure))
+    throw Error('ACCOUNT_SCHEMA_MISMATCH')
 }
 
 function rows(db, sql) {
@@ -83,8 +102,9 @@ function rows(db, sql) {
 }
 
 export function compareSnapshots(original, restored) {
-  assertPublishedSchema(original)
-  assertPublishedSchema(restored)
+  const migrationCount = assertPublishedSchema(original)
+  if (assertPublishedSchema(restored) !== migrationCount) throw Error('D1_SCHEMA_MISMATCH')
+  const expected = pinned(migrationCount)
   /** @type {Record<string, number>} */
   const counts = {}
   // Each table is compared in primary key order. A matching number of rows is insufficient.

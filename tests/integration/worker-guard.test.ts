@@ -142,6 +142,13 @@ test('Sites archives only the checked Worker, D1 migrations and hosting metadata
   await unlink(migration)
   await rename(migration + '.original', migration)
 
+  const security = 'drizzle/0007_account_security.sql'
+  const securityPath = join(cwd, security)
+  const schema = await readFile(securityPath)
+  await appendFile(securityPath, '\n')
+  assert.throws(() => run('package-site'), /Modified applied migration/)
+  await writeFile(securityPath, schema)
+
   run('package-site')
   const tar = (...args: string[]) => execFileSync('tar', args, { cwd, env })
   const archive = 'dist/site.tar'
@@ -149,6 +156,8 @@ test('Sites archives only the checked Worker, D1 migrations and hosting metadata
   const { entries } = JSON.parse(await readFile(join(cwd, journal), 'utf8')) as {
     entries: { tag: string }[]
   }
+  assert.equal(entries.length, 8)
+  assert.equal(entries[7].tag, '0007_account_security')
   const paths = [worker, ...entries.map(({ tag }) => 'drizzle/' + tag + '.sql'), journal, hosting]
   assert.deepEqual(tar('-tf', archive).toString().trim().split(/\r?\n/), paths)
   assert.deepEqual(JSON.parse(tar('-xOf', archive, hosting).toString()), {
@@ -158,4 +167,5 @@ test('Sites archives only the checked Worker, D1 migrations and hosting metadata
     capabilities: [],
   })
   assert(tar('-xOf', archive, sql).equals(await readFile(migration)))
+  assert(tar('-xOf', archive, security).equals(schema))
 })

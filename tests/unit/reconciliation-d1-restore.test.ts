@@ -22,7 +22,7 @@ import { verifyRestore } from '../../scripts/reconciliation/restore-check'
 
 const sha = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex')
 const marker = 'synthetic-private-field'
-function copies(t: TestContext) {
+function copies(t: TestContext, migrations = 8) {
   const root = mkdtempSync(join(tmpdir(), 'oddsflock-offline-'))
   t.after(() => rmSync(root, { force: true, recursive: true }))
   const a = join(root, 'reference.sqlite'),
@@ -76,7 +76,8 @@ function copies(t: TestContext) {
     },
   ]
   try {
-    for (const [tag] of applied) db.exec(readFileSync('drizzle/' + tag + '.sql', 'utf8'))
+    for (const [tag] of applied.slice(0, migrations))
+      db.exec(readFileSync('drizzle/' + tag + '.sql', 'utf8'))
     for (const owner of ['first', 'second']) {
       db.prepare(
         'INSERT INTO paper_accounts(owner,email_tag,created,portfolio,revision) VALUES(?,?,1,?,7)',
@@ -90,6 +91,17 @@ function copies(t: TestContext) {
     db.prepare("INSERT INTO paper_sessions VALUES(?,'first','https://example.invalid','mock',300)").run(
       marker,
     )
+    if (migrations >= 8) {
+      db.prepare("INSERT INTO paper_passwords VALUES('first',?,?,100000,30)").run(
+        marker + '-salt',
+        marker + '-digest',
+      )
+      db.prepare("INSERT INTO paper_password_grants VALUES(?,'first',122)").run(marker)
+      db.prepare("INSERT INTO paper_test_accounts VALUES('second',?,100,45,200)").run(marker + '-run')
+      db.prepare(
+        "INSERT INTO paper_test_events(owner,recorded,kind,payload) VALUES('second',50,'check',?)",
+      ).run(JSON.stringify({ fixture: marker + '-event' }))
+    }
     db.prepare("INSERT INTO pnl_publications VALUES('board/month',100,90,110,?,'{}',101)").run(
       '0'.repeat(64),
     )
@@ -118,16 +130,107 @@ test('restore compares all deployed tables and sequence, and replays each owner 
   assert.notEqual(sha(a), sha(b))
   const result = await check()
   assert.equal(result.status, 'MATCH')
-  assert.equal(result.applicationTables, 15)
+  assert.equal(result.applicationTables, 19)
+  assert.equal(result.migration, '0007_account_security')
   assert.equal(result.ledger.accounts, 2)
   assert.equal(result.ledger.lines, 2)
   assert.equal(result.historyBatches, 2)
   assert.equal(result.favorites, 2)
   assert.equal(result.reviewCredentials, true)
+  assert.equal(result.reviewTestAccounts, true)
   assert.equal(result.productionVerified, false)
   assert.equal(result.cutoverAuthorized, false)
   assert(!JSON.stringify(result).includes(marker))
   await assert.rejects(inspectSnapshot('accounts', a, sha(a)))
+})
+test('previous D1 snapshots stay readable but cannot be mixed with the new schema', async (t) => {
+  const { a, b, change, check } = copies(t, 7)
+  const original = sha(a)
+  const result = await check()
+  assert.equal(result.status, 'MATCH')
+  assert.equal(result.applicationTables, 15)
+  assert.equal(result.migration, '0006_reconciliation')
+  assert.equal(result.reviewTestAccounts, false)
+  const migration = readFileSync('drizzle/0007_account_security.sql', 'utf8')
+  change(migration)
+  await assert.rejects(check(), /D1_SCHEMA_MISMATCH/)
+  assert.equal(sha(a), original)
+  await assert.rejects(verifyRestore(b, sha(b), a, original), /D1_SCHEMA_MISMATCH/)
+  change(migration, a)
+  const upgraded = await check()
+  assert.equal(upgraded.status, 'MATCH')
+  assert.equal(upgraded.applicationTables, 19)
+  assert.deepEqual(upgraded.ledger, result.ledger)
+  assert.equal(upgraded.reviewTestAccounts, false)
+})
+test('standalone snapshots require an exact migration prefix including the protected tables', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'oddsflock-schema-'))
+  t.after(() => rmSync(root, { force: true, recursive: true }))
+  const path = join(root, 'accounts.sqlite')
+  writeFileSync(path, '', { mode: 0o600, flag: 'wx' })
+  const check = () => inspectSnapshot('accounts', path, sha(path))
+  for (const [i, [tag, digest]] of applied.entries()) {
+    const db = new DatabaseSync(path)
+    try {
+      if (i === 0) db.exec('CREATE TABLE odds_migrations(tag TEXT PRIMARY KEY,hash TEXT NOT NULL)')
+      db.exec(readFileSync('drizzle/' + tag + '.sql', 'utf8'))
+      db.prepare('INSERT INTO odds_migrations VALUES(?,?)').run(tag, digest)
+    } finally {
+      db.close()
+    }
+    if (i >= 5) assert.equal((await check()).migration, tag)
+  }
+  const db = new DatabaseSync(path)
+  try {
+    db.exec('DROP TABLE paper_password_grants')
+  } finally {
+    db.close()
+  }
+  await assert.rejects(check(), /ACCOUNT_SCHEMA_MISMATCH/)
+})
+test('session grants are owner-bound and password-only restores still require review', async (t) => {
+  const { a, b, change, check } = copies(t)
+  change("UPDATE paper_password_grants SET owner='second'")
+  await assert.rejects(check(), /GRANT_OWNER_MISMATCH/)
+  change('PRAGMA foreign_keys=ON; DELETE FROM paper_sessions', a)
+  copyFileSync(a, b)
+  assert.equal((await check()).reviewCredentials, true)
+  change('DELETE FROM paper_passwords', a)
+  copyFileSync(a, b)
+  assert.equal((await check()).reviewCredentials, false)
+})
+test('security schema enforces run slots, event JSON, integer time and cascading cleanup', (t) => {
+  const { b } = copies(t)
+  const db = new DatabaseSync(b)
+  try {
+    db.exec('PRAGMA foreign_keys=ON')
+    const count = (table: string) => db.prepare('SELECT count(*) AS n FROM ' + table).get()?.n
+    for (const slot of [0, 1.5, 101])
+      assert.throws(() => db.prepare('UPDATE paper_test_accounts SET slot=?').run(slot), /CHECK/)
+    assert.throws(
+      () =>
+        db.prepare("INSERT INTO paper_test_accounts VALUES('first',?,100,45,200)").run(marker + '-run'),
+      /UNIQUE/,
+    )
+    db.exec('UPDATE paper_test_accounts SET slot=1')
+    for (const payload of ['', 'invalid', '{'])
+      assert.throws(() => db.prepare('UPDATE paper_test_events SET payload=?').run(payload), /CHECK/)
+    assert.throws(() => db.exec('UPDATE paper_test_events SET recorded=1.25'), /CHECK/)
+    assert.throws(() => db.exec("UPDATE paper_test_events SET owner='first'"), /FOREIGN KEY/)
+    db.exec("DELETE FROM paper_accounts WHERE owner='second'")
+    assert.equal(count('paper_test_accounts'), 0)
+    assert.equal(count('paper_test_events'), 0)
+    assert.equal(count('paper_passwords'), 1)
+    assert.equal(count('paper_password_grants'), 1)
+    db.exec('DELETE FROM paper_sessions')
+    assert.equal(count('paper_password_grants'), 0)
+    assert.equal(count('paper_passwords'), 1)
+    db.exec('DELETE FROM paper_accounts')
+    assert.equal(count('paper_passwords'), 0)
+    assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), [])
+  } finally {
+    db.close()
+  }
 })
 test('standalone WAL files with escaped paths produce no files, and cache leases require review', async (t) => {
   const { a, root, change } = copies(t)
@@ -153,8 +256,14 @@ test('equal counts do not hide permutations, lost revocations, typed data change
     "UPDATE paper_history SET owner='second' WHERE owner='first'",
     "UPDATE paper_favorites SET profile='{}'",
     'UPDATE paper_sessions SET expires=expires+1',
+    "UPDATE paper_passwords SET salt='changed'",
+    "UPDATE paper_passwords SET digest='changed'",
+    'UPDATE paper_password_grants SET expires=expires+1',
+    'UPDATE paper_test_accounts SET slot=99',
+    "UPDATE paper_test_events SET payload='{}'",
     'UPDATE pnl_publications SET revoked=NULL',
     "UPDATE sqlite_sequence SET seq=seq+1 WHERE name='paper_history'",
+    "UPDATE sqlite_sequence SET seq=seq+1 WHERE name='paper_test_events'",
     'UPDATE discovery_cache SET revision=9007199254740993',
     "UPDATE discovery_cache SET payload=CAST(x'610063' AS TEXT)",
     "UPDATE discovery_cache SET payload=x'610062'",
@@ -171,6 +280,9 @@ test('restores reject missing indexes, wrong files and credentials, live sidecar
   await assert.rejects(verifyRestore(a, 'a'.repeat(64), b, sha(b)))
   for (const sql of [
     'DROP INDEX paper_due',
+    'DROP INDEX paper_test_events_time',
+    'DROP INDEX paper_test_events_owner',
+    'DROP TABLE paper_passwords',
     'DROP TABLE pnl_publications',
     'ALTER TABLE paper_accounts ADD COLUMN extra TEXT',
     'CREATE VIEW unexpected AS SELECT * FROM paper_sessions',
@@ -228,20 +340,25 @@ test('D1 backup and validation commands redact all personal data on mismatch', a
       ],
       { encoding: 'utf8' },
     )
-  assert.equal(check().status, 0)
+  const ok = check()
+  assert.equal(ok.status, 0)
+  assert.equal(JSON.parse(ok.stdout).reviewCredentials, true)
+  assert.equal(JSON.parse(ok.stdout).reviewTestAccounts, true)
   const db = new DatabaseSync(path)
-  db.exec("UPDATE paper_sessions SET label='changed'")
+  db.exec("UPDATE paper_passwords SET digest='changed'")
   db.close()
   const error = check()
   assert.equal(error.status, 2)
   assert.equal(JSON.parse(error.stdout).reason, 'D1_DATA_MISMATCH')
   for (const secret of [root, marker, 'first', 'second', sha(a)])
-    assert(!(error.stderr + error.stdout).includes(secret))
+    assert(!(ok.stderr + ok.stdout + error.stderr + error.stdout).includes(secret))
 })
 test('the entire deployed migration prefix and its timestamps are immutable', () => {
   const j = JSON.parse(readFileSync('drizzle/meta/_journal.json', 'utf8'))
   checkJournal(j)
+  assert.equal(j.entries.length, 8)
   assert.equal(applied[6][0], '0006_reconciliation')
+  assert.equal(applied[7][0], '0007_account_security')
   for (const [i, [tag]] of applied.entries()) {
     const path = 'drizzle/' + tag + '.sql',
       sql = readFileSync(path)

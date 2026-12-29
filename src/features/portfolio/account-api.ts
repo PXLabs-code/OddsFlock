@@ -11,9 +11,30 @@ import {
 } from '@/features/copy-trading/engine'
 import { toMicro } from '@/lib/metrics'
 import { seconds } from '@/services/cache/store'
-import { scan, quoteLifetime, type SignalHead } from '@/features/copy-trading/execution'
+import {
+  dedicated,
+  activeSession,
+  credentials,
+  committedEvent,
+  ledgerTotals,
+  liveTest,
+  planState,
+  scanFailure,
+  readTest,
+  stopTest,
+  type Receipt,
+  type Session,
+} from './test-audit'
+import { scan, quoteLifetime, type ScanTrace, type SignalHead } from '@/features/copy-trading/execution'
 
-type Stored = { owner: string; revision: number; portfolio: string; failures: number; lease: number }
+type Stored = {
+  owner: string
+  revision: number
+  portfolio: string
+  failures: number
+  lease: number
+  due: number
+}
 const encoder = new TextEncoder()
 async function requestInput(request: Request) {
   if (!request.body || Number(request.headers.get('content-length') || 0) > 4096) return null
@@ -46,11 +67,6 @@ function validTarget(t: Target) {
     !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(t.name)
   )
 }
-type Session = { owner: string; site: string; digest: string }
-const activeSession =
-  'EXISTS (SELECT 1 FROM paper_sessions WHERE owner=? AND digest=? AND origin=? AND expires>?)'
-const credentials = (s: Session) => [s.owner, s.digest, s.site, seconds()]
-
 // Seek back from the newest batch only as far as the visible 150 entries.
 // Avoid materializing dozens of full JSON arrays in a Worker on every refresh.
 const recentHistory = `WITH RECURSIVE tail(id,n) AS (
@@ -107,7 +123,9 @@ async function store(
   entries: RecordLine[],
   session?: Session,
   guards: SignalHead[] = [],
+  receipt?: Receipt,
 ) {
+  if (dedicated(row.owner) !== !!receipt) throw Error('TEST_DISABLED')
   assertLedger(a)
   const id = crypto.randomUUID(),
     now = seconds()
@@ -120,6 +138,7 @@ async function store(
         `UPDATE paper_accounts SET portfolio=?,revision=revision+1,batch_id=?,due=?,lease=0,failures=0
          WHERE owner=? AND revision=?` +
           (session ? ' AND ' + activeSession : ' AND lease=? AND lease>?') +
+          (receipt ? ' AND ' + liveTest : '') +
           (guards.length ? currentSignals : '') +
           ' RETURNING revision',
       )
@@ -130,6 +149,7 @@ async function store(
         row.owner,
         row.revision,
         ...(session ? credentials(session) : [row.lease, now]),
+        ...(receipt ? [now] : []),
         ...(guards.length ? [JSON.stringify(guards), now] : []),
       ),
   ]
@@ -140,6 +160,20 @@ async function store(
           `INSERT INTO paper_history(owner,recorded,entries) SELECT owner,?,? FROM paper_accounts WHERE owner=? AND batch_id=?`,
         )
         .bind(now, lines, row.owner, id),
+    )
+  if (receipt)
+    ops.push(
+      committedEvent(db, row.owner, id, now, {
+        kind: receipt.kind,
+        payload: {
+          ...receipt.payload,
+          revision: row.revision + 1,
+          due,
+          entries: entries.length,
+          ...ledgerTotals(a),
+          plans: planState(a),
+        },
+      }),
     )
   const [saved] = (await db.batch(ops)) as { results: unknown[] }[]
   return !!saved.results.length
@@ -170,10 +204,12 @@ async function scanDue(db: Database) {
   const rows = await db
     .prepare(
       `UPDATE paper_accounts SET lease=? WHERE owner IN
- (SELECT owner FROM paper_accounts WHERE due>0 AND due<=? AND lease<=? ORDER BY due,owner LIMIT 2)
- RETURNING owner,portfolio,revision,failures,lease`,
+ (SELECT owner FROM paper_accounts WHERE due>0 AND due<=? AND lease<=?
+    AND (owner NOT LIKE 'test:%' OR ${liveTest})
+    ORDER BY (owner LIKE 'test:%'),due,owner LIMIT 2)
+ RETURNING owner,portfolio,revision,failures,lease,due`,
     )
-    .bind(now + leaseSeconds, now, now)
+    .bind(now + leaseSeconds, now, now, now)
     .all<Stored>()
   await Promise.all(
     rows.results.map(async (row) => {
@@ -192,28 +228,61 @@ async function scanDue(db: Database) {
         if (!next) throw Error('LEASE_LOST')
         row.lease = next.lease
       }
+      const traces: ScanTrace[] | undefined = dedicated(row.owner) ? [] : undefined
+      const claim = { revision: row.revision, due: row.due, claimed: now, lease: row.lease }
       try {
+        if (traces) {
+          const started = await db
+            .prepare(
+              `INSERT INTO paper_test_events(owner,recorded,kind,payload)
+             SELECT owner,?,'CLAIMED',? FROM paper_accounts
+             WHERE owner=? AND revision=? AND lease=? AND ` +
+                liveTest +
+                ' RETURNING id',
+            )
+            .bind(now, JSON.stringify(claim), row.owner, row.revision, row.lease, seconds())
+            .first()
+          if (!started) throw Error('LEASE_LOST')
+        }
         const a: Account = JSON.parse(row.portfolio)
         assertLedger(a)
+        if (!traces && a.plans.some((p) => p.activityVersion)) throw Error('TEST_DISABLED')
         const guards: SignalHead[] = []
-        const entries = await scan(a, undefined, renew, db, guards)
+        const entries = await scan(a, undefined, renew, db, guards, traces)
         await renew()
-        const committed = await store(db, row, a, entries, undefined, guards)
-        if (!committed && guards.length) throw Error('SIGNAL_OR_ACCOUNT_CHANGED')
+        const committed = await store(
+          db,
+          row,
+          a,
+          entries,
+          undefined,
+          guards,
+          traces && { kind: 'SCANNED', payload: { claim, traces } },
+        )
+        if (!committed && (guards.length || traces)) throw Error('SIGNAL_OR_ACCOUNT_CHANGED')
         if (committed && a.plans.some((p) => p.warning)) delayed++
-      } catch {
-        const released = await db
+      } catch (e) {
+        const at = seconds(),
+          retryAt = at + Math.min(600, 30 * 2 ** Math.min(row.failures, 5))
+        const release = db
           .prepare(
             `UPDATE paper_accounts SET lease=0,due=?,failures=failures+1 WHERE owner=? AND revision=? AND lease=? RETURNING failures`,
           )
-          .bind(
-            seconds() + Math.min(600, 30 * 2 ** Math.min(row.failures, 5)),
-            row.owner,
-            row.revision,
-            row.lease,
-          )
-          .first()
-        if (released) failed++
+          .bind(retryAt, row.owner, row.revision, row.lease)
+        if (!traces) {
+          if (await release.first()) failed++
+          return
+        }
+        const [released] = (await db.batch([
+          release,
+          db
+            .prepare(
+              `INSERT INTO paper_test_events(owner,recorded,kind,payload)
+            SELECT owner,?,CASE WHEN changes()=1 THEN 'FAILED' ELSE 'LOST' END,? FROM paper_test_accounts WHERE owner=?`,
+            )
+            .bind(at, JSON.stringify({ claim, retryAt, reason: scanFailure(e), traces }), row.owner),
+        ])) as { results: unknown[] }[]
+        if (released.results.length) failed++
       }
     }),
   )
@@ -248,6 +317,13 @@ export async function accountApi(request: Request, env: AccountEnv, site: string
     if (identity instanceof Response) return identity
     const { owner, profile, digest } = identity
     const session = { owner, site, digest }
+    const managed = !!profile.managedTest && dedicated(owner)
+    if (input?.action === 'test-log' || input?.action === 'test-stop') {
+      if (!managed) return error('操作不可用。', 403)
+      return input.action === 'test-log'
+        ? await readTest(db, session, input)
+        : await stopTest(db, session)
+    }
     const get = () =>
       db
         .prepare('SELECT owner,revision,portfolio,failures FROM paper_accounts WHERE owner=?')
@@ -306,6 +382,15 @@ export async function accountApi(request: Request, env: AccountEnv, site: string
       })
     }
     if (!input) return await state()
+    if (managed && !['follow', 'pause', 'adjust', 'remove'].includes(input.action))
+      return error('该测试账户仅用于跟单。', 403)
+    if (
+      input.feed !== undefined &&
+      (input.action !== 'follow' ||
+        input.target?.source !== 'wallet' ||
+        (input.feed !== 'orders-v1' && (!managed || input.feed !== 'public-activity-v1')))
+    )
+      return error('不支持的跟单来源。', 403)
     if (input.action === 'favorite') {
       const t: Target = input.target
       if (!validTarget(t) || typeof input.enabled !== 'boolean') return error('收藏参数错误')
@@ -349,8 +434,19 @@ export async function accountApi(request: Request, env: AccountEnv, site: string
         a.limit = toMicro(limit!)
         if (a.plans.some((p) => key(p.target) === key(t))) return error('已跟随该账户')
         if (a.plans.length >= 20) return error('当前最多可跟随 20 个账户')
+        const activity = managed && input.feed === 'public-activity-v1'
+        if (
+          managed &&
+          (t.source !== 'wallet' ||
+            a.plans.length >= 2 ||
+            a.plans.some((p) => !!p.activityVersion === activity))
+        )
+          return error('测试账户每种来源限跟一个不同的钱包。')
         a.plans.push({
-          ...(t.source === 'wallet' && { signalVersion: 'orders-v1' as const }),
+          ...(t.source === 'wallet' &&
+            (activity
+              ? { activityVersion: 'public-activity-v1' as const }
+              : { signalVersion: 'orders-v1' as const })),
           target: { name: t.name, address: t.address, source: t.source },
           since: at,
           checked: at,
@@ -382,7 +478,16 @@ export async function accountApi(request: Request, env: AccountEnv, site: string
         return error('持仓数量已变化，请重新打开平仓确认。', 409)
       entries = await scan(a, lot)
     } else return error('操作无效')
-    if (!(await store(db, row, a, entries, session))) return conflict()
+    const receipt: Receipt | undefined = managed
+      ? {
+          kind: input.action.toUpperCase(),
+          payload: {
+            address: input.action === 'follow' ? input.target.address : plan?.target.address,
+            rules: input.action === 'follow' ? a.plans.at(-1)?.rules : plan?.rules,
+          },
+        }
+      : undefined
+    if (!(await store(db, row, a, entries, session, [], receipt))) return conflict()
     return await state()
   } catch (e) {
     return error(

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
-import { createApp } from '../../scripts/vps.mjs'
+import { createApp, openStore } from '../../scripts/vps.mjs'
 import { applied } from '../../scripts/release-inputs.mjs'
 
 const sha = (input) => createHash('sha256').update(input).digest('hex')
@@ -120,7 +120,7 @@ test('a populated pre-cleanup database reopens with its original session and unm
       assert.deepEqual(after, before)
       assert.deepEqual(
         added.map(({ tag, hash }) => [tag, hash]),
-        [['0006_reconciliation', sha(readFileSync('drizzle/0006_reconciliation.sql'))]],
+        applied.slice(6).map(([tag, hash]) => [tag, hash]),
       )
       assert.equal(current.prepare('SELECT count(*) AS n FROM pnl_publications').get().n, 0)
       assert.deepEqual(current.prepare('PRAGMA foreign_key_check').all(), [])
@@ -130,5 +130,59 @@ test('a populated pre-cleanup database reopens with its original session and unm
     }
   } finally {
     server.close()
+  }
+})
+
+test('a failed 0007 migration rolls back all schema additions and keeps the 0006 snapshot', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'oddsflock-rollback-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const filename = join(dir, 'accounts.sqlite')
+  const old = new DatabaseSync(filename)
+  try {
+    old.exec('CREATE TABLE odds_migrations(tag TEXT PRIMARY KEY, hash TEXT NOT NULL)')
+    for (const [tag, hash] of applied.slice(0, 7)) {
+      const sql = readFileSync('drizzle/' + tag + '.sql', 'utf8')
+      assert.equal(sha(sql), hash)
+      old.exec(sql)
+      old.prepare('INSERT INTO odds_migrations VALUES(?,?)').run(tag, hash)
+    }
+    old.exec("INSERT INTO paper_accounts(owner,email_tag,created,portfolio) VALUES('a','b',1,'{}')")
+    // A collision in the final statement occurs after all four CREATE TABLEs.
+    old.exec('CREATE INDEX paper_test_events_time ON paper_accounts(created)')
+  } finally {
+    old.close()
+  }
+  assert.throws(() => openStore(filename), /already exists/)
+  const db = new DatabaseSync(filename)
+  try {
+    assert.equal(db.prepare('SELECT count(*) AS n FROM odds_migrations').get().n, 7)
+    assert.equal(db.prepare('SELECT count(*) AS n FROM paper_accounts').get().n, 1)
+    assert.equal(
+      db
+        .prepare(
+          "SELECT 1 FROM sqlite_schema WHERE type='table' AND (name LIKE 'paper_test_%' OR name LIKE 'paper_password%')",
+        )
+        .get(),
+      undefined,
+    )
+    db.exec('DROP INDEX paper_test_events_time')
+  } finally {
+    db.close()
+  }
+  openStore(filename).close()
+  const current = new DatabaseSync(filename, { readOnly: true })
+  try {
+    assert.equal(current.prepare('SELECT count(*) AS n FROM odds_migrations').get().n, 8)
+    assert.equal(current.prepare("SELECT created FROM paper_accounts WHERE owner='a'").get().created, 1)
+    for (const table of [
+      'paper_passwords',
+      'paper_password_grants',
+      'paper_test_accounts',
+      'paper_test_events',
+    ])
+      assert.equal(current.prepare('SELECT count(*) AS n FROM ' + table).get().n, 0)
+    assert.deepEqual(current.prepare('PRAGMA foreign_key_check').all(), [])
+  } finally {
+    current.close()
   }
 })

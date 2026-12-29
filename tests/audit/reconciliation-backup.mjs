@@ -90,7 +90,14 @@ try {
     try {
       await balances(migrated)
       assert.equal((await read(migrated, 'SELECT count(*) AS n FROM pnl_publications')).n, 0)
-      assert.equal((await read(migrated, 'SELECT count(*) AS n FROM odds_migrations')).n, 7)
+      assert.equal((await read(migrated, 'SELECT count(*) AS n FROM odds_migrations')).n, 8)
+      await migrated.batch([
+        migrated.prepare("INSERT INTO paper_passwords VALUES('fixture','mock','sample',100000,100)"),
+        migrated.prepare(
+          "INSERT INTO paper_sessions VALUES('mock','fixture','https://example.invalid','mock',300)",
+        ),
+        migrated.prepare("INSERT INTO paper_password_grants VALUES('mock','fixture',200)"),
+      ])
       const { frame } = cohort()
       await publish(migrated, frame, validRankings, frame.generation)
       const after = await save('accounts', before)
@@ -102,6 +109,11 @@ try {
         await revoke(fromBackup, frame.stream, frame.generation, frame.generation)
         assert.equal(await status(fromBackup), 'INVALID')
         await balances(fromBackup)
+        assert.equal((await read(fromBackup, 'SELECT count(*) AS n FROM paper_passwords')).n, 1)
+        assert.equal((await read(fromBackup, 'SELECT count(*) AS n FROM paper_password_grants')).n, 1)
+        await fromBackup.prepare('DELETE FROM paper_sessions').all()
+        assert.equal((await read(fromBackup, 'SELECT count(*) AS n FROM paper_password_grants')).n, 0)
+        assert.equal((await read(migrated, 'SELECT count(*) AS n FROM paper_password_grants')).n, 1)
         assert.equal(await status(migrated), 'VERIFIED')
       } finally {
         fromBackup.close()
@@ -123,9 +135,10 @@ try {
     summary.accounts = {
       liveWAL: true,
       beforeAndAfter: true,
-      upgrade: '0005 to 0006',
+      upgrade: '0005 to 0007',
       restored: true,
       paperUnchanged: true,
+      grantsRevokedWithSessions: true,
       tombstoneSurvivesRestart: true,
     }
   } finally {

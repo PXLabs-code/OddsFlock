@@ -167,7 +167,11 @@ export function Unified({ a, home }: { a: Accounts; home: () => void }) {
                 </small>
                 {p.target.source === 'wallet' && (
                   <small>
-                    {status ? '仅跟随已核验订单。' + status.detail : '原策略 · 公开成交参考，未逐单核验'}
+                    {status
+                      ? '仅跟随已核验订单。' + status.detail
+                      : p.activityVersion
+                        ? '测试策略 · 使用公开成交，未逐单核验'
+                        : '原策略 · 公开成交参考，未逐单核验'}
                   </small>
                 )}
                 {p.warning && <p className="loss">{p.warning}</p>}

@@ -31,7 +31,14 @@ function compare(source: string, restored: string) {
         favorites: counts.paper_favorites,
         publications: counts.pnl_publications,
         reviewLeases: staleLeases,
-        reviewCredentials: !!(counts.wallet_logins || counts.paper_sessions || counts.paper_verification),
+        reviewCredentials: !!(
+          counts.wallet_logins ||
+          counts.paper_sessions ||
+          counts.paper_verification ||
+          counts.paper_passwords ||
+          counts.paper_password_grants
+        ),
+        reviewTestAccounts: !!(counts.paper_test_accounts || counts.paper_test_events),
       }
     } finally {
       copy.close()
@@ -52,7 +59,7 @@ export async function verifyRestore(
   assertPrivateCopy(source)
   assertPrivateCopy(restored)
   if (source === restored) throw Error('NEED_TWO_COPIES')
-  await inspectSnapshot('d1-copy', source, expected)
+  const { migration } = await inspectSnapshot('d1-copy', source, expected)
   await inspectSnapshot('d1-copy', restored, candidateHash)
   const comparison = compare(source, restored)
   const ledger = reconcile(standaloneUri(restored))
@@ -60,6 +67,7 @@ export async function verifyRestore(
   await checkStandalone(restored, candidateHash)
   return {
     scope: 'OFFLINE_D1_COPIES',
+    migration,
     status: passed(ledger) ? 'MATCH' : 'UNRECONCILED',
     productionVerified: false,
     cutoverAuthorized: false,
@@ -81,6 +89,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const messages = [
       'D1_DATA_MISMATCH',
       'D1_SCHEMA_MISMATCH',
+      'GRANT_OWNER_MISMATCH',
       'NEED_PRIVATE_COPY',
       'NEED_TWO_COPIES',
       'UNBALANCED',

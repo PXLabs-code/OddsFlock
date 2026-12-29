@@ -10,11 +10,14 @@
  * Only the compiled origin literal changes in memory for the loopback Host.
  */
 import assert from 'node:assert/strict'
+import { createHmac, randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import type { Database } from '@/database/store'
+import type { Account, RecordLine } from '@/features/copy-trading/engine'
+import type { ScanTrace } from '@/features/copy-trading/execution'
 import { publishOrder } from '../unit/reconciliation-orders'
 import { syntheticFrame } from '../unit/reconciliation-boards'
 import { publish, revoke } from '@/features/reconciliation/publications'
@@ -43,6 +46,7 @@ async function startWorker(
   outboundService: (request: Request) => Response | Promise<Response> = () =>
     new Response(null, { status: 403 }),
   mail = false,
+  passwords?: { ODDSFLOCK_PASSWORD_PEPPER: string; ODDSFLOCK_TEST_ENROLLMENT: string },
 ) {
   const dir = process.env.PX_D1_TOOLS
   assert(dir, 'Set PX_D1_TOOLS to the temporary directory documented above')
@@ -64,6 +68,7 @@ async function startWorker(
       compatibilityDate: '2026-01-01',
       d1Databases: ['DB'],
       bindings: {
+        ...passwords,
         ...(mail
           ? {
               ODDSFLOCK_MAIL_SECRET: 'a'.repeat(64),
@@ -224,7 +229,6 @@ test('cloud registration, account isolation, atomic strategies and scheduled sim
       if (url.host === 'script.google.com') {
         assert.equal(req.method, 'POST')
         const { message, signature } = (await req.json()) as { message: string; signature: string }
-        const { createHmac } = await import('node:crypto')
         assert.equal(signature, createHmac('sha256', 'a'.repeat(64)).update(message).digest('base64'))
         const body = JSON.parse(message)
         assert.equal(body.email, 'a@example.invalid')
@@ -393,6 +397,196 @@ test('cloud registration, account isolation, atomic strategies and scheduled sim
   assert.equal((await api({ action: 'favorite', enabled: false, target })).status, 409)
   await db.prepare('UPDATE paper_sessions SET expires=1').all()
   assert.equal((await api()).data.status, 'anonymous')
+})
+
+test('workerd enrolls a password-only test slot and commits both paper feeds, receipts and stop in D1', async (t) => {
+  const run = randomBytes(8).toString('hex'),
+    key = randomBytes(32),
+    pepper = randomBytes(32).toString('hex')
+  const expires = Math.floor(Date.now() / 1000) + 3600,
+    slot = 100
+  const email = run + '-100@test.oddsflock.invalid',
+    password = randomBytes(24).toString('hex')
+  const invitation = createHmac('sha256', key)
+    .update(['oddsflock-test-v1', origin, run, expires, slot].join('|'))
+    .digest('hex')
+  const verified = '0x' + '3'.repeat(40),
+    activity = '0x' + '4'.repeat(40)
+  const requests: string[] = []
+  let at = 0
+  const mf = await startWorker(
+    origin,
+    async (req) => {
+      const url = new URL(req.url)
+      requests.push(url.host + url.pathname)
+      assert(!req.headers.has('authorization') && !req.headers.has('cookie'))
+      if (url.origin === 'https://data-api.polymarket.com' && url.pathname === '/v2/activity') {
+        assert.equal(url.searchParams.get('user'), activity)
+        assert.equal(url.searchParams.get('type'), 'TRADE')
+        return Response.json({
+          data: [
+            {
+              type: 'TRADE',
+              proxy_wallet: activity,
+              condition_id: '0x' + '5'.repeat(64),
+              transaction_hash: '0x' + '6'.repeat(64),
+              token_id: '13',
+              timestamp: at - 2,
+              side: 'BUY',
+              size: 100,
+              price: 0.1,
+              usdc_size: 10,
+              title: 'Example',
+              outcome: 'Yes',
+            },
+          ],
+          pagination: { next_cursor: null, has_more: false },
+        })
+      }
+      if (url.href === 'https://clob.polymarket.com/books' && req.method === 'POST') {
+        const query = (await req.json()) as { token_id: string }[]
+        assert.deepEqual(query.map((r) => r.token_id).sort(), ['12', '13'])
+        return Response.json(
+          query.map(({ token_id }) => ({
+            asset_id: token_id,
+            timestamp: String(Date.now()),
+            bids: [{ size: '500', price: '0.4' }],
+            asks: [{ size: '500', price: '0.5' }],
+          })),
+        )
+      }
+      return new Response(null, { status: 403 })
+    },
+    true,
+    {
+      ODDSFLOCK_PASSWORD_PEPPER: pepper,
+      ODDSFLOCK_TEST_ENROLLMENT: ['v1', run, expires, key.toString('hex')].join(':'),
+    },
+  )
+  t.after(() => mf.dispose())
+  const db = await mf.getD1Database('DB')
+  await migrate(db)
+  let cookie = '',
+    sessionId = ''
+  async function api(input?: object, status = 200) {
+    const response = await mf.dispatchFetch(origin + '/api/paper/', {
+      method: input ? 'POST' : 'GET',
+      headers: { origin, cookie, 'X-OddsFlock': 'account', 'Content-Type': 'application/json' },
+      body: input ? JSON.stringify({ sessionId, ...input }) : undefined,
+    })
+    assert.equal(response.status, status)
+    assert.match(response.headers.get('cache-control') ?? '', /no-store/)
+    const text = await response.text()
+    for (const secret of [email, password, invitation, pepper, key.toString('hex')])
+      assert(!text.includes(secret), 'credential returned by paper API')
+    return { data: JSON.parse(text), token: response.headers.get('set-cookie')?.split(';')[0] }
+  }
+  const log = { action: 'test-log' }
+  const enroll = { action: 'test-enroll', slot, invitation, password }
+  await api(log, 401)
+  await api({ action: 'send', email }, 400)
+  await api({ ...enroll, slot: 99 }, 403)
+  const enrolled = await api(enroll, 201)
+  assert.equal(enrolled.token, undefined)
+  assert.deepEqual(enrolled.data, { enrolled: true, slot, expires })
+  await api(enroll, 409)
+  const verifier = await db
+    .prepare(
+      'SELECT p.iterations,t.slot,t.expires FROM paper_passwords p JOIN paper_test_accounts t ON p.owner=t.owner',
+    )
+    .all()
+  assert.deepEqual(verifier.results, [{ iterations: 100000, slot, expires }])
+  const auth = { action: 'password-login', email, password }
+  await api({ ...auth, password: password + 'x' }, 403)
+  const login = await api(auth)
+  assert(login.token && /^__Host-oddsflock=[a-f0-9]{64}$/.test(login.token))
+  cookie = login.token
+  const profile = (await api()).data
+  assert(profile.managedTest && profile.hasPassword)
+  assert.equal(profile.expires, expires)
+  sessionId = profile.sessionId
+  await api({ ...log, sessionId: 'wrong' }, 409)
+  await api({ action: 'password-set', password }, 403)
+  const rules = {
+    mode: 'fixed',
+    value: 25,
+    cap: 25,
+    capital: 1000,
+    sync: true,
+    take: 0,
+    stop: 0,
+    limit: 100,
+  }
+  const follow = (address: string, feed: string, revision: number) => ({
+    action: 'follow',
+    target: { source: 'wallet', name: 'Example', address },
+    rules,
+    feed,
+    revision,
+  })
+  await api(follow(verified, 'orders-v1', 0))
+  await api(follow(activity, 'public-activity-v1', 0), 409)
+  await api(follow(activity, 'orders-v1', 1), 400)
+  await api(follow(activity, 'public-activity-v1', 1))
+  const saved = await db.prepare('SELECT portfolio FROM paper_accounts').first<{ portfolio: string }>()
+  const account = JSON.parse(saved!.portfolio) as Account
+  assert.equal(account.plans[0].signalVersion, 'orders-v1')
+  assert.equal(account.plans[1].activityVersion, 'public-activity-v1')
+  assert.deepEqual(requests, [])
+  // Advance only this synthetic clock fixture. All transactions, leases and
+  // fills below are produced by the compiled Worker and the local D1 binding.
+  at = Math.floor(Date.now() / 1000)
+  await publishOrder(db, verified, at, '12')
+  for (const p of account.plans) p.since = p.checked = at - 10
+  await db.prepare('UPDATE paper_accounts SET due=1,portfolio=?').bind(JSON.stringify(account)).all()
+  const wake = async () => {
+    const r = await mf.dispatchFetch(origin + '/api/paper-clock/')
+    assert.equal(r.status, 204)
+    assert.equal(await r.text(), '')
+  }
+  await wake()
+  const report = (await api(log)).data
+  assert.deepEqual(
+    report.events.map((e: { kind: string }) => e.kind),
+    ['ENROLLED', 'PASSWORD_LOGIN', 'FOLLOW', 'FOLLOW', 'CLAIMED', 'SCANNED'],
+  )
+  const scan = report.events.at(-1).payload
+  const traces = scan.traces as ScanTrace[]
+  assert.deepEqual(
+    traces.map((r) => r.feed),
+    ['orders-v1', 'wallet-activity'],
+  )
+  assert.equal(traces[0].orderStatus, 'VERIFIED')
+  assert(traces.every((r) => r.status === 'SCANNED' && r.newRows === 1 && r.followFills === 1))
+  assert.equal(scan.revision, 3)
+  assert.equal(report.progress.revision, 3)
+  assert.equal(report.progress.lease, 0)
+  assert.equal(report.progress.failures, 0)
+  assert.equal(report.progress.cash, 950e6)
+  assert.equal(report.progress.cost, 50e6)
+  assert.equal(report.progress.positions, 2)
+  assert.equal(report.history.length, 1)
+  const records = report.history[0].entries as RecordLine[]
+  assert.deepEqual(records.map((r) => r.asset).sort(), ['12', '13'])
+  assert(records.every((r) => r.price === 500000 && r.shares === 50e6 && r.amount === 25e6))
+  assert.deepEqual(requests, ['data-api.polymarket.com/v2/activity', 'clob.polymarket.com/books'])
+  await api({ action: 'test-stop' })
+  await api({ action: 'test-stop' })
+  await wake()
+  const stopped = (
+    await api({ ...log, after: report.events.at(-1).id, historyAfter: report.history[0].id })
+  ).data
+  assert.equal(stopped.progress.stopped, true)
+  assert.equal(stopped.progress.due, 0)
+  assert.equal(stopped.progress.revision, 4)
+  assert.deepEqual(stopped.history, [])
+  assert.deepEqual(
+    stopped.events.map((e: { kind: string }) => e.kind),
+    ['STOPPED'],
+  )
+  assert.equal(requests.length, 2)
+  assert.equal(await db.prepare('SELECT 1 FROM paper_password_grants').first(), null)
+  assert.equal(await db.prepare('SELECT 1 FROM paper_verification').first(), null)
 })
 
 test('a clean D1 restores the synthetic ledger and sequence without reviving a revoked ranking', async (t) => {

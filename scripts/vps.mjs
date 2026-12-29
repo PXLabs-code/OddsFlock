@@ -156,6 +156,7 @@ export async function createApp({ origin, filename, mailUrl, mailSecret }) {
   const env = {
     DB: db,
     ODDSFLOCK_MAIL_SECRET: mailSecret,
+    ODDSFLOCK_PASSWORD_PEPPER: process.env.ODDSFLOCK_PASSWORD_PEPPER,
     ODDSFLOCK_MAIL_URL: mailUrl,
     ODDSFLOCK_ALERT_CODES: process.env.ODDSFLOCK_ALERT_CODES,
     ODDSFLOCK_MAIL_DAILY_LIMIT: process.env.ODDSFLOCK_MAIL_DAILY_LIMIT,

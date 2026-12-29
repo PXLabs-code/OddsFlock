@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { DatabaseSync, backup } from 'node:sqlite'
 import assert from 'node:assert/strict'
 import { applied } from '../release-inputs.mjs'
-import { assertPublishedSchema } from './d1-schema.mjs'
+import { assertAccountSchema, assertPublishedSchema } from './d1-schema.mjs'
 
 function checkFile(filename) {
   const path = resolve(filename)
@@ -38,10 +38,10 @@ function kindOf(database, kind) {
   assert(['evidence', 'accounts', 'd1-copy'].includes(kind))
   if (kind === 'd1-copy') {
     assert.equal(id, 0)
-    assertPublishedSchema(database)
+    return applied[assertPublishedSchema(database) - 1][0]
   } else if (kind === 'evidence') {
     assert.equal(id, 1347308593)
-    assert(!tables.has('paper_accounts') && !tables.has('odds_migrations'))
+    assert(![...tables].some((name) => name.startsWith('paper_')) && !tables.has('odds_migrations'))
     for (const name of ['artifacts', 'blocks', 'jobs', 'inputs', 'assessments', 'staged', 'checkpoints'])
       assert(tables.has(name))
   } else {
@@ -59,6 +59,8 @@ function kindOf(database, kind) {
     assert(hashes.size >= 6 && hashes.size <= applied.length)
     assert.equal(tables.has('pnl_publications'), hashes.has('0006_reconciliation'))
     for (const [tag, hash] of applied.slice(0, hashes.size)) assert.equal(hashes.get(tag), hash)
+    assertAccountSchema(database, hashes.size)
+    return applied[hashes.size - 1][0]
   }
 }
 async function checksum(file) {
@@ -104,19 +106,37 @@ export async function checkStandalone(file, expected) {
 // snapshot alone is insufficient to establish its origin.
 export async function inspectSnapshot(kind, file, expected) {
   const path = await checkStandalone(file, expected)
-  if (kind === 'd1-copy') assertPrivateCopy(path)
+  if (kind === 'd1-copy' || kind === 'accounts') assertPrivateCopy(path)
   const db = new DatabaseSync(standaloneUri(path), { readOnly: true })
+  let migration
   try {
     db.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON')
-    kindOf(db, kind)
+    migration = kindOf(db, kind)
     const integrity = db.prepare('PRAGMA integrity_check').all()
     assert(integrity.length === 1 && integrity[0].integrity_check === 'ok')
-    assert.equal(db.prepare('PRAGMA foreign_key_check').get(), undefined)
+    if (db.prepare('PRAGMA foreign_key_check').get()) throw Error('FOREIGN_KEY_MISMATCH')
+    // Two valid, separate foreign keys can still refer to different owners.
+    if (
+      migration === '0007_account_security' &&
+      db
+        .prepare(
+          'SELECT 1 FROM paper_password_grants g JOIN paper_sessions s ON s.digest=g.session_digest WHERE s.owner<>g.owner LIMIT 1',
+        )
+        .get()
+    )
+      throw Error('GRANT_OWNER_MISMATCH')
   } finally {
     db.close()
   }
   await checkStandalone(path, expected)
-  return { kind, sha256: expected, bytes: lstatSync(path).size, integrity: 'ok', foreignKeys: 'ok' }
+  return {
+    kind,
+    ...(migration && { migration }),
+    sha256: expected,
+    bytes: lstatSync(path).size,
+    integrity: 'ok',
+    foreignKeys: 'ok',
+  }
 }
 export async function backupSnapshot(kind, file, root) {
   const path = checkFile(file)

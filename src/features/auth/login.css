@@ -1,0 +1,32 @@
+.discovery .access-body .login-modes button {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 4px;
+}
+.discovery .access-body .forgot-password {
+  justify-self: end;
+  min-height: 44px;
+  margin-block: -10px;
+}
+.discovery .access-body .email-login .field {
+  background: var(--panel);
+}
+.discovery .access-body .email-login .field[aria-invalid='true'] {
+  border-color: var(--red);
+}
+.discovery .login-notice {
+  position: fixed;
+  z-index: 10;
+  inset-inline: 0;
+  margin-inline: auto;
+  bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  width: fit-content;
+  max-width: min(90vw, 420px);
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 24px #14234826;
+  pointer-events: none;
+}

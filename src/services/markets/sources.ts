@@ -35,7 +35,7 @@ const fetcher: typeof fetch = async (url, init) => {
     // Notify the batch as soon as headers arrive. The common JSON reader
     // otherwise turns both 429 and 5xx into the same error.
     void response.body?.cancel().catch(() => {})
-    throw Error('UPSTREAM_COOLDOWN')
+    throw Object.assign(Error('UPSTREAM_COOLDOWN'), { upstreamHttp: 429 })
   }
   return response
 }

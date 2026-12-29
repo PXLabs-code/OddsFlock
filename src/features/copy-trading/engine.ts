@@ -67,6 +67,7 @@ export function retireGroups(plan: Strategy, oldest: number) {
 
 export type Strategy = {
   signalVersion?: 'orders-v1'
+  activityVersion?: 'public-activity-v1'
   target: Target
   rules: Rules
   since: number
@@ -159,8 +160,12 @@ export function assertLedger(a: Account) {
   if (
     a.plans.some(
       (p) =>
-        p.signalVersion !== undefined &&
-        (p.signalVersion !== 'orders-v1' || p.target.source !== 'wallet'),
+        (p.signalVersion !== undefined &&
+          (p.signalVersion !== 'orders-v1' || p.target.source !== 'wallet')) ||
+        (p.activityVersion !== undefined &&
+          (p.activityVersion !== 'public-activity-v1' ||
+            p.target.source !== 'wallet' ||
+            p.signalVersion !== undefined)),
     )
   )
     bad()

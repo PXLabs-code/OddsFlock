@@ -47,7 +47,7 @@ export async function json(response: Response, limit = maxBytes) {
     !response.body
   ) {
     await response.body?.cancel().catch(() => {})
-    throw Error('POLYMARKET_UNAVAILABLE')
+    throw Object.assign(Error('POLYMARKET_UNAVAILABLE'), { upstreamHttp: response.status })
   }
   const reader = response.body.getReader()
   const decoder = new TextDecoder('utf-8', { fatal: true })
