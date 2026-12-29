@@ -389,6 +389,10 @@ test('partial reads, malformed envelopes and network errors do not leak or turn 
   assert.deepEqual(partial.count, [15, 15])
 })
 test('replay binds responder, selector, ordering, count, capture time and receipt scope', async (t) => {
+  // This fixture swaps responses between nodes. Keep the observation time
+  // fixed so crossing a second cannot turn a selector test into CASH_TIME.
+  // The next test explicitly moves capture times backwards.
+  t.mock.method(Date, 'now', () => (end + 3600) * 1000)
   const f = fixture(t)
   const report = await f.fetch()
   const raw = f.db.get(report.receipt)
