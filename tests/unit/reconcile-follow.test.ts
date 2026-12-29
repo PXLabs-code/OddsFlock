@@ -1034,6 +1034,50 @@ test('trigger fields are all present or all absent and must pair across the clai
   }
 })
 
+test('RPC timeout diagnostics admit only observed bounded fields on blocked public sells', () => {
+  const f = fixture()
+  const plans = [f.a, { ...f.b, warning: true }]
+  const detail = { stage: 'BALANCES', node: 'DRPC', elapsedMs: 2701, limitMs: 2700 }
+  const check = (inventoryProof: object) => {
+    const event = { ...f.trace.events[1], result: 'PLAN_BLOCKED', inventoryProof }
+    const trace = {
+      ...f.trace,
+      status: 'BLOCKED',
+      reason: 'INVENTORY_UNOBSERVED',
+      checkedAfter: f.b.checked,
+      ledgerRows: 0,
+      followFills: 0,
+      newRows: 1,
+      events: [event],
+    }
+    const scanned = { ...f.scanned, ...empty, plans, entries: 0, traces: [f.blocked, trace] }
+    const events = f.events.map((e) => (e.kind === 'SCANNED' ? { ...e, payload: scanned } : e))
+    return reconcileFollow(
+      [{ ...f.snapshot, history: [], progress: { ...f.progress, ...empty, plans }, events }],
+      f.observer,
+    )
+  }
+  const proof = { kind: 'UNOBSERVED', reason: 'TIMEOUT' }
+  assert.deepEqual(check(proof).accounts[0].errors, [])
+  const ok = check({ ...proof, timeout: detail })
+  assert.deepEqual(ok.accounts[0].errors, [])
+  assert.equal(ok.plans[1].transport.polygon_timeout_BALANCES_DRPC, 1)
+  assert.equal(ok.plans[1].saleProofs.UNOBSERVED_TIMEOUT, 1)
+  for (const change of [
+    { stage: secret },
+    { node: secret },
+    { elapsedMs: -1 },
+    { limitMs: 2701 },
+    { limitMs: 0 },
+    { value: secret },
+  ]) {
+    const out = check({ ...proof, timeout: { ...detail, ...change } })
+    assert(out.accounts[0].errors.includes('SALE_PROOF'))
+    assert(!JSON.stringify(out).includes(secret))
+  }
+  assert(check({ ...proof, timeout: detail, reason: 'BUDGET' }).accounts[0].errors.includes('SALE_PROOF'))
+})
+
 test('the scheduler may advance a recheck only to a documented shared rate deadline', () => {
   const f = fixture()
   const plans = [f.a, { ...f.b, warning: true }]
@@ -1127,6 +1171,25 @@ test('scheduled scans require paired IDs, bounded batches and the active wallet 
   assert.deepEqual(out.clock?.serviceErrors, [])
   assert.equal(out.clock?.matched, 1)
   assert.equal(out.clock?.reads.activity.sharedOk, 2)
+  const secondLog = clock.map((l) => ({
+    ...l,
+    at: l.at + 10000,
+    pulseId: '12345678-0000-4000-8000-000000000000',
+  }))
+  const joined = reconcileFollow([f.snapshot, f.last], f.observer, [...clock, ...secondLog]).clock!
+  assert.deepEqual(joined.serviceErrors, [])
+  assert.equal(joined.segments, 2)
+  assert.equal(joined.attempts, 2)
+  assert.equal(joined.missed, 2)
+  assert.equal(joined.startGapMs.max, 10000)
+  const invalid = (next: object[]) =>
+    reconcileFollow([f.snapshot, f.last], f.observer, [...clock, ...next]).clock!.serviceErrors
+  assert(invalid(clock).includes('DUPLICATE_ID'))
+  assert(invalid(clock).includes('CLOCK_ORDER'))
+  assert(invalid(secondLog.slice(0, -1)).includes('CLOCK_INCOMPLETE'))
+  assert(
+    invalid([...secondLog.slice(0, -1), { ...secondLog.at(-1), attempts: 2 }]).includes('CLOCK_TERMINAL'),
+  )
   for (const operation of ['pulse', 'account-get', 'confirm-session'])
     assert(
       audit([{ action: 'REQUEST', operation, at: first }]).clock?.serviceErrors.includes('CLIENT_WAKE'),

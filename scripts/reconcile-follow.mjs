@@ -106,7 +106,17 @@ function validProof(proof, event, t, claim, row, observed) {
   const keys = (fields) => Object.keys(proof).sort().join(' ') === fields
   if (proof.kind === 'UNOBSERVED')
     return (
-      keys('kind reason') &&
+      (keys('kind reason') ||
+        (keys('kind reason timeout') &&
+          proof.reason === 'TIMEOUT' &&
+          proof.timeout &&
+          Object.keys(proof.timeout).sort().join(' ') === 'elapsedMs limitMs node stage' &&
+          ['RECEIPT', 'BALANCES', 'CODE', 'RECHECK'].includes(proof.timeout.stage) &&
+          ['DRPC', 'PUBLICNODE', 'BOTH'].includes(proof.timeout.node) &&
+          natural(proof.timeout.elapsedMs) &&
+          natural(proof.timeout.limitMs) &&
+          proof.timeout.limitMs >= 1 &&
+          proof.timeout.limitMs <= 2700)) &&
       ['BUDGET', 'COOLDOWN', 'TIMEOUT', 'UNFINALIZED', 'INVALID', 'UNAVAILABLE', 'NO_BOOK'].includes(
         proof.reason,
       ) &&
@@ -681,8 +691,11 @@ function newPlan(s, p, observer) {
           )
         )
           errors.add('SALE_PROOF')
-        else if (commit)
+        else if (commit) {
           add(saleProofs, proof.kind === 'UNOBSERVED' ? 'UNOBSERVED_' + proof.reason : proof.kind)
+          if (proof.timeout)
+            add(transport, 'polygon_timeout_' + proof.timeout.stage + '_' + proof.timeout.node)
+        }
       }
       if (!ref(sourceRef)) {
         if (sourceRef !== null) errors.add('INVALID_TRACE_SOURCE')

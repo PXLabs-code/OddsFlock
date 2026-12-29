@@ -38,22 +38,36 @@ export function reconcileClock(lines, slots, client) {
     coverage = []
   let started = null,
     ended = false,
+    segments = 0,
+    priorAttempts = 0,
+    priorFailures = 0,
+    priorMissed = 0,
     lastStart,
     lastAt = 0,
     attempts = 0,
     failures = 0,
     missed = 0
   for (const l of lines) {
+    // A release handoff can concatenate complete clock process logs verbatim.
+    // Each resets only its own counters. Retain the global start gap, monotonic
+    // order and unique pulse ids across all segments.
+    if (ended && l.event === 'clock_start') {
+      ended = false
+      priorAttempts = attempts
+      priorFailures = failures
+      priorMissed = missed
+    }
     if (ended || !natural(l.at) || l.at < lastAt) issues.add('CLOCK_ORDER')
     lastAt = l.at
     if (l.event === 'clock_start') {
-      if (started !== null || l.attempt !== ++attempts) issues.add('CLOCK_SEQUENCE')
+      attempts++
+      if (started !== null || l.attempt !== attempts - priorAttempts) issues.add('CLOCK_SEQUENCE')
       if (lastStart) startGaps.push(l.at - lastStart)
       started = lastStart = l.at
     } else if (l.event === 'clock_result') {
       if (
         started === null ||
-        l.attempt !== attempts ||
+        l.attempt !== attempts - priorAttempts ||
         !natural(l.elapsedMs) ||
         Math.abs(l.at - started - l.elapsedMs) > 1500 ||
         !natural(l.skipped)
@@ -71,11 +85,13 @@ export function reconcileClock(lines, slots, client) {
       started = null
     } else if (l.event === 'clock_end') {
       ended = true
+      segments++
       if (
+        attempts <= priorAttempts ||
         l.interrupted !== false ||
-        l.attempts !== attempts ||
-        l.failures !== failures ||
-        l.missed !== missed ||
+        l.attempts !== attempts - priorAttempts ||
+        l.failures !== failures - priorFailures ||
+        l.missed !== missed - priorMissed ||
         started !== null
       )
         issues.add('CLOCK_TERMINAL')
@@ -159,6 +175,7 @@ export function reconcileClock(lines, slots, client) {
   // This is a correlation report, independent of the ledger and the two
   // channels' coverage, timeliness, failures and public-observer evidence.
   return {
+    segments,
     attempts,
     failures,
     missed,

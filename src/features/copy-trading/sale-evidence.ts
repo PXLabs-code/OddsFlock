@@ -15,8 +15,15 @@ import { unit, type Fill } from '@/types/model'
 
 export type Sale = Pick<Fill, 'hash' | 'at' | 'side' | 'token' | 'condition' | 'size' | 'price'>
 type Missing = 'BUDGET' | 'COOLDOWN' | 'TIMEOUT' | 'UNFINALIZED' | 'INVALID' | 'UNAVAILABLE' | 'NO_BOOK'
+export type SaleTimeout = {
+  stage: 'RECEIPT' | 'BALANCES' | 'CODE' | 'RECHECK'
+  node: 'DRPC' | 'PUBLICNODE' | 'BOTH'
+  elapsedMs: number
+  limitMs: number
+}
 export type InventoryProof =
-  | { kind: 'UNOBSERVED'; reason: Missing }
+  | { kind: 'UNOBSERVED'; reason: Exclude<Missing, 'TIMEOUT'> }
+  | { kind: 'UNOBSERVED'; reason: 'TIMEOUT'; timeout?: SaleTimeout }
   | { kind: 'SETTLED'; payout: number }
   | {
       kind: 'POLYGON'

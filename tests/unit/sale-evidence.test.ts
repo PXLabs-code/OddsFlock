@@ -586,6 +586,8 @@ type Mode =
   | 'runtime'
   | 'network'
   | 'timeout'
+  | 'balance-timeout'
+  | 'code-timeout'
   | 'cooldown'
   | 'unbalanced'
 function transport(t: TestContext, mode: Mode) {
@@ -594,6 +596,13 @@ function transport(t: TestContext, mode: Mode) {
   t.mock.method(Date, 'now', () => ms)
   const calls: string[] = []
   const violations: string[] = []
+  const timers: { limit: number; timer: AbortController }[] = []
+  if (mode === 'code-timeout')
+    t.mock.method(AbortSignal, 'timeout', (limit: number) => {
+      const timer = new AbortController()
+      timers.push({ limit, timer })
+      return timer.signal
+    })
   t.mock.method(globalThis, 'fetch', async (raw: string, init: RequestInit) => {
     const host = new URL(raw).hostname
     const input = JSON.parse(String(init.body)) as { method: string; id: number; params: unknown[] }[]
@@ -625,6 +634,27 @@ function transport(t: TestContext, mode: Mode) {
     if (mode === 'cooldown') return new Response(null, { status: 429, headers: { 'Retry-After': '31' } })
     if (mode === 'timeout') throw new DOMException('test', 'TimeoutError')
     const other = host === 'polygon-bor-rpc.publicnode.com'
+    if (mode === 'balance-timeout' && !other && input.some((call) => call.method === 'eth_getLogs')) {
+      ms += 63
+      throw new DOMException('private upstream detail', 'TimeoutError')
+    }
+    if (mode === 'code-timeout' && other) {
+      if (!input.some((call) => call.method === 'eth_getCode')) ms += 2300
+      else {
+        // Headers arrived. The stalled body does not honor signal cancellation.
+        const { limit, timer } = timers.at(-1)!
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            setImmediate(() => {
+              ms += limit
+              timer.abort()
+              setImmediate(() => controller.close())
+            })
+          },
+        })
+        return new Response(body, { headers: { 'Content-Type': 'application/json' } })
+      }
+    }
     let results: unknown[]
     if (input[0].method === 'eth_chainId') {
       results = [
@@ -689,13 +719,33 @@ for (const [mode, reason, count] of [
   ['unbalanced', 'INVALID', 4],
   ['finality', 'UNFINALIZED', 2],
   ['duplicate', 'INVALID', 2],
-  ['timeout', 'TIMEOUT', 2],
   ['reorg', 'INVALID', 2],
 ] as const)
   test('one missing or inconsistent Polygon witness stays unobserved: ' + mode, async (t) => {
     const { f, calls } = transport(t, mode)
     const proof = await saleReader(createScanBatch())(wallet, f.sale)
     assert.deepEqual(proof, { kind: 'UNOBSERVED', reason })
+    assert.equal(calls.length, count)
+  })
+
+for (const [mode, stage, node, elapsedMs, limitMs, count] of [
+  ['timeout', 'RECEIPT', 'BOTH', 0, 2700, 2],
+  ['balance-timeout', 'BALANCES', 'DRPC', 63, 2700, 4],
+  ['code-timeout', 'CODE', 'PUBLICNODE', 1900, 1900, 6],
+] as const)
+  test('a shared Polygon timeout reports only the affected stage and node: ' + stage, async (t) => {
+    const { f, calls } = transport(t, mode)
+    const batch = createScanBatch()
+    const results = await Promise.all([
+      saleReader(batch)(wallet, f.sale),
+      saleReader(batch)(wallet, f.sale),
+    ])
+    for (const proof of results)
+      assert.deepEqual(proof, {
+        kind: 'UNOBSERVED',
+        reason: 'TIMEOUT',
+        timeout: { stage, node, elapsedMs, limitMs },
+      })
     assert.equal(calls.length, count)
   })
 
@@ -787,7 +837,14 @@ async function replay(t: TestContext, count = 4, warm = count) {
   const starts: number[] = []
   const final = { number: block(322), timestamp: block(at + 35), hash: id(322), parentHash: id(321) }
   const pagination = { next_cursor: null, has_more: false }
-  const changes = { remove: false, fork: false, alter: false, expire: false, throttle: false }
+  const changes = {
+    remove: false,
+    fork: false,
+    alter: false,
+    expire: false,
+    throttle: false,
+    timeout: false,
+  }
   t.mock.method(globalThis, 'fetch', async (raw: string, init: RequestInit) => {
     const url = new URL(raw)
     if (url.pathname === '/v2/activity')
@@ -821,6 +878,8 @@ async function replay(t: TestContext, count = 4, warm = count) {
       ])
     const calls = JSON.parse(String(init.body)) as { method: string; id: number; params: string[] }[]
     starts.push(calls.length)
+    if (changes.timeout && url.hostname === 'polygon-bor-rpc.publicnode.com')
+      throw new DOMException('private fixture field', 'TimeoutError')
     if (changes.throttle) return new Response(null, { status: 429, headers: { 'Retry-After': '31' } })
     if (changes.expire) now = at + 40 + saleLifetime
     if (calls.some(({ method }) => method === 'eth_call'))
@@ -866,6 +925,79 @@ async function replay(t: TestContext, count = 4, warm = count) {
     },
   }
 }
+
+test('a timed-out recheck preserves the cursor and never exposes RPC details', async (t) => {
+  const { run, changes, starts } = await replay(t, 2)
+  changes.timeout = true
+  const { trace, lines, plan } = await run()
+  assert.deepEqual(starts, [6, 6])
+  assert.equal(trace.status, 'BLOCKED')
+  assert.equal(trace.events[0].result, 'PLAN_BLOCKED')
+  assert.equal(plan.checked, at - 60)
+  assert.equal(lines.length, 0)
+  assert.deepEqual(trace.events[0].inventoryProof, {
+    kind: 'UNOBSERVED',
+    reason: 'TIMEOUT',
+    timeout: { stage: 'RECHECK', node: 'PUBLICNODE', elapsedMs: 0, limitMs: 2700 },
+  })
+})
+
+test('one timeout cannot override a concurrent 429 or its cross-tick deadline', async (t) => {
+  const { db, fixtures, starts, changes } = await replay(t, 1)
+  changes.timeout = changes.throttle = true
+  const attempt = () => saleReader(createScanBatch(), db)(wallet, fixtures[0].sale)
+  const expected = { kind: 'UNOBSERVED', reason: 'COOLDOWN' }
+  assert.deepEqual(await attempt(), expected)
+  changes.timeout = changes.throttle = false
+  assert.deepEqual(await attempt(), expected)
+  assert.deepEqual(starts, [4, 4])
+})
+
+async function concurrentChecks(t: TestContext, expire: boolean) {
+  const { db, fixtures, starts, advance } = await replay(t)
+  const original = globalThis.fetch
+  const gate = Promise.withResolvers<void>()
+  let active = 0,
+    peak = 0
+  t.mock.method(globalThis, 'fetch', async (input: string, init: RequestInit) => {
+    active++
+    peak = Math.max(peak, active)
+    if (active === 4)
+      setImmediate(() => {
+        if (expire) advance(7)
+        gate.resolve()
+      })
+    try {
+      await gate.promise
+      return await original(input, init)
+    } finally {
+      active--
+    }
+  })
+  const tick = createScanBatch()
+  const jobs = fixtures.map(({ sale }) => saleReader(tick, db)(wallet, sale))
+  const results = await Promise.all(jobs)
+  assert.equal(peak, 4)
+  assert.equal(active, 0)
+  return { starts, results }
+}
+
+test('distinct checkpoint rechecks leave room for other Worker requests in the same tick', async (t) => {
+  const { starts, results } = await concurrentChecks(t, false)
+  for (const result of results) assert.equal(result.kind, 'POLYGON')
+  assert.equal(starts.length, 8)
+})
+
+test('waiting for a connection cannot restart the group deadline or admit late replies', async (t) => {
+  const { starts, results } = await concurrentChecks(t, true)
+  assert.equal(starts.length, 4)
+  assert.deepEqual(results.map((r) => r.kind === 'UNOBSERVED' && r.reason).sort(), [
+    'BUDGET',
+    'BUDGET',
+    'TIMEOUT',
+    'TIMEOUT',
+  ])
+})
 
 test('a second plan cannot consume a shared checkpoint after expiry or for another seller', async (t) => {
   const { db, fixtures, starts, advance, start } = await replay(t, 1)

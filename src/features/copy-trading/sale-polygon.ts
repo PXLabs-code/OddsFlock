@@ -19,6 +19,7 @@ import {
   validateSale,
   type InventoryProof,
   type Sale,
+  type SaleTimeout,
 } from './sale-evidence'
 
 const hosts = ['https://polygon.drpc.org/', 'https://polygon-bor-rpc.publicnode.com/'] as const
@@ -61,7 +62,13 @@ type Budget = {
   deadline: number
   retry: number
   remaining: number
+  active: Set<Promise<void>>
   jobs: Map<string, Promise<Observation>>
+}
+class PairTimeout extends Error {
+  constructor(readonly details: SaleTimeout) {
+    super('TIMEOUT')
+  }
 }
 function deliver({ proof, expires }: Observation) {
   if (proof.kind !== 'POLYGON') return proof
@@ -72,8 +79,10 @@ function deliver({ proof, expires }: Observation) {
     return missing('INVALID')
   return { ...proof }
 }
-function failure(error: unknown, budget: Budget) {
+function failure(error: unknown, budget: Budget): InventoryProof {
   if (budget.retry > seconds()) return missing('COOLDOWN')
+  if (error instanceof PairTimeout)
+    return { kind: 'UNOBSERVED', reason: 'TIMEOUT', timeout: error.details }
   if (error instanceof Error) {
     if (error.name === 'TimeoutError') return missing('TIMEOUT')
     if (error instanceof TypeError || error.message === 'POLYMARKET_UNAVAILABLE')
@@ -90,62 +99,115 @@ function failure(error: unknown, budget: Budget) {
   return missing('INVALID')
 }
 const byBatch = new WeakMap<ScanBatch, Budget>()
-async function pair(budget: Budget, calls: Call[]) {
-  check(calls.length <= 10 && Date.now() < budget.deadline, 'BUDGET')
+const timedOut = Symbol('RPC_TIMEOUT')
+
+// A node can stall after headers. Keep both the fetch signal and a bounded
+// wait for body decoding, even if cancellation rejects with AbortError.
+async function bounded<T>(signal: AbortSignal, end: number, read: () => Promise<T>) {
+  let abort!: () => void
+  const timeout = new Promise<never>((_, reject) => {
+    abort = () => reject(timedOut)
+  })
+  signal.addEventListener('abort', abort, { once: true })
+  try {
+    if (signal.aborted) throw timedOut
+    const result = await Promise.race([read(), timeout])
+    if (signal.aborted || Date.now() >= end) throw timedOut
+    return result
+  } catch (error) {
+    if (signal.aborted || (error instanceof Error && error.name === 'TimeoutError')) throw timedOut
+    throw error
+  } finally {
+    signal.removeEventListener('abort', abort)
+  }
+}
+
+// The Worker also needs connections for other sources and D1. Do not let
+// six distinct rechecks open twelve concurrent requests in the same group.
+// Waiting consumes the same original deadline and never restarts it.
+async function pair(budget: Budget, stage: SaleTimeout['stage'], calls: Call[]) {
+  while (budget.active.size >= 2) await Promise.race(budget.active)
+  let release!: () => void
+  const slot = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  budget.active.add(slot)
+  try {
+    return await requestPair(budget, stage, calls)
+  } finally {
+    budget.active.delete(slot)
+    release()
+  }
+}
+async function requestPair(budget: Budget, stage: SaleTimeout['stage'], calls: Call[]) {
+  const start = Date.now()
+  const limitMs = Math.min(2700, budget.deadline - start)
+  check(calls.length <= 10 && limitMs > 0, 'BUDGET')
   check(budget.retry <= seconds(), 'COOLDOWN')
   const body = JSON.stringify(
     calls.map(([method, params], id) => ({ jsonrpc: '2.0', id, method, params })),
   )
+  const signal = AbortSignal.timeout(limitMs)
   const replies = await Promise.allSettled(
-    hosts.map(async (url) => {
-      const response = await fetch(url, {
-        method: 'POST',
-        body,
-        headers: { 'content-type': 'application/json', 'accept-encoding': 'identity' },
-        credentials: 'omit',
-        cache: 'no-store',
-        // Older Workers reject "error". The bounded reader rejects every 3xx.
-        redirect: 'manual',
-        signal: AbortSignal.timeout(Math.max(1, Math.min(2700, budget.deadline - Date.now()))),
-      })
-      if (response.status === 429 || response.status === 503) {
-        const retry = response.headers.get('retry-after') ?? ''
-        const at = /^\d+$/.test(retry)
-          ? Math.ceil(Date.now() / 1000) + Number(retry)
-          : Math.ceil(Date.parse(retry) / 1000)
-        budget.retry = Math.max(
-          budget.retry,
-          Number.isSafeInteger(at) && at > seconds() ? at : seconds() + 60,
-        )
-      }
-      const { payload } = await json(response, 1_048_576)
-      check(Array.isArray(payload) && payload.length === calls.length)
-      const seen = new Set<number>(),
-        result: unknown[] = []
-      for (const raw of payload) {
-        const r = record(raw)
-        const id = r.id
-        check(
-          typeof id === 'number' &&
-            Number.isInteger(id) &&
-            id >= 0 &&
-            id < calls.length &&
-            !seen.has(id) &&
-            r.jsonrpc === '2.0',
-        )
-        seen.add(id)
-        if (r.error) {
-          const code = record(r.error).code
-          if (code === 429 || code === -32005) budget.retry = Math.max(budget.retry, seconds() + 60)
-          throw Error('UNAVAILABLE')
+    hosts.map((url) =>
+      bounded(signal, start + limitMs, async () => {
+        const response = await fetch(url, {
+          method: 'POST',
+          body,
+          headers: { 'content-type': 'application/json', 'accept-encoding': 'identity' },
+          credentials: 'omit',
+          cache: 'no-store',
+          // Older Workers reject "error". The bounded reader rejects every 3xx.
+          redirect: 'manual',
+          signal,
+        })
+        if (response.status === 429 || response.status === 503) {
+          const retry = response.headers.get('retry-after') ?? ''
+          const at = /^\d+$/.test(retry)
+            ? Math.ceil(Date.now() / 1000) + Number(retry)
+            : Math.ceil(Date.parse(retry) / 1000)
+          budget.retry = Math.max(
+            budget.retry,
+            Number.isSafeInteger(at) && at > seconds() ? at : seconds() + 60,
+          )
         }
-        check(!('error' in r) && r.result != null, 'UNAVAILABLE')
-        result[id] = r.result
-      }
-      return result
-    }),
+        const { payload } = await json(response, 1_048_576)
+        check(Array.isArray(payload) && payload.length === calls.length)
+        const seen = new Set<number>(),
+          result: unknown[] = []
+        for (const raw of payload) {
+          const r = record(raw)
+          const id = r.id
+          check(
+            typeof id === 'number' &&
+              Number.isInteger(id) &&
+              id >= 0 &&
+              id < calls.length &&
+              !seen.has(id) &&
+              r.jsonrpc === '2.0',
+          )
+          seen.add(id)
+          if (r.error) {
+            const code = record(r.error).code
+            if (code === 429 || code === -32005) budget.retry = Math.max(budget.retry, seconds() + 60)
+            throw Error('UNAVAILABLE')
+          }
+          check(!('error' in r) && r.result != null, 'UNAVAILABLE')
+          result[id] = r.result
+        }
+        return result
+      }),
+    ),
   )
   check(budget.retry <= seconds(), 'COOLDOWN')
+  const [drpc, publicNode] = replies.map((r) => r.status === 'rejected' && r.reason === timedOut)
+  if (drpc || publicNode)
+    throw new PairTimeout({
+      stage,
+      node: drpc ? (publicNode ? 'BOTH' : 'DRPC') : 'PUBLICNODE',
+      elapsedMs: Math.max(0, Date.now() - start),
+      limitMs,
+    })
   return replies.map((r) => {
     if (r.status === 'rejected') throw r.reason
     return r.value
@@ -153,7 +215,7 @@ async function pair(budget: Budget, calls: Call[]) {
 }
 
 async function prove(budget: Budget, wallet: string, sale: Sale): Promise<SavedSale> {
-  const first = await pair(budget, [
+  const first = await pair(budget, 'RECEIPT', [
     ['eth_chainId', []],
     ['eth_getBlockByNumber', ['finalized', false]],
     ['eth_getTransactionReceipt', [sale.hash]],
@@ -185,7 +247,7 @@ async function prove(budget: Budget, wallet: string, sale: Sale): Promise<SavedS
   ]
   const managed = bound.issuer === 'manager'
   const issuers = [candidates[bound.issuer], managed ? candidates.ctf : candidates.manager]
-  const second = await pair(budget, [
+  const second = await pair(budget, 'BALANCES', [
     ['eth_getBlockByNumber', [tag, false]],
     ['eth_getBlockByNumber', [previous, false]],
     logs(['0x' + who]),
@@ -215,7 +277,7 @@ async function prove(budget: Budget, wallet: string, sale: Sale): Promise<SavedS
     }
     for (const k of proxies) calls.push(['eth_getStorageAt', [candidates[k], slot, previous]])
   }
-  const third = await pair(budget, calls)
+  const third = await pair(budget, 'CODE', calls)
   for (const rows of third) {
     check(canonical(block(rows[0])) === canonical(block(second[0][0])) && uint(rows[1]) === 6n)
     if (managed) check(rows[8] === second[0][8] && rows[9] === second[0][9])
@@ -255,7 +317,7 @@ async function prove(budget: Budget, wallet: string, sale: Sale): Promise<SavedS
 // reuse. Any reorg, removal, changed log or failed read keeps the sale blocked.
 type Recheck = { key: string; sale: Sale; saved: SavedSale }
 async function confirm(budget: Budget, wallet: string, items: Recheck[]) {
-  const rows = await pair(budget, [
+  const rows = await pair(budget, 'RECHECK', [
     ['eth_chainId', []],
     ['eth_getBlockByNumber', ['finalized', false]],
     ...items.flatMap(({ sale, saved }): Call[] => [
@@ -327,6 +389,7 @@ export function saleReader(batch?: ScanBatch, db?: Database) {
     deadline: 0,
     retry: 0,
     remaining: 6,
+    active: new Set<Promise<void>>(),
     jobs: new Map<string, Promise<Observation>>(),
   }
   if (batch) byBatch.set(batch, budget)
