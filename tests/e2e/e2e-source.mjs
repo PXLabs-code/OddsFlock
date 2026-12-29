@@ -23,7 +23,7 @@ globalThis.fetch = async (request, init) => {
       peak = Math.max(peak, recent.length)
       total++
     }
-    return fixture(url, now)
+    return fixture(url, now, Math.floor(Date.now() / 1000))
   }
   if (url.origin === 'https://gamma-api.polymarket.com')
     return Response.json([

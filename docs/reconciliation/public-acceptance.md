@@ -1,5 +1,7 @@
 # 公开站访客只读验收
 
+需要按需读取八个周期、比对前后采集时间或核实事故旧记录时，另见[逐期核对工具](public-recovery.md)。[生产观察记录](../incidents/2026-12-29-public-cache.md)单独列出真实与隔离结果。
+
 在仓库根目录用 Node.js ≥22.13 和已安装的项目依赖执行。默认只核对[原公开站](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/)与 [Sites 42 发布记录](../incidents/2026-12-29-independent-public.md)。[固定清单](../../scripts/public-acceptance/sites42.ts)来自该次发布的 Worker，后续工作树改动不会重写基准。
 
 ```sh
@@ -42,10 +44,12 @@ node --import tsx --test tests/unit/public-acceptance.test.ts
 
 单测使用本地合成响应，覆盖两种不同排名、错周期、摘要损坏、缺证降级、网关脚本、错误策略、响应超限和断网。
 
-另可在受信的本地 `npm run build:worker` 构建完成后，使用以下命令重放四轮隔离验收。此测试会执行固定的 `dist/server/index.js`，必须使用自行构建或已独立核对的产物和对应的 `dist/release.json`。测试先核对摘要和来源，再将内存中的请求交给该 Worker。禁用外部 fetch，数据库为合成内存 SQLite，处理请求时强制只读。
+受信的本地 `npm run build:worker` 构建完成后，可重放五项基准检查和三段缓存恢复场景。此测试会执行 `dist/server/index.js` 和配套 `scripts/vps.mjs`，必须使用自行构建或已独立核对的产物、清单、源码和迁移。对照包须取对应源码版本。基准检查使用只读查询。恢复场景使用 `openStore` 建立单独的内存 SQLite，允许 Worker 正常写入测试缓存。所有上游输入均为合成数据，禁用外网。
 
 ```sh
 node --import tsx tests/audit/public-acceptance.mjs --isolated
 ```
 
-42 版隔离实测中，空库退出 2，仅有八个参考榜退出 2，增加四期合成独立榜后退出 0，撤销月榜后退出 2 且仅月榜降级。每轮两个只读查询，无真实用户、生产数据库或公网实测。四轮都符合预期时，测试脚本本身退出 0。
+42 版与本地候选的基准检查中，空库退出 2，仅有八个参考榜退出 2，增加四期合成独立榜后退出 0，撤销月榜后退出 2 且仅月榜降级。这四次访客检查每次两条只读查询。另一次对已预热的八期逐一核对，前后共 12 条只读查询，8 期就绪、0 期更新，独立榜仍有缺口。
+
+[恢复演练](../../tests/audit/recovery.cold.mjs)从空库启动，立即复查，再将时钟推进两小时。三段均取得八期，采集时点推进数依次为 0、0、8。首段没有旧值可比较。每段分别读取合成上游 148、0、148 次。测试脚本退出 0 表示预期均满足。没有生产写入、真实用户或公网测试。

@@ -6,11 +6,13 @@ import { DatabaseSync } from 'node:sqlite'
 import { applied, checkMigration } from '../../scripts/release-inputs.mjs'
 import { localWorkerBytes, origin, profile } from '../../scripts/public-acceptance/baseline.ts'
 import { audit, statusCode } from '../../scripts/public-acceptance/http.ts'
+import { recover } from '../../scripts/public-acceptance/recovery.ts'
 import { ranked, closingTime, fingerprint } from '../../src/features/leaderboard/integrity.ts'
 import { periods } from '../../src/features/reconciliation/ranking.ts'
 import { windows } from '../../src/types/model.ts'
 import { syntheticFrame } from '../unit/reconciliation-boards.ts'
 import { addr } from '../unit/reconciliation-fixture.ts'
+import { coldRecovery } from './recovery.cold.mjs'
 
 assert.deepEqual(process.argv.slice(2), ['--isolated'])
 let external = 0
@@ -39,22 +41,28 @@ const DB = {
     assert.match(sql, /^SELECT /)
     selects++
     const query = db.prepare(sql)
-    return { bind: (...args) => ({ all: async () => ({ results: query.all(...args) }) }) }
+    return {
+      bind: (...args) => ({
+        all: async () => ({ results: query.all(...args) }),
+        first: async () => query.get(...args),
+      }),
+    }
   },
 }
 
 const results = []
+function local(request) {
+  const url = new URL(request.url)
+  assert.equal(url.origin, origin)
+  assert.equal(request.method, 'GET')
+  // Keep the public request allowlist intact. Adapt only the in-memory
+  // Request passed directly to this local Worker's fetch handler.
+  return worker.fetch(new Request(site.origin + url.pathname + url.search, request), { DB })
+}
 async function round(label, exit, guest, statuses, displays) {
   const before = selects
   db.exec('PRAGMA query_only=ON')
-  const report = await audit(baseline, (request) => {
-    const url = new URL(request.url)
-    assert.equal(url.origin, origin)
-    assert.equal(request.method, 'GET')
-    // Keep the public request allowlist intact. Adapt only the in-memory
-    // Request passed directly to this local Worker's fetch handler.
-    return worker.fetch(new Request(site.origin + url.pathname + url.search, request), { DB })
-  })
+  const report = await audit(baseline, local)
   db.exec('PRAGMA query_only=OFF')
   assert.equal(external, 0)
   assert.equal(selects - before, 2)
@@ -147,6 +155,21 @@ try {
   await round('empty', 2, 'INCOMPLETE', all('PENDING'), all('UNAVAILABLE'))
   await fillReferenceCache()
   await round('references', 2, 'PASS', all('PENDING'), all('OFFICIAL_REFERENCE'))
+  // Hot snapshots must agree across both preloads and the eight normal
+  // board routes. Even in refresh mode no lease or write is needed here.
+  db.prepare('UPDATE discovery_cache SET retry_at=?').run(now + 600)
+  db.exec('PRAGMA query_only=ON')
+  const previous = selects
+  const r = await recover(baseline, local, 'refresh')
+  db.exec('PRAGMA query_only=OFF')
+  assert.equal(statusCode(r), 0)
+  assert.equal(r.ready, 8)
+  assert.equal(r.newer, 0)
+  assert(r.boards.every((b) => b.attempts === 1 && b.change === 'UNCHANGED'))
+  assert.equal(external, 0)
+  assert.equal(selects - previous, 12)
+  assert.deepEqual(r.after.gaps, ['VERIFIED_COVERAGE'])
+  results.push({ label: 'already-warm', ready: r.ready, newer: r.newer })
   for (const period of periods) {
     const f = syntheticFrame(period, now - 10)
     db.prepare(
@@ -162,7 +185,10 @@ try {
     periods.map((p) => (p === 'month' ? 'INVALID' : 'VERIFIED')),
     periods.map((p) => (p === 'month' ? 'OFFICIAL_REFERENCE' : 'INDEPENDENT')),
   )
-  console.log(JSON.stringify({ scope: 'ISOLATED_WORKER', synthetic: true, external, selects, results }))
+  const recovery = await coldRecovery(baseline, site.origin)
+  console.log(
+    JSON.stringify({ scope: 'ISOLATED_WORKER', synthetic: true, external, selects, results, recovery }),
+  )
 } finally {
   db.close()
 }

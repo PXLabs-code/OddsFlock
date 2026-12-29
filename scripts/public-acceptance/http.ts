@@ -1,11 +1,11 @@
 import { assetPath, type Baseline, origin, scripts, sha256, walletCode } from './baseline'
 import { references, verification } from './boards'
 
-type Transport = (request: Request) => Promise<Response>
+export type Transport = (request: Request) => Promise<Response>
 type Check = { step: string; status?: number; ms: number; bytes?: number }
 type Outcome = 'PASS' | 'FAIL' | 'INCOMPLETE'
 
-class Stop extends Error {
+export class Stop extends Error {
   constructor(
     readonly kind: 'FAIL' | 'INCOMPLETE',
     reason: string,
@@ -49,7 +49,7 @@ function validPolicy(text: string, inline: string[]) {
   )
 }
 
-async function limited(body: ReadableStream<Uint8Array> | null, max: number) {
+export async function limited(body: ReadableStream<Uint8Array> | null, max: number) {
   if (!body) return Buffer.alloc(0)
   const reader = body.getReader()
   const parts: Uint8Array[] = []
@@ -70,7 +70,7 @@ async function limited(body: ReadableStream<Uint8Array> | null, max: number) {
   }
 }
 
-function json(bytes: Buffer) {
+export function json(bytes: Buffer) {
   try {
     const source = new TextDecoder('utf-8', { fatal: true }).decode(bytes).trim()
     const result: unknown = JSON.parse(source)
@@ -85,6 +85,28 @@ function json(bytes: Buffer) {
 
 const retired = { wallet: '/api/wallet/', agents: '/agents/?publish=1', sdk: '/sdk/v3.mjs', mcp: '/mcp' }
 const api = '/api/v4/discover/?action='
+
+export function guestRequest(path: string, signal: AbortSignal) {
+  return new Request(origin + path, {
+    method: 'GET',
+    cache: 'no-store',
+    credentials: 'omit',
+    redirect: 'manual',
+    referrerPolicy: 'no-referrer',
+    signal,
+    headers: path.startsWith(api) ? { 'X-OddsFlock': 'discover' } : {},
+  })
+}
+
+export function checkDataHeaders(headers: Headers) {
+  requireCheck(!headers.has('set-cookie'), 'UNEXPECTED_COOKIE')
+  requireCheck(/\bno-store\b/i.test(headers.get('cache-control') ?? ''), 'CACHE_POLICY')
+  requireCheck(
+    !headers.has('access-control-allow-origin') && !headers.has('access-control-allow-credentials'),
+    'CROSS_ORIGIN',
+  )
+  requireCheck(headers.get('content-type')?.split(';')[0] === 'application/json', 'JSON_TYPE')
+}
 
 export async function audit(b: Baseline, send: Transport, now = () => Math.floor(Date.now() / 1000)) {
   const calls: Check[] = []
@@ -116,15 +138,7 @@ export async function audit(b: Baseline, send: Transport, now = () => Math.floor
     calls.push(entry)
     try {
       signal.throwIfAborted()
-      const request = new Request(origin + path, {
-        method: 'GET',
-        cache: 'no-store',
-        credentials: 'omit',
-        redirect: 'manual',
-        referrerPolicy: 'no-referrer',
-        signal,
-        headers: data ? { 'X-OddsFlock': 'discover' } : {},
-      })
+      const request = guestRequest(path, signal)
       response = await send(request)
       entry.status = response.status
       requireCheck(
@@ -135,15 +149,11 @@ export async function audit(b: Baseline, send: Transport, now = () => Math.floor
         throw new Stop('INCOMPLETE', 'HTTP_UNAVAILABLE')
       requireCheck(response.status === status, 'HTTP_STATUS')
       const headers = response.headers
-      requireCheck(!headers.has('set-cookie'), 'UNEXPECTED_COOKIE')
-      const cache = headers.get('cache-control') ?? ''
-      if (data || status !== 200) requireCheck(/\bno-store\b/i.test(cache), 'CACHE_POLICY')
-      if (data) {
-        requireCheck(
-          !headers.has('access-control-allow-origin') && !headers.has('access-control-allow-credentials'),
-          'CROSS_ORIGIN',
-        )
-        requireCheck(headers.get('content-type')?.split(';')[0] === 'application/json', 'JSON_TYPE')
+      if (data) checkDataHeaders(headers)
+      else {
+        requireCheck(!headers.has('set-cookie'), 'UNEXPECTED_COOKIE')
+        if (status !== 200)
+          requireCheck(/\bno-store\b/i.test(headers.get('cache-control') ?? ''), 'CACHE_POLICY')
       }
       if (!max) return { headers, bytes: Buffer.alloc(0) }
       const bytes = await limited(response.body, max)

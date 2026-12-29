@@ -59,13 +59,28 @@ export async function references(value: unknown, now: number) {
         )
           throw Error('PRELOAD_SNAPSHOT')
         const { amount, rate } = metrics(b)
+        // Older Workers can publish the first checkpoint without marking it
+        // stale. A 100-row target can still have excluded candidates once done.
+        const checkpoint = source === 'wallet' && rate < 100 && (b.excluded?.['尚未核验'] ?? 0) > 0
+        const refreshAt = boardRefreshAt(source, b)
         const status =
-          b.stale || boardRefreshAt(source, b) <= now
+          checkpoint || b.stale || refreshAt <= now
             ? ('STALE' as const)
             : !amount || !rate
               ? ('EMPTY' as const)
               : ('CURRENT' as const)
-        return { ...scope, status, at: b.at, cutoff: b.cutoff, sample: b.sample, amount, rate }
+        return {
+          ...scope,
+          status,
+          at: b.at,
+          cutoff: b.cutoff,
+          sample: b.sample,
+          amount,
+          rate,
+          refreshAt,
+          checkpoint,
+          snapshot: b.snapshot,
+        }
       } catch {
         return { ...scope, status: 'REJECTED' as const }
       }

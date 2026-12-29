@@ -188,61 +188,68 @@ test('shared quota cooldowns returned as 503 and stale 200 defer sibling periods
   )
   assert.equal(process.exitCode, 1)
 })
+
+function syntheticBoard(input, now) {
+  const q = new URL(input).searchParams,
+    source = q.get('source'),
+    window = q.get('window')
+  const wallet = source === 'wallet',
+    cutoff = wallet ? closingTime(window, now) : now
+  const sample = {
+    ...target(1),
+    source,
+    pnl: 1,
+    roi: 0.1,
+    cost: 10,
+    accuracy: null,
+    count: null,
+    trend: [1],
+  }
+  if (wallet)
+    sample.proof = {
+      cutoff,
+      start: window === 'all' ? 0 : cutoff - 86400 * { day: 1, week: 7, month: 30 }[window],
+      buyMicro: 10e6,
+      buyCount: 1,
+      verifiedPages: 1,
+      pages: [{ amount: 10e6, count: 1, digest: 'f'.repeat(64) }],
+      openingMicro: 0,
+      closingMicro: 1e6,
+    }
+  const board = ranked({
+    rows: [sample],
+    total: 1,
+    source,
+    window,
+    at: now,
+    cutoff,
+    formula: wallet ? 'buys-v1' : 'olas-v1',
+  })
+  if (wallet)
+    board.profitRows = [
+      {
+        ...target(1),
+        source,
+        pnl: 1,
+        rank: 1,
+        roi: null,
+        cost: null,
+        accuracy: null,
+        count: null,
+        trend: [],
+      },
+    ]
+  return board
+}
+
 test('the monitor rejects malformed pages and false fresh statuses independently and redacts payloads', async (t) => {
   const { logs } = isolate(t, ['--boards-only'])
   const now = Math.floor(Date.now() / 1000)
   let n = 0
   t.mock.method(globalThis, 'fetch', async (input) => {
     n++
-    const q = new URL(input).searchParams,
-      source = q.get('source'),
-      window = q.get('window')
-    const wallet = source === 'wallet',
-      cutoff = wallet ? closingTime(window, now) : now
-    const sample = {
-      ...target(1),
-      source,
-      pnl: 1,
-      roi: 0.1,
-      cost: 10,
-      accuracy: null,
-      count: null,
-      trend: [1],
-    }
-    if (wallet)
-      sample.proof = {
-        cutoff,
-        start: window === 'all' ? 0 : cutoff - 86400 * { day: 1, week: 7, month: 30 }[window],
-        buyMicro: 10e6,
-        buyCount: 1,
-        verifiedPages: 1,
-        pages: [{ amount: 10e6, count: 1, digest: 'f'.repeat(64) }],
-        openingMicro: 0,
-        closingMicro: 1e6,
-      }
-    const board = ranked({
-      rows: [sample],
-      total: 1,
-      source,
-      window,
-      at: now,
-      cutoff,
-      formula: wallet ? 'buys-v1' : 'olas-v1',
-    })
-    if (wallet)
-      board.profitRows = [
-        {
-          ...target(1),
-          source,
-          pnl: 1,
-          rank: 1,
-          roi: null,
-          cost: null,
-          accuracy: null,
-          count: null,
-          trend: [],
-        },
-      ]
+    const board = syntheticBoard(input, now)
+    const { window } = board
     if (window === 'week') board.profitRows[0].address = 'untrusted'
     if (window === 'month') board.rows[0].proof.pages[0].amount--
     if (window === 'all') board.partial = true
@@ -264,5 +271,104 @@ test('the monitor rejects malformed pages and false fresh statuses independently
     ['day', '30d'],
   )
   assert(!logs[0].includes('Sample') && !logs[0].includes('0x'))
+  assert.equal(process.exitCode, 1)
+})
+
+// Each synthetic request advances the clock. Sibling periods cover both
+// network backoffs (3s, 9s) without sleeping or replacing the scheduler.
+function bodyTest(t, respond) {
+  const { logs } = isolate(t, ['--boards-only'])
+  t.mock.method(console, 'error', (...args) => logs.push(args.join(' ')))
+  t.mock.method(console, 'warn', (...args) => logs.push(args.join(' ')))
+  const counts = new Map()
+  let time = Date.parse('2026-12-29T03:12:00Z')
+  t.mock.method(Date, 'now', () => time)
+  t.mock.method(globalThis, 'fetch', async (input) => {
+    time += 5000
+    const board = syntheticBoard(input, time / 1000)
+    const n = (counts.get(board.window) ?? 0) + 1
+    counts.set(board.window, n)
+    return respond(board, n)
+  })
+  return () => {
+    assert.equal(logs.length, 1)
+    assert.doesNotMatch(logs[0], /private-marker|Sample|0x/)
+    const { boards } = JSON.parse(logs[0])
+    assert.equal(boards.length, 8)
+    for (const b of boards) assert.equal(b.attempts, counts.get(b.window))
+    return boards
+  }
+}
+const fresh = { headers: { 'x-cache-status': 'fresh' } }
+function brokenBody(timeout) {
+  return new Response(
+    new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('{"private-marker":'))
+      },
+      pull(controller) {
+        controller.error(
+          timeout ? new DOMException('private-marker', 'TimeoutError') : new TypeError('private-marker'),
+        )
+      },
+    }),
+    fresh,
+  )
+}
+
+test('interrupted and timed out fresh bodies can recover within the ordinary retry budget', async (t) => {
+  const report = bodyTest(t, async (board, attempt) => {
+    if (attempt === 1) return brokenBody(board.source === 'wallet')
+    const snapshot = await fingerprint(board)
+    return Response.json({ ...board, snapshot, stale: false, refreshing: false }, fresh)
+  })
+  await import('../../scripts/refresh-discovery.mjs?body-recovery')
+  assert(report().every((b) => b.status === 'READY' && b.attempts === 2))
+  assert.equal(process.exitCode, 0)
+})
+
+test('repeated body errors stop at three attempts while bad JSON and digests stop at one', async (t) => {
+  const report = bodyTest(t, (board, attempt) => {
+    if (board.source === 'wallet') return brokenBody(attempt % 2 === 0)
+    if (['7d', '30d'].includes(board.window)) return new Response('{"private-marker":', fresh)
+    return Response.json({ ...board, snapshot: '0'.repeat(64), stale: false, refreshing: false }, fresh)
+  })
+  await import('../../scripts/refresh-discovery.mjs?body-budget')
+  for (const b of report()) {
+    const network = b.source === 'wallet'
+    assert.equal(b.status, network ? 'NETWORK' : 'REJECTED')
+    assert.equal(b.attempts, network ? 3 : 1)
+  }
+  assert.equal(process.exitCode, 1)
+})
+
+test('a 202 without the refreshing marker or a 200 without status stops that period', async (t) => {
+  const report = bodyTest(t, (board) => {
+    if (board.source === 'agent') return Response.json({})
+    return Response.json({}, { ...fresh, status: 202 })
+  })
+  await import('../../scripts/refresh-discovery.mjs?missing-refresh-marker')
+  assert(report().every((b) => b.status === 'REJECTED' && b.attempts === 1))
+  assert.equal(process.exitCode, 1)
+})
+
+test('a partial checkpoint cannot count as fresh on older Workers', async (t) => {
+  const { logs } = isolate(t, ['--once'])
+  const now = Math.floor(Date.now() / 1000)
+  t.mock.method(globalThis, 'fetch', async (input) => {
+    const board = syntheticBoard(input, now)
+    if (board.window === 'month') {
+      board.sample = board.total = 1000
+      board.excluded = { 尚未核验: 999 }
+    }
+    return Response.json(
+      { ...board, snapshot: await fingerprint(board), stale: false, refreshing: false },
+      { headers: { 'x-cache-status': 'fresh' } },
+    )
+  })
+  await import('../../scripts/refresh-discovery.mjs?unfinished-roi')
+  const { boards } = JSON.parse(logs[0])
+  assert.equal(boards.find((x) => x.window === 'month').status, 'REJECTED')
+  assert.equal(boards.filter((x) => x.status === 'READY').length, 7)
   assert.equal(process.exitCode, 1)
 })

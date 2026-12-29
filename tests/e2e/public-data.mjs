@@ -4,7 +4,7 @@ export function wallet(index) {
   return '0x' + String(index).repeat(40)
 }
 
-export function fixture(url, asOf) {
+export function fixture(url, asOf, observed = asOf) {
   const { pathname, searchParams: q } = new URL(url)
   const user = q.get('user')
   if (user === wallet(6)) return Response.json({ error: 'fixture outage' }, { status: 503 })
@@ -30,7 +30,13 @@ export function fixture(url, asOf) {
     })
     if (q.get('side') === 'BUY') {
       const end = Number(q.get('end'))
-      const buy = event(asOf - end + 20, '1', 'BUY', user === wallet(1) ? 240 : 440, 0.5)
+      // An hour boundary can be later than server startup. Keep both
+      // pagination directions on the same timestamp and a valid stable ID.
+      const buy = {
+        ...event(20, '1', 'BUY', user === wallet(1) ? 240 : 440, 0.5),
+        timestamp: end - 20,
+        transaction_hash: hash(end),
+      }
       if (user === wallet(3)) delete buy.usdc_size
       return Response.json({ data: [buy], pagination: { next_cursor: null, has_more: false } })
     }
@@ -159,15 +165,20 @@ export function fixture(url, asOf) {
   }
   if (pathname === '/v2/user-pnl') {
     if (q.get('interval') === 'all' && q.get('fidelity') === '1h') {
-      const end = Math.floor(asOf / 3600) * 3600
+      // Include both endpoint pairs for requests started on either side of
+      // the hour. Ordinary activity fixtures stay anchored to server startup.
+      const end = Math.floor(observed / 3600) * 3600
+      const closing = user === wallet(1) ? 20 : 25
       return Response.json({
         data: {
           proxy_wallet: user,
           interval: 'all',
           fidelity: '1h',
           points: [
+            { timestamp: end - 30 * 86400 - 3600, realized_pnl: 2, unrealized_pnl: 1 },
             { timestamp: end - 30 * 86400, realized_pnl: 2, unrealized_pnl: 1 },
-            { timestamp: end, realized_pnl: user === wallet(1) ? 20 : 25, unrealized_pnl: -2 },
+            { timestamp: end - 3600, realized_pnl: closing, unrealized_pnl: -2 },
+            { timestamp: end, realized_pnl: closing, unrealized_pnl: -2 },
           ],
         },
       })

@@ -1,0 +1,939 @@
+{
+  "scope": "SITES_42_PUBLIC_CACHE_EXCERPTS",
+  "version": 42,
+  "origin": "https://predictx-sim-26381.bubblymyrtle512.chatgpt.site",
+  "worker": "7af00f1376d831f7c4730364690d85aca1babdd1bb1483c1b5579f38c2dda4ca",
+  "activeSite": true,
+  "access": "public",
+  "guestCheck": {
+    "atUTC": "2026-12-29T04:24:09Z",
+    "retryUTC": "2026-12-29T04:24:14Z",
+    "requestsPerCheck": 1,
+    "step": "home",
+    "status": "INCOMPLETE",
+    "reason": "NETWORK",
+    "originResponse": false
+  },
+  "preheat": {
+    "enabled": false,
+    "scheduledMinuteUTC": 6,
+    "lastCompletion": "2026-12-28T12:05:00.043917Z",
+    "deliveryEvidence": false,
+    "settingsChanged": false
+  },
+  "projection": {
+    "table": "pnl_publications",
+    "observedUTC": "2026-12-29T04:26:40Z",
+    "rows": 0
+  },
+  "cache": {
+    "table": "discovery_cache",
+    "paginated": true,
+    "observations": [
+      {
+        "from": 1798518466,
+        "through": 1798518483,
+        "pages": 15,
+        "archiveKeys": 64,
+        "active": [
+          {
+            "window": "agent/1y",
+            "touched": 1798460726,
+            "expires": 1798480838,
+            "at": 1798459238,
+            "revision": 11,
+            "hasWork": false,
+            "lease": 0,
+            "retry": 1798461626,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798518479
+          },
+          {
+            "window": "agent/30d",
+            "touched": 1798462894,
+            "expires": 1798484438,
+            "at": 1798462838,
+            "revision": 14,
+            "hasWork": false,
+            "lease": 0,
+            "retry": 1798463794,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798518480
+          },
+          {
+            "window": "agent/7d",
+            "touched": 1798460726,
+            "expires": 1798480838,
+            "at": 1798459238,
+            "revision": 12,
+            "hasWork": false,
+            "lease": 0,
+            "retry": 1798461626,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798518480
+          },
+          {
+            "window": "agent/90d",
+            "touched": 1798460726,
+            "expires": 1798480838,
+            "at": 1798459238,
+            "revision": 11,
+            "hasWork": false,
+            "lease": 0,
+            "retry": 1798461626,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798518480
+          },
+          {
+            "window": "wallet/all",
+            "touched": 1798465142,
+            "expires": 1798481148,
+            "at": null,
+            "revision": 130,
+            "hasWork": true,
+            "lease": 0,
+            "retry": 0,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798518480
+          },
+          {
+            "window": "wallet/day",
+            "touched": 1798468610,
+            "expires": 1798486741,
+            "at": null,
+            "revision": 166,
+            "hasWork": true,
+            "lease": 0,
+            "retry": 0,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798518481
+          },
+          {
+            "window": "wallet/month",
+            "touched": 1798511339,
+            "expires": 1798532830,
+            "at": null,
+            "revision": 145,
+            "hasWork": true,
+            "lease": 0,
+            "retry": 0,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798518482
+          },
+          {
+            "window": "wallet/week",
+            "touched": 1798465522,
+            "expires": 1798481353,
+            "at": null,
+            "revision": 102,
+            "hasWork": true,
+            "lease": 0,
+            "retry": 0,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798518483
+          }
+        ]
+      },
+      {
+        "from": 1798519125,
+        "through": 1798519141,
+        "pages": 15,
+        "archiveKeys": 64,
+        "active": [
+          {
+            "window": "agent/1y",
+            "touched": 1798460726,
+            "expires": 1798480838,
+            "at": 1798459238,
+            "revision": 11,
+            "hasWork": false,
+            "lease": 0,
+            "retry": 1798461626,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798519137
+          },
+          {
+            "window": "agent/30d",
+            "touched": 1798462894,
+            "expires": 1798484438,
+            "at": 1798462838,
+            "revision": 14,
+            "hasWork": false,
+            "lease": 0,
+            "retry": 1798463794,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798519138
+          },
+          {
+            "window": "agent/7d",
+            "touched": 1798460726,
+            "expires": 1798480838,
+            "at": 1798459238,
+            "revision": 12,
+            "hasWork": false,
+            "lease": 0,
+            "retry": 1798461626,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798519138
+          },
+          {
+            "window": "agent/90d",
+            "touched": 1798460726,
+            "expires": 1798480838,
+            "at": 1798459238,
+            "revision": 11,
+            "hasWork": false,
+            "lease": 0,
+            "retry": 1798461626,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798519138
+          },
+          {
+            "window": "wallet/all",
+            "touched": 1798465142,
+            "expires": 1798481148,
+            "at": null,
+            "revision": 130,
+            "hasWork": true,
+            "lease": 0,
+            "retry": 0,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798519138
+          },
+          {
+            "window": "wallet/day",
+            "touched": 1798468610,
+            "expires": 1798486741,
+            "at": null,
+            "revision": 166,
+            "hasWork": true,
+            "lease": 0,
+            "retry": 0,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798519139
+          },
+          {
+            "window": "wallet/month",
+            "touched": 1798511339,
+            "expires": 1798532830,
+            "at": null,
+            "revision": 145,
+            "hasWork": true,
+            "lease": 0,
+            "retry": 0,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798519140
+          },
+          {
+            "window": "wallet/week",
+            "touched": 1798465522,
+            "expires": 1798481353,
+            "at": null,
+            "revision": 102,
+            "hasWork": true,
+            "lease": 0,
+            "retry": 0,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798519141
+          }
+        ]
+      },
+      {
+        "from": 1798520768,
+        "through": 1798520786,
+        "pages": 15,
+        "archiveKeys": 64,
+        "active": [
+          {
+            "window": "agent/1y",
+            "touched": 1798460726,
+            "expires": 1798480838,
+            "at": 1798459238,
+            "revision": 11,
+            "hasWork": false,
+            "lease": 0,
+            "retry": 1798461626,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798520781
+          },
+          {
+            "window": "agent/30d",
+            "touched": 1798462894,
+            "expires": 1798484438,
+            "at": 1798462838,
+            "revision": 14,
+            "hasWork": false,
+            "lease": 0,
+            "retry": 1798463794,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798520782
+          },
+          {
+            "window": "agent/7d",
+            "touched": 1798460726,
+            "expires": 1798480838,
+            "at": 1798459238,
+            "revision": 12,
+            "hasWork": false,
+            "lease": 0,
+            "retry": 1798461626,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798520782
+          },
+          {
+            "window": "agent/90d",
+            "touched": 1798460726,
+            "expires": 1798480838,
+            "at": 1798459238,
+            "revision": 11,
+            "hasWork": false,
+            "lease": 0,
+            "retry": 1798461626,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798520782
+          },
+          {
+            "window": "wallet/all",
+            "touched": 1798465142,
+            "expires": 1798481148,
+            "at": null,
+            "revision": 130,
+            "hasWork": true,
+            "lease": 0,
+            "retry": 0,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798520782
+          },
+          {
+            "window": "wallet/day",
+            "touched": 1798468610,
+            "expires": 1798486741,
+            "at": null,
+            "revision": 166,
+            "hasWork": true,
+            "lease": 0,
+            "retry": 0,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798520784
+          },
+          {
+            "window": "wallet/month",
+            "touched": 1798511339,
+            "expires": 1798532830,
+            "at": null,
+            "revision": 145,
+            "hasWork": true,
+            "lease": 0,
+            "retry": 0,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798520785
+          },
+          {
+            "window": "wallet/week",
+            "touched": 1798465522,
+            "expires": 1798481353,
+            "at": null,
+            "revision": 102,
+            "hasWork": true,
+            "lease": 0,
+            "retry": 0,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798520786
+          }
+        ]
+      },
+      {
+        "from": 1798521431,
+        "through": 1798521447,
+        "pages": 15,
+        "archiveKeys": 64,
+        "active": [
+          {
+            "window": "agent/1y",
+            "touched": 1798460726,
+            "expires": 1798480838,
+            "at": 1798459238,
+            "revision": 11,
+            "hasWork": false,
+            "lease": 0,
+            "retry": 1798461626,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798521443
+          },
+          {
+            "window": "agent/30d",
+            "touched": 1798462894,
+            "expires": 1798484438,
+            "at": 1798462838,
+            "revision": 14,
+            "hasWork": false,
+            "lease": 0,
+            "retry": 1798463794,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798521445
+          },
+          {
+            "window": "agent/7d",
+            "touched": 1798460726,
+            "expires": 1798480838,
+            "at": 1798459238,
+            "revision": 12,
+            "hasWork": false,
+            "lease": 0,
+            "retry": 1798461626,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798521445
+          },
+          {
+            "window": "agent/90d",
+            "touched": 1798460726,
+            "expires": 1798480838,
+            "at": 1798459238,
+            "revision": 11,
+            "hasWork": false,
+            "lease": 0,
+            "retry": 1798461626,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798521445
+          },
+          {
+            "window": "wallet/all",
+            "touched": 1798465142,
+            "expires": 1798481148,
+            "at": null,
+            "revision": 130,
+            "hasWork": true,
+            "lease": 0,
+            "retry": 0,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798521445
+          },
+          {
+            "window": "wallet/day",
+            "touched": 1798468610,
+            "expires": 1798486741,
+            "at": null,
+            "revision": 166,
+            "hasWork": true,
+            "lease": 0,
+            "retry": 0,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798521446
+          },
+          {
+            "window": "wallet/month",
+            "touched": 1798511339,
+            "expires": 1798532830,
+            "at": null,
+            "revision": 145,
+            "hasWork": true,
+            "lease": 0,
+            "retry": 0,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798521446
+          },
+          {
+            "window": "wallet/week",
+            "touched": 1798465522,
+            "expires": 1798481353,
+            "at": null,
+            "revision": 102,
+            "hasWork": true,
+            "lease": 0,
+            "retry": 0,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798521447
+          }
+        ]
+      },
+      {
+        "from": 1798522091,
+        "through": 1798522108,
+        "pages": 15,
+        "archiveKeys": 64,
+        "active": [
+          {
+            "window": "agent/1y",
+            "touched": 1798460726,
+            "expires": 1798480838,
+            "at": 1798459238,
+            "revision": 11,
+            "hasWork": false,
+            "lease": 0,
+            "retry": 1798461626,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798522103
+          },
+          {
+            "window": "agent/30d",
+            "touched": 1798462894,
+            "expires": 1798484438,
+            "at": 1798462838,
+            "revision": 14,
+            "hasWork": false,
+            "lease": 0,
+            "retry": 1798463794,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798522104
+          },
+          {
+            "window": "agent/7d",
+            "touched": 1798460726,
+            "expires": 1798480838,
+            "at": 1798459238,
+            "revision": 12,
+            "hasWork": false,
+            "lease": 0,
+            "retry": 1798461626,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798522104
+          },
+          {
+            "window": "agent/90d",
+            "touched": 1798460726,
+            "expires": 1798480838,
+            "at": 1798459238,
+            "revision": 11,
+            "hasWork": false,
+            "lease": 0,
+            "retry": 1798461626,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798522104
+          },
+          {
+            "window": "wallet/all",
+            "touched": 1798465142,
+            "expires": 1798481148,
+            "at": null,
+            "revision": 130,
+            "hasWork": true,
+            "lease": 0,
+            "retry": 0,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798522104
+          },
+          {
+            "window": "wallet/day",
+            "touched": 1798468610,
+            "expires": 1798486741,
+            "at": null,
+            "revision": 166,
+            "hasWork": true,
+            "lease": 0,
+            "retry": 0,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798522106
+          },
+          {
+            "window": "wallet/month",
+            "touched": 1798511339,
+            "expires": 1798532830,
+            "at": null,
+            "revision": 145,
+            "hasWork": true,
+            "lease": 0,
+            "retry": 0,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798522107
+          },
+          {
+            "window": "wallet/week",
+            "touched": 1798465522,
+            "expires": 1798481353,
+            "at": null,
+            "revision": 102,
+            "hasWork": true,
+            "lease": 0,
+            "retry": 0,
+            "failures": 0,
+            "prefixOnly": true,
+            "hasPayload": true,
+            "seen": 1798522108
+          }
+        ]
+      }
+    ]
+  },
+  "incident": {
+    "wallet": "0xad5353afe30c2da57709e2704ef3ccdcf67eef24",
+    "period": "month",
+    "start": 1795867724,
+    "end": 1798459724,
+    "rows": "profitRows[0]",
+    "payloadComplete": false,
+    "fullSnapshotChecked": false,
+    "monthly": [
+      {
+        "excerpt": "{\"source\":\"wallet\",\"address\":\"0xad5353afe30c2da57709e2704ef3ccdcf67eef24\",\"name\":\"xtxpleasecallme\",\"rank\":1,\"pnl\":4119329.100436,\"roi\":null,\"accuracy\":null,\"count\":null,\"cost\":null,\"trend\":[]}",
+        "observations": [
+          {
+            "snapshot": "b5959ad5c144f7747c8f3e3a6b25df9271ed8b2d5627b39fcbcb9f344e42f016",
+            "touched": 1798459724,
+            "expires": 1799064524,
+            "seen": 1798518475,
+            "confirmed": 1798518845
+          },
+          {
+            "snapshot": "681f4294ab3f5dbe94d2acda78f77af0048e7a041ea9ac573e50e1510368db34",
+            "touched": 1798459735,
+            "expires": 1799064535,
+            "seen": 1798518473,
+            "confirmed": 1798518844
+          },
+          {
+            "snapshot": "d0d3857be3f44a152d7207901db6e98ee7c9921d067cacb42101f9943ee97d72",
+            "touched": 1798459800,
+            "expires": 1799064600,
+            "seen": 1798518477,
+            "confirmed": 1798518846
+          },
+          {
+            "snapshot": "b383bd3cb69ee6b60dc6cfbd56bd3bb5ae234701b3c01db6da2c3c50a20f9cbe",
+            "touched": 1798459854,
+            "expires": 1799064654,
+            "seen": 1798518475,
+            "confirmed": 1798518845
+          },
+          {
+            "snapshot": "2d5b40117500c007a4887d424f526dc1fd09937c1005692a2558c5af1c4b5c3c",
+            "touched": 1798459907,
+            "expires": 1799064707,
+            "seen": 1798518473,
+            "confirmed": 1798518844
+          },
+          {
+            "snapshot": "a1f5c50ad16fdfd44d4d8d92c3fa333bf05ea942f6291c6459475fa56d3736f4",
+            "touched": 1798459956,
+            "expires": 1799064756,
+            "seen": 1798518475,
+            "confirmed": 1798518845
+          },
+          {
+            "snapshot": "6d66ef54474ced290432a654a920e9e0d257c0b606172e4c021e25f77b9563bc",
+            "touched": 1798460010,
+            "expires": 1799064810,
+            "seen": 1798518473,
+            "confirmed": 1798518844
+          },
+          {
+            "snapshot": "84a4807dec5d5ef99d7a2ec177fed32de6515b382340d749a43b09c1aeb1045f",
+            "touched": 1798460049,
+            "expires": 1799064849,
+            "seen": 1798518475,
+            "confirmed": 1798518845
+          },
+          {
+            "snapshot": "b22068331a0a8ee8765f9bba1f765c9420af72752017551c118cce470cf6f37d",
+            "touched": 1798460082,
+            "expires": 1799064882,
+            "seen": 1798518475,
+            "confirmed": 1798518845
+          },
+          {
+            "snapshot": "d2d466d0ef98d4b918b81183a62c75561731f83f76c095a10946671852d5dcfa",
+            "touched": 1798460133,
+            "expires": 1799064933,
+            "seen": 1798518477,
+            "confirmed": 1798518846
+          },
+          {
+            "snapshot": "7c2892524dff2adc336c4b5f9c93ff26c4fc9c60c42d159991bfedd599bb452d",
+            "touched": 1798460216,
+            "expires": 1799065016,
+            "seen": 1798518473,
+            "confirmed": 1798518844
+          },
+          {
+            "snapshot": "fd4a10309443a0ffabf98912ca423371bfd836082d58412d2b2b376cf57ff86a",
+            "touched": 1798460430,
+            "expires": 1799065230,
+            "seen": 1798518477,
+            "confirmed": 1798518846
+          }
+        ],
+        "rowSha256": "bdd85702910bb6688acd554624df39084c2b3d7269262a6e59af207f60939a7f"
+      },
+      {
+        "excerpt": "{\"source\":\"wallet\",\"address\":\"0xad5353afe30c2da57709e2704ef3ccdcf67eef24\",\"name\":\"xtxpleasecallme\",\"rank\":1,\"pnl\":3971787.466549,\"roi\":null,\"accuracy\":null,\"count\":null,\"cost\":null,\"trend\":[]}",
+        "observations": [
+          {
+            "snapshot": "fff3f200232cbd65bfd988335b2761a3003fbde3b93c1ee4fd5c4f0aa2b10789",
+            "touched": 1798511231,
+            "expires": 1799116031,
+            "seen": 1798518477,
+            "confirmed": 1798518846
+          },
+          {
+            "snapshot": "30b7ea265b14ad29ea3f0b66a87b7b43a681234bfe320ae8c2099bdad99b1d33",
+            "touched": 1798511300,
+            "expires": 1799116100,
+            "seen": 1798518473,
+            "confirmed": 1798518844
+          },
+          {
+            "snapshot": null,
+            "touched": 1798511339,
+            "expires": 1798532830,
+            "seen": 1798518482,
+            "confirmed": 1798518847
+          }
+        ],
+        "rowSha256": "5e05630807af2d6eecc17861da318007075ac6ef352683a8e0147ee0de95ee29"
+      }
+    ],
+    "excludedWeekControl": {
+      "window": "wallet/week",
+      "snapshot": "19823110fca358ebda4a7f7a13a986a2bea6f8163f87a0a92c0141d5d6fdfb5a",
+      "touched": 1798459753,
+      "expires": 1799064553,
+      "seen": 1798518477,
+      "rank": 3,
+      "pnl": "764027.633349"
+    },
+    "scan": {
+      "from": 1798518605,
+      "through": 1798518814,
+      "pages": 194,
+      "periodKeys": 183,
+      "matched": 2
+    },
+    "activity": [
+      {
+        "key": "detail:wallet:period:56a5b7474267d77d17d343621d8b864188a255141f30e42026aa01408fbc7fdb",
+        "preview": true,
+        "seen": 1798518755,
+        "touched": 1798463767,
+        "expires": 1798467367,
+        "prefixOnly": true,
+        "completeRows": [
+          {
+            "condition": "0x02697356c87b1719ee154e48f0f48d9517008000000000000000000000000100",
+            "id": "0x4106b54dedec9566f109138b5301bb535ba8e602dce821ab0d20049c49da9dca/1090940679466652142332881372952182329442200252471373046078567839359521784065/BUY/1798459656/20000000/700000",
+            "hash": "0x4106b54dedec9566f109138b5301bb535ba8e602dce821ab0d20049c49da9dca",
+            "token": "1090940679466652142332881372952182329442200252471373046078567839359521784065",
+            "side": "BUY",
+            "at": 1798459656,
+            "size": 20000000,
+            "price": 700000,
+            "amount": 14000000,
+            "reportedAmount": 14000000,
+            "mark": null,
+            "title": "Will Crispin Rea win the 2027 Kansas City mayoral election?",
+            "outcome": "No",
+            "eventSlug": "2027-kansas-city-mayoral-election",
+            "marketSlug": "will-crispin-rea-win-the-2027-kansas-city-mayoral-election"
+          },
+          {
+            "condition": "0xa03925feb62c995cc59c5371c1bb34522d8f87be7419a36da26dc524ce3ee276",
+            "id": "0x0cb90c006a897d98de99a2df53c426e8d4058ba47049970f93c896f8ab2f10e5/15613652435294043643345484491379824311426993250206585955618329630552175811020/BUY/1798459608/8000000/84000",
+            "hash": "0x0cb90c006a897d98de99a2df53c426e8d4058ba47049970f93c896f8ab2f10e5",
+            "token": "15613652435294043643345484491379824311426993250206585955618329630552175811020",
+            "side": "BUY",
+            "at": 1798459608,
+            "size": 8000000,
+            "price": 84000,
+            "amount": 672000,
+            "reportedAmount": 672000,
+            "mark": null,
+            "title": "Will Marco Rubio win the 2028 presidential election?",
+            "outcome": "Yes",
+            "eventSlug": "marco-rubio-2028-election-exact-outcome",
+            "marketSlug": "will-marco-rubio-win-the-2028-presidential-election-path"
+          }
+        ],
+        "incompleteRowId": "0x73b56fdce6262b0b38ca2723e7e9e2374d85b686d343a3839b347a2bbaf93eba/60094516906389622370751224001253224654585484012476442350895798832878301366549/BUY/1798459605/420000/855000",
+        "incompleteCondition": "0x3cfe9ea046dace644f95dbadea14108d1dd051b5ead8181de54862095dc81dc9",
+        "selectedSha256": "2ac6a2ca328a203d057f6ed3b8d9267242e1cd62c7e53a6d20eb2ecebd1799a1"
+      },
+      {
+        "key": "detail:wallet:period:881f951b70c554e385bbafe9d5de26075b03968def91b2496aad30a8edd29b28",
+        "preview": false,
+        "seen": 1798518757,
+        "touched": 1798463769,
+        "expires": 1798467369,
+        "prefixOnly": true,
+        "completeRows": [
+          {
+            "condition": "0x02697356c87b1719ee154e48f0f48d9517008000000000000000000000000100",
+            "id": "0x4106b54dedec9566f109138b5301bb535ba8e602dce821ab0d20049c49da9dca/1090940679466652142332881372952182329442200252471373046078567839359521784065/BUY/1798459656/20000000/700000",
+            "hash": "0x4106b54dedec9566f109138b5301bb535ba8e602dce821ab0d20049c49da9dca",
+            "token": "1090940679466652142332881372952182329442200252471373046078567839359521784065",
+            "side": "BUY",
+            "at": 1798459656,
+            "size": 20000000,
+            "price": 700000,
+            "amount": 14000000,
+            "reportedAmount": 14000000,
+            "mark": 720000,
+            "title": "Will Crispin Rea win the 2027 Kansas City mayoral election?",
+            "outcome": "No",
+            "eventSlug": "2027-kansas-city-mayoral-election",
+            "marketSlug": "will-crispin-rea-win-the-2027-kansas-city-mayoral-election"
+          },
+          {
+            "condition": "0xa03925feb62c995cc59c5371c1bb34522d8f87be7419a36da26dc524ce3ee276",
+            "id": "0x0cb90c006a897d98de99a2df53c426e8d4058ba47049970f93c896f8ab2f10e5/15613652435294043643345484491379824311426993250206585955618329630552175811020/BUY/1798459608/8000000/84000",
+            "hash": "0x0cb90c006a897d98de99a2df53c426e8d4058ba47049970f93c896f8ab2f10e5",
+            "token": "15613652435294043643345484491379824311426993250206585955618329630552175811020",
+            "side": "BUY",
+            "at": 1798459608,
+            "size": 8000000,
+            "price": 84000,
+            "amount": 672000,
+            "reportedAmount": 672000,
+            "mark": 91000,
+            "title": "Will Marco Rubio win the 2028 presidential election?",
+            "outcome": "Yes",
+            "eventSlug": "marco-rubio-2028-election-exact-outcome",
+            "marketSlug": "will-marco-rubio-win-the-2028-presidential-election-path"
+          }
+        ],
+        "incompleteRowId": "0x73b56fdce6262b0b38ca2723e7e9e2374d85b686d343a3839b347a2bbaf93eba/60094516906389622370751224001253224654585484012476442350895798832878301366549/BUY/1798459605/420000/855000",
+        "incompleteCondition": "0x3cfe9ea046dace644f95dbadea14108d1dd051b5ead8181de54862095dc81dc9",
+        "selectedSha256": "533647bb8b117786be3143dbbfb28c6a3e5c4374109a4ceb3a4ec0bac754591d"
+      }
+    ],
+    "status": "INCOMPLETE",
+    "decision": "D",
+    "profit": null,
+    "eligible": false,
+    "marketControls": {
+      "checkedUTC": "2026-12-29T05:21:05Z",
+      "source": "OFFICIAL_PUBLIC_MARKET_PAGES",
+      "matchedLabelsOnly": true,
+      "tradeProof": false,
+      "pages": [
+        "https://polymarket.com/event/2027-kansas-city-mayoral-election",
+        "https://polymarket.com/event/marco-rubio-2028-election-exact-outcome/will-marco-rubio-win-the-2028-presidential-election-path"
+      ]
+    }
+  },
+  "walletLogin": "BLOCKED",
+  "eligibleToRelease": false,
+  "postSchedule": {
+    "siteAt": "2026-12-29 05:06:06 UTC",
+    "status": "active",
+    "access": "public",
+    "latest": 42,
+    "urlMatches": true,
+    "warmEnabled": false,
+    "simEnabled": true,
+    "projectionChecked": "2026-12-29 05:06:07 UTC",
+    "none": true,
+    "logAt": "2026-12-29 05:06:08 UTC",
+    "errorsLast60m": 0
+  },
+  "afterBudget": {
+    "siteAt": "2026-12-29 05:17:09 UTC",
+    "status": "active",
+    "access": "public",
+    "latest": 42,
+    "urlMatches": true,
+    "warmEnabled": false,
+    "simEnabled": true,
+    "projectionChecked": "2026-12-29 05:17:10 UTC",
+    "none": true,
+    "logAt": "2026-12-29 05:17:11 UTC",
+    "errorsLast60m": 0
+  },
+  "hostedRelease": {
+    "checked": "2026-12-29 05:14:30 UTC",
+    "status": "succeeded",
+    "live": true,
+    "v": 42,
+    "source": "3ac3b5f491ba05b9d6513a144ae24584f27d9557",
+    "archive": "sha256:ce94e458f862df4c2819d88793a55129cdefdd233cce72cd16b0d1b3d5eb64e4",
+    "matches": true
+  },
+  "afterHour": {
+    "siteAt": "2026-12-29 05:28:08 UTC",
+    "status": "active",
+    "access": "public",
+    "latest": 42,
+    "urlMatches": true,
+    "warmEnabled": false,
+    "simEnabled": true,
+    "projectionChecked": "2026-12-29 05:28:09 UTC",
+    "none": true,
+    "logAt": "2026-12-29 05:28:11 UTC",
+    "errorsLast60m": 0
+  }
+}

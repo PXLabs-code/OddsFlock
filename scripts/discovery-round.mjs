@@ -18,7 +18,11 @@ export function retryMs(header, now) {
 
 // The observer returns a diagnostic enum and, only after validation, a
 // fresh public board. Never treat HTTP 200 or a pending generation as ready.
-export async function warmFeed(source, observe, { once = false, now = Date.now, wait = pause } = {}) {
+export async function warmFeed(
+  source,
+  observe,
+  { once = false, now = Date.now, wait = (ms) => pause(ms), stopped = neverStopped } = {},
+) {
   if (!Object.hasOwn(windows, source)) throw Error('BAD_SOURCE')
   const start = now()
   const duration = source === 'wallet' ? 660000 : 105000
@@ -38,13 +42,13 @@ export async function warmFeed(source, observe, { once = false, now = Date.now, 
     spent = 0
   for (;;) {
     const active = states.filter((s) => !s.done)
-    if (!active.length || spent >= cap) break
+    if (!active.length || spent >= cap || stopped()) break
     const next = Math.max(cooldown, Math.min(...active.map((s) => s.after)))
     const at = now()
     if (at >= deadline || next >= deadline || at < start) break
     if (next > at) await wait(next - at)
     const ready = now()
-    if (ready < next || ready >= deadline) break
+    if (ready < next || ready >= deadline || stopped()) break
     // Prefer untouched periods. Then choose the oldest outstanding retry.
     const item = active
       .filter((s) => s.after <= ready)
@@ -85,8 +89,19 @@ export async function warmFeed(source, observe, { once = false, now = Date.now, 
   return states.map(({ source, window, status, attempts, board }) => ({
     source,
     window,
-    status: status === 'NOT_STARTED' ? (cooldown >= deadline ? 'THROTTLED' : 'TIME_LIMIT') : status,
+    status:
+      status === 'NOT_STARTED'
+        ? stopped()
+          ? 'STOPPED'
+          : cooldown >= deadline
+            ? 'THROTTLED'
+            : 'TIME_LIMIT'
+        : status,
     attempts,
     board,
   }))
+}
+
+function neverStopped() {
+  return false
 }

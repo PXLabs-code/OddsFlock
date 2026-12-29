@@ -96,6 +96,7 @@ function current(data, params) {
     params.window === 'all' ? 0 : data.cutoff - 86400 * { day: 1, week: 7, month: 30 }[params.window]
   return (
     data.formula === 'buys-v1' &&
+    !(data.rows.length < 100 && data.excluded?.['尚未核验'] > 0) &&
     Number.isSafeInteger(data.at) &&
     data.total === data.sample &&
     Array.isArray(data.profitRows) &&
@@ -176,8 +177,12 @@ async function observe(params, timeout) {
   const retry = retryMs(response.headers.get('retry-after'), Date.now())
   const tag = response.headers.get('x-cache-status')
   if (response.status === 200 && tag === 'fresh') {
+    // Headers can arrive before a connection drops or the request times out.
+    // Only retry a failed read, never a complete but invalid snapshot.
+    const text = await response.text().catch(() => null)
+    if (text === null) return { status: 'NETWORK', retry }
     try {
-      const data = await response.json()
+      const data = JSON.parse(text)
       if (current(data, params)) return { status: 'READY', board: data }
     } catch {
       /* malformed public wire */
@@ -186,8 +191,10 @@ async function observe(params, timeout) {
   }
   await response.body?.cancel().catch(() => {})
   if (response.status === 429) return { status: 'THROTTLED', retry }
-  if (response.status === 202 || (response.status === 200 && tag === 'refreshing'))
+  if (response.status === 202 && tag !== 'refreshing') return { status: 'REJECTED' }
+  if ((response.status === 202 || response.status === 200) && tag === 'refreshing')
     return { status: 'PENDING', retry }
+  if (response.status === 200 && tag !== 'stale') return { status: 'REJECTED' }
   // The Worker can expose a shared upstream cooldown as either a stale
   // response or a 503 with Retry-After. Respect both across the feed.
   if (response.status === 200 || response.status >= 500)
