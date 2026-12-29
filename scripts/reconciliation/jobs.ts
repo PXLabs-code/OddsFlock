@@ -4,6 +4,7 @@ import { candidates, proposeTrades, type Contract } from '@/features/reconciliat
 import { periods } from '@/features/reconciliation/ranking'
 import { type Archive, seconds } from './archive'
 import { PolygonReader, indexDifference } from './chain'
+import { captureCheckpoint, capturePlan, collectBuys, transientRead } from './capture-core'
 import { failure, Markets } from './markets'
 import { dailySnapshot } from './references'
 import { comparePages, digest, validateWindow, type Window } from './pages'
@@ -13,6 +14,7 @@ type Command =
   | { task: 'probe' | 'references' }
   | { task: 'daily'; date: string; maxPages: number }
   | { task: 'activity'; maxPages: number; limit: number }
+  | { task: 'incident-buys' }
   | { task: 'anchors'; opening?: number; closing?: number }
   | { task: 'discover'; first: number; last: number; span: number; cap: number }
   | { task: 'receipt'; tx: string; registry: Contract[] }
@@ -27,6 +29,8 @@ export type Plan = Command & Window & { run: string; period: Period; budget: num
 function scope(p: Plan) {
   const w = { wallet: p.wallet, start: p.start, end: p.end }
   validateWindow(w)
+  if (p.task === 'incident-buys')
+    requireFact(canonical(p) === canonical(capturePlan(p.run)), 'INCIDENT_SCOPE')
   requireFact(
     periods.includes(p.period) &&
       /^[a-z0-9-]{1,64}$/.test(p.run) &&
@@ -40,7 +44,8 @@ function scope(p: Plan) {
 }
 // A completed chain capture from a displaced branch is not a receipt for
 // a new job, even if the requested height and plan have not changed.
-function planId(db: Archive, p: Plan, command: string) {
+export function planId(db: Archive, p: Plan, command = canonical(p)) {
+  if (p.task === 'incident-buys') return 'manual/' + digest(command)
   const height =
     p.task === 'discover'
       ? p.last
@@ -76,6 +81,8 @@ async function execute(p: Plan, reader: Reader) {
   const markets = new Markets(reader),
     polygon = new PolygonReader(reader, p.rpc)
   switch (p.task) {
+    case 'incident-buys':
+      return collectBuys(reader, p.run)
     case 'probe':
       return markets.probe(w)
     case 'daily':
@@ -161,13 +168,23 @@ export function inspectJob(db: Archive, id: string) {
     result: row.result ? JSON.parse(String(row.result)) : null,
   }
 }
-export async function workOnce(db: Archive, options: Omit<Options, 'budget'> = {}, clock = seconds) {
-  const j = db.claim(clock(), 3 * 3600)
+export async function workOnce(
+  db: Archive,
+  options: Omit<Options, 'budget'> = {},
+  clock = seconds,
+  manual?: { id: string; budget: number },
+) {
+  if (manual)
+    requireFact(
+      /^manual\/[a-f0-9]{64}$/.test(manual.id) && integer(manual.budget, 1) <= 500,
+      'INVALID_BUDGET',
+    )
+  const j = db.claim(clock(), 3 * 3600, manual?.id)
   if (!j) return { state: 'idle' }
-  const finish = (reason: string, retry: boolean, after = 0) => ({
+  const finish = (reason: string, retry: boolean, after = 0, checkpoint = j.checkpoint) => ({
     id: j.id,
     reason,
-    state: db.finish(j, retry ? 'retry' : 'stop', j.checkpoint, reason, clock(), after),
+    state: db.finish(j, retry ? 'retry' : 'stop', checkpoint, reason, clock(), after),
   })
   if (j.lane === 'canonical') return finish('COMMON_PARENT_REVIEW', false)
   const command = db.sql.prepare('SELECT command FROM work_items WHERE job=?').get(j.id)?.command
@@ -180,8 +197,12 @@ export async function workOnce(db: Archive, options: Omit<Options, 'budget'> = {
   } catch {
     return finish('PLAN_CORRUPT', false)
   }
-  const reader = new Reader(db, { ...options, budget: p.budget })
+  const budget = manual ? Math.min(p.budget, manual.budget) : p.budget
+  const guard = manual ? () => db.checkLease(j, clock()) : undefined
+  const reader = new Reader(db, { ...options, budget }, guard)
+  let startCheckpoint: string | undefined
   try {
+    if (manual) startCheckpoint = captureCheckpoint(db, p.run, j.checkpoint, j.failure, j.attempts === 1)
     const result = await execute(p, reader)
     const payload = canonical(result)
     const incomplete =
@@ -198,28 +219,42 @@ export async function workOnce(db: Archive, options: Omit<Options, 'budget'> = {
     return {
       id: j.id,
       state: incomplete ? 'review' : 'done',
-      requests: p.budget - reader.remaining,
+      requests: budget - reader.remaining,
       result,
     }
   } catch (error) {
     const issue = failure(error)
+    const requests = budget - reader.remaining
+    if (manual && issue.code === 'LEASE_LOST')
+      return { id: j.id, reason: issue.code, state: 'lost', requests }
+    const checkpoint = manual && requests ? captureCheckpoint(db, p.run, startCheckpoint) : j.checkpoint
     // Budget exhaustion can make progress only for resumable walks.
     const retry =
       error instanceof SourceFailure &&
-      ([
-        'HTTP_429',
-        'HTTP_408',
-        'HTTP_500',
-        'HTTP_502',
-        'HTTP_503',
-        'HTTP_504',
-        'UNAVAILABLE',
-        'TIMEOUT',
-      ].includes(issue.code) ||
+      (transientRead(issue.code) ||
         (issue.code === 'REQUEST_BUDGET' && ['activity', 'discover', 'daily', 'state'].includes(p.task)))
+    // The real queue timestamps have whole-second precision. Round out
+    // the partial second so a server deadline is never shortened.
+    const delay = (issue.retryAfter ?? 0) + (issue.retryAfter && clock === seconds ? 1 : 0)
+    // Count consecutive stalls, not slices. A newly acknowledged page before
+    // a transient failure advances the walk. Replayed pages, crash recovery
+    // and unvalidated error responses never reset the failure counter.
+    if (
+      startCheckpoint !== undefined &&
+      requests > 0 &&
+      checkpoint !== startCheckpoint &&
+      (issue.code === 'REQUEST_BUDGET' || retry)
+    )
+      return {
+        id: j.id,
+        reason: issue.code,
+        state: db.finish(j, 'progress', checkpoint, issue.code, clock(), Math.max(2, delay)),
+        requests,
+        ref: issue.ref,
+      }
     return {
-      ...finish(issue.code, retry, issue.retryAfter),
-      requests: p.budget - reader.remaining,
+      ...finish(issue.code, retry, delay, checkpoint),
+      requests,
       ref: issue.ref,
     }
   }

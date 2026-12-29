@@ -195,8 +195,26 @@ export async function replayRows(rows: Audit['activity'], end: number) {
   }
 }
 
-// A count match is never a chain pass. The legacy figures below are hypotheses
-// being tested, not input to the ledger or substitutes for the missing files.
+// Only a counterfactual. These hypotheses never stand in for the lost
+// originals or authorize loading the rows into a ledger.
+export async function incidentComparison(rows: Audit['activity']) {
+  const { collisionKeys, ...totals } = legacyImpact(rows)
+  const replay = await replayRows(rows, incident.end)
+  const matches = {
+    volume: totals.buyCount === 89636,
+    legacyLost: totals.lost === 381,
+    groups: totals.groups === 340,
+    affected: totals.tokens === 295,
+    legacyFlagged: totals.legacyFlagged === 5385,
+    publicNotional: totals.publicNotional === decimal('1873004.199334'),
+    legacyDifference: totals.legacyLostNotional === decimal('6054.547300'),
+    observationsPreserved: replay.preserved === totals.buyCount,
+    unrelatedFlags: replay.unrelatedFlagged === 0,
+  }
+  return { totals, replay, matches, collisions: digest(canonical(collisionKeys)) }
+}
+
+// A count match is never a chain pass.
 export async function incidentGate(root: string, reconciled?: { a: Audit; r: Report }) {
   const files = manifest(root)
   const base = { version, scope: incident, files }
@@ -231,9 +249,7 @@ export async function incidentGate(root: string, reconciled?: { a: Audit; r: Rep
       return { raw: new TextDecoder('utf-8', { fatal: true }).decode(bytes), ref: sha256, cursor }
     })
   const walked = comparePages(pages(m.DESC), pages(m.ASC), incident, 500, 'BUY')
-  const impact = legacyImpact(walked.rows)
-  const { collisionKeys, ...totals } = impact
-  const replay = await replayRows(walked.rows, incident.end)
+  const comparison = await incidentComparison(walked.rows)
   const chain = reconciled ? checkAgainstChain(reconciled.a, reconciled.r) : null
   const observed = reconciled?.a.activity.filter((r) => r.side === 'BUY')
   const same =
@@ -241,15 +257,7 @@ export async function incidentGate(root: string, reconciled?: { a: Audit; r: Rep
     digest(canonical(observed.map((r) => canonical(r)).sort())) ===
       digest(canonical(walked.rows.map((r) => canonical(r)).sort()))
   const matches = {
-    volume: impact.buyCount === 89636,
-    legacyLost: impact.lost === 381,
-    groups: impact.groups === 340,
-    affected: impact.tokens === 295,
-    legacyFlagged: impact.legacyFlagged === 5385,
-    publicNotional: impact.publicNotional === decimal('1873004.199334'),
-    legacyDifference: impact.legacyLostNotional === decimal('6054.547300'),
-    observationsPreserved: replay.preserved === impact.buyCount,
-    unrelatedFlags: replay.unrelatedFlagged === 0,
+    ...comparison.matches,
     chain: !!(chain?.matched && same),
   }
   const passed = Object.values(matches).every(Boolean)
@@ -257,9 +265,7 @@ export async function incidentGate(root: string, reconciled?: { a: Audit; r: Rep
     ...base,
     originalManifest: digest(raw),
     enumeration: walked.enumeration,
-    collisions: digest(canonical(collisionKeys)),
-    totals,
-    replay,
+    ...comparison,
     matches,
     chain,
     regression: passed ? 'PASS' : 'BLOCKED',

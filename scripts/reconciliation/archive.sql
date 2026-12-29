@@ -3,6 +3,11 @@ PRAGMA foreign_keys=ON;
 PRAGMA busy_timeout=5000;
 PRAGMA journal_mode=WAL;
 PRAGMA synchronous=FULL;
+-- Operational deadlines shared by CLI invocations using this public archive.
+-- This table is not evidence and is never consulted by offline replays.
+CREATE TABLE IF NOT EXISTS public_read_deadlines (
+  upstream TEXT PRIMARY KEY, retry_at INTEGER NOT NULL CHECK(retry_at>0)
+) STRICT;
 CREATE TABLE IF NOT EXISTS artifacts (
   id TEXT PRIMARY KEY, source TEXT NOT NULL CHECK(source IN ('A','B','C','D','review')),
   upstream TEXT NOT NULL, request TEXT NOT NULL, captured INTEGER NOT NULL,

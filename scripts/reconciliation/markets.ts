@@ -1,10 +1,13 @@
 import { canonical, hash, integer, requireFact } from '@/features/reconciliation/amount'
 import { isToken, type Period } from '@/features/reconciliation/model'
 import { observationKey } from '@/features/reconciliation/transactions'
+import { tradePage } from '@/services/polymarket/trades'
+import { seconds } from './archive'
 import {
   comparePages,
   decodePage,
   digest,
+  publishedPage,
   validateWindow,
   type Direction,
   type Page,
@@ -20,7 +23,19 @@ export function failure(e: unknown) {
     ...(e instanceof SourceFailure && { ref: e.ref, retryAfter: e.retryAfter }),
   }
 }
-export function activityParams(w: Window, dir: Direction, limit: number, cursor?: string | null) {
+// An invalid control cursor can be recorded and the next sample tried.
+// A rate limit or explicit wait must instead reach the job retry policy.
+function sampleFailure(e: unknown) {
+  if (e instanceof SourceFailure && (e.message === 'HTTP_429' || e.retryAfter > 0)) throw e
+  return failure(e)
+}
+export function activityParams(
+  w: Window,
+  dir: Direction,
+  limit: number,
+  cursor?: string | null,
+  side?: 'BUY',
+): Record<string, string> {
   validateWindow(w)
   requireFact(integer(limit, 1) <= 1000, 'PAGE_LIMIT')
   return {
@@ -29,31 +44,119 @@ export function activityParams(w: Window, dir: Direction, limit: number, cursor?
     start: String(w.start + 1),
     end: String(w.end),
     limit: String(limit),
-    sort_by: 'TIMESTAMP',
+    // The v2 SDK sends sort_direction and repeats every filter with each
+    // cursor. Keep the earlier all-trades request byte compatible.
+    ...(side ? { side, exclude_deposits_withdrawals: 'false' } : { sort_by: 'TIMESTAMP' }),
     sort_direction: dir,
     ...(cursor && { cursor }),
   }
 }
+export function activityStream(w: Window, run: string, dir: Direction, limit: number, side?: 'BUY') {
+  requireFact(/^[a-z0-9-]{1,64}$/.test(run), 'CAPTURE_NAME')
+  return digest(canonical(['activity-v2', run, w, dir, limit, ...(side ? [side] : [])]))
+}
+function publishedBuys(raw: string, w: Window, limit: number) {
+  const exact = publishedPage(raw, w, limit, 'BUY')
+  // The lossless parser preserves decimal tokens as strings. Independently
+  // run the app's wire decoder to reject changed JSON types and any quantity
+  // or cash amount that the legacy parser cannot represent without loss.
+  let app: ReturnType<typeof tradePage>
+  try {
+    app = tradePage(JSON.parse(raw))
+  } catch {
+    throw Error('LEGACY_PAGE_SHAPE')
+  }
+  requireFact(app.next === exact.next && app.rows.length === exact.rows.length, 'LEGACY_PAGE_SHAPE')
+  const rows = exact.rows.map((row, i) => {
+    const parsed = app.rows[i]
+    requireFact(
+      row.quantity === String(parsed.sizeMicro) &&
+        row.amount === (parsed.reportedAmount === undefined ? null : String(parsed.reportedAmount)),
+      'LEGACY_VALUE_MISMATCH',
+    )
+    return { ...row, legacyPrice: String(parsed.priceMicro) }
+  })
+  return { rows, next: exact.next }
+}
 export class Markets {
   constructor(readonly source: Reader) {}
   async pages(w: Window, run: string, dir: Direction, maxPages: number, limit = 500) {
-    requireFact(/^[a-z0-9-]{1,64}$/.test(run), 'CAPTURE_NAME')
-    const stream = digest(canonical(['activity-v2', run, w, dir, limit]))
+    const pages: Page[] = []
+    for await (const { page } of this.activity(w, run, dir, maxPages, limit, decodePage)) pages.push(page)
+    return pages
+  }
+  publishedBuys(
+    w: Window,
+    run: string,
+    dir: Direction,
+    maxPages: number,
+    limit = 500,
+    notBefore = w.end,
+  ) {
+    return this.activity(w, run, dir, maxPages, limit, publishedBuys, 'BUY', notBefore)
+  }
+  private async *activity<T extends { at: number }>(
+    w: Window,
+    run: string,
+    dir: Direction,
+    maxPages: number,
+    limit: number,
+    decode: (raw: string, w: Window, limit: number, side?: 'BUY') => { rows: T[]; next: string | null },
+    side?: 'BUY',
+    notBefore = w.end,
+  ) {
+    const stream = activityStream(w, run, dir, limit, side)
     let cursor: string | null = null
     const seen = new Set<string | null>()
-    const pages: Page[] = []
+    let previous = dir === 'ASC' ? w.start : w.end
+    let priorCapture = Math.max(w.end, notBefore)
     for (let i = 0; i < integer(maxPages, 1); i++) {
       requireFact(!seen.has(cursor), 'CURSOR_CYCLE')
       seen.add(cursor)
       const saved = this.source.archive.savedPage(stream, cursor ?? '')
-      const { body, ref } = saved
-        ? { body: this.source.archive.body(saved.artifact), ref: saved.artifact }
-        : await this.source.official('activity', activityParams(w, dir, limit, cursor))
-      const { next } = decodePage(body, w, limit)
-      requireFact(!next || !seen.has(next), 'CURSOR_CYCLE')
-      pages.push({ raw: body, cursor, ref })
-      if (!saved) this.source.archive.savePage(stream, cursor ?? '', next, ref)
-      if (!next) return pages
+      const params = activityParams(w, dir, limit, cursor, side)
+      let body: string, ref: string, captured: number | undefined
+      if (saved) {
+        ref = saved.artifact
+        const item = this.source.archive.get(ref)
+        captured = item.captured
+        requireFact(
+          item.source === 'A' &&
+            item.upstream === 'data-api.polymarket.com' &&
+            item.status === 200 &&
+            item.request === '/v2/activity?' + new URLSearchParams(params),
+          'PAGE_BINDING',
+        )
+        body = new TextDecoder('utf-8', { fatal: true }).decode(item.bytes)
+      } else {
+        const response = await this.source.official('activity', params)
+        body = response.body
+        ref = response.ref
+      }
+      let rows: T[], next: string | null
+      try {
+        if (side) {
+          captured ??= this.source.archive.get(ref).captured
+          requireFact(captured >= priorCapture && captured <= seconds(), 'CAPTURE_TIME')
+          priorCapture = captured
+        }
+        const decoded = decode(body, w, limit, side)
+        next = decoded.next
+        rows = decoded.rows
+        requireFact(!saved || saved.next === next, 'PAGE_BINDING')
+        requireFact(!next || !seen.has(next), 'CURSOR_CYCLE')
+        requireFact(rows.length || i === 0, 'EMPTY_TAIL')
+        for (const row of rows) {
+          requireFact(dir === 'ASC' ? row.at >= previous : row.at <= previous, 'DIRECTION_VIOLATION')
+          previous = row.at
+        }
+      } catch (error) {
+        const code = error instanceof SyntaxError ? 'INVALID_JSON' : failure(error).code
+        throw new SourceFailure(code === 'UNAVAILABLE' ? 'PAGE_SHAPE' : code, 0, ref)
+      }
+      if (!saved) this.source.archive.savePage(stream, cursor ?? '', next, ref, this.source.checkLease)
+      yield { page: { raw: body, cursor, ref }, rows, captured: priorCapture }
+      if (!next) return
       cursor = next
     }
     throw Error('PAGE_TRUNCATED')
@@ -89,7 +192,7 @@ export class Markets {
         }
         return { rows, next }
       } catch (e) {
-        observations[label] = { ...failure(e), evidence }
+        observations[label] = { ...sampleFailure(e), evidence }
         return null
       }
     }
@@ -171,7 +274,7 @@ export class Markets {
             coverage: route === 'docs' || route === 'schema' ? 'DOCUMENT_ONLY' : 'SAMPLE_ONLY',
           }
       } catch (e) {
-        refs[tag] = { ...failure(e), evidence }
+        refs[tag] = { ...sampleFailure(e), evidence }
       }
     }
     return refs
@@ -203,7 +306,8 @@ export class Markets {
               : { coverage: 'SAMPLE_ONLY' }),
         }
       } catch (e) {
-        records[tag] = { ...failure(e), evidence: evidence ?? failure(e).ref }
+        const issue = sampleFailure(e)
+        records[tag] = { ...issue, evidence: evidence ?? issue.ref }
       }
     }
     return { ...records, usableForValuation: false }

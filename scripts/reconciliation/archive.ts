@@ -23,6 +23,7 @@ export type Job = {
   lease: string
   attempts: number
   checkpoint: string
+  failure: string | null
   lease_until: number
 }
 type Result = ReturnType<typeof verify>
@@ -49,16 +50,17 @@ const sourceOf: Record<Evidence['source'], string[]> = {
 export class Archive {
   readonly sql: DatabaseSync
   private readonly artifactById: ReturnType<DatabaseSync['prepare']>
-  constructor(file: string) {
-    this.sql = new DatabaseSync(file)
+  constructor(file: string, { readOnly = false } = {}) {
+    this.sql = new DatabaseSync(file, { readOnly })
     const app = this.sql.prepare('PRAGMA application_id').get()?.application_id
     const count = this.sql.prepare("SELECT count(*) AS n FROM sqlite_schema WHERE type='table'").get()!.n
-    if ((count && app !== 1347308593) || (!count && app !== 0 && app !== 1347308593)) {
+    if (((count || readOnly) && app !== 1347308593) || (!count && app !== 0 && app !== 1347308593)) {
       this.sql.close()
       throw Error('NOT_AUDIT_DATABASE')
     }
     if (!app) this.sql.exec('PRAGMA application_id=1347308593')
-    this.sql.exec(readFileSync(new URL('./archive.sql', import.meta.url), 'utf8'))
+    if (readOnly) this.sql.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON')
+    else this.sql.exec(readFileSync(new URL('./archive.sql', import.meta.url), 'utf8'))
     this.artifactById = this.sql.prepare('SELECT * FROM artifacts WHERE id=?')
   }
   close() {
@@ -111,12 +113,13 @@ export class Archive {
   }
   // Each cursor has exactly one accepted response inside a frozen capture.
   // A changed response is stored separately and forces a new walk.
-  savePage(stream: string, step: string, next: string | null, ref: string) {
+  savePage(stream: string, step: string, next: string | null, ref: string, checkLease?: () => void) {
     requireFact(
       this.get(ref).status === 200 && step !== next && (next === null || next.length > 0),
       'INVALID_PAGE',
     )
     this.atomic(() => {
+      checkLease?.()
       const prior = this.savedPage(stream, step)
       if (prior) {
         requireFact(
@@ -141,20 +144,31 @@ export class Archive {
       .prepare("INSERT OR IGNORE INTO jobs VALUES(?,?,'ready',?,?,NULL,NULL,0,'',NULL)")
       .run(id, lane, integer(priority), integer(ready))
   }
-  claim(now = seconds(), ttl = 120) {
+  claim(now = seconds(), ttl = 120, target?: string) {
     integer(now)
     integer(ttl, 1)
     // Only one expensive job per lane. The lease token fences an expired
     // worker even if that worker wakes up after a replacement has finished.
+    // A manual capture needs another explicit request budget to continue.
     return this.sql
       .prepare(
         `UPDATE jobs SET state='busy',lease=?,lease_until=?,attempts=attempts+1
       WHERE id=(SELECT id FROM jobs j WHERE ((state='ready' AND ready<=?) OR (state='busy' AND lease_until<=?))
+        AND ${target === undefined ? "j.id NOT LIKE 'manual/%'" : 'j.id=?'}
         AND NOT EXISTS(SELECT 1 FROM jobs b WHERE b.lane=j.lane AND b.state='busy' AND b.lease_until>?)
         ORDER BY priority,ready,CASE WHEN state='busy' THEN 0 ELSE 1 END,attempts,id LIMIT 1)
-        RETURNING id,lane,lease,attempts,checkpoint,lease_until`,
+        RETURNING id,lane,lease,attempts,checkpoint,lease_until,failure`,
       )
-      .get(randomUUID(), now + ttl, now, now, now) as Job | undefined
+      .get(randomUUID(), now + ttl, now, now, ...(target === undefined ? [] : [target]), now) as
+      Job | undefined
+  }
+  checkLease(job: Job, now = seconds()) {
+    requireFact(
+      this.sql
+        .prepare("SELECT 1 FROM jobs WHERE id=? AND state='busy' AND lease=? AND lease_until>?")
+        .get(job.id, job.lease, integer(now)),
+      'LEASE_LOST',
+    )
   }
   finish(
     j: Job,
