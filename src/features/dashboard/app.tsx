@@ -24,6 +24,7 @@ import { Form, Modal, Identity, StarButton } from '@/components/bits'
 import { filterRows, Ranking, clear, type Metric } from '@/features/leaderboard/board'
 import { useAccounts, useBoard, now } from '@/features/dashboard/data'
 import { useVerification } from './verification'
+import { useOrderPreview } from './order-preview'
 import { publicView } from '@/features/reconciliation/public-view'
 import { Detail, type View } from '@/features/trading/detail'
 import { Portfolio, AlertPanel } from '@/features/portfolio/portfolio'
@@ -187,6 +188,13 @@ function Dashboard({
     go('books')
   }
   const account = a.cloud.data?.account
+  const existing =
+    current &&
+    (account?.plans.find((p) => key(p.target) === key(current)) ??
+      a.saved.books.find((b) => key(b.target) === key(current)))
+  const preview = useOrderPreview(
+    (main || opened) && !existing && current?.source === 'wallet' ? current.address : undefined,
+  )
   const chosen = config[source]
   const currentRules = a.cloud.hosted
     ? {
@@ -206,13 +214,15 @@ function Dashboard({
       locked={!!account?.capital}
       change={(v) => {
         if (!opened) pick(current.address)
+        if (!existing && current.source === 'wallet' && !preview.checking && !preview.message)
+          preview.check(current.address)
         change({ ...config, [source]: v.mode === 'fixed' ? { ...v, cap: v.value } : v })
       }}
       inspect={opened ? undefined : () => inspect(current)}
-      existing={
-        !!account?.plans.some((p) => key(p.target) === key(current)) ||
-        a.saved.books.some((b) => key(b.target) === key(current))
-      }
+      existing={!!existing}
+      signalVersion={existing?.signalVersion}
+      orderPreview={preview}
+      loginRequired={a.cloud.hosted && !a.cloud.data}
       start={() => start(current)}
     />
   ) : null
@@ -396,6 +406,7 @@ function Dashboard({
                 selectRow={(t) => pick(t.address)}
                 choose={(t) => {
                   pick(t.address)
+                  if (t.source === 'wallet') preview.check(t.address)
                   if (window.matchMedia('(max-width: 980px)').matches) modal('setup')
                   else document.querySelector<HTMLInputElement>('.rail input')?.focus()
                 }}
@@ -454,7 +465,13 @@ function Dashboard({
       </main>
       {opened && (
         <div className="sticky-action">
-          <button className="primary" onClick={() => modal('setup')}>
+          <button
+            className="primary"
+            onClick={() => {
+              if (opened.source === 'wallet' && !existing) preview.check(opened.address)
+              modal('setup')
+            }}
+          >
             模拟跟单
           </button>
         </div>

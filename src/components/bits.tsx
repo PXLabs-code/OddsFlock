@@ -215,6 +215,9 @@ export type FormProps = {
   start: () => void
   inspect?: () => void
   existing: boolean
+  signalVersion?: 'orders-v1'
+  orderPreview?: { message?: string; checking: boolean; check: (address: string) => void }
+  loginRequired?: boolean
   hosted?: boolean
   locked?: boolean
   adjusting?: boolean
@@ -227,6 +230,9 @@ export function Form({
   start,
   inspect,
   existing,
+  signalVersion,
+  orderPreview,
+  loginRequired,
   hosted,
   locked,
   adjusting,
@@ -270,8 +276,26 @@ export function Form({
             </button>
           )}
         </Identity>
-        {t.source === 'wallet' && !existing && !adjusting && (
-          <small>新计划只跟随已核对的订单。缺少成交凭证或盘口时等待，不按榜单收益下单。</small>
+        {t.source === 'wallet' && !existing && !adjusting && orderPreview && (
+          <div className="order-readiness">
+            <div className="split">
+              <span role="status">
+                {orderPreview.checking
+                  ? '正在检查订单数据…'
+                  : (orderPreview.message ?? '尚未检查订单数据')}
+              </span>
+              <button
+                className="link"
+                disabled={orderPreview.checking}
+                onClick={() => orderPreview.check(t.address)}
+              >
+                {orderPreview.message ? '重新检查' : '检查订单'}
+              </button>
+            </div>
+            <small>
+              只跟随保存后新发生的已核验订单。缺少订单凭证或盘口时只保存计划，等待期间不会跟单买卖。
+            </small>
+          </div>
         )}
         {field(hosted ? '账户共用本金' : '模拟本金', 'capital')}
         <div>
@@ -319,8 +343,8 @@ export function Form({
             </button>
           </div>
           <small>
-            {t.source === 'wallet' && !existing && !adjusting
-              ? '按模拟账户余额和可用盘口计算成交，不计额外费用。转账、拆分、合并和奖励不触发买卖。'
+            {t.source === 'wallet' && (signalVersion || (!existing && !adjusting))
+              ? '仅跟随已核验订单。按模拟账户余额和可用盘口计算成交，不计额外费用。转账、拆分、合并和奖励不触发买卖。'
               : hosted
                 ? '只跟随开启后的新交易，按发现时的盘口模拟。比例按原成交金额计算，不计额外费用。'
                 : '原策略按公开原单价格模拟，不计额外费用。'}
@@ -333,7 +357,15 @@ export function Form({
             disabled={disabled || (!existing && !(hosted ? riskValid(r) : valid(r)))}
             onClick={start}
           >
-            {adjusting ? '保存调整' : existing ? '管理模拟跟单' : '开始模拟跟单'}
+            {adjusting
+              ? '保存调整'
+              : existing
+                ? '管理模拟跟单'
+                : t.source === 'agent'
+                  ? '开始模拟跟单'
+                  : loginRequired
+                    ? '登录后设置跟单'
+                    : '保存模拟计划'}
           </button>
           <small>
             <ShieldCheck size={15} />

@@ -44,7 +44,9 @@ export type Call =
 export type Captured = { ref: string; body: string }
 const limit = 16 * 1024 * 1024
 async function readBounded(r: Response) {
-  requireFact(r.body && Number(r.headers.get('content-length')) <= limit, 'BODY_SIZE')
+  requireFact(Number(r.headers.get('content-length')) <= limit, 'BODY_SIZE')
+  // Even a bodyless 429 has a status and a Retry-After to archive and honor.
+  if (!r.body) return Buffer.alloc(0)
   const reader = r.body.getReader(),
     parts: Uint8Array[] = []
   let n = 0
@@ -85,6 +87,7 @@ export class Reader {
   constructor(
     readonly archive: Archive,
     private options: Options,
+    readonly checkLease?: () => void,
   ) {
     this.left = integer(options.budget)
     this.fetcher = options.fetcher ?? fetch
@@ -101,7 +104,15 @@ export class Reader {
         start = Math.max(time, this.next)
       this.next = start + integer(this.options.minDelayMs ?? 500)
       this.left--
-      if (start > time) await this.wait(start - time)
+      try {
+        if (start > time) await this.wait(start - time)
+        this.checkLease?.()
+      } catch (error) {
+        // Reserve the slot synchronously across concurrent readers. Give
+        // it back only when no transport attempt has begun.
+        this.left++
+        throw error
+      }
       const signal = AbortSignal.timeout(integer(this.options.timeoutMs ?? 12000, 1))
       let response: Response, bytes: Uint8Array
       try {
@@ -130,6 +141,7 @@ export class Reader {
           status: 0,
           bytes: Buffer.from(code),
         })
+        this.checkLease?.()
         if (code === 'BODY_SIZE' || attempt >= 3 || !this.left) throw new SourceFailure(code, 0, ref)
         await this.wait(500 * 2 ** attempt)
         continue
@@ -142,6 +154,7 @@ export class Reader {
         status: response.status,
         bytes,
       })
+      this.checkLease?.()
       if (response.status !== 200) {
         const retry = response.headers.get('retry-after') ?? ''
         const after = /^\d+$/.test(retry)
@@ -157,12 +170,16 @@ export class Reader {
         await this.wait(Math.max(1000 * after, 500 * 2 ** attempt))
         continue
       }
-      if (url.hostname !== 'docs.polymarket.com')
-        requireFact(
-          response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() === 'application/json',
-          'RESPONSE_TYPE',
-        )
-      return { ref, body: new TextDecoder('utf-8', { fatal: true }).decode(bytes) }
+      if (
+        url.hostname !== 'docs.polymarket.com' &&
+        response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json'
+      )
+        throw new SourceFailure('RESPONSE_TYPE', 0, ref)
+      try {
+        return { ref, body: new TextDecoder('utf-8', { fatal: true }).decode(bytes) }
+      } catch {
+        throw new SourceFailure('INVALID_UTF8', 0, ref)
+      }
     }
   }
   official(route: Route, params: Record<string, string> = {}) {
@@ -216,14 +233,17 @@ export class Reader {
   }
   private replayRpc(ref: string, host: RpcHost, source: 'B' | 'C', request: string) {
     const raw = this.archive.get(ref)
-    requireFact(
-      raw.status === 200 && raw.source === source && raw.upstream === host && raw.request === request,
-      'RPC_CHECKPOINT',
-    )
-    return { ref, body: new TextDecoder('utf-8', { fatal: true }).decode(raw.bytes) }
+    if (raw.status !== 200 || raw.source !== source || raw.upstream !== host || raw.request !== request)
+      throw new SourceFailure('RPC_CHECKPOINT', 0, ref)
+    try {
+      return { ref, body: new TextDecoder('utf-8', { fatal: true }).decode(raw.bytes) }
+    } catch {
+      throw new SourceFailure('INVALID_UTF8', 0, ref)
+    }
   }
-  async rpc(host: RpcHost, call: Call, source: 'B' | 'C' = 'B', resume?: string) {
+  async rpc(host: RpcHost, call: Call, source: 'B' | 'C' = 'B', resume?: string, id = 1) {
     requireFact(host === 'polygon-bor-rpc.publicnode.com' || host === 'polygon.drpc.org', 'RPC_HOST')
+    integer(id, 1)
     const [method, params] = call
     requireFact(
       [
@@ -246,21 +266,36 @@ export class Reader {
         'CALL_SELECTOR',
       )
     }
-    const body = canonical({ jsonrpc: '2.0', id: 1, method, params })
+    const body = canonical({ jsonrpc: '2.0', id, method, params })
     const raw =
       resume === undefined
         ? await this.receive(source, new URL('https://' + host + '/'), body)
         : this.replayRpc(resume, host, source, body)
-    const json = object(lossless(raw.body))
-    requireFact(json.jsonrpc === '2.0' && json.id === '1', 'RPC_PROTOCOL')
-    if (json.error || json.result == null) {
-      const code = json.error ? object(json.error).code : null
-      throw new SourceFailure(
-        code === '-32005' ? 'RPC_RANGE' : json.error ? 'RPC_ERROR' : 'MISSING_HISTORY',
-        0,
-        raw.ref,
+    try {
+      const json = object(lossless(raw.body))
+      // lossless() preserves the exact token, but a JSON string "1" must
+      // never satisfy a numeric id. Keep ordinary JSON out of the result.
+      const envelope = object(JSON.parse(raw.body))
+      requireFact(
+        envelope.jsonrpc === '2.0' && envelope.id === id && json.id === String(id),
+        'RPC_PROTOCOL',
       )
+      if (Object.hasOwn(json, 'error')) {
+        requireFact(!Object.hasOwn(json, 'result'), 'RPC_PROTOCOL')
+        const code = object(json.error).code
+        throw new SourceFailure(code === '-32005' ? 'RPC_RANGE' : 'RPC_ERROR', 0, raw.ref)
+      }
+      if (json.result == null) throw new SourceFailure('MISSING_HISTORY', 0, raw.ref)
+      return { ref: raw.ref, value: json.result }
+    } catch (error) {
+      if (error instanceof SourceFailure) throw error
+      const code =
+        error instanceof SyntaxError
+          ? 'INVALID_JSON'
+          : error instanceof Error && /^[A-Z0-9_]{1,80}$/.test(error.message)
+            ? error.message
+            : 'RPC_PROTOCOL'
+      throw new SourceFailure(code, 0, raw.ref)
     }
-    return { ref: raw.ref, value: json.result }
   }
 }

@@ -1,6 +1,6 @@
 // Validate the paths consumed by Sites, and archive only the compiled
 // Worker and the deployment metadata. Nothing is published by this command.
-import { applied, releaseInputs } from './release-inputs.mjs'
+import { checkJournal, checkMigration, releaseInputs } from './release-inputs.mjs'
 import { strict as assert } from 'node:assert'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -37,14 +37,15 @@ const files = new Map([[worker, code]])
 const journalPath = 'drizzle/meta/_journal.json'
 const journalBytes = await regularFile(journalPath)
 const journal = JSON.parse(journalBytes.toString('utf8'))
-assert.equal(journal.dialect, 'sqlite')
-for (const [idx, [tag]] of applied.entries()) assert.equal(journal.entries[idx]?.tag, tag)
+checkJournal(journal)
 for (const [index, { idx, tag }] of journal.entries.entries()) {
   assert.equal(idx, index)
   assert(/^\d{4}_[\w-]+$/.test(tag))
   const path = 'drizzle/' + tag + '.sql'
   assert(!files.has(path), 'Duplicate migration: ' + path)
-  files.set(path, await regularFile(path))
+  const sql = await regularFile(path)
+  checkMigration(index, path, sql)
+  files.set(path, sql)
 }
 files.set(journalPath, journalBytes)
 const sha256 = {}

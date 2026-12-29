@@ -21,6 +21,7 @@ import { seconds } from '@/services/cache/store'
 import type { Database } from '@/database/store'
 import { load, type Stored } from '@/features/reconciliation/publications'
 import { ticket, validTape, tapeAfter } from '@/features/reconciliation/signals'
+import { orderWarning, requireCoverage } from './signal-readiness'
 
 async function publicData(url: string, body?: string) {
   const response = await fetch(url, {
@@ -172,7 +173,7 @@ async function recent(
   if (plan.signalVersion === 'orders-v1') {
     const wallet = plan.target.address
     const [wire] = await load(db, [ticket(wallet)], seconds(), validTape)
-    if (wire.status !== 'VERIFIED') throw Error('SIGNALS_PENDING')
+    requireCoverage(wire, plan.checked)
     const rows = tapeAfter(wire.frame, wallet, plan.since, plan.checked, seconds())
     const { incoming } = await admitted(
       plan,
@@ -274,7 +275,7 @@ export async function scan(
         for (const e of incoming) events.push({ ...e, plan })
       } catch (error) {
         plan.warning = plan.signalVersion
-          ? '已核验成交暂不可用，保留同步位置'
+          ? orderWarning(error instanceof Error ? error.message : '')
           : error instanceof Error && error.message === 'AMBIGUOUS'
             ? '成交标识冲突，保留同步位置'
             : error instanceof Error && error.message === 'DENSE'

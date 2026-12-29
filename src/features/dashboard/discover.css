@@ -549,6 +549,16 @@
   & .setup-body .identity b {
     font-size: 19px;
   }
+  & .order-readiness {
+    background: var(--soft);
+    border-radius: 10px;
+    padding: 4px 12px 12px;
+    font-size: 13px;
+  }
+  & .order-readiness .link {
+    flex: none;
+    min-height: 40px;
+  }
   & .amount,
   & .stretch {
     display: flex;
