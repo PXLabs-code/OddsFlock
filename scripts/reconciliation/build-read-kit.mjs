@@ -29,7 +29,10 @@ const entries = [
   'incident-cash',
   'incident-fills',
   'site-activity-replay',
+  'incident-references',
+  'incident-windows',
 ]
+const displayOnly = new Set(['site-activity-replay', 'incident-references', 'incident-windows'])
 const sample = 'docs/reconciliation/evidence/public-cache-20261229.json'
 const samplePin = '43434d5ecfbbc4c990597bb168ab8b2fb9918ad5cd75ba312e0d7daff3247155'
 const builtins = new Set([
@@ -59,10 +62,13 @@ const allowed = new Set([
   ),
   'src/features/trading/observations.ts',
   'src/features/trading/period-activity.ts',
+  'src/features/leaderboard/integrity.ts',
+  'src/features/leaderboard/purchases.ts',
   'src/lib/accounting.ts',
   'src/lib/metrics.ts',
   'src/services/polymarket/fields.ts',
   'src/services/polymarket/trades.ts',
+  'src/types/model.ts',
 ])
 
 const sha256 = (data) => createHash('sha256').update(data).digest('hex')
@@ -89,12 +95,15 @@ function replaceOnce(text, needle, value) {
 const guard = 'if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {'
 function moduleText(path, entry) {
   const text = source(path).toString('utf8').replaceAll('\r\n', '\n')
-  if (path === dir + 'capture.ts' && entry !== 'capture') {
+  if (
+    (path === dir + 'capture.ts' && entry !== 'capture') ||
+    (path === dir + 'site-activity-replay.ts' && entry === 'incident-windows')
+  ) {
     // import.meta.url points to the combined bundle. Only the outer CLI
     // may execute. Refuse to cut through any following top-level code.
     const pieces = text.split('\n' + guard + '\n')
-    assert.equal(pieces.length, 2, 'Unexpected capture CLI guard')
-    assert(/^(?:  [^\n]*\n)+\}\n?$/.test(pieces[1]), 'Unexpected capture CLI tail')
+    assert.equal(pieces.length, 2, 'Unexpected nested CLI guard: ' + path)
+    assert(/^(?:  [^\n]*\n)+\}\n?$/.test(pieces[1]), 'Unexpected nested CLI tail: ' + path)
     return pieces[0]
   }
   if (path === dir + 'incident-fill-events.ts') {
@@ -153,10 +162,10 @@ async function bundle(entry) {
   const [meta] = Object.values(result.metafile.outputs)
   assert(meta.imports.every((item) => item.external && builtins.has(item.path)))
   assert.equal(output.text.split('if (process.argv[1] &&').length, 2, 'Expected one CLI per bundle')
-  assert.equal(output.text.split('import.meta.url').length, entry === 'site-activity-replay' ? 2 : 3)
+  assert.equal(output.text.split('import.meta.url').length, displayOnly.has(entry) ? 2 : 3)
   assert.equal(
     output.text.includes(encodedSample),
-    ['incident-activity', 'incident-fills', 'site-activity-replay'].includes(entry),
+    displayOnly.has(entry) || ['incident-activity', 'incident-fills'].includes(entry),
   )
   assert(!output.text.includes('../../docs/') && !output.text.includes(root))
   return output.contents
@@ -206,6 +215,10 @@ smoke('incident-activity', [], 2, 'USAGE')
 smoke('incident-cash', [], 2, 'CASH_USAGE')
 smoke('incident-fills', [], 2, 'FILL_USAGE')
 smoke('site-activity-replay', [], 1, 'RECEIPTS_PIN')
+smoke('incident-references', [], 1, 'ARCHIVE_UNVERIFIED')
+smoke('incident-windows', [], 1, 'USAGE')
+smoke('incident-references', ['.'], 1, 'ARCHIVE_UNVERIFIED')
+smoke('incident-windows', ['.', '0'.repeat(64), '.', '1'.repeat(64)], 1, 'INVALID_EVIDENCE')
 smoke('capture', ['status', 'offline'], 2, 'NO_CAPTURE')
 smoke('incident-activity', ['replay', 'offline'], 2, 'NO_CAPTURE')
 smoke('incident-cash', ['replay', '0'.repeat(64)], 2, 'CORRUPT_ARTIFACT')

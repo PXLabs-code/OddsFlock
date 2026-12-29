@@ -12,10 +12,8 @@ import { digest, manifestJson, object } from './pages'
 import { incident, incidentComparison } from './xtx'
 
 const limits = { index: 512 * 1024, pages: 512, body: 2_000_000, rows: 500 }
-const scope = {
-  scope: 'SITE_DISPLAY_ONLY',
-  startExclusive: incident.start,
-  endInclusive: incident.end,
+export const rateWindow = Object.freeze({ start: 1795867200, end: 1798459200 })
+export const displayRestrictions = {
   direction: 'DESC',
   expectedMethod: 'GET',
   networkRequests: 0,
@@ -36,13 +34,23 @@ const scope = {
   walletLogin: 'BLOCKED',
 } as const
 
+function scope(window: typeof incident | typeof rateWindow) {
+  return {
+    scope: 'SITE_DISPLAY_ONLY',
+    startExclusive: window.start,
+    endInclusive: window.end,
+    ...displayRestrictions,
+  } as const
+}
+
 class Invalid extends Error {}
 function check(ok: unknown, reason: string): asserts ok {
   if (!ok) throw new Invalid(reason)
 }
 
-type Input = string | ReadonlyMap<string, Uint8Array>
-function bytes(input: Input, name: string, max: number) {
+export type DisplayInput = string | ReadonlyMap<string, Uint8Array>
+export type DisplayRow = BuyObservation & { nominal: number }
+function bytes(input: DisplayInput, name: string, max: number) {
   if (typeof input !== 'string') {
     const value = input.get(name)
     check(value && value.length && value.length <= max, 'MISSING_OR_OVERSIZE')
@@ -63,13 +71,13 @@ function bytes(input: Input, name: string, max: number) {
   }
 }
 const decode = (b: Uint8Array) => new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(b)
-function requestDigest(origin: string, cursor: string | null) {
+function requestDigest(origin: string, end: number, cursor: string | null) {
   const q = new URLSearchParams({
     action: 'trades',
     source: 'wallet',
     address: incident.wallet,
     window: incident.period,
-    end: String(incident.end),
+    end: String(end),
     ...(cursor ? { cursor } : { preview: '1' }),
   })
   return digest(origin + '/api/v4/discover/?' + q)
@@ -98,7 +106,7 @@ const rowFields = new Set([
 ])
 const quote = (n: unknown) =>
   n === null || (typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 && n <= 1e6)
-function parseRow(value: unknown, latest: number) {
+function parseRow(value: unknown, start: number, latest: number) {
   const f = object(value) as unknown as Fill & { condition: string }
   check(
     Object.keys(f).every((k) => rowFields.has(k)),
@@ -114,7 +122,7 @@ function parseRow(value: unknown, latest: number) {
       (f.side === 'BUY' || f.side === 'SELL'),
     'ROW_IDENTITY',
   )
-  check(Number.isSafeInteger(f.at) && f.at > incident.start && f.at <= latest, 'ROW_ORDER')
+  check(Number.isSafeInteger(f.at) && f.at > start && f.at <= latest, 'ROW_ORDER')
   check(
     Number.isSafeInteger(f.size) &&
       f.size > 0 &&
@@ -300,7 +308,13 @@ async function experiment(rows: BuyObservation[]) {
   }
 }
 
-async function inspect(input: Input, trusted: string, progress: { page: number | null }) {
+async function inspect(
+  input: DisplayInput,
+  trusted: string,
+  progress: { page: number | null },
+  window: typeof incident | typeof rateWindow,
+  verified?: (rows: readonly DisplayRow[]) => void,
+) {
   check(typeof trusted === 'string' && /^[a-f0-9]{64}$/.test(trusted), 'RECEIPTS_PIN')
   if (typeof input === 'string') {
     check(input && realpathSync(input) === resolve(input) && lstatSync(input).isDirectory(), 'DIRECTORY')
@@ -311,15 +325,15 @@ async function inspect(input: Input, trusted: string, progress: { page: number |
   check(lines.pop() === '' && lines.length > 0 && lines.length <= limits.pages, 'RECEIPTS_LENGTH')
   const sides = { BUY: sideTotals(), SELL: sideTotals() }
   const source = loadIncidentExcerpt()
-  const pins = traces(source.incident),
+  const pins = window === incident ? traces(source.incident) : [],
     duplicates = multiplicity()
-  const rows: BuyObservation[] = []
+  const rows: DisplayRow[] = []
   const chain = createHash('sha256')
   const seen = new Set<string>(),
     cursors = new Set<string>()
   let cursor: string | null = null,
-    latest: number = incident.end,
-    collected: number = incident.end
+    latest: number = window.end,
+    collected: number = window.end
   let newest = 0,
     firstCollected = 0,
     tied = 0,
@@ -334,7 +348,7 @@ async function inspect(input: Input, trusted: string, progress: { page: number |
     const ref = r.ref
     check(typeof ref === 'string' && /^[0-9a-f]{64}$/.test(ref) && !seen.has(ref), 'PAGE_REFERENCE')
     seen.add(ref)
-    const url = requestDigest(source.origin, cursor)
+    const url = requestDigest(source.origin, window.end, cursor)
     check(r.url === url && r.number === i + 1, 'REQUEST_CHAIN')
     const payload = bytes(input, ref + '.json', limits.body)
     check(digest(payload) === ref, 'BODY_DIGEST')
@@ -351,9 +365,9 @@ async function inspect(input: Input, trusted: string, progress: { page: number |
     check(
       typeof p.at === 'number' &&
         Number.isSafeInteger(p.at) &&
-        p.at > incident.end &&
+        p.at > window.end &&
         p.at >= collected &&
-        p.at <= Math.min(now, incident.end + 2 * 86400) + 60,
+        p.at <= Math.min(now, window.end + 2 * 86400) + 60,
       'COLLECTION_TIME',
     )
     collected = p.at
@@ -367,7 +381,7 @@ async function inspect(input: Input, trusted: string, progress: { page: number |
     )
     cursor = p.next
     if (cursor) cursors.add(cursor)
-    const items = p.rows.map((v) => parseRow(v, latest))
+    const items = p.rows.map((v) => parseRow(v, window.start, latest))
     if (i && items[0].at === latest) tied++
     newest ||= items[0].at
     const preview = i === 0 && !!cursor
@@ -427,6 +441,7 @@ async function inspect(input: Input, trusted: string, progress: { page: number |
         condition: f.condition,
         quantity: String(f.size),
         price: String(f.price),
+        nominal: f.amount,
         amount: f.reportedAmount?.toString() ?? null,
       })
     }
@@ -450,8 +465,8 @@ async function inspect(input: Input, trusted: string, progress: { page: number |
     check(canonical(r) === canonical(expected), 'RECEIPT_MISMATCH')
   }
   progress.page = null
-  return {
-    ...scope,
+  const report = {
+    ...scope(window),
     displayChain: cursor ? ('PARTIAL' as const) : ('TERMINAL' as const),
     receiptsSha256: trusted,
     observationsSha256: chain.digest('hex'),
@@ -469,23 +484,38 @@ async function inspect(input: Input, trusted: string, progress: { page: number |
     SELL: sides.SELL.summary(),
     multiplicity: duplicates.flush(),
     traces: pins.map((p) => p.summary()),
-    legacyExperiment: cursor ? null : await experiment(rows),
+    legacyExperiment: cursor || window !== incident ? null : await experiment(rows),
   }
+  if (!cursor) verified?.(rows)
+  return report
 }
 
-export async function replaySiteActivity(input: Input, trusted: string) {
+// The two fixed GETs have distinct bounds and receipt URLs. Only release
+// rows to an in-process comparison after checking the entire terminal chain.
+export async function replayFixedDisplay(
+  input: DisplayInput,
+  trusted: string,
+  kind: 'incident' | 'rate',
+  verified?: (rows: readonly DisplayRow[]) => void,
+) {
   const progress = { page: null as number | null }
+  const window = kind === 'rate' ? rateWindow : incident
   try {
-    return await inspect(input, trusted, progress)
+    check(kind === 'rate' || kind === 'incident', 'WINDOW')
+    return await inspect(input, trusted, progress, window, verified)
   } catch (error) {
     return {
-      ...scope,
+      ...scope(window),
       displayChain: 'INVALID' as const,
       failedPage: progress.page,
       reason: error instanceof Invalid ? error.message : 'INVALID_EVIDENCE',
       legacyExperiment: null,
     }
   }
+}
+
+export function replaySiteActivity(input: DisplayInput, trusted: string) {
+  return replayFixedDisplay(input, trusted, 'incident')
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
