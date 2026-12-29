@@ -40,6 +40,14 @@ export type InventoryProof =
   | { kind: 'UNOBSERVED'; reason: 'UNAVAILABLE'; rpcErrors?: SaleRpcError[] }
   | { kind: 'SETTLED'; payout: number }
   | {
+      kind: 'CLOSED_POSITION'
+      firstAt: number
+      lastAt: number
+      remaining: number
+      sourceBefore: number
+      sourceShares: number
+    }
+  | {
       kind: 'POLYGON'
       issuer: 'ctf' | 'manager'
       block: number

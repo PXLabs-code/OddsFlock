@@ -12,6 +12,7 @@ function prepare(
   held: boolean,
   remaining: number | null,
   earlierBuy = false,
+  closed?: number | 'wrong-time' | 'incomplete',
 ) {
   const address = addr(index),
     at = Math.floor(Date.now() / 1000)
@@ -70,6 +71,24 @@ function prepare(
     if (pathname === '/v2/activity') return Response.json({ data: page, pagination })
     if (pathname === '/v2/positions') {
       assert.equal(searchParams.get('condition'), base.condition_id)
+      if (searchParams.get('status') === 'CLOSED' && closed !== undefined) {
+        return Response.json({
+          data: [
+            {
+              proxy_wallet: address,
+              condition_id: base.condition_id,
+              token_id: '123',
+              status: 'CLOSED',
+              current_size: typeof closed === 'number' ? closed : 0,
+              first_entry_at: at - 45,
+              last_event_at: base.timestamp + Number(closed === 'wrong-time'),
+              total_size: 50,
+              redeemable: false,
+            },
+          ],
+          pagination: closed === 'incomplete' ? { has_more: true, next_cursor: 'another' } : pagination,
+        })
+      }
       return Response.json({
         data:
           remaining === null
@@ -129,12 +148,14 @@ test('an unheld public sale needs no denominator and leaves an explicit no-posit
   assert.equal(a.cash, a.capital)
 })
 test('an explicitly visible remaining balance sizes the sale, and the quote supplies the execution price', async (t) => {
-  const { a, plan, at } = prepare(t, 706, true, 30)
+  const { a, plan, at, calls } = prepare(t, 706, true, 30, false, 0)
   const traces: ScanTrace[] = []
   const [sale] = await scan(a, undefined, undefined, undefined, [], traces)
   assert.equal(traces[0].inventoryConditions, 1)
   assert.equal(traces[0].inventoryPages, 1)
   assert.equal(traces[0].inventoryRows, 1)
+  assert.equal(calls.filter((p) => p === '/v2/positions').length, 1)
+  assert.equal(traces[0].closedInventory, undefined)
   assert.equal(sale.sourceShares, 10e6)
   assert.equal(sale.eligibleShares, 40e6)
   assert.equal(sale.sourceBefore, 40e6)
@@ -145,3 +166,58 @@ test('an explicitly visible remaining balance sizes the sale, and the quote supp
   assert.equal(plan.checked, at)
   assertLedger(a)
 })
+
+for (const [i, remaining, sold] of [
+  [707, 0, 40e6],
+  [708, 30, 10e6],
+  [709, 0.000001, 39999996],
+] as const) {
+  test(
+    'an explicitly closed position with ' + remaining + ' shares binds the final sale to the ledger',
+    async (t) => {
+      const { a, plan, at, calls } = prepare(t, i, true, null, false, remaining)
+      const traces: ScanTrace[] = []
+      const [sale] = await scan(a, undefined, undefined, undefined, [], traces)
+      assert.equal(calls.filter((p) => p === '/v2/positions').length, 2)
+      assert.deepEqual(traces[0].closedInventory, {
+        startedAt: at,
+        finishedAt: at,
+        requested: 1,
+        candidates: 1,
+        matched: 1,
+        status: 'COMPLETE',
+        http: null,
+      })
+      assert.deepEqual(traces[0].events[0].inventoryProof, {
+        kind: 'CLOSED_POSITION',
+        remaining: remaining * 1e6,
+        firstAt: at - 45,
+        lastAt: at - 30,
+        sourceBefore: 10e6 + remaining * 1e6,
+        sourceShares: 10e6,
+      })
+      assert.equal(sale.sourceBefore, 10e6 + remaining * 1e6)
+      assert.equal(sale.shares, sold)
+      assert.equal(a.lots[0]?.shares ?? 0, 40e6 - sold)
+      assert.equal(traces[0].events[0].result, 'FOLLOW_SELL')
+      assert.equal(plan.checked, at)
+      assertLedger(a)
+    },
+  )
+}
+for (const testCase of ['wrong-time', 'incomplete', -1] as const) {
+  test('closed inventory with ' + testCase + ' does not advance the cursor or sell', async (t) => {
+    const { a, plan, at } = prepare(t, 710, true, null, false, testCase)
+    const traces: ScanTrace[] = []
+    assert.equal((await scan(a, undefined, undefined, undefined, [], traces)).length, 0)
+    assert.equal(traces[0].closedInventory?.matched, 0)
+    assert.equal(
+      traces[0].closedInventory?.status,
+      testCase === 'wrong-time' ? 'COMPLETE' : testCase === 'incomplete' ? 'INCOMPLETE' : 'INVALID',
+    )
+    assert.equal(traces[0].reason, 'INVENTORY_UNOBSERVED')
+    assert.equal(a.lots[0].shares, 40e6)
+    assert.equal(plan.checked, at - 90)
+    assertLedger(a)
+  })
+}

@@ -129,7 +129,48 @@ function validRpcErrors(rows) {
 // Validate the server's proof summary against source time, independently
 // exported quantity and the exact ledger row. The offline report does not
 // promote a proof digest into independent RPC or order-tape verification.
-function validProof(proof, event, t, claim, row, observed) {
+function validClosedRead(t) {
+  const r = t.closedInventory
+  const matched = count(t.events, (e) => e.inventoryProof?.kind === 'CLOSED_POSITION')
+  return (
+    r &&
+    Object.keys(r).sort().join(' ') === 'candidates finishedAt http matched requested startedAt status' &&
+    t.feed === 'wallet-activity' &&
+    t.inventoryComplete === true &&
+    t.pages === 1 &&
+    t.carriedRows === 0 &&
+    natural(t.inventoryConditions) &&
+    t.inventoryConditions > 0 &&
+    t.inventoryConditions <= 20 &&
+    second(t.inventoryStartedAt) &&
+    second(r.startedAt) &&
+    second(r.finishedAt) &&
+    r.startedAt >= t.inventoryStartedAt &&
+    r.startedAt <= r.finishedAt &&
+    r.finishedAt <= t.finishedAt &&
+    natural(r.requested) &&
+    r.requested >= 1 &&
+    r.requested <= t.newRows &&
+    natural(r.matched) &&
+    natural(r.candidates) &&
+    r.matched <= r.candidates &&
+    r.candidates <= r.requested &&
+    (r.http !== 429 || r.status === 'COOLDOWN') &&
+    (t.truncated ||
+      t.events.length !== t.newRows ||
+      r.requested <= count(t.events, (e) => e.side === 'SELL')) &&
+    r.matched >= matched &&
+    (t.status !== 'SCANNED' || t.truncated || t.events.length !== t.newRows || r.matched === matched) &&
+    (r.http === null || (natural(r.http) && r.http >= 300 && r.http <= 599)) &&
+    (r.status === 'COMPLETE'
+      ? r.http === null
+      : ['INCOMPLETE', 'INVALID', 'COOLDOWN', 'TIMEOUT', 'UNAVAILABLE'].includes(r.status) &&
+        r.matched === 0)
+  )
+}
+
+function validProof(proof, event, t, claim, row, observer) {
+  const observed = observer?.refs.get(event.sourceRef)
   if (!proof || event.side !== 'SELL' || t.feed !== 'wallet-activity') return false
   const keys = (fields) => Object.keys(proof).sort().join(' ') === fields
   if (proof.kind === 'UNOBSERVED')
@@ -163,6 +204,46 @@ function validProof(proof, event, t, claim, row, observed) {
       event.quoteAt >= event.sourceAt &&
       !row
     )
+  if (proof.kind === 'CLOSED_POSITION') {
+    if (
+      !keys('firstAt kind lastAt remaining sourceBefore sourceShares') ||
+      !t.closedInventory?.matched ||
+      (t.status === 'SCANNED' && !['EMPTY', 'READY'].includes(event.book)) ||
+      t.closedInventory.status !== 'COMPLETE' ||
+      !second(proof.firstAt) ||
+      !second(proof.lastAt) ||
+      proof.firstAt >= proof.lastAt ||
+      proof.lastAt !== event.sourceAt ||
+      proof.lastAt > t.closedInventory.startedAt ||
+      !natural(proof.remaining) ||
+      !natural(proof.sourceShares) ||
+      !proof.sourceShares ||
+      !natural(proof.sourceBefore) ||
+      proof.remaining + proof.sourceShares !== proof.sourceBefore ||
+      (row &&
+        fills.has(outcomes.get(row.action)) &&
+        (row.sourceBefore !== proof.sourceBefore || row.sourceShares !== proof.sourceShares))
+    )
+      return false
+    if (observed) {
+      if (
+        observed.shortCondition ||
+        observed.size !== proof.sourceShares ||
+        observed.side !== 'SELL' ||
+        observed.at !== proof.lastAt
+      )
+        return false
+      for (const later of observer.refs.values())
+        if (
+          later.token === observed.token &&
+          later.sourceRef !== event.sourceRef &&
+          later.at >= observed.at &&
+          later.at <= t.cutoff
+        )
+          return false
+    }
+    return true
+  }
   return (
     proof.kind === 'POLYGON' &&
     keys(
@@ -595,6 +676,13 @@ function newPlan(s, p, observer) {
       if (Number.isInteger(value) && value >= 100 && value < 600) add(transport, source + '_' + value)
     }
     if (t.bookTimeout === true) add(transport, 'book_TIMEOUT')
+    if (Object.hasOwn(t, 'closedInventory')) {
+      if (!validClosedRead(t)) errors.add('CLOSED_READ')
+      else {
+        add(transport, 'closed_' + t.closedInventory.status)
+        if (t.closedInventory.http) add(transport, 'closed_' + t.closedInventory.http)
+      }
+    }
     if (Object.hasOwn(t, 'cooldownSource') || Object.hasOwn(t, 'cooldownCheckedAt')) {
       const http = t.cooldownSource === 'HTTP_429'
       if (
@@ -604,7 +692,7 @@ function newPlan(s, p, observer) {
         t.cooldownCheckedAt > e.recorded ||
         t.feed !== 'wallet-activity' ||
         (http
-          ? t.activityHttp !== 429 && t.inventoryHttp !== 429
+          ? t.activityHttp !== 429 && t.inventoryHttp !== 429 && t.closedInventory?.http !== 429
           : !second(t.retryAt) || t.retryAt <= t.cooldownCheckedAt)
       )
         errors.add('COOLDOWN_SOURCE')
@@ -711,16 +799,7 @@ function newPlan(s, p, observer) {
       const { sourceRef, sourceAt, side } = event
       if (Object.hasOwn(event, 'inventoryProof')) {
         const proof = event.inventoryProof
-        if (
-          !validProof(
-            proof,
-            event,
-            t,
-            e.payload.claim,
-            rowByRef.get(sourceRef)?.[0],
-            observer?.refs.get(sourceRef),
-          )
-        )
+        if (!validProof(proof, event, t, e.payload.claim, rowByRef.get(sourceRef)?.[0], observer))
           errors.add('SALE_PROOF')
         else if (commit) {
           add(saleProofs, proof.kind === 'UNOBSERVED' ? 'UNOBSERVED_' + proof.reason : proof.kind)

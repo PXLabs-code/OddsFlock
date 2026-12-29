@@ -1,8 +1,20 @@
 // One instance per scheduler invocation. Never put an account, a lease,
 // database operations or a caller's diagnostics in a shared promise.
 import { seconds } from '@/services/cache/store'
-import { retryAfter, walletPage } from '@/services/markets/sources'
+import {
+  readWalletEvents,
+  readActivityInventory,
+  retryAfter,
+  walletPage,
+} from '@/services/markets/sources'
 import type { Page } from '@/types/model'
+import {
+  confirmedSales,
+  type FinalSale,
+  closedInventory,
+  type ClosedPosition,
+  type ClosedSale,
+} from './closed-inventory'
 import { quoteLifetime, type Quote } from './engine'
 import type { BookIssue } from './scan-trace'
 
@@ -60,6 +72,8 @@ export function createScanBatch(projectWindows = true) {
   const counts = { activity: counters(), inventory: counters(), books: counters() }
   const activity = pages<Page>(16, counts.activity)
   const positions = pages<InventoryPage>(10, counts.inventory)
+  const confirmations = pages<Set<string>>(10, counts.activity)
+  const closed = pages<Map<string, ClosedPosition>>(10, counts.inventory)
   const books = new Map<string, Slot<BookObservation> & { validThrough?: number }>()
 
   return {
@@ -102,6 +116,32 @@ export function createScanBatch(projectWindows = true) {
         parent = slot.id
         return slot.task
       }
+    },
+    async confirm(user: string, sales: ReadonlyMap<string, FinalSale>) {
+      if (retryAfter()) throw Error('UPSTREAM_COOLDOWN')
+      const entries = Array.from(
+        sales,
+        ([token, { condition, at, size, hash }]) => [token, { condition, at, size, hash }] as const,
+      ).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      const slot = confirmations(JSON.stringify([user, entries]), () =>
+        confirmedSales(user, new Map(entries), readWalletEvents),
+      )
+      return new Set(await slot.task)
+    },
+    async closed(until: number, user: string, sales: ReadonlyMap<string, ClosedSale>) {
+      if (retryAfter()) throw Error('UPSTREAM_COOLDOWN')
+      if (!Number.isSafeInteger(until) || until <= 0 || !sales.size || sales.size > 1000)
+        throw Error('INVENTORY')
+      // CLOSED matches the last economic event, not just a market query.
+      // Snapshot every input before joining. Neither a caller's mutable sale
+      // nor the raw positions response belongs in the batch cache.
+      const entries = Array.from(sales, ([token, { condition, at, size }]) => {
+        if (!Number.isSafeInteger(at) || at > until) throw Error('INVENTORY')
+        return [token, { condition, at, size }] as const
+      }).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      const key = JSON.stringify([until, user, entries])
+      const slot = closed(key, () => closedInventory(user, new Map(entries), readActivityInventory))
+      return structuredClone(await slot.task)
     },
     async books(ids: string[], load: (ids: string[]) => Promise<Map<string, BookObservation>>) {
       const now = seconds()

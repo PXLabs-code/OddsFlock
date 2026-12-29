@@ -14,6 +14,7 @@ import {
   quoteLifetime,
 } from '@/features/copy-trading/engine'
 import { getActivityInventory } from './activity-inventory'
+import { closedInventory, confirmedSales, type ClosedPosition, type FinalSale } from './closed-inventory'
 import { missing, type InventoryProof } from './sale-evidence'
 import { saleReader } from './sale-polygon'
 import {
@@ -21,6 +22,7 @@ import {
   agentPage,
   quotes,
   retryAfter,
+  readWalletEvents,
   readActivityInventory,
   readBookDepth,
 } from '@/services/markets/sources'
@@ -298,7 +300,7 @@ function saleInventoryScope(
 }
 
 const signalPages = 10
-type Candidate = Signal & { unobserved?: 'SALE' | 'TIED' }
+type Candidate = Signal & { unobserved?: 'SALE' | 'TIED'; checkClosed?: boolean }
 export type SignalHead = Pick<Stored, 'stream' | 'generation' | 'cutoff' | 'expires' | 'digest'>
 async function recent(
   plan: Strategy,
@@ -308,7 +310,7 @@ async function recent(
   trace?: PlanTrace,
   held?: Set<string>,
   reads?: ScanBatch,
-) {
+): Promise<Candidate[]> {
   if (plan.signalVersion === 'orders-v1') {
     const wallet = plan.target.address
     if (trace) trace.row.sourceStartedAt = seconds()
@@ -435,8 +437,18 @@ async function recent(
     if (exposure && fill.asset && !remaining?.has(fill.asset)) {
       // Defer until the same market quote used by the ledger is available.
       // Neither the tentative cursor nor these fills are committed yet.
-      if (exposure.has(fill.asset))
+      if (exposure.has(fill.asset)) {
         signal.unobserved = ties.has(fill.token + '/' + fill.at) ? 'TIED' : 'SALE'
+        // Never use a closed snapshot to infer anything about an older
+        // fill. Include replays and all later activity in this check.
+        if (
+          singlePage &&
+          signal.unobserved === 'SALE' &&
+          scope?.has(fill.asset) &&
+          !rows.some((r) => r.token === fill.token && r.at > fill.at)
+        )
+          signal.checkClosed = true
+      }
       continue
     }
     throw Error('INCOMPLETE_INVENTORY')
@@ -444,6 +456,81 @@ async function recent(
   plan.checked = until
   delete plan.backlog
   return result
+}
+
+// CLOSED can contain an exact nonzero residual and rows for other wallets.
+// Only query a whole, attributable final sale with a usable live book. Keep
+// the original two-witness path when this optional source provides no proof.
+type CloseReader = (sales: Map<string, FinalSale>) => Promise<Map<string, ClosedPosition>>
+function closureReader(
+  user: string,
+  until: number,
+  guard?: Checkpoint,
+  current?: PlanTrace,
+  reads?: ScanBatch,
+  quota?: SnapshotStore,
+): CloseReader {
+  return async (sales) => {
+    const receipt: NonNullable<ScanTrace['closedInventory']> = {
+      startedAt: seconds(),
+      finishedAt: 0,
+      requested: sales.size,
+      candidates: 0,
+      matched: 0,
+      status: 'UNAVAILABLE',
+      http: null,
+    }
+    if (current) current.row.closedInventory = receipt
+    let reading = false
+    try {
+      await guard?.()
+      reading = true
+      const matched = reads
+        ? await reads.closed(until, user, sales)
+        : await closedInventory(user, sales, readActivityInventory)
+      receipt.candidates = matched.size
+      if (matched.size) {
+        reading = false
+        await guard?.()
+        reading = true
+        const candidates = new Map([...matched.keys()].map((token) => [token, sales.get(token)!]))
+        const confirmed = reads
+          ? await reads.confirm(user, candidates)
+          : await confirmedSales(user, candidates, readWalletEvents)
+        for (const token of matched.keys()) if (!confirmed.has(token)) matched.delete(token)
+      }
+      receipt.status = 'COMPLETE'
+      receipt.matched = matched.size
+      return matched
+    } catch (error) {
+      const code = error instanceof Error ? error.message : ''
+      if ((!reading && code !== 'UPSTREAM_COOLDOWN') || code === 'LEASE_LOST' || code === 'SCAN_DEADLINE')
+        throw error
+      receipt.http = httpStatus(error) ?? null
+      if (code === 'UPSTREAM_COOLDOWN' || receipt.http === 429) {
+        receipt.status = 'COOLDOWN'
+        const retry = retryAfter()
+        const at = seconds()
+        if (current) {
+          if (receipt.http === 429) {
+            current.row.cooldownSource = 'HTTP_429'
+            current.row.cooldownCheckedAt = at
+          } else if (!current.row.cooldownSource && retry) {
+            current.row.cooldownSource = 'LOCAL'
+            current.row.cooldownCheckedAt = at
+          }
+          if (retry) current.row.retryAt = Math.max(current.row.retryAt ?? 0, at + retry)
+        }
+        if (quota && retry) await quota.pauseSource('detail:wallet:follow', at + retry)
+      } else if (error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name)) {
+        receipt.status = 'TIMEOUT'
+      } else if (code === 'INCOMPLETE_INVENTORY') receipt.status = 'INCOMPLETE'
+      else if (code === 'INVENTORY') receipt.status = 'INVALID'
+      return new Map()
+    } finally {
+      receipt.finishedAt = seconds()
+    }
+  }
 }
 
 export function scan(
@@ -480,6 +567,7 @@ async function runScan(
   reads?: ScanBatch,
 ) {
   const pending = new Map<Strategy, Strategy>()
+  const closures = new Map<Strategy, CloseReader>()
   const used = new Map<Strategy, SignalHead>()
   const events: Candidate[] = []
   if (!manual) {
@@ -536,6 +624,11 @@ async function runScan(
           continue
         }
         pending.set(plan, next)
+        if (plan.activityVersion && incoming.some((e) => e.checkClosed))
+          closures.set(
+            plan,
+            closureReader(plan.target.address, next.checked, guard, current, reads, quota),
+          )
         for (const e of incoming) events.push({ ...e, plan })
       } catch (error) {
         current?.block(error)
@@ -575,6 +668,7 @@ async function runScan(
   const gaps = events.filter((event) => event.unobserved)
   if (gaps.length) {
     const readSale = saleReader(reads, db)
+    const closed = new Map<Strategy, Map<string, ClosedPosition>>()
     for (const [i, event] of gaps.entries()) {
       const { plan, fill } = event
       const q = book.get(fill.token)
@@ -598,16 +692,43 @@ async function runScan(
       else if (!pending.has(plan)) continue
       else {
         await checkpoint?.()
-        const following = gaps
-          .slice(i + 1, i + 4)
-          .filter(
-            (e) => e.plan === plan && e.unobserved === 'SALE' && book.get(e.fill.token)?.payout === null,
-          )
-          .map((e) => e.fill)
-        proof = await readSale(plan.target.address, fill, following)
+        const checkClosed = closures.get(plan)
+        if (event.checkClosed && checkClosed && !closed.has(plan)) {
+          const sales = new Map<string, FinalSale>()
+          for (const e of gaps) {
+            const { token, condition, at, size } = e.fill
+            if (
+              e.plan === plan &&
+              e.checkClosed &&
+              condition &&
+              book.get(token)?.payout === null &&
+              !a.lots.some((lot) => lot.asset === token && lot.market !== condition)
+            )
+              sales.set(token, { condition, at, size, hash: e.fill.hash })
+          }
+          if (sales.size) closed.set(plan, await checkClosed(sales))
+        }
+        const position = event.checkClosed && closed.get(plan)?.get(fill.token)
+        if (position && position.lastAt === fill.at)
+          proof = {
+            kind: 'CLOSED_POSITION',
+            ...position,
+            sourceBefore: position.remaining + fill.size,
+            sourceShares: fill.size,
+          }
+        else {
+          const following = gaps
+            .slice(i + 1, i + 4)
+            .filter(
+              (e) =>
+                e.plan === plan && e.unobserved === 'SALE' && book.get(e.fill.token)?.payout === null,
+            )
+            .map((e) => e.fill)
+          proof = await readSale(plan.target.address, fill, following)
+        }
       }
       trace?.inventory(plan, fill, proof)
-      if (proof.kind === 'POLYGON') event.before = proof.sourceBefore
+      if (proof.kind === 'POLYGON' || proof.kind === 'CLOSED_POSITION') event.before = proof.sourceBefore
       if (proof.kind === 'UNOBSERVED') {
         pending.delete(plan)
         plan.warning = '卖出前持仓尚未核实，保留同步位置'

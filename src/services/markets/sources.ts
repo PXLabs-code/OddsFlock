@@ -54,8 +54,14 @@ export const retryAfter = (source: 'wallet' | 'agent' | 'bets' = 'wallet') => {
 }
 // Standalone pages must come from the same, fresh cursor chain. Reuse the
 // public data host's 429 fence, never a cached snapshot or any credentials.
-export async function readActivityInventory(params: URLSearchParams) {
-  const response = await fetcher(walletOrigin + '/v2/positions?' + params, {
+export function readActivityInventory(params: URLSearchParams) {
+  return readEvidence('positions', params)
+}
+export function readWalletEvents(params: URLSearchParams) {
+  return readEvidence('activity', params)
+}
+async function readEvidence(endpoint: 'positions' | 'activity', params: URLSearchParams) {
+  const response = await fetcher(walletOrigin + '/v2/' + endpoint + '?' + params, {
     method: 'GET',
     cache: 'no-store',
     credentials: 'omit',

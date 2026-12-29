@@ -30,6 +30,11 @@ const position = (token = '123') => ({
   current_size: 30,
   status: 'OPEN',
 })
+const sales = () =>
+  new Map([
+    ['123', { condition: market, at: end - 10, size: 10e6 }],
+    ['456', { condition: id(151), at: end - 20, size: 20e6 }],
+  ])
 const page = (data: unknown[], next: string | null = null) =>
   Response.json({ data, pagination: { next_cursor: next, has_more: next !== null } })
 const depth = (asset_id: string, timestamp = end) => ({
@@ -252,6 +257,162 @@ test('inventory is scoped to cutoff and filter, with per-walk checkpoints and to
   assert.equal(reads.stats().inventory.expired, 1)
 })
 
+test('CLOSED confirmations share the unfiltered window and bind each transaction', async (t) => {
+  const sample = trade(first)
+  const sales = new Map([
+    ['123', { condition: market, hash: sample.transaction_hash, at: sample.timestamp, size: 10e6 }],
+  ])
+  const reads = createScanBatch()
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    calls++
+    const { searchParams: p, pathname } = new URL(input)
+    assert.equal(pathname, '/v2/activity')
+    assert.equal(p.has('type') || p.has('condition'), false)
+    assert.equal(p.get('exclude_deposits_withdrawals'), 'false')
+    assert.equal(p.get('start'), String(sample.timestamp))
+    assert.equal(p.get('end'), String(sample.timestamp))
+    return Response.json({ pagination: { has_more: false, next_cursor: null }, data: [sample] })
+  })
+  const results = await Promise.all(Array.from({ length: 10 }, () => reads.confirm(first, sales)))
+  assert.equal(calls, 1)
+  results[0].clear()
+  assert.equal(results[1].has('123'), true)
+  sales.get('123')!.hash = id(6)
+  assert.equal((await reads.confirm(first, sales)).size, 0)
+  assert.equal(calls, 2)
+  assert.equal(reads.stats().activity.sharedOk, 9)
+})
+
+test('ten CLOSED callers share only validated zero and positive projections, never mutable evidence', async (t) => {
+  const reads = createScanBatch()
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++
+    return page(
+      [...sales()].map(([token, sale]) => ({
+        proxy_wallet: first,
+        token_id: token,
+        condition_id: sale.condition,
+        status: 'CLOSED',
+        first_entry_at: end - 60,
+        last_event_at: sale.at,
+        current_size: token === '123' ? 0 : 0.000001,
+        total_size: 30,
+        redeemable: false,
+        title: 'private-fixture-title',
+      })),
+    )
+  })
+  const original = sales()
+  const a = reads.closed(end, first, original)
+  original.get('123')!.size = 99e6
+  original.clear()
+  const responses = await Promise.all([
+    a,
+    ...Array.from({ length: 9 }, () => reads.closed(end, first, new Map([...sales()].reverse()))),
+  ])
+  const expected = new Map([
+    ['123', { remaining: 0, firstAt: end - 60, lastAt: end - 10 }],
+    ['456', { remaining: 1, firstAt: end - 60, lastAt: end - 20 }],
+  ])
+  for (const value of responses) assert.deepEqual(value, expected)
+  responses[0].get('123')!.remaining = 55
+  responses[0].delete('456')
+  assert.deepEqual(responses[1], expected)
+  assert.deepEqual(await reads.closed(end, first, sales()), expected)
+  assert.equal(calls, 1)
+  assert.deepEqual(reads.stats().inventory, {
+    requests: 1,
+    shared: 10,
+    sharedOk: 10,
+    expired: 0,
+    failed: 0,
+  })
+})
+
+test('CLOSED keys include scope, wallet, cutoff and every sale field independently of insertion order', async (t) => {
+  const urls: URL[] = []
+  t.mock.method(globalThis, 'fetch', async (input: string, init: RequestInit) => {
+    const url = new URL(input)
+    urls.push(url)
+    assert.equal(init.credentials, 'omit')
+    assert.equal(init.cache, 'no-store')
+    assert.equal(url.origin, 'https://data-api.polymarket.com')
+    assert.equal(url.pathname, '/v2/positions')
+    assert.equal(url.searchParams.get('limit'), '1000')
+    assert.equal(new Set(url.searchParams.keys()).size, url.searchParams.size)
+    return page([])
+  })
+  const reads = createScanBatch()
+  const get = () => reads.closed(end, first, sales())
+  await get()
+  await reads.closed(end, first, new Map([...sales()].reverse()))
+  assert.equal(urls.length, 1)
+  assert.equal(urls[0].searchParams.get('status'), 'CLOSED')
+  assert.equal(urls[0].searchParams.get('condition'), [market, id(151)].join(','))
+  await reads.closed(end, addr(103), sales())
+  await reads.closed(end - 1, first, sales())
+  for (const change of [{ condition: id(155) }, { at: end - 9 }, { size: 10e6 + 1 }]) {
+    const input = sales()
+    Object.assign(input.get('123')!, change)
+    await reads.closed(end, first, input)
+  }
+  const input = sales()
+  const row = input.get('123')!
+  input.delete('123')
+  await reads.closed(end, first, input)
+  input.set('124', row)
+  await reads.closed(end, first, input)
+  await createScanBatch().closed(end, first, sales())
+  await getActivityInventory(first, undefined, undefined, undefined, reads.inventory(end))
+  assert.equal(urls.at(-1)!.searchParams.get('status'), 'OPEN')
+  assert.equal(urls.length, 10)
+  now += 14
+  await get()
+  assert.equal(urls.length, 10)
+  now++
+  await get()
+  assert.equal(urls.length, 11)
+  assert.deepEqual(reads.stats().inventory, {
+    requests: 10,
+    shared: 2,
+    sharedOk: 2,
+    expired: 1,
+    failed: 0,
+  })
+  assert.doesNotMatch(JSON.stringify(reads.stats()), /0x|private/)
+})
+
+test('a rejected CLOSED response cannot poison a retry or remove its newer replacement', async (t) => {
+  const reads = createScanBatch()
+  const get = () => reads.closed(end, first, sales())
+  const stalled = Promise.withResolvers<Response>()
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++
+    if (calls === 1) return page([], cursor)
+    if (calls === 2) return stalled.promise
+    return page([])
+  })
+  await Promise.all([assert.rejects(get(), /INVENTORY/), assert.rejects(get(), /INVENTORY/)])
+  assert.equal(calls, 1)
+  const old = assert.rejects(get(), /INVENTORY/)
+  now += 15
+  assert.equal((await get()).size, 0)
+  stalled.resolve(page([], cursor))
+  await old
+  assert.equal((await get()).size, 0)
+  assert.equal(calls, 3)
+  assert.deepEqual(reads.stats().inventory, {
+    requests: 3,
+    shared: 2,
+    sharedOk: 1,
+    expired: 1,
+    failed: 2,
+  })
+})
+
 test('partially overlapping books share by asset, preserve original quote times and refresh expiry', async (t) => {
   const requests: string[][] = []
   t.mock.method(globalThis, 'fetch', async (_input: string, init: RequestInit) => {
@@ -435,6 +596,7 @@ test('a refused read is shared only in flight, with origin-specific cooldown and
     getActivityInventory(first, undefined, undefined, undefined, reads.inventory(end)),
     /UPSTREAM_COOLDOWN/,
   )
+  await assert.rejects(reads.closed(end, first, sales()), /UPSTREAM_COOLDOWN/)
   assert.deepEqual(urls, ['/books', '/v2/activity'])
   const { activity, books } = reads.stats()
   assert.equal(activity.failed, 1)

@@ -88,6 +88,15 @@ export type ScanTrace = {
   inventoryPages: number
   inventoryRows: number
   inventoryComplete: boolean
+  closedInventory?: {
+    startedAt: number
+    finishedAt: number
+    requested: number
+    candidates: number
+    matched: number
+    status: 'COMPLETE' | 'UNAVAILABLE' | 'COOLDOWN' | 'TIMEOUT' | 'INVALID' | 'INCOMPLETE'
+    http: number | null
+  }
   cooldownSource?: 'SHARED' | 'LOCAL' | 'BOTH' | 'HTTP_429'
   cooldownCheckedAt?: number
   retryAt: number | null

@@ -25,10 +25,9 @@ const empty = { capital: 1e9, cash: 1e9, realized: 0, cost: 0, positions: 0 }
 const balances = { ...empty, cash: 988e6, realized: 500000, cost: 12500000, positions: 1 }
 const noTiming = { n: 0, min: null, p50: null, p95: null, max: null, within60Seconds: 0 }
 
-function trade(offset: number, side = 'BUY') {
+function trade(offset: number, side = 'BUY', token = '12345') {
   const transaction = '0x' + offset.toString(16).padStart(64, '0')
   const at = start + offset
-  const token = '12345'
   const size = 2e6,
     price = 5e5
   return {
@@ -1266,6 +1265,87 @@ test('scheduled scans require paired IDs, bounded batches and the active wallet 
   assert(audit().clock?.serviceErrors.includes('READ_STATS'))
   clock.pop()
   assert(audit().clock?.serviceErrors.includes('CLOCK_INCOMPLETE'))
+})
+
+test('a final closed position must match a complete public read, exact final event and ledger', () => {
+  const f = fixture()
+  Object.assign(f.entries[1], { sourceShares: 2e6, sourceBefore: 3e6, eligibleShares: 50e6 })
+  const proof = {
+    kind: 'CLOSED_POSITION',
+    firstAt: start + 7,
+    lastAt: start + 9,
+    remaining: 1e6,
+    sourceShares: 2e6,
+    sourceBefore: 3e6,
+  }
+  const read = {
+    startedAt: start + 203,
+    finishedAt: start + 204,
+    requested: 1,
+    candidates: 1,
+    matched: 1,
+    status: 'COMPLETE',
+    http: null,
+  }
+  Object.assign(f.trace, {
+    pages: 1,
+    carriedRows: 0,
+    inventoryConditions: 1,
+    inventoryComplete: true,
+    inventoryStartedAt: start + 203,
+    closedInventory: read,
+  })
+  Object.assign(f.trace.events[1], { inventoryProof: proof })
+  assert(f.audit().accounts[0].errors.includes('SALE_PROOF'))
+  for (const item of f.observer[1].rows) {
+    if (item.at <= start + 9) continue
+    const replacement = trade(item.at - start, 'BUY', '23456')
+    if (item.at === start + 15) {
+      f.trace.events[2].sourceRef = replacement.sourceRef
+      f.entries[2].sourceRef = replacement.sourceRef
+      f.entries[2].assetRef = ref(replacement.token)
+    }
+    Object.assign(item, replacement)
+  }
+  const good = f.audit()
+  assert.deepEqual(good.accounts[0].errors, [])
+  assert.equal(good.plans[1].saleProofs.CLOSED_POSITION, 1)
+  assert.equal(good.plans[1].transport.closed_COMPLETE, 1)
+  Reflect.deleteProperty(f.trace.events[1], 'inventoryProof')
+  assert(f.audit().accounts[0].errors.includes('CLOSED_READ'))
+  for (const change of [
+    { firstAt: proof.lastAt },
+    { lastAt: start + 10 },
+    { remaining: 0 },
+    { remaining: -1 },
+    { sourceBefore: 2e6 },
+    { sourceShares: 1e6 },
+    { message: secret },
+  ]) {
+    Object.assign(f.trace.events[1], { inventoryProof: { ...proof, ...change } })
+    const invalid = f.audit()
+    assert(invalid.accounts[0].errors.includes('SALE_PROOF'))
+    assert(!JSON.stringify(invalid).includes(secret))
+  }
+  Object.assign(f.trace.events[1], { inventoryProof: proof })
+  for (const change of [
+    { http: 429 },
+    { status: 'TIMEOUT' },
+    { requested: 0 },
+    { requested: 2 },
+    { candidates: 0 },
+    { matched: 0 },
+    { finishedAt: start + 200 },
+    { status: secret },
+    { tag: secret },
+  ]) {
+    Object.assign(f.trace, { closedInventory: { ...read, ...change } })
+    const out = f.audit()
+    assert(out.accounts[0].errors.includes('CLOSED_READ'))
+    assert(!JSON.stringify(out).includes(secret))
+  }
+  Reflect.deleteProperty(f.trace, 'closedInventory')
+  assert(f.audit().accounts[0].errors.includes('SALE_PROOF'))
 })
 
 test('Polygon proof summaries must match the sale, admitted block and two witnesses', () => {
