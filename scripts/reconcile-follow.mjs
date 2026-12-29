@@ -78,24 +78,52 @@ const silent = new Set([
   'ZERO_DESIRED',
 ])
 const claimKey = (c) => [c.revision, c.claimed, c.due, c.lease].join('/')
-const wakeFields = ['wake', 'wokenAt', 'batch', 'pulseId']
+const wakeFields = ['wake', 'wokenAt', 'batch', 'pulseId', 'pool']
 const uuid = (v) =>
   typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v)
 function validWake(claim) {
   if (!wakeFields.some((k) => Object.hasOwn(claim, k))) return true
   const current = Object.hasOwn(claim, 'pulseId')
   if (current && (!uuid(claim.pulseId) || claim.due > claim.wokenAt)) return false
+  const pooled = Object.hasOwn(claim, 'pool')
+  if (pooled && (!current || claim.wake !== 'paper-clock' || claim.pool !== 5)) return false
   return (
     ['paper-clock', 'account-get', 'server'].includes(claim.wake) &&
     second(claim.wokenAt) &&
     claim.wokenAt <= claim.claimed &&
     natural(claim.batch) &&
     claim.batch >= 1 &&
-    claim.batch <= (current && claim.wake !== 'account-get' ? 20 : 5)
+    claim.batch <= (pooled ? 100 : current && claim.wake !== 'account-get' ? 20 : 5)
   )
 }
 const check = (v) => {
   if (!v) throw Error('INVALID_EXPORT')
+}
+
+// Offline receipts can identify a JSON-RPC error, not infer a provider's
+// reason from a numeric code. Never export arbitrary methods or messages.
+const rpcStages = new Map([
+  ['RECEIPT', ['eth_chainId', 'eth_getBlockByNumber', 'eth_getTransactionReceipt']],
+  ['RECHECK', ['eth_chainId', 'eth_getBlockByNumber', 'eth_getTransactionReceipt']],
+  ['BALANCES', ['eth_getBlockByNumber', 'eth_call', 'eth_getStorageAt']],
+  ['CODE', ['eth_getBlockByNumber', 'eth_getLogs', 'eth_getCode']],
+])
+function validRpcErrors(rows) {
+  if (!Array.isArray(rows) || !rows.length || rows.length > 6) return false
+  const seen = new Set()
+  for (const r of rows) {
+    if (
+      !r ||
+      Object.keys(r).sort().join(' ') !== 'code method node stage' ||
+      r.stage !== rows[0].stage ||
+      !rpcStages.get(r.stage)?.includes(r.method) ||
+      !['DRPC', 'PUBLICNODE'].includes(r.node) ||
+      r.code !== -32602
+    )
+      return false
+    seen.add(r.node + '/' + r.method)
+  }
+  return seen.size === rows.length
 }
 
 // Validate the server's proof summary against source time, independently
@@ -107,6 +135,9 @@ function validProof(proof, event, t, claim, row, observed) {
   if (proof.kind === 'UNOBSERVED')
     return (
       (keys('kind reason') ||
+        (keys('kind reason rpcErrors') &&
+          proof.reason === 'UNAVAILABLE' &&
+          validRpcErrors(proof.rpcErrors)) ||
         (keys('kind reason timeout') &&
           proof.reason === 'TIMEOUT' &&
           proof.timeout &&
@@ -695,6 +726,8 @@ function newPlan(s, p, observer) {
           add(saleProofs, proof.kind === 'UNOBSERVED' ? 'UNOBSERVED_' + proof.reason : proof.kind)
           if (proof.timeout)
             add(transport, 'polygon_timeout_' + proof.timeout.stage + '_' + proof.timeout.node)
+          for (const rpc of proof.rpcErrors ?? [])
+            add(transport, ['polygon_rpc', rpc.stage, rpc.node, rpc.method, rpc.code].join('_'))
         }
       }
       if (!ref(sourceRef)) {

@@ -33,6 +33,7 @@ type Log = {
       cadenceSeconds?: number
       cooldownDue?: number
       batch?: number
+      pool?: number
       reads?: {
         activity: { requests: number; sharedOk: number }
         books: { requests: number; sharedOk: number }
@@ -121,7 +122,7 @@ function fixture(t: TestContext, upstreamWarnings?: unknown[][]) {
     reads: [] as URL[],
     books: 0,
     buyAt: 0,
-    beforeReply: undefined as (() => Promise<Response | void>) | undefined,
+    beforeReply: undefined as ((url: URL) => Promise<Response | void>) | undefined,
   }
   let unexpected = 0
   t.mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
@@ -134,7 +135,7 @@ function fixture(t: TestContext, upstreamWarnings?: unknown[][]) {
       url.searchParams.get('type') === 'TRADE'
     ) {
       network.reads.push(url)
-      const override = await network.beforeReply?.()
+      const override = await network.beforeReply?.(url)
       if (override) return override
       const data = network.buyAt
         ? [
@@ -476,6 +477,7 @@ test('an unattended pulse can take 100 due accounts without reusing ledger state
     assert.equal(follow.payload.cadenceSeconds, 20)
     assert.equal(scan.payload.cadenceSeconds, 20)
     assert.equal(claim.payload.pulseId, pulseId)
+    assert.equal(claim.payload.pool, 5)
     assert.deepEqual(scan.payload.claim, claim.payload)
     batches.add(claim.payload.batch)
     sharedActivity = Math.max(sharedActivity, scan.payload.reads!.activity.sharedOk)
@@ -488,10 +490,9 @@ test('an unattended pulse can take 100 due accounts without reusing ledger state
     assert.equal(log.progress.plans[0].warning, true)
     assert.equal(log.progress.plans[1].checked, f.now())
   }
-  assert.deepEqual(
-    [...batches].sort((a, b) => Number(a) - Number(b)),
-    Array.from({ length: 20 }, (_, i) => i + 1),
-  )
+  // A completion can release a partial group while its peers still write.
+  assert(batches.size >= 20 && batches.size <= 100)
+  for (let i = 1; i <= batches.size; i++) assert(batches.has(i))
   assert.equal(sharedActivity, 99)
   assert.equal(sharedBooks, 99)
   // A second invocation cannot claim the same revisions or reuse yesterday's cache.
@@ -509,6 +510,170 @@ test('an unattended pulse can take 100 due accounts without reusing ledger state
     10,
   )
   assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM paper_history').get()?.n, 100)
+})
+
+// Keep the first activity read in flight while SQLite commits other owners.
+// The timeout is a test failure bound, never a scheduler input.
+function stalledRead(f: ReturnType<typeof fixture>, target: number) {
+  const release = Promise.withResolvers<void>()
+  f.network.beforeReply = async (url) => {
+    if (url.searchParams.get('user') === addr(target)) await release.promise
+  }
+  return release.resolve
+}
+async function waitForWrites(check: () => boolean) {
+  for (let i = 0; i < 200; i++) {
+    if (check()) return
+    await new Promise<void>((resolve) => setTimeout(resolve, 5))
+  }
+  assert.fail('Other claimed accounts did not finish during a stalled read')
+}
+
+test('paper clock drains 99 other slots before a slow owner, with five leases and 100 distinct claims', async (t) => {
+  const f = fixture(t)
+  const regular = f.session()
+  await regular.ok(regular.follow(0, 501))
+  const users = Array.from({ length: 100 }, (_, i) => f.session(i + 1))
+  users.sort((a, b) => (a.owner < b.owner ? -1 : 1))
+  for (const [i, user] of users.entries())
+    await user.ok(user.follow(0, i === 0 ? 502 : 503 + (i % 9), activity))
+  f.advance(21)
+  // Even if the just-saved owner becomes due again during this pulse, it
+  // must not crowd out an unclaimed account. Ordinary owners go first.
+  f.sql.exec(`UPDATE paper_accounts SET due=due+1 WHERE owner NOT LIKE 'test:%';
+    CREATE TEMP TABLE occupancy AS SELECT 0 AS peak;
+    CREATE TEMP TRIGGER watch_lease AFTER UPDATE OF lease ON paper_accounts WHEN NEW.lease>0
+    BEGIN UPDATE occupancy SET peak=max(peak,(SELECT count(*) FROM paper_accounts WHERE lease>0)); END;
+    CREATE TEMP TRIGGER due_again AFTER UPDATE OF portfolio ON paper_accounts
+    BEGIN UPDATE paper_accounts SET due=OLD.due WHERE owner=NEW.owner; END`)
+  const release = stalledRead(f, 502)
+  let done = false
+  const tick = f.tick('paper-clock').finally(() => {
+    done = true
+  })
+  const scanned = f.sql.prepare("SELECT count(*) AS n FROM paper_test_events WHERE kind='SCANNED'")
+  try {
+    await waitForWrites(() => scanned.get()?.n === 98)
+    assert.equal(done, false)
+    assert.equal((await regular.state()).revision, 2)
+    assert.equal(f.sql.prepare('SELECT peak FROM occupancy').get()?.peak, 5)
+    assert.deepEqual(kinds(await users[0].log()), ['FOLLOW', 'CLAIMED'])
+    assert.deepEqual(kinds(await users[99].log()), ['FOLLOW'])
+  } finally {
+    release()
+    await tick
+  }
+  const pulseId = await tick
+  assert.equal(scanned.get()?.n, 99)
+  assert.equal(f.network.reads.length, 10)
+  assert.equal(f.sql.prepare('SELECT count(*) AS n FROM paper_accounts WHERE lease>0').get()?.n, 0)
+  const rows = f.sql
+    .prepare(
+      `SELECT owner,json_extract(payload,'$.batch') AS batch
+    FROM paper_test_events WHERE kind='CLAIMED' AND json_extract(payload,'$.pool')=5
+    AND json_extract(payload,'$.pulseId')=?`,
+    )
+    .all(pulseId)
+  assert.equal(rows.length, 99)
+  assert.equal(new Set(rows.map((r) => r.owner)).size, 99)
+  const batches = new Set(rows.map((r) => r.batch))
+  assert(batches.size >= 25 && batches.size < 50)
+  for (let i = 1; i <= batches.size; i++) assert(batches.has(i))
+})
+
+test('paper clock does not refill at the 15 second boundary and drains every owner already claimed', async (t) => {
+  const f = fixture(t)
+  for (let i = 1; i <= 8; i++) {
+    const user = f.session(i)
+    await user.ok(user.follow(0, 550, activity))
+  }
+  f.advance(20)
+  f.network.beforeReply = async () => {
+    f.advance(15)
+  }
+  const pulse = await f.tick('paper-clock')
+  const counts = f.sql.prepare(`SELECT count(*) AS n,count(DISTINCT owner) AS owners
+    FROM paper_test_events WHERE kind='CLAIMED' AND json_extract(payload,'$.pulseId')=?`)
+  assert.deepEqual({ ...counts.get(pulse) }, { n: 5, owners: 5 })
+  assert.equal(
+    f.sql.prepare("SELECT count(*) AS n FROM paper_test_events WHERE kind='SCANNED'").get()?.n,
+    5,
+  )
+  assert.equal(f.sql.prepare('SELECT count(*) AS n FROM paper_accounts WHERE lease>0').get()?.n, 0)
+  f.network.beforeReply = undefined
+  const next = await f.tick('paper-clock')
+  assert.deepEqual({ ...counts.get(next) }, { n: 3, owners: 3 })
+})
+
+test('overlapping paper clocks never double-claim or include an owner due after wake', async (t) => {
+  const f = fixture(t)
+  for (let i = 1; i <= 13; i++) {
+    const user = f.session(i)
+    await user.ok(user.follow(0, 570, activity))
+  }
+  f.advance(1)
+  const later = f.session(14)
+  await later.ok(later.follow(0, 571, activity))
+  f.advance(19)
+  f.network.beforeReply = async () => {
+    f.advance(1)
+  }
+  const pulses = await Promise.all([f.tick('paper-clock'), f.tick('paper-clock')])
+  const rows = f.sql
+    .prepare(
+      `SELECT owner,json_extract(payload,'$.pulseId') AS pulse
+    FROM paper_test_events WHERE kind='CLAIMED'`,
+    )
+    .all()
+  assert.equal(rows.length, 13)
+  assert.equal(new Set(rows.map((r) => r.owner)).size, 13)
+  assert.deepEqual(new Set(rows.map((r) => r.pulse)), new Set(pulses))
+  assert.deepEqual(kinds(await later.log()), ['FOLLOW'])
+  assert.equal(
+    f.sql.prepare("SELECT count(*) AS n FROM paper_test_events WHERE kind='SCANNED'").get()?.n,
+    13,
+  )
+  assert.equal(f.sql.prepare('SELECT count(*) AS n FROM paper_accounts WHERE lease>0').get()?.n, 0)
+  f.network.beforeReply = undefined
+  await f.tick('paper-clock')
+  assert.deepEqual(kinds(await later.log()), ['FOLLOW', 'CLAIMED', 'SCANNED'])
+})
+
+test('refill failure waits for previously leased owners and does not return a successful pulse', async (t) => {
+  const f = fixture(t)
+  const users = Array.from({ length: 7 }, (_, i) => f.session(i + 1))
+  users.sort((a, b) => (a.owner < b.owner ? -1 : 1))
+  for (const [i, user] of users.entries()) await user.ok(user.follow(0, i ? 561 : 560, activity))
+  f.advance(20)
+  let injected = false
+  f.sql.function('fail_refill', () => {
+    injected = true
+    return 1
+  })
+  f.sql.exec(`CREATE TEMP TRIGGER reject_refill BEFORE UPDATE OF lease ON paper_accounts
+    WHEN NEW.lease>0 AND EXISTS (SELECT 1 FROM paper_test_events WHERE kind='CLAIMED')
+    BEGIN SELECT fail_refill(); SELECT RAISE(ABORT, 'private-database-error'); END`)
+  const release = stalledRead(f, 560)
+  let done = false
+  const task = assert.rejects(
+    f.tick('paper-clock').finally(() => {
+      done = true
+    }),
+    /^Error: SCAN_WRITE$/,
+  )
+  try {
+    await waitForWrites(() => injected)
+    assert.equal(done, false)
+  } finally {
+    release()
+    await task
+  }
+  assert.deepEqual(kinds(await users[0].log()), ['FOLLOW', 'CLAIMED', 'SCANNED'])
+  assert.equal(
+    f.sql.prepare("SELECT count(*) AS n FROM paper_test_events WHERE kind='SCANNED'").get()?.n,
+    5,
+  )
+  assert.equal(f.sql.prepare('SELECT count(*) AS n FROM paper_accounts WHERE lease>0').get()?.n, 0)
 })
 
 test('stop revokes a live lease, preserves read access and prevents later writes or scans', async (t) => {

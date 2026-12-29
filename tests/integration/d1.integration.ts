@@ -562,6 +562,7 @@ test('workerd enrolls a password-only test slot and commits both paper feeds, re
   assert.equal(scan.cadenceSeconds, 20)
   assert.equal(scan.reads.activity.requests, 1)
   assert.equal(scan.claim.batch, 1)
+  assert.equal(scan.claim.pool, 5)
   assert(scan.claim.wokenAt <= scan.claim.claimed)
   assert.deepEqual(scan.claim, report.events.at(-2).payload)
   const traces = scan.traces as ScanTrace[]
@@ -636,13 +637,24 @@ test('workerd enrolls a password-only test slot and commits both paper feeds, re
           `
       SELECT count(*) AS scans, count(distinct owner) AS owners,
         max(json_extract(payload,'$.claim.batch')) AS batches,
+        count(distinct json_extract(payload,'$.claim.batch')) AS groupsSeen,
+        sum(json_extract(payload,'$.claim.pool')=5) AS pooled,
         max(json_extract(payload,'$.reads.activity.sharedOk')) AS shared,
         min(json_extract(payload,'$.entries')) AS smallest
       FROM paper_test_events WHERE kind='SCANNED' AND json_extract(payload,'$.claim.pulseId')=?`,
         )
         .bind(id!)
-        .first()
-      assert.deepEqual(stats, { scans: 100, owners: 100, batches: 20, shared: 99, smallest: 2 })
+        .first<Record<string, number>>()
+      assert(stats && stats.batches >= 20 && stats.batches <= 100)
+      assert.deepEqual(stats, {
+        scans: 100,
+        owners: 100,
+        batches: stats.batches,
+        groupsSeen: stats.batches,
+        pooled: 100,
+        shared: 99,
+        smallest: 2,
+      })
       assert.deepEqual(requests, ['data-api.polymarket.com/v2/activity', 'clob.polymarket.com/books'])
       assert.deepEqual(
         await db

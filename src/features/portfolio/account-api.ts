@@ -218,135 +218,175 @@ async function store(
 // Only previously authorized plans, selected by server time. Neither the
 // caller nor the scheduler supplies an account, a signal, or an execution price.
 type Wake = 'paper-clock' | 'account-get' | 'server'
-type Trigger = { wake: Wake; wokenAt: number; batch: number; pulseId: string }
+const clockPool = 5
+type Trigger = {
+  wake: Wake
+  wokenAt: number
+  batch: number
+  pulseId: string
+  readonly pool?: typeof clockPool
+}
+type Claimed = Stored & { cohort: string | null }
+type ScanStats = { failed: number; delayed: number }
 export async function tick(db: Database, wake: Wake = 'server') {
   const wokenAt = seconds()
   const pulseId = crypto.randomUUID()
   const deadline = Date.now() + 15000
-  // Bound resident portfolios, total work, and the cost of a visitor wake.
-  // Never claim a future batch before all writes in the current one finish.
-  const visitor = wake === 'account-get'
-  const width = visitor ? 2 : 5
+  const pooled = wake === 'paper-clock'
+  const width = wake === 'account-get' ? 2 : clockPool
+  const limit = wake === 'account-get' ? 10 : 100
   const groups = new Map<string, ScanBatch>()
-  let failed = 0,
-    checked = 0,
-    delayed = 0
-  for (let batch = 1; batch <= (visitor ? 5 : 20) && Date.now() < deadline; batch++) {
-    const progress = await scanDue(db, { wake, wokenAt, batch, pulseId }, width, groups)
-    failed += progress.failed
-    checked += progress.checked
-    delayed += progress.delayed
-    if (progress.checked < width) break
+  const running = new Set<Promise<void>>()
+  const claimed: string[] = []
+  const stats = { failed: 0, delayed: 0 }
+  let writeFailed = false
+  try {
+    for (let batch = 1; claimed.length < limit; batch++) {
+      if (running.size === width) await Promise.race(running)
+      // Coalesce near-simultaneous completions into one D1 claim. A single
+      // free slot must still make progress if all the other owners stall.
+      if (pooled && running.size === width - 1 && claimed.length + 1 < limit && !writeFailed)
+        await new Promise<void>((resolve) => setTimeout(resolve, 5))
+      const time = Date.now()
+      if (writeFailed || time >= deadline) break
+      const now = Math.floor(time / 1000)
+      const take = Math.min(width - running.size, limit - claimed.length)
+      const trigger: Trigger = { wake, wokenAt, batch, pulseId, ...(pooled && { pool: clockPool }) }
+      const rows = await claimDue(db, wokenAt, now, take, pooled ? claimed : undefined)
+      for (const row of rows) {
+        claimed.push(row.owner)
+        const task: Promise<void> = scanOwner(db, row, now, trigger, groups, stats)
+          .catch(() => {
+            writeFailed = true
+          })
+          .finally(() => {
+            running.delete(task)
+          })
+        running.add(task)
+      }
+      if (rows.length < take) break
+      // Visitor and internal wakes retain their existing batch barriers.
+      if (!pooled) await Promise.all(running)
+    }
+  } catch {
+    writeFailed = true
+  } finally {
+    // A failed refill must not orphan owners from an earlier claim.
+    await Promise.all(running)
   }
-  // Only a fresh correlation id is exposed by the public clock.
-  if (failed || delayed) console.warn('Paper scan incomplete', { checked, failed, delayed })
+  if (writeFailed) throw Error('SCAN_WRITE')
+  if (stats.failed || stats.delayed)
+    console.warn('Paper scan incomplete', { checked: claimed.length, ...stats })
   return pulseId
 }
 const leaseSeconds = 90
-async function scanDue(db: Database, trigger: Trigger, width: number, groups: Map<string, ScanBatch>) {
-  const now = seconds()
-  let failed = 0,
-    delayed = 0
+async function claimDue(db: Database, wokenAt: number, now: number, width: number, claimed?: string[]) {
+  // Serialize claims and exclude previously selected owners even if a
+  // concurrent revision releases a lease and resets the same due timestamp.
   const rows = await db
     .prepare(
       `UPDATE paper_accounts SET lease=? WHERE owner IN
  (SELECT owner FROM paper_accounts WHERE due>0 AND due<=? AND lease<=?
     AND (owner NOT LIKE 'test:%' OR ${liveTest})
+    ${claimed ? 'AND owner NOT IN (SELECT value FROM json_each(?))' : ''}
     ORDER BY (owner LIKE 'test:%'),due,owner LIMIT ?)
  RETURNING owner,portfolio,revision,failures,lease,due,
     (SELECT t.run FROM paper_test_accounts t WHERE t.owner=paper_accounts.owner) AS cohort`,
     )
-    .bind(now + leaseSeconds, trigger.wokenAt, now, now, width)
-    .all<Stored & { cohort: string | null }>()
-  const outcomes = await Promise.allSettled(
-    rows.results.map(async (row) => {
-      // A lease deadline is unique for this revision. A later claimant can
-      // only acquire after expiry and receives a strictly greater deadline.
-      async function renew() {
-        const at = seconds()
-        if (at >= now + 120 || at >= row.lease) throw Error('SCAN_DEADLINE')
-        if (row.lease - at > leaseSeconds / 2) return
-        const next = await db
-          .prepare(
-            'UPDATE paper_accounts SET lease=? WHERE owner=? AND revision=? AND lease=? AND lease>? RETURNING lease',
-          )
-          .bind(at + leaseSeconds, row.owner, row.revision, row.lease, at)
-          .first<{ lease: number }>()
-        if (!next) throw Error('LEASE_LOST')
-        row.lease = next.lease
-      }
-      const traces: ScanTrace[] | undefined = dedicated(row.owner) ? [] : undefined
-      // Isolate test-run statistics from other runs and ordinary accounts.
-      const scope = traces ? (row.cohort ?? row.owner) : 'regular'
-      const reads = groups.get(scope) ?? createScanBatch(!!traces)
-      if (groups.size < 4) groups.set(scope, reads)
-      // Record only which server path woke this batch. No request, caller,
-      // or session identity is retained or accepted from the client.
-      const claim = { revision: row.revision, due: row.due, claimed: now, lease: row.lease, ...trigger }
-      try {
-        if (traces) {
-          const started = await db
-            .prepare(
-              `INSERT INTO paper_test_events(owner,recorded,kind,payload)
-             SELECT owner,?,'CLAIMED',? FROM paper_accounts
-             WHERE owner=? AND revision=? AND lease=? AND ` +
-                liveTest +
-                ' RETURNING id',
-            )
-            .bind(now, JSON.stringify(claim), row.owner, row.revision, row.lease, seconds())
-            .first()
-          if (!started) throw Error('LEASE_LOST')
-        }
-        const a: Account = JSON.parse(row.portfolio)
-        assertLedger(a)
-        if (!traces && a.plans.some((p) => p.activityVersion)) throw Error('TEST_DISABLED')
-        const guards: SignalHead[] = []
-        const entries = await scan(a, undefined, renew, db, guards, traces, reads)
-        await renew()
-        const committed = await store(
-          db,
-          row,
-          a,
-          entries,
-          undefined,
-          guards,
-          traces && { kind: 'SCANNED', payload: { claim, traces, reads: reads.stats() } },
+    .bind(now + leaseSeconds, wokenAt, now, now, ...(claimed ? [JSON.stringify(claimed)] : []), width)
+    .all<Claimed>()
+  return rows.results
+}
+
+async function scanOwner(
+  db: Database,
+  row: Claimed,
+  now: number,
+  trigger: Trigger,
+  groups: Map<string, ScanBatch>,
+  stats: ScanStats,
+) {
+  // A lease deadline is unique for this revision. A later claimant can
+  // only acquire after expiry and receives a strictly greater deadline.
+  async function renew() {
+    const at = seconds()
+    if (at >= now + 120 || at >= row.lease) throw Error('SCAN_DEADLINE')
+    if (row.lease - at > leaseSeconds / 2) return
+    const next = await db
+      .prepare(
+        'UPDATE paper_accounts SET lease=? WHERE owner=? AND revision=? AND lease=? AND lease>? RETURNING lease',
+      )
+      .bind(at + leaseSeconds, row.owner, row.revision, row.lease, at)
+      .first<{ lease: number }>()
+    if (!next) throw Error('LEASE_LOST')
+    row.lease = next.lease
+  }
+  const traces: ScanTrace[] | undefined = dedicated(row.owner) ? [] : undefined
+  // Isolate test-run statistics from other runs and ordinary accounts.
+  const scope = traces ? (row.cohort ?? row.owner) : 'regular'
+  const reads = groups.get(scope) ?? createScanBatch(!!traces)
+  if (groups.size < 4) groups.set(scope, reads)
+  // Record only which server path woke this batch. No request, caller,
+  // or session identity is retained or accepted from the client.
+  const claim = { revision: row.revision, due: row.due, claimed: now, lease: row.lease, ...trigger }
+  try {
+    if (traces) {
+      const started = await db
+        .prepare(
+          `INSERT INTO paper_test_events(owner,recorded,kind,payload)
+         SELECT owner,?,'CLAIMED',? FROM paper_accounts
+         WHERE owner=? AND revision=? AND lease=? AND ` +
+            liveTest +
+            ' RETURNING id',
         )
-        if (!committed && (guards.length || traces)) throw Error('SIGNAL_OR_ACCOUNT_CHANGED')
-        if (committed && a.plans.some((p) => p.warning)) delayed++
-      } catch (e) {
-        const at = seconds(),
-          retryAt = at + Math.min(600, 30 * 2 ** Math.min(row.failures, 5))
-        const release = db
-          .prepare(
-            `UPDATE paper_accounts SET lease=0,due=?,failures=failures+1 WHERE owner=? AND revision=? AND lease=? RETURNING failures`,
-          )
-          .bind(retryAt, row.owner, row.revision, row.lease)
-        if (!traces) {
-          if (await release.first()) failed++
-          return
-        }
-        const [released] = (await db.batch([
-          release,
-          db
-            .prepare(
-              `INSERT INTO paper_test_events(owner,recorded,kind,payload)
-            SELECT owner,?,CASE WHEN changes()=1 THEN 'FAILED' ELSE 'LOST' END,? FROM paper_test_accounts WHERE owner=?`,
-            )
-            .bind(
-              at,
-              encodeReceipt({ claim, retryAt, reason: scanFailure(e), traces, reads: reads.stats() }),
-              row.owner,
-            ),
-        ])) as { results: unknown[] }[]
-        if (released.results.length) failed++
-      }
-    }),
-  )
-  // Surface a database outage after the remaining owners finish releasing
-  // their leases. A 503 is never interpreted as a successful empty tick.
-  if (outcomes.some((r) => r.status === 'rejected')) throw Error('SCAN_WRITE')
-  return { checked: rows.results.length, failed, delayed }
+        .bind(now, JSON.stringify(claim), row.owner, row.revision, row.lease, seconds())
+        .first()
+      if (!started) throw Error('LEASE_LOST')
+    }
+    const a: Account = JSON.parse(row.portfolio)
+    assertLedger(a)
+    if (!traces && a.plans.some((p) => p.activityVersion)) throw Error('TEST_DISABLED')
+    const guards: SignalHead[] = []
+    const entries = await scan(a, undefined, renew, db, guards, traces, reads)
+    await renew()
+    const committed = await store(
+      db,
+      row,
+      a,
+      entries,
+      undefined,
+      guards,
+      traces && { kind: 'SCANNED', payload: { claim, traces, reads: reads.stats() } },
+    )
+    if (!committed && (guards.length || traces)) throw Error('SIGNAL_OR_ACCOUNT_CHANGED')
+    if (committed && a.plans.some((p) => p.warning)) stats.delayed++
+  } catch (e) {
+    const at = seconds(),
+      retryAt = at + Math.min(600, 30 * 2 ** Math.min(row.failures, 5))
+    const release = db
+      .prepare(
+        `UPDATE paper_accounts SET lease=0,due=?,failures=failures+1 WHERE owner=? AND revision=? AND lease=? RETURNING failures`,
+      )
+      .bind(retryAt, row.owner, row.revision, row.lease)
+    if (!traces) {
+      if (await release.first()) stats.failed++
+      return
+    }
+    const [released] = (await db.batch([
+      release,
+      db
+        .prepare(
+          `INSERT INTO paper_test_events(owner,recorded,kind,payload)
+        SELECT owner,?,CASE WHEN changes()=1 THEN 'FAILED' ELSE 'LOST' END,? FROM paper_test_accounts WHERE owner=?`,
+        )
+        .bind(
+          at,
+          encodeReceipt({ claim, retryAt, reason: scanFailure(e), traces, reads: reads.stats() }),
+          row.owner,
+        ),
+    ])) as { results: unknown[] }[]
+    if (released.results.length) stats.failed++
+  }
 }
 
 export async function accountApi(request: Request, env: AccountEnv, site: string, peer = 'shared') {

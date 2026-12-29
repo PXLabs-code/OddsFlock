@@ -1034,6 +1034,36 @@ test('trigger fields are all present or all absent and must pair across the clai
   }
 })
 
+test('pooled claims require the same bounded scheduler and identity on claim and result', () => {
+  const wake = {
+    wake: 'paper-clock',
+    pulseId: '33333333-3333-4333-a333-333333333333',
+    wokenAt: start + 199,
+    pool: 5,
+    batch: 100,
+  }
+  const f = fixture()
+  Object.assign(f.claim, wake)
+  Object.assign(f.scanned, { cadenceSeconds: 20, due: start + 224 })
+  assert.deepEqual(f.audit().accounts[0].errors, [])
+  for (const change of [
+    { batch: 101 },
+    { pool: 6, batch: 1 },
+    { pool: '5' },
+    { wake: 'account-get', batch: 1 },
+    { wake: 'server', batch: 1 },
+    { pulseId: null },
+  ]) {
+    const bad = fixture()
+    Object.assign(bad.claim, wake, change)
+    assert(bad.audit().accounts[0].errors.includes('CLAIM_TRIGGER'))
+  }
+  Object.assign(f.claim, { batch: 1 })
+  f.scanned.claim = { ...f.claim }
+  Reflect.deleteProperty(f.scanned.claim, 'pool')
+  assert(f.audit().accounts[0].errors.includes('CLAIM_TRIGGER'))
+})
+
 test('RPC timeout diagnostics admit only observed bounded fields on blocked public sells', () => {
   const f = fixture()
   const plans = [f.a, { ...f.b, warning: true }]
@@ -1057,7 +1087,29 @@ test('RPC timeout diagnostics admit only observed bounded fields on blocked publ
       f.observer,
     )
   }
+  const error = { stage: 'BALANCES', node: 'PUBLICNODE', method: 'eth_call', code: -32602 }
+  const blocked = { kind: 'UNOBSERVED', reason: 'UNAVAILABLE' }
+  const accepted = check({ ...blocked, rpcErrors: [error, { ...error, method: 'eth_getStorageAt' }] })
+  assert.deepEqual(accepted.accounts[0].errors, [])
+  assert.equal(accepted.plans[1].transport['polygon_rpc_BALANCES_PUBLICNODE_eth_call_-32602'], 1)
+  for (const rpcErrors of [
+    [],
+    null,
+    [null],
+    [error, error],
+    [error, { ...error, stage: 'CODE', method: 'eth_getCode' }],
+    [{ ...error, message: secret }],
+    [{ ...error, code: 429 }],
+    [{ ...error, stage: 'RECEIPT' }],
+    [{ ...error, method: secret }],
+    [{ ...error, node: 'BOTH' }],
+  ]) {
+    const out = check({ ...blocked, rpcErrors })
+    assert(out.accounts[0].errors.includes('SALE_PROOF'))
+    assert(!JSON.stringify(out).includes(secret))
+  }
   const proof = { kind: 'UNOBSERVED', reason: 'TIMEOUT' }
+  assert(check({ ...proof, rpcErrors: [error] }).accounts[0].errors.includes('SALE_PROOF'))
   assert.deepEqual(check(proof).accounts[0].errors, [])
   const ok = check({ ...proof, timeout: detail })
   assert.deepEqual(ok.accounts[0].errors, [])

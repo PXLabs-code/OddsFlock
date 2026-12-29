@@ -21,9 +21,23 @@ export type SaleTimeout = {
   elapsedMs: number
   limitMs: number
 }
+export type SaleRpcError = {
+  stage: SaleTimeout['stage']
+  node: Exclude<SaleTimeout['node'], 'BOTH'>
+  method:
+    | 'eth_chainId'
+    | 'eth_getBlockByNumber'
+    | 'eth_getTransactionReceipt'
+    | 'eth_call'
+    | 'eth_getStorageAt'
+    | 'eth_getLogs'
+    | 'eth_getCode'
+  code: -32602
+}
 export type InventoryProof =
-  | { kind: 'UNOBSERVED'; reason: Exclude<Missing, 'TIMEOUT'> }
+  | { kind: 'UNOBSERVED'; reason: Exclude<Missing, 'TIMEOUT' | 'UNAVAILABLE'> }
   | { kind: 'UNOBSERVED'; reason: 'TIMEOUT'; timeout?: SaleTimeout }
+  | { kind: 'UNOBSERVED'; reason: 'UNAVAILABLE'; rpcErrors?: SaleRpcError[] }
   | { kind: 'SETTLED'; payout: number }
   | {
       kind: 'POLYGON'

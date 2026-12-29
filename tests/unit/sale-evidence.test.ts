@@ -579,7 +579,9 @@ test('same-time activity without a demonstrated source order keeps its prior cur
 })
 
 type Mode =
-  | 'archive'
+  | 'manager'
+  | 'precision'
+  | 'changed-header'
   | 'reorg'
   | 'finality'
   | 'duplicate'
@@ -591,10 +593,12 @@ type Mode =
   | 'cooldown'
   | 'unbalanced'
 function transport(t: TestContext, mode: Mode) {
-  const f = evidence()
+  const managed = mode === 'manager'
+  const f = evidence(managed)
   let ms = (at + 10) * 1000 + 501
   t.mock.method(Date, 'now', () => ms)
   const calls: string[] = []
+  const methods: string[][] = []
   const violations: string[] = []
   const timers: { limit: number; timer: AbortController }[] = []
   if (mode === 'code-timeout')
@@ -607,6 +611,7 @@ function transport(t: TestContext, mode: Mode) {
     const host = new URL(raw).hostname
     const input = JSON.parse(String(init.body)) as { method: string; id: number; params: unknown[] }[]
     calls.push(host)
+    methods.push(input.map((v) => v.method))
     if (
       !['polygon.drpc.org', 'polygon-bor-rpc.publicnode.com'].includes(host) ||
       init.method !== 'POST' ||
@@ -627,6 +632,7 @@ function transport(t: TestContext, mode: Mode) {
             'eth_call',
             'eth_getLogs',
             'eth_getCode',
+            'eth_getStorageAt',
           ].includes(v.method),
       )
     )
@@ -634,7 +640,7 @@ function transport(t: TestContext, mode: Mode) {
     if (mode === 'cooldown') return new Response(null, { status: 429, headers: { 'Retry-After': '31' } })
     if (mode === 'timeout') throw new DOMException('test', 'TimeoutError')
     const other = host === 'polygon-bor-rpc.publicnode.com'
-    if (mode === 'balance-timeout' && !other && input.some((call) => call.method === 'eth_getLogs')) {
+    if (mode === 'balance-timeout' && !other && input.some((call) => call.method === 'eth_call')) {
       ms += 63
       throw new DOMException('private upstream detail', 'TimeoutError')
     }
@@ -662,27 +668,68 @@ function transport(t: TestContext, mode: Mode) {
         mode === 'finality' ? f.head : f.final,
         mode === 'reorg' && other ? { ...f.receipt, blockHash: id(60) } : f.receipt,
       ]
-    } else if (input[1].method === 'eth_getBlockByNumber') {
-      results = [...f.rows]
-      if (mode === 'unbalanced' && other) results[5] = id(1)
-      const balance = { to: candidates.ctf, data: '0x00fdd58e' + words(wallet, f.sale.token).slice(2) }
+    } else if (input[1].method === 'eth_call') {
+      results = [f.head, id(6), ...f.rows.slice(4)]
+      if (mode === 'unbalanced' && other) results[3] = id(1)
+      if (mode === 'precision' && other) results[1] = id(5)
+      const token = managed ? candidates.manager : candidates.ctf
+      const alternate = managed ? candidates.ctf : candidates.manager
+      const data = '0x00fdd58e' + words(wallet, f.sale.token).slice(2)
+      const { number: tag } = f.head,
+        { number: previous } = f.previous
       if (
-        JSON.stringify(input[4].params) !== JSON.stringify([balance, f.previous.number]) ||
-        JSON.stringify(input[5].params) !== JSON.stringify([balance, f.head.number])
+        JSON.stringify(input.slice(0, 6).map((c) => c.params)) !==
+        JSON.stringify([
+          [tag, false],
+          [{ to: candidates.pUSD, data: '0x313ce567' }, tag],
+          [{ to: token, data }, previous],
+          [{ to: token, data }, tag],
+          [{ to: alternate, data }, previous],
+          [{ to: alternate, data }, tag],
+        ])
       )
         violations.push('balance height')
+      if (managed) {
+        const slots = input.slice(6).map(({ params }) => [params[0], params[2]])
+        if (
+          JSON.stringify(slots) !==
+          JSON.stringify(
+            [tag, previous].flatMap((height) =>
+              [candidates.manager, candidates.v3].map((address) => [address, height]),
+            ),
+          )
+        )
+          violations.push('slot height')
+        // Both witnesses agree, but these are not the reviewed implementations.
+        results.push(id(1000), id(1001), id(1000), id(1001))
+      }
     } else {
       // Structurally valid answers from both providers are insufficient if
       // both return deployment code that does not match the reviewed release.
-      results = [f.head, id(6), '0x01', '0x01', '0x02', '0x02']
+      results = [...f.rows.slice(0, 4), '0x01', '0x01', '0x02', '0x02']
+      if (mode === 'changed-header' && other) results[0] = { ...f.head, parentHash: id(901) }
+      const { number: tag } = f.head,
+        { number: previous } = f.previous
+      const filter = [topics.single, topics.batch]
+      const logs = (topics: unknown[]) => [{ fromBlock: tag, toBlock: tag, topics }]
+      if (
+        JSON.stringify(input.map((c) => c.params)) !==
+        JSON.stringify([
+          [tag, false],
+          [previous, false],
+          logs([filter, null, words(wallet)]),
+          logs([filter, null, null, words(wallet)]),
+          [candidates.ctf, previous],
+          [candidates.ctf, tag],
+          [candidates.v2, previous],
+          [candidates.v2, tag],
+        ])
+      )
+        violations.push('code or logs')
     }
     return Response.json(
       input
-        .map(({ id: i }) =>
-          mode === 'archive' && other && i === 4
-            ? { jsonrpc: '2.0', id: i, error: { code: -32602, message: 'redact fixture reason' } }
-            : { jsonrpc: '2.0', id: mode === 'duplicate' ? 0 : i, result: results[i] },
-        )
+        .map(({ id: i }) => ({ jsonrpc: '2.0', id: mode === 'duplicate' ? 0 : i, result: results[i] }))
         .reverse(),
     )
   })
@@ -690,14 +737,134 @@ function transport(t: TestContext, mode: Mode) {
   return {
     f,
     calls,
+    methods,
     advance: (n: number) => {
       ms += n
     },
   }
 }
 
-test('two accounts in a tick share one bounded dual-provider read and reject unpinned code', async (t) => {
+// Wrap only the synthetic RPC transport installed by transport() or replay().
+// Responses are reversed to catch any reliance on array order rather than id.
+function rpcFaults(t: TestContext, fault: (method: string, other: boolean, i: number) => unknown) {
+  const original = globalThis.fetch
+  t.mock.method(globalThis, 'fetch', async (raw: string, init: RequestInit) => {
+    const calls = JSON.parse(String(init.body)) as { method: string }[]
+    const other = new URL(raw).hostname === 'polygon-bor-rpc.publicnode.com'
+    const response = await original(raw, init)
+    const rows = (await response.json()) as { id: number }[]
+    return Response.json(
+      rows.map((row) => {
+        const code = fault(calls[row.id].method, other, row.id)
+        if (code === undefined) return row
+        return {
+          jsonrpc: '2.0',
+          id: row.id,
+          error: { code, message: 'archive fixture only', data: wallet, method: 'untrusted' },
+        }
+      }),
+    )
+  })
+}
+
+test('the managed issuer queries all four historical slots before rejecting an unreviewed implementation', async (t) => {
+  const { f, methods } = transport(t, 'manager')
+  const proof = await saleReader(createScanBatch())(wallet, f.sale)
+  assert.deepEqual(proof, { kind: 'UNOBSERVED', reason: 'INVALID' })
+  assert.deepEqual(
+    methods.map((v) => v.length),
+    [3, 3, 10, 10],
+  )
+  for (const batch of methods.slice(2))
+    assert.deepEqual(batch, [
+      'eth_getBlockByNumber',
+      ...Array(5).fill('eth_call'),
+      ...Array(4).fill('eth_getStorageAt'),
+    ])
+})
+
+for (const [mode, stage, methods, count] of [
+  ['runtime', 'RECEIPT', ['eth_getTransactionReceipt'], 2],
+  ['manager', 'BALANCES', ['eth_call', 'eth_getStorageAt'], 4],
+  ['runtime', 'CODE', ['eth_getLogs', 'eth_getCode'], 6],
+] as const)
+  test('the RPC error report uses only local method and node names for ' + stage, async (t) => {
+    const { f, calls } = transport(t, mode)
+    rpcFaults(t, (method, other) =>
+      other && methods.some((name) => name === method) ? -32602 : undefined,
+    )
+    assert.deepEqual(await saleReader(createScanBatch())(wallet, f.sale), {
+      kind: 'UNOBSERVED',
+      reason: 'UNAVAILABLE',
+      rpcErrors: methods.map((method) => ({ stage, node: 'PUBLICNODE', method, code: -32602 })),
+    })
+    assert.equal(calls.length, count)
+  })
+
+test('an RPC error needs an exact numeric code', async (t) => {
+  const { f } = transport(t, 'runtime')
+  rpcFaults(t, (method) => (method === 'eth_call' ? '-32602' : undefined))
+  assert.deepEqual(await saleReader(createScanBatch())(wallet, f.sale), {
+    kind: 'UNOBSERVED',
+    reason: 'UNAVAILABLE',
+  })
+})
+
+test('duplicate RPC response ids never justify method attribution', async (t) => {
+  const { f } = transport(t, 'duplicate')
+  rpcFaults(t, () => -32602)
+  assert.deepEqual(await saleReader(createScanBatch())(wallet, f.sale), {
+    kind: 'UNOBSERVED',
+    reason: 'INVALID',
+  })
+})
+
+test('a PublicNode timeout outranks an error on the other provider', async (t) => {
+  const { f, calls } = transport(t, 'manager')
+  rpcFaults(t, (method, other) => {
+    if (method !== 'eth_getStorageAt') return
+    if (other) throw new DOMException('private node detail', 'TimeoutError')
+    return -32602
+  })
+  assert.deepEqual(await saleReader(createScanBatch())(wallet, f.sale), {
+    kind: 'UNOBSERVED',
+    reason: 'TIMEOUT',
+    timeout: { stage: 'BALANCES', node: 'PUBLICNODE', elapsedMs: 0, limitMs: 2700 },
+  })
+  assert.equal(calls.length, 4)
+})
+
+test('a later rate error in an unordered response still fences the next tick', async (t) => {
+  const { f, calls } = transport(t, 'manager')
+  const { db } = store(t)
+  rpcFaults(t, (method, other, i) => {
+    if (other && method === 'eth_getStorageAt') return i === 6 ? -32005 : -32602
+  })
+  for (let i = 0; i < 2; i++)
+    assert.deepEqual(await saleReader(createScanBatch(), db)(wallet, f.sale), {
+      kind: 'UNOBSERVED',
+      reason: 'COOLDOWN',
+    })
+  assert.equal(calls.length, 4)
+})
+
+test('the combined code and logs response keeps its one MiB limit', async (t) => {
   const { f, calls } = transport(t, 'runtime')
+  const original = globalThis.fetch
+  t.mock.method(globalThis, 'fetch', async (raw: string, init: RequestInit) => {
+    const response = await original(raw, init)
+    if (String(init.body).includes('eth_getCode')) response.headers.set('Content-Length', '1048577')
+    return response
+  })
+  assert.deepEqual(await saleReader(createScanBatch())(wallet, f.sale), {
+    kind: 'UNOBSERVED',
+    reason: 'UNAVAILABLE',
+  })
+  assert.equal(calls.length, 6)
+})
+
+test('two accounts in a tick share one bounded dual-provider read and reject unpinned code', async (t) => {
+  const { f, calls, methods } = transport(t, 'runtime')
   const tick = createScanBatch()
   const x = saleReader(tick),
     y = saleReader(tick)
@@ -705,6 +872,20 @@ test('two accounts in a tick share one bounded dual-provider read and reject unp
   for (const proof of result) assert.deepEqual(proof, { kind: 'UNOBSERVED', reason: 'INVALID' })
   assert.equal(calls.filter((h) => h === 'polygon.drpc.org').length, 3)
   assert.equal(calls.filter((h) => h === 'polygon-bor-rpc.publicnode.com').length, 3)
+  assert.deepEqual(
+    methods,
+    [
+      ['eth_chainId', 'eth_getBlockByNumber', 'eth_getTransactionReceipt'],
+      ['eth_getBlockByNumber', ...Array(5).fill('eth_call')],
+      [
+        'eth_getBlockByNumber',
+        'eth_getBlockByNumber',
+        'eth_getLogs',
+        'eth_getLogs',
+        ...Array(4).fill('eth_getCode'),
+      ],
+    ].flatMap((group) => [group, group]),
+  )
   await y(wallet, f.sale)
   assert.equal(calls.length, 6)
   await x(addr(905), f.sale)
@@ -715,7 +896,8 @@ test('two accounts in a tick share one bounded dual-provider read and reject unp
 
 for (const [mode, reason, count] of [
   ['network', 'INVALID', 2],
-  ['archive', 'UNAVAILABLE', 4],
+  ['precision', 'INVALID', 4],
+  ['changed-header', 'INVALID', 6],
   ['unbalanced', 'INVALID', 4],
   ['finality', 'UNFINALIZED', 2],
   ['duplicate', 'INVALID', 2],
@@ -882,11 +1064,11 @@ async function replay(t: TestContext, count = 4, warm = count) {
       throw new DOMException('private fixture field', 'TimeoutError')
     if (changes.throttle) return new Response(null, { status: 429, headers: { 'Retry-After': '31' } })
     if (changes.expire) now = at + 40 + saleLifetime
-    if (calls.some(({ method }) => method === 'eth_call'))
-      return Response.json(calls.map(({ id }) => ({ id, jsonrpc: '2.0', error: { code: -32602 } })))
     return Response.json(
       calls.map(({ id: index, method, params }) => {
         const other = url.hostname === 'polygon-bor-rpc.publicnode.com'
+        if (method === 'eth_call')
+          return { id: index, jsonrpc: '2.0', error: { code: -32602, message: 'not retained' } }
         let result: unknown
         if (method === 'eth_chainId') result = '0x89'
         else if (method === 'eth_getBlockByNumber') {
@@ -925,6 +1107,30 @@ async function replay(t: TestContext, count = 4, warm = count) {
     },
   }
 }
+
+test('a four-sale recheck emits at most six provider and method pairs without updating the cache', async (t) => {
+  const { db, fixtures, sqlite, starts } = await replay(t)
+  const original = sqlite.prepare('SELECT * FROM discovery_cache ORDER BY cache_key').all()
+  rpcFaults(t, () => -32602)
+  const sales = fixtures.map((f) => f.sale)
+  const read = saleReader(createScanBatch(), db)
+  const expected = ['DRPC', 'PUBLICNODE'].flatMap((node) =>
+    ['eth_chainId', 'eth_getBlockByNumber', 'eth_getTransactionReceipt'].map((method) => ({
+      stage: 'RECHECK',
+      node,
+      method,
+      code: -32602,
+    })),
+  )
+  for (const [i, sale] of sales.entries())
+    assert.deepEqual(await read(wallet, sale, sales.slice(i + 1)), {
+      kind: 'UNOBSERVED',
+      reason: 'UNAVAILABLE',
+      rpcErrors: expected,
+    })
+  assert.deepEqual(starts, [10, 10])
+  assert.deepEqual(sqlite.prepare('SELECT * FROM discovery_cache ORDER BY cache_key').all(), original)
+})
 
 test('a timed-out recheck preserves the cursor and never exposes RPC details', async (t) => {
   const { run, changes, starts } = await replay(t, 2)
@@ -1035,13 +1241,22 @@ test('throttled rechecks share only the Polygon deadline and preserve its reason
 test('a cold tick rechecks the first two sales together and reaches a third without partial execution', async (t) => {
   const { db, fixtures, run, starts, start, advance } = await replay(t, 3, 2)
   const first = await run()
-  assert.deepEqual(starts, [6, 6, 3, 3, 8, 8])
+  assert.deepEqual(starts, [6, 6, 3, 3, 6, 6])
   assert.equal(first.trace.status, 'BLOCKED')
   assert.deepEqual(
     first.trace.events.map((e) => e.inventoryProof?.kind),
     ['POLYGON', 'POLYGON', 'UNOBSERVED'],
   )
-  assert.deepEqual(first.trace.events[2].inventoryProof, { kind: 'UNOBSERVED', reason: 'UNAVAILABLE' })
+  assert.deepEqual(first.trace.events[2].inventoryProof, {
+    kind: 'UNOBSERVED',
+    reason: 'UNAVAILABLE',
+    rpcErrors: ['DRPC', 'PUBLICNODE'].map((node) => ({
+      stage: 'BALANCES',
+      node,
+      method: 'eth_call',
+      code: -32602,
+    })),
+  })
   assert.equal(first.lines.length, 0)
   assert.equal(first.a.lots[0].shares, 40 * unit)
   assert.equal(first.plan.checked, at - 60)
@@ -1050,7 +1265,7 @@ test('a cold tick rechecks the first two sales together and reaches a third with
   await stage(db, fixtures[2], start)
   advance(60)
   const next = await run()
-  assert.deepEqual(starts, [6, 6, 3, 3, 8, 8, 8, 8])
+  assert.deepEqual(starts, [6, 6, 3, 3, 6, 6, 8, 8])
   assert.equal(next.trace.status, 'SCANNED')
   assert.equal(next.lines.length, 3)
   assert.equal(next.a.lots[0].shares, 16_875_000)
