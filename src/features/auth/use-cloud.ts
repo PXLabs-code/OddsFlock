@@ -53,8 +53,11 @@ async function api(body?: object) {
     redirect: 'error',
     signal: AbortSignal.timeout(30000),
   })
+  if (!r.ok) {
+    const failure = await r.json().catch(() => null)
+    throw Object.assign(Error(failure?.error || '账户操作失败'), { status: r.status })
+  }
   const data = await r.json()
-  if (!r.ok) throw Object.assign(Error(data.error || '账户操作失败'), { status: r.status })
   if (location.protocol !== 'https:') delete data.passwordEnabled
   if (
     data.status === 'active' &&
@@ -112,6 +115,8 @@ export function useCloud() {
     try {
       let result = await api(body)
       if (id !== sequence.current) return false
+      if (body?.action === 'logout' && (result.status !== 'anonymous' || result.authenticated))
+        throw Error('LOGOUT_RECEIPT')
       authenticated = result.authenticated === true
       if (password && !authenticated) throw Error('AUTH_RECEIPT')
       if (authenticated) {
@@ -141,21 +146,47 @@ export function useCloud() {
     } catch (e) {
       if (id === sequence.current) {
         const status = (e as { status?: number }).status
-        setError(status && e instanceof Error ? e.message : '账户服务暂时不可用，请稍后重试。')
-        if (authenticated) {
-          // The server may already have revoked this tab's previous session.
-          // Retire its private data even when the confirmation GET failed.
+        const uncertain =
+          !authenticated &&
+          (body?.action === 'password-set' || body?.action === 'logout') &&
+          !(status && status >= 400 && status < 500)
+        const message = status && e instanceof Error ? e.message : '账户服务暂时不可用，请稍后重试。'
+        setError(uncertain ? '' : message)
+        if (authenticated || uncertain) {
+          // The server may have revoked this session even if the POST receipt
+          // was lost. Retire private views in every tab before reading it back.
           setData(undefined)
           setProfile(undefined)
+          announce(undefined)
           notifySession(updates.current)
         }
-        if (status === 409 || (status === 401 && (authenticated || body?.action !== 'password-login'))) {
+        if (
+          uncertain ||
+          status === 409 ||
+          (status === 401 && (authenticated || body?.action !== 'password-login'))
+        ) {
           if (!authenticated && status === 401) {
             setData(undefined)
             setProfile(undefined)
           }
           const current = await api().catch(() => null)
           if (id === sequence.current) {
+            if (uncertain) {
+              if (
+                current?.status !== 'anonymous' &&
+                !(current?.status === 'active' && current.sessionId)
+              ) {
+                setError('操作结果未确认，请重新读取账户。')
+                return false
+              }
+              if (body?.action === 'logout' && current.status === 'anonymous') setLogin(false)
+              else
+                setError(
+                  body?.action === 'logout'
+                    ? '退出结果未确认，当前仍处于登录状态。'
+                    : '密码更新结果未确认，请核对当前账户状态。',
+                )
+            }
             setProfile(current ?? undefined)
             setData(current?.status === 'active' ? current : undefined)
           }

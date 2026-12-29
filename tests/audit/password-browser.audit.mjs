@@ -82,10 +82,12 @@ async function setup(t, engine) {
       const chunks = []
       for await (const chunk of req) chunks.push(chunk)
       const body = Buffer.concat(chunks)
+      let operation = req.method
       if (body.length) {
         assert.equal(url.pathname, '/api/paper/')
         assert.equal(url.search, '')
         const input = JSON.parse(body.toString())
+        operation = input.action
         events.posts.push(input.action)
         if (input.action === 'password-set')
           assert.deepEqual(Object.keys(input).sort(), ['action', 'password', 'sessionId'])
@@ -106,6 +108,8 @@ async function setup(t, engine) {
         events.profile(data)
         bytes = Buffer.from(JSON.stringify(data))
       }
+      if (url.pathname === '/api/paper/' && events.onReply)
+        bytes = (await events.onReply(operation, reply.status)) ?? bytes
       res.writeHead(reply.status, Object.fromEntries(reply.headers)).end(bytes)
     } catch {
       events.failed++
@@ -283,6 +287,63 @@ for (const engine of [chromium, firefox, webkit]) {
     },
   )
 }
+
+test('lost password and logout receipts retire both private views before GET without replaying a POST', async (t) => {
+  const { open, verify, events } = await setup(t, chromium)
+  const page = await open()
+  await verify(page)
+  await button(page, '我的账户').click()
+  const dialog = page.getByRole('dialog')
+  await passwordFields(dialog, secret())
+  const peer = await open()
+  const previous = peer.getByRole('dialog')
+  await field(previous, '新密码').fill(secret())
+
+  async function interrupt(action, label) {
+    const release = Promise.withResolvers()
+    let committed = false
+    events.onReply = async (operation, status) => {
+      if (operation === action && status === 200) {
+        committed = true
+        // Preserve the Worker's Set-Cookie and corrupt only its acknowledgement.
+        return Buffer.from(action === 'password-set' ? '{' : '{}')
+      }
+      if (committed && operation === 'GET') await release.promise
+    }
+    const confirming = (tab) =>
+      tab.waitForRequest(
+        (req) => committed && req.method() === 'GET' && new URL(req.url()).pathname === '/api/paper/',
+      )
+    try {
+      await Promise.all([confirming(page), confirming(peer), button(dialog, label).click()])
+      await dialog.getByText('正在读取账户…').waitFor()
+      await previous.waitFor({ state: 'hidden' })
+      for (const tab of [page, peer]) {
+        assert.equal(await button(tab, '我的账户').count(), 0)
+        assert.equal(await tab.locator('input[type=password]').count(), 0)
+      }
+    } finally {
+      events.onReply = null
+      release.resolve()
+    }
+  }
+
+  await interrupt('password-set', '设置密码')
+  await dialog.getByText(/已设置密码/).waitFor()
+  await dialog
+    .getByRole('alert')
+    .filter({ hasText: /密码更新结果未确认/ })
+    .waitFor()
+  assert.equal(await page.locator('.login-notice').count(), 0)
+  await button(peer, '我的账户').click()
+  await previous.getByText(/已设置密码/).waitFor()
+  await interrupt('logout', '退出登录')
+  await dialog.waitFor({ state: 'hidden' })
+  for (const tab of [page, peer]) await button(tab, '登录 / 注册').waitFor()
+  assert.deepEqual(events.posts, ['send', 'verify', 'password-set', 'logout'])
+  assert.equal(events.external, 0)
+  assert.equal(events.failed, 0)
+})
 
 test('legacy capability, short setup window and managed-account UI stay closed to password edits', async (t) => {
   const { env, open, verify, events } = await setup(t, chromium)

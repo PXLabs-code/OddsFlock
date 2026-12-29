@@ -23,6 +23,7 @@ const rules = {
 }
 const empty = { capital: 1e9, cash: 1e9, realized: 0, cost: 0, positions: 0 }
 const balances = { ...empty, cash: 988e6, realized: 500000, cost: 12500000, positions: 1 }
+const noTiming = { n: 0, min: null, p50: null, p95: null, max: null, within60Seconds: 0 }
 
 function trade(offset: number, side = 'BUY') {
   const transaction = '0x' + offset.toString(16).padStart(64, '0')
@@ -266,6 +267,8 @@ test('paper ledger replay across history chunks, source hashes, endpoint and fir
   assert.deepEqual(a.errors, [])
   assert.equal(a.status, 'CONSISTENT')
   assert.deepEqual(a.rereads, { events: 7, history: 2 })
+  assert.equal(a.passwordLoginReceipts, 1)
+  assert.equal(out.accounts[1].passwordLoginReceipts, 0)
   assert.equal(a.historyChunks, 2)
   assert.equal(a.claimDelaySeconds, 139)
   assert.equal(order.observation.comparison, null)
@@ -291,6 +294,8 @@ test('paper ledger replay across history chunks, source hashes, endpoint and fir
   })
   assert.equal(publicPlan.observation.afterStop, 1)
   assert.equal(out.channels[activity].newRows, 3)
+  assert.equal(publicPlan.events[2].fillTiming, null)
+  assert.deepEqual(out.channels[orders].fillTiming.sourceToRecordedSeconds, noTiming)
   const json = JSON.stringify(out)
   for (const privateValue of [
     secret,
@@ -301,6 +306,28 @@ test('paper ledger replay across history chunks, source hashes, endpoint and fir
     'marketRef',
   ])
     assert(!json.includes(privateValue))
+})
+
+test('fill times use inclusive 60 seconds and login receipts are counted once per distinct ID', () => {
+  const f = fixture()
+  f.events.splice(2, 0, f.event(6, 'PASSWORD_LOGIN', -19))
+  const trades = [trade(143), trade(144, 'SELL'), trade(145)]
+  for (const [i, row] of trades.entries()) {
+    const fields = { sourceRef: row.sourceRef, sourceAt: row.at }
+    Object.assign(f.entries[i], fields)
+    Object.assign(f.trace.events[i], fields)
+  }
+  f.observer[1] = observe(second, trades.reverse())
+  const out = reconcileFollow([f.snapshot, f.snapshot, f.last], f.observer)
+  assert.equal(out.accounts[0].status, 'CONSISTENT')
+  assert.equal(out.accounts[0].passwordLoginReceipts, 2)
+  assert.equal(out.denominators.loggedIn, 1)
+  const timing = out.channels[activity].fillTiming
+  assert.deepEqual(timing.sourceToRecordedSeconds, {
+    n: 2, min: 60, p50: 60, p95: 61, max: 61, within60Seconds: 1,
+  })
+  assert.equal(timing.sourceToDiscoverySeconds.within60Seconds, 2)
+  assert.equal(timing.discoveryToRecordedSeconds.n, 2)
 })
 
 test('pulsing, enrollment or a due time does not prove a claim or any covered row', () => {
@@ -348,6 +375,7 @@ test('reject duplicated source over different chunks, altered reread and individ
   ])
     assert(out.accounts[0].errors.includes(k), k)
   assert.equal(out.accounts[0].duplicateSources, 1)
+  assert.deepEqual(out.channels[activity].fillTiming.sourceToRecordedSeconds, noTiming)
   assert.equal(out.plans[1].observation.comparison?.notSeen, 0)
 })
 
@@ -365,7 +393,12 @@ test('failed and lost speculative fills stay separate from committed ledger and 
     }),
     f.event(18, 'CLAIMED', 250, next),
     f.event(19, 'STOPPED', 251),
-    f.event(21, 'LOST', 252, { claim: next, retryAt: start + 282, reason: 'LEASE_LOST', traces: [] }),
+    f.event(21, 'LOST', 252, {
+      claim: next,
+      retryAt: start + 282,
+      reason: 'LEASE_LOST',
+      traces: [{ ...f.trace, startedAt: start + 250, discoveredAt: start + 251, finishedAt: start + 251 }],
+    }),
   ]
   const progress = { ...f.progress, ...empty, plans: [f.a, f.b], revision: 3 }
   const result = reconcileFollow(
@@ -383,6 +416,9 @@ test('failed and lost speculative fills stay separate from committed ledger and 
   assert.equal(p.state, 'NO_COMMIT')
   assert.equal(p.firstDiscoveryDelaySeconds, 196)
   assert.equal(p.events[0].firstCommittedDiscoveryAt, null)
+  assert.equal(p.events[0].nonCommitAttempts, 2)
+  for (const event of p.events) assert.equal(event.fillTiming, null)
+  assert.deepEqual(result.channels[activity].fillTiming.sourceToRecordedSeconds, noTiming)
   assert.equal(p.confirmedThrough, f.b.since)
   assert.equal(p.observation.comparison?.notSeen, 0)
 })
@@ -421,6 +457,16 @@ test('incomplete trace, unfinished paging, missing history, stale source or ambi
     if (key === 'claim') f.events.splice(4, 1)
     const out = f.audit()
     const p = out.plans[1]
+    if (key === 'open') {
+      assert(out.accounts[0].gaps.includes('NO_FINAL_STOP'))
+      assert.equal(out.channels[activity].fillTiming.sourceToRecordedSeconds.n, 2)
+      assert.equal(out.channels[activity].reconciledFills, 0)
+      assert.equal(p.observation.comparison?.unknown, 2)
+    }
+    if (key === 'history') {
+      assert(out.accounts[0].errors.includes('MISSING_LEDGER_ENTRY'))
+      assert.deepEqual(out.channels[activity].fillTiming.sourceToRecordedSeconds, noTiming)
+    }
     assert.equal(p.observation.comparison?.notSeen, 0, key)
     assert(out.accounts[0].status !== 'CONSISTENT' || !p.observation.complete, key)
   }
@@ -534,6 +580,31 @@ test('a blocked attempt may be observed before a later checkpoint without ever b
   assert.equal(out.plans[1].observation.comparison?.attemptOnly, 1)
   assert.equal(out.plans[1].observation.comparison?.notSeen, 0)
   assert.deepEqual(out.channels[activity].transport, { inventory_429: 1, book_503: 1, book_TIMEOUT: 1 })
+  assert.equal(out.plans[1].events.at(-1)?.fillTiming, null)
+
+  // Retry the same signal. The successful event is discovered later and the
+  // database records its batch two seconds after the ledger is calculated.
+  Object.assign(delayed.events[0], { sourceRef: trade(7).sourceRef, sourceAt: start + 7 })
+  for (const chunk of f.history) chunk.recorded += 2
+  f.events.find((e) => e.id === 25)!.recorded += 2
+  f.scanned.due += 2
+  const retried = f.audit()
+  assert.equal(retried.accounts[0].status, 'CONSISTENT')
+  const buy = retried.plans[1].events[0]
+  assert.equal(buy.committedDelaySeconds, 56)
+  assert.equal(buy.ledgerAt, start + 204)
+  assert.deepEqual(buy.fillTiming, {
+    discoveredAt: start + 203,
+    recordedAt: start + 206,
+    sourceToDiscoverySeconds: 196,
+    discoveryToRecordedSeconds: 3,
+    sourceToRecordedSeconds: 199,
+  })
+  assert.deepEqual(retried.channels[activity].fillTiming.discoveryToRecordedSeconds, {
+    n: 2, min: 3, p50: 3, p95: 3, max: 3, within60Seconds: 2,
+  })
+  assert.equal(retried.channels[activity].fillTiming.sourceToDiscoverySeconds.max, 196)
+  assert.equal(retried.channels[activity].fillTiming.sourceToRecordedSeconds.max, 199)
 })
 
 test('a settlement clears remaining basis, is never counted as a copied fill and may return zero', () => {
@@ -652,6 +723,8 @@ test('public activity can have only silent skips and no change to account funds'
   const out = reconcileFollow([snapshot], [f.observer[0], observe(second, [sale])])
   assert.deepEqual(out.accounts[0].errors, [])
   assert.equal(out.plans[1].state, 'SILENT_SKIPS')
+  assert.deepEqual(out.channels[activity].fillTiming.sourceToRecordedSeconds, noTiming)
+  assert.equal(out.plans[1].events[0].fillTiming, null)
   assert.equal(out.plans[1].skipped, 0)
   assert.deepEqual(out.plans[1].silentReasons, { SALE_WITHOUT_HOLDING: 1 })
   assert.equal(out.denominators.accountsWithFills, 0)
@@ -819,6 +892,7 @@ test('legacy public samples keep every linked fill, separate real history-only r
     assert.equal(out.denominators.committedFollowFills, 4)
     assert.equal(p.events.length, 100)
     assert.equal(out.channels[activity].discoveryDelaySeconds.samples, 100)
+    assert.equal(out.channels[activity].fillTiming.sourceToRecordedSeconds.n, 3)
     assert.deepEqual(p.historyOnly, [
       {
         sourceRef: f.close.sourceRef,

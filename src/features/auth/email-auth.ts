@@ -66,9 +66,12 @@ async function send(env: AccountEnv, email: string, emailTag: string) {
       .all()
     return error('暂时无法确认邮件投递，请稍后重新获取验证码。', 502)
   }
+  // A password change can clear this digest while the relay is delivering the code.
   const available = await db
-    .prepare('UPDATE paper_verification SET expires=? WHERE owner=? AND challenge=? RETURNING owner')
-    .bind(at + 600, owner, challenge)
+    .prepare(
+      'UPDATE paper_verification SET expires=? WHERE owner=? AND challenge=? AND digest=? RETURNING owner',
+    )
+    .bind(at + 600, owner, challenge, digest)
     .first()
   if (!available) return error('请重新获取验证码。', 409)
   return result({ sent: true })

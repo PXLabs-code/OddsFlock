@@ -617,6 +617,7 @@ function newPlan(s, p, observer) {
           side,
           firstDiscoveredAt: null,
           firstCommittedDiscoveryAt: null,
+          fillTiming: null,
           result: null,
           ledgerAt: null,
           nonCommitAttempts: 0,
@@ -688,8 +689,18 @@ function newPlan(s, p, observer) {
         (fills.has(action) && (book !== 'READY' || (action === 'FOLLOW_BUY') !== (side === 'BUY')))
       )
         errors.add('TRACE_ENTRY')
-      else if (fills.has(action) && row.shares > 0) linkedFills++
-      else if (!fills.has(action)) linkedSkips++
+      else if (fills.has(action) && row.shares > 0) {
+        linkedFills++
+        // A previous blocked plan can have a committed discovery of this
+        // signal. Use only the scan that actually wrote the matched fill.
+        r.fillTiming = {
+          discoveredAt: t.discoveredAt,
+          recordedAt: e.recorded,
+          sourceToDiscoverySeconds: t.discoveredAt - sourceAt,
+          discoveryToRecordedSeconds: e.recorded - t.discoveredAt,
+          sourceToRecordedSeconds: e.recorded - sourceAt,
+        }
+      } else if (!fills.has(action)) linkedSkips++
       r.result = action ?? 'UNMATCHED'
       r.ledgerAt = second(row.at) ? row.at : null
     }
@@ -938,7 +949,8 @@ function account(s, observations) {
   if (s.last && (s.last.more ?? (s.last.events.length >= 40 || s.last.history.length >= 2)))
     gaps.add('PAGE_PENDING')
   const enrolled = events.some((e) => e.kind === 'ENROLLED')
-  const loggedIn = events.some((e) => e.kind === 'PASSWORD_LOGIN')
+  const passwordLoginReceipts = count(events, (e) => e.kind === 'PASSWORD_LOGIN')
+  const loggedIn = passwordLoginReceipts > 0
   if (!enrolled || !loggedIn) gaps.add('NO_ACCOUNT_RECEIPT')
   const plans = new Map()
   const byTarget = new Map()
@@ -1112,6 +1124,9 @@ function account(s, observations) {
   const onlySampleGaps = status === 'INCOMPLETE' && [...gaps].every((g) => sampleGaps.has(g))
   for (const p of list) {
     p.accountAudit = status
+    // Do not time contradictory evidence. Missing samples or a pending stop
+    // still leave individual linked fills observable, without closing gaps.
+    if (status === 'MISMATCH') for (const event of p.events) event.fillTiming = null
     p.reconciledFills = status === 'CONSISTENT' ? p.linkedFills : 0
     p.linkedFillsWithSampleGaps = onlySampleGaps ? p.linkedFills : 0
     if (status !== 'CONSISTENT' && p.observation.comparison) {
@@ -1129,6 +1144,7 @@ function account(s, observations) {
       status,
       enrolled,
       loggedIn,
+      passwordLoginReceipts,
       accepted: new Set(s.accepted.map((p) => p.feed)).size,
       plans: list.length,
       missingChannels: channels.filter((c) => !plans.has(c)),
@@ -1157,7 +1173,22 @@ function account(s, observations) {
   }
 }
 
+function timingStats(timings, key) {
+  const values = timings.map((t) => t[key]).sort((a, b) => a - b)
+  const n = values.length
+  const percentile = (q) => (n ? values[Math.ceil(q * n) - 1] : null)
+  return {
+    n,
+    min: values[0] ?? null,
+    p50: percentile(0.5),
+    p95: percentile(0.95),
+    max: values.at(-1) ?? null,
+    within60Seconds: count(values, (v) => v <= 60),
+  }
+}
+
 function summarize(plans, channel) {
+  const timings = []
   const states = {},
     reasons = {},
     actions = {},
@@ -1165,6 +1196,7 @@ function summarize(plans, channel) {
     transport = {}
   for (const p of plans) {
     add(states, p.state)
+    for (const event of p.events) if (event.fillTiming) timings.push(event.fillTiming)
     for (const [k, n] of Object.entries(p.reasons)) add(reasons, k, n)
     for (const [k, n] of Object.entries(p.actions)) add(actions, k, n)
     for (const [k, n] of Object.entries(p.silentReasons)) add(silentReasons, k, n)
@@ -1200,6 +1232,11 @@ function summarize(plans, channel) {
     unexplainedNoLedger: sum(plans, (p) => p.unexplainedNoLedger),
     blockedAttempts: sum(plans, (p) => p.blockedAttempts),
     settlements: sum(plans, (p) => p.settlements),
+    fillTiming: {
+      sourceToDiscoverySeconds: timingStats(timings, 'sourceToDiscoverySeconds'),
+      discoveryToRecordedSeconds: timingStats(timings, 'discoveryToRecordedSeconds'),
+      sourceToRecordedSeconds: timingStats(timings, 'sourceToRecordedSeconds'),
+    },
     discoveryDelaySeconds: {
       samples: delays.length,
       p50: quantile(0.5),

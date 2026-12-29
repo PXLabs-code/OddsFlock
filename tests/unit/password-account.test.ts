@@ -16,7 +16,7 @@ const secret = () => randomBytes(32).toString('hex')
 
 // Use the same synchronous transaction boundaries as the standalone adapter.
 // No built Worker, live database, external transport or actual clock waits.
-function fixture(t: TestContext) {
+function fixture(t: TestContext, beforeReceipt?: (code: string) => Promise<void>) {
   const db = new DatabaseSync(':memory:')
   t.after(() => db.close())
   db.exec('PRAGMA foreign_keys=ON')
@@ -87,6 +87,7 @@ function fixture(t: TestContext) {
     assert([recipient, other].includes(mail.email) && /^\d{6}$/.test(mail.code))
     protectedValues.add(JSON.stringify(mail.code))
     mailbox.set(mail.email, mail.code)
+    await beforeReceipt?.(mail.code)
     return Response.json({ ok: true, id: mail.id })
   })
   t.after(() => clean(JSON.stringify(logs)))
@@ -216,6 +217,39 @@ test('OTP reset revokes prior sessions, sibling OTP grants and outstanding codes
   assert.deepEqual(await f.login(other), wrong)
   assert.equal((await f.login(recipient, replacement)).status, 200)
   assert.equal(f.count('paper_accounts'), 2)
+})
+
+test('a late email receipt cannot activate or confirm an OTP cleared by password reset', async (t) => {
+  const arrived = Promise.withResolvers<string>()
+  const release = Promise.withResolvers<void>()
+  let hold = false
+  const f = fixture(t, async (code) => {
+    if (!hold) return
+    arrived.resolve(code)
+    await release.promise
+  })
+  assert.equal((await f.set(await f.otp())).status, 200)
+  f.advance(60)
+  const fresh = await f.otp()
+  f.advance(60)
+  hold = true
+  const pending = f.request({ action: 'send', email: recipient })
+  const code = await Promise.race([
+    arrived.promise,
+    pending.then(() => assert.fail('delivery was not held')),
+  ])
+  try {
+    assert.equal((await f.set(fresh, replacement)).status, 200)
+  } finally {
+    release.resolve()
+  }
+  const late = await pending
+  assert.equal(late.status, 409)
+  assert.equal(late.data.sent, undefined)
+  assert.equal(f.db.prepare('SELECT expires FROM paper_verification').get()?.expires, 0)
+  assert.equal((await f.request({ action: 'verify', email: recipient, code })).status, 403)
+  assert.equal((await f.login(recipient, replacement)).status, 200)
+  assert.equal(f.deliveries(), 3)
 })
 
 test('OTP, password grant and session expire independently at their exact server deadlines', async (t) => {

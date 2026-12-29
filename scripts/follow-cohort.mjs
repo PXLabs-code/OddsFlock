@@ -2,10 +2,10 @@
 // injects upstream signals or prices, sets server time or selects jobs to run.
 // Each invocation performs ONE named phase. See docs/live-follow.md.
 import { createHash, createHmac, randomBytes } from 'node:crypto'
-import { appendFileSync, lstatSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
-import { resolve, join } from 'node:path'
+import { resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { taskOrigin } from './task-origin.mjs'
+import { cohortFiles, CohortFileError } from './follow-cohort-files.mjs'
 
 const phase = process.argv[2]
 const phases = ['init', 'enroll', 'login', 'follow', 'read', 'visit', 'stop', 'logout', 'expire', 'pulse']
@@ -38,31 +38,16 @@ async function main() {
   secure(process.env.ODDSFLOCK_COHORT_DIR, 'PRIVATE_DIR')
   const site = taskOrigin(),
     root = resolve(process.env.ODDSFLOCK_COHORT_DIR || '.')
-  const directory = lstatSync(root)
-  secure(
-    realpathSync(root) === root &&
-      directory.isDirectory() &&
-      directory.uid === process.getuid() &&
-      !(directory.mode & 0o077),
-    'PRIVATE_DIR',
-  )
-  function save(name, value, replace = false) {
-    const path = join(root, name),
-      file = replace ? path + '.' + randomBytes(8).toString('hex') : path
-    writeFileSync(file, JSON.stringify(value) + '\n', { mode: 0o600, flag: 'wx' })
-    if (replace) renameSync(file, path)
-  }
-  function read(name) {
-    const path = join(root, name)
-    const s = lstatSync(path)
-    secure(s.isFile() && s.uid === directory.uid && !(s.mode & 0o077), 'PRIVATE_FILE')
-    return JSON.parse(readFileSync(path, 'utf8'))
-  }
+  const { save, read, append } = cohortFiles(root)
+  let halt = false
   function emit(action, event) {
-    const file = join(root, 'client.ndjson')
-    appendFileSync(file, JSON.stringify({ action, phase, at: Date.now(), ...event }) + '\n', {
-      mode: 0o600,
-    })
+    try {
+      append({ action, phase, at: Date.now(), ...event })
+    } catch (error) {
+      // Do not dispatch another request without a writable audit log.
+      halt = true
+      throw error
+    }
   }
   if (phase === 'init') {
     // A signed one-use invitation is retained only until the slot is enrolled.
@@ -112,8 +97,7 @@ async function main() {
   secure(selected && process.argv.length <= 5, 'RANGE')
   const targets = manifest.targets
   let completed = 0,
-    failed = 0,
-    halt = false
+    failed = 0
   async function api(slot, action, auth, body) {
     secure(!halt, 'HALTED')
     secure(epoch() < manifest.expires, 'EXPIRED')
@@ -423,6 +407,10 @@ async function main() {
         completed++
         emit('DONE', { slot })
       } catch (e) {
+        if (e instanceof CohortFileError) {
+          halt = true
+          throw e
+        }
         failed++
         emit('FAILED', { slot, reason: redact(e) })
         if (failed >= 3 || (failed >= 1 && completed === 0) || redact(e) === 'RUN_HTTP_403') halt = true
