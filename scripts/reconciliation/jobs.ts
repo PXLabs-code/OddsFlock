@@ -4,7 +4,7 @@ import { candidates, proposeTrades, type Contract } from '@/features/reconciliat
 import { periods } from '@/features/reconciliation/ranking'
 import { type Archive, seconds } from './archive'
 import { PolygonReader, indexDifference } from './chain'
-import { captureCheckpoint, capturePlan, collectBuys } from './capture-core'
+import { captureCheckpoint, capturePlan, collectBuys, transientRead } from './capture-core'
 import { failure, Markets } from './markets'
 import { dailySnapshot } from './references'
 import { comparePages, digest, validateWindow, type Window } from './pages'
@@ -200,8 +200,9 @@ export async function workOnce(
   const budget = manual ? Math.min(p.budget, manual.budget) : p.budget
   const guard = manual ? () => db.checkLease(j, clock()) : undefined
   const reader = new Reader(db, { ...options, budget }, guard)
+  let startCheckpoint: string | undefined
   try {
-    if (manual) captureCheckpoint(db, p.run, j.checkpoint, j.failure)
+    if (manual) startCheckpoint = captureCheckpoint(db, p.run, j.checkpoint, j.failure, j.attempts === 1)
     const result = await execute(p, reader)
     const payload = canonical(result)
     const incomplete =
@@ -226,32 +227,33 @@ export async function workOnce(
     const requests = budget - reader.remaining
     if (manual && issue.code === 'LEASE_LOST')
       return { id: j.id, reason: issue.code, state: 'lost', requests }
-    const checkpoint = manual && requests ? captureCheckpoint(db, p.run) : j.checkpoint
-    // A manual slice that exhausted its budget on a validated page is
-    // progress. Actual request failures keep the usual eight-attempt cap.
-    if (manual && issue.code === 'REQUEST_BUDGET' && requests > 0)
-      return {
-        id: j.id,
-        reason: issue.code,
-        state: db.finish(j, 'progress', checkpoint, issue.code, clock(), 2),
-        requests,
-      }
+    const checkpoint = manual && requests ? captureCheckpoint(db, p.run, startCheckpoint) : j.checkpoint
     // Budget exhaustion can make progress only for resumable walks.
     const retry =
       error instanceof SourceFailure &&
-      ([
-        'HTTP_429',
-        'HTTP_408',
-        'HTTP_500',
-        'HTTP_502',
-        'HTTP_503',
-        'HTTP_504',
-        'UNAVAILABLE',
-        'TIMEOUT',
-      ].includes(issue.code) ||
+      (transientRead(issue.code) ||
         (issue.code === 'REQUEST_BUDGET' && ['activity', 'discover', 'daily', 'state'].includes(p.task)))
+    // The real queue timestamps have whole-second precision. Round out
+    // the partial second so a server deadline is never shortened.
+    const delay = (issue.retryAfter ?? 0) + (issue.retryAfter && clock === seconds ? 1 : 0)
+    // Count consecutive stalls, not slices. A newly acknowledged page before
+    // a transient failure advances the walk. Replayed pages, crash recovery
+    // and unvalidated error responses never reset the failure counter.
+    if (
+      startCheckpoint !== undefined &&
+      requests > 0 &&
+      checkpoint !== startCheckpoint &&
+      (issue.code === 'REQUEST_BUDGET' || retry)
+    )
+      return {
+        id: j.id,
+        reason: issue.code,
+        state: db.finish(j, 'progress', checkpoint, issue.code, clock(), Math.max(2, delay)),
+        requests,
+        ref: issue.ref,
+      }
     return {
-      ...finish(issue.code, retry, issue.retryAfter, checkpoint),
+      ...finish(issue.code, retry, delay, checkpoint),
       requests,
       ref: issue.ref,
     }

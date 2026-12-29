@@ -23,6 +23,12 @@ export function failure(e: unknown) {
     ...(e instanceof SourceFailure && { ref: e.ref, retryAfter: e.retryAfter }),
   }
 }
+// An invalid control cursor can be recorded and the next sample tried.
+// A rate limit or explicit wait must instead reach the job retry policy.
+function sampleFailure(e: unknown) {
+  if (e instanceof SourceFailure && (e.message === 'HTTP_429' || e.retryAfter > 0)) throw e
+  return failure(e)
+}
 export function activityParams(
   w: Window,
   dir: Direction,
@@ -186,7 +192,7 @@ export class Markets {
         }
         return { rows, next }
       } catch (e) {
-        observations[label] = { ...failure(e), evidence }
+        observations[label] = { ...sampleFailure(e), evidence }
         return null
       }
     }
@@ -268,7 +274,7 @@ export class Markets {
             coverage: route === 'docs' || route === 'schema' ? 'DOCUMENT_ONLY' : 'SAMPLE_ONLY',
           }
       } catch (e) {
-        refs[tag] = { ...failure(e), evidence }
+        refs[tag] = { ...sampleFailure(e), evidence }
       }
     }
     return refs
@@ -300,7 +306,8 @@ export class Markets {
               : { coverage: 'SAMPLE_ONLY' }),
         }
       } catch (e) {
-        records[tag] = { ...failure(e), evidence: evidence ?? failure(e).ref }
+        const issue = sampleFailure(e)
+        records[tag] = { ...issue, evidence: evidence ?? issue.ref }
       }
     }
     return { ...records, usableForValuation: false }

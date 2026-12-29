@@ -78,6 +78,12 @@ test('two independent sets of pinned observations replay without I/O or mutating
   const f = fixture(t)
   const report = await f.fetch()
   assert.equal(report.status, 'OBSERVATIONS_AGREE')
+  assert.equal(report.receiptVersion, 'v2')
+  for (const { headers } of report.nodes) {
+    assert.equal(headers.rangeChecked, true)
+    assert.equal(headers.opening.rechecked, true)
+    assert.equal(headers.closing.rechecked, true)
+  }
   assert.deepEqual(report.observation, {
     opening: '11072.327360',
     closing: '40994.501843',
@@ -94,18 +100,207 @@ test('two independent sets of pinned observations replay without I/O or mutating
   const replay = await f.replay(report.receipt)
   assert.equal(replay.status, report.status)
   assert.deepEqual(replay.observation, report.observation)
+  assert.deepEqual(
+    replay.nodes.map((n) => n.headers),
+    report.nodes.map((n) => n.headers),
+  )
   assert.deepEqual(f.count, [16, 16])
   for (const node of replay.nodes) assert.equal(node.requests, 0)
   for (const table of ['blocks', 'assessments', 'staged', 'approvals', 'jobs'])
     assert.equal(f.db.sql.prepare('SELECT count(*) AS n FROM ' + table).get()?.n, 0)
 })
+
+test('six calls capture both boundaries before any state request, partial pairs stay explicit', async (t) => {
+  const f = fixture(t)
+  const r = await f.fetch(6)
+  assert.deepEqual(f.count, [6, 6])
+  assert.equal(r.status, 'INCOMPLETE')
+  assert.equal(r.observation, null)
+  for (const { refs } of JSON.parse(f.db.body(r.receipt))) {
+    assert.deepEqual(
+      refs.map((ref: string) => {
+        const { method, params } = JSON.parse(f.db.get(ref).request)
+        return [method, params]
+      }),
+      [
+        ['eth_chainId', []],
+        ...['finalized', hex(open), hex(open + 1), hex(close), hex(close + 1)].map((n) => [
+          'eth_getBlockByNumber',
+          [n, false],
+        ]),
+      ],
+    )
+  }
+  for (const { headers, reason } of r.nodes) {
+    assert.equal(reason, 'REQUEST_BUDGET')
+    assert.equal(headers.chainId, 137)
+    assert.equal(headers.finalized?.number, close + 10)
+    assert.equal(headers.rangeChecked, true)
+    for (const [edge, n] of [
+      [headers.opening, open],
+      [headers.closing, close],
+    ] as const) {
+      assert.equal(edge.boundaryChecked, true)
+      assert.equal(edge.rechecked, null)
+      assert.deepEqual(edge.before, { number: n, hash: word(n), parent: word(n - 1), at: blocks.get(n) })
+      assert.deepEqual(edge.after, {
+        number: n + 1,
+        hash: word(n + 1),
+        parent: word(n),
+        at: blocks.get(n + 1),
+      })
+    }
+  }
+  assert.deepEqual(await f.replay(r.receipt), {
+    ...r,
+    nodes: r.nodes.map((n) => ({ ...n, requests: 0 })),
+  })
+  assert.deepEqual(f.count, [6, 6])
+  const partial = await fixture(t).fetch(5)
+  for (const { headers } of partial.nodes) {
+    assert.equal(headers.opening.boundaryChecked, true)
+    assert.equal(headers.closing.before?.at, end - 1)
+    assert.equal(headers.closing.after, null)
+    assert.equal(headers.closing.boundaryChecked, false)
+    assert.equal(headers.rangeChecked, false)
+  }
+})
+
+test('a pruned first state, missing last balance or rate failure leaves headers but no balances', async (t) => {
+  for (const step of [6, 8, 13]) {
+    const f = fixture(t, (r, i, node) =>
+      !node || step !== i
+        ? r
+        : step === 8
+          ? new Response(null, { status: 429, headers: { 'Retry-After': '35' } })
+          : null,
+    )
+    const report = await f.fetch()
+    assert.equal(report.status, 'INCOMPLETE')
+    assert.equal(report.observation, null)
+    assert.equal(report.profit, null)
+    assert.equal(report.decision, 'D')
+    assert.equal(report.eligible, false)
+    assert.doesNotMatch(
+      JSON.stringify(report),
+      /11072\.327360|40994\.501843|cashChange|matchesReportedBalances/,
+    )
+    assert.deepEqual(f.count, [16, step + 1])
+    const [full, partial] = report.nodes
+    assert.equal(full.reason, null)
+    assert.equal(partial.reason, step === 8 ? 'HTTP_429' : 'MISSING_HISTORY')
+    assert.equal(partial.headers.rangeChecked, true)
+    assert.equal(partial.headers.opening.rechecked, step === 13 ? true : null)
+    assert.equal(partial.headers.closing.rechecked, null)
+    for (const key of ['opening', 'closing'] as const) {
+      assert.deepEqual(partial.headers[key].before, full.headers[key].before)
+      assert.deepEqual(partial.headers[key].after, full.headers[key].after)
+    }
+    if (step === 8) {
+      const failure = JSON.parse(f.db.body(report.receipt))[1].failedRef
+      assert.equal(partial.retryAt, f.db.get(failure).captured + 36)
+    }
+    const replay = await f.replay(report.receipt)
+    assert.deepEqual(replay, { ...report, nodes: report.nodes.map((n) => ({ ...n, requests: 0 })) })
+    assert.deepEqual(f.count, [16, step + 1])
+  }
+})
+
+// Build a synthetic old receipt from the fixture's replies. The old and new
+// orders differ at calls 5–11. Regenerate each wire id, including rereads.
+function legacyReceipt(db: Archive, current: string, stopBeforeOpeningState = false) {
+  const raw = db.get(current)
+  const request = canonical({ ...JSON.parse(raw.request), kind: 'incident-cash/v1' })
+  const sets = JSON.parse(db.body(current)) as { series: number; refs: string[] }[]
+  const order = [0, 1, 2, 3, 6, 7, 8, 9, 10, 4, 5, 11, 12, 13, 14, 15]
+  const legacy = sets.map(({ series, refs }) => {
+    const copy = (index: number, position: number) => {
+      const source = db.get(refs[index])
+      const id = series * 16 + position + 1
+      const rpc = canonical({ ...JSON.parse(source.request), id })
+      const body = canonical({ ...JSON.parse(db.body(refs[index])), id })
+      return db.put({ ...source, request: rpc, captured: raw.captured, bytes: Buffer.from(body) })
+    }
+    return {
+      series,
+      refs: (stopBeforeOpeningState ? order.slice(0, 4) : order).map(copy),
+      reason: stopBeforeOpeningState ? 'REQUEST_BUDGET' : null,
+      failedRef: null,
+    }
+  })
+  return db.put({ ...raw, request, bytes: Buffer.from(canonical(legacy)) })
+}
+
+test('v1 receipts retain the interleaved order and a changed version cannot pass as a new capture', async (t) => {
+  const f = fixture(t)
+  const now = await f.fetch()
+  const id = legacyReceipt(f.db, now.receipt)
+  const old = await f.replay(id)
+  assert.equal(old.receiptVersion, 'v1')
+  assert.equal(old.status, 'OBSERVATIONS_AGREE')
+  assert.deepEqual(old.observation, now.observation)
+  assert.deepEqual(
+    old.nodes,
+    now.nodes.map((n) => ({ ...n, requests: 0 })),
+  )
+  const partial = await f.replay(legacyReceipt(f.db, now.receipt, true))
+  assert.equal(partial.status, 'INCOMPLETE')
+  assert.equal(partial.nodes[0].headers.opening.boundaryChecked, true)
+  assert.equal(partial.nodes[0].headers.closing.before, null)
+  assert.equal(partial.observation, null)
+  for (const [a, b] of [
+    [id, now.receipt],
+    [now.receipt, id],
+  ]) {
+    const bad = f.db.put({ ...f.db.get(a), request: f.db.get(b).request })
+    const replay = await f.replay(bad)
+    assert.equal(replay.status, 'INCOMPLETE')
+    assert.equal(replay.observation, null)
+    assert.equal(replay.nodes[0].reason, 'RPC_CHECKPOINT')
+  }
+  assert.deepEqual(f.count, [16, 16])
+})
+
+test('a v1 chain probe without series or retry metadata replays as failure with no inferred headers', async (t) => {
+  const f = fixture(t)
+  const current = await f.fetch(1)
+  const raw = f.db.get(current.receipt)
+  const request = canonical({ ...JSON.parse(raw.request), kind: 'incident-cash/v1' })
+  const probes = current.nodes.map(({ host }) => ({
+    refs: [],
+    reason: 'UNAVAILABLE',
+    failedRef: f.db.put({
+      source: 'B',
+      upstream: host,
+      status: 0,
+      captured: raw.captured,
+      request: canonical({ method: 'eth_chainId', params: [], jsonrpc: '2.0', id: 1 }),
+      bytes: Buffer.from('UNAVAILABLE'),
+    }),
+  }))
+  const id = f.db.put({ ...raw, request, bytes: Buffer.from(canonical(probes)) })
+  const r = await f.replay(id)
+  assert.equal(r.receiptVersion, 'v1')
+  assert.equal(r.observation, null)
+  assert.equal(r.status, 'INCOMPLETE')
+  for (const n of r.nodes) {
+    assert.equal(n.requests, 0)
+    assert.equal(n.reason, 'UNAVAILABLE')
+    assert.equal(n.headers.chainId, null)
+    assert.equal(n.headers.finalized, null)
+    assert.equal(n.headers.opening.before, null)
+    assert.equal(n.headers.closing.before, null)
+  }
+  assert.deepEqual(f.count, [1, 1])
+})
+
 test('single-node forks, balances or runtime disagreements never emit an aggregate', async (t) => {
-  for (const step of [2, 4, 6, 13]) {
+  for (const step of [2, 6, 8, 13]) {
     const f = fixture(t, (r, i, n) => {
       if (!n) return r
-      if (step === 2 && (i === 2 || i === 7)) return { ...(r as object), parentHash: word(73) }
+      if (step === 2 && (i === 2 || i === 9)) return { ...(r as object), parentHash: word(73) }
       if (i !== step) return r
-      return step === 4 ? '0xaabb' : word(1)
+      return step === 6 ? '0xaabb' : word(1)
     })
     const report = await f.fetch()
     assert.equal(report.status, 'DISAGREEMENT')
@@ -114,7 +309,7 @@ test('single-node forks, balances or runtime disagreements never emit an aggrega
   }
 })
 test('equal data can contradict prior claims or require contract review while cash remains separate from PnL', async (t) => {
-  const f = fixture(t, (r, i) => (i === 6 ? word(9007199254740993n) : i === 13 ? word(0) : r))
+  const f = fixture(t, (r, i) => (i === 8 ? word(9007199254740993n) : i === 13 ? word(0) : r))
   const report = await f.fetch()
   assert.equal(report.observation?.matchesReportedBalances, false)
   assert.equal(report.observation?.cashChange, '-9007199254.740993')
@@ -131,11 +326,13 @@ test('invalid chain, missing finality, bad bracketing, decimals, reorgs and stal
     [2, { timestamp: hex(start + 1) }],
     [3, { parentHash: word(1) }],
     [3, { timestamp: hex(start) }],
-    [4, '0x'],
-    [5, word(18)],
-    [6, '0x0'],
-    [7, { hash: word(1) }],
-    [8, { hash: word(1) }],
+    [4, { timestamp: hex(end + 1) }],
+    [5, { parentHash: word(1) }],
+    [6, '0x'],
+    [7, word(18)],
+    [8, '0x0'],
+    [9, { hash: word(1) }],
+    [10, { hash: word(1) }],
     [12, word(0)],
     [13, null],
     [15, { timestamp: hex(end + 2) }],
@@ -146,6 +343,16 @@ test('invalid chain, missing finality, bad bracketing, decimals, reorgs and stal
     const report = await f.fetch()
     assert.equal(report.status, 'INCOMPLETE', String(step))
     assert.equal(report.observation, null)
+    if (step === 4 || step === 5) {
+      assert.equal(f.count[1], 6)
+      assert.equal(report.nodes[1].headers.closing.boundaryChecked, false)
+      assert.equal(report.nodes[1].headers.rangeChecked, false)
+    }
+    if (step === 9 || step === 10 || step === 15) {
+      const heads = report.nodes[1].headers
+      assert.equal(step === 15 ? heads.closing.rechecked : heads.opening.rechecked, false)
+      assert.equal(report.nodes[1].reason, 'CASH_REORG')
+    }
     assert.equal((await f.replay(report.receipt)).status, 'INCOMPLETE')
   }
 })
@@ -162,6 +369,12 @@ test('partial reads, malformed envelopes and network errors do not leak or turn 
     ['RPC_PROTOCOL', 'HTTP_429'],
   )
   assert(!JSON.stringify(report).includes('private-test-data'))
+  const retry = report.nodes[1]
+  assert.equal(report.nodes[0].retryAt, null)
+  assert.equal(retry.retryAfter, 95)
+  const failure = JSON.parse(f.db.body(report.receipt))[1].failedRef
+  assert.equal(retry.retryAt, f.db.get(failure).captured + 96)
+  assert.equal((await f.replay(report.receipt)).nodes[1].retryAt, retry.retryAt)
   assert.deepEqual(
     (await f.replay(report.receipt)).nodes.map((n) => n.reason),
     ['RPC_PROTOCOL', 'HTTP_429'],
@@ -188,10 +401,10 @@ test('replay binds responder, selector, ordering, count, capture time and receip
   for (const id of [
     make((r) => r.pop()),
     make((r) => {
-      r[7] = r[2]
+      r[9] = r[2]
     }),
     make((r) => {
-      r[15] = r[10]
+      r[15] = r[5]
     }),
     make((r) => {
       r[0] = r[1]

@@ -32,6 +32,15 @@ function quotaKey(key: string) {
   if (key.startsWith('board:wallet:') || key.startsWith('detail:')) return 'cooldown:polymarket'
   return 'cooldown:' + key
 }
+function extendQuota(db: Database, key: string, until: number, now: number) {
+  return db
+    .prepare(
+      `INSERT INTO discovery_cache(cache_key,retry_at,touched)
+       VALUES (?,?,?) ON CONFLICT(cache_key) DO UPDATE
+       SET retry_at=excluded.retry_at, touched=excluded.touched WHERE retry_at<excluded.retry_at`,
+    )
+    .bind(quotaKey(key), until, now)
+}
 const archiveLife = 7 * 86400
 export const archiveKey = (key: string, snapshot: string) => 'archive:' + key + ':' + snapshot
 
@@ -65,6 +74,16 @@ export class SnapshotStore {
         .bind(key)
         .first<Entry>()) ?? empty
     )
+  }
+  async pauseSource(key: string, until: number) {
+    const now = seconds()
+    if (until <= now) return
+    if (this.db) {
+      await extendQuota(this.db, key, until, now).all()
+      return
+    }
+    const quota = quotaKey(key)
+    if ((local.get(quota)?.retry_at ?? 0) < until) remember(quota, { ...empty, retry_at: until })
   }
   async claim(key: string, now: number, owner: string, revision: number, obsolete = false) {
     if (!this.db) {
@@ -107,11 +126,7 @@ export class SnapshotStore {
       local.set(key, next)
       if (snapshot)
         remember(archiveKey(key, snapshot), { ...next, work: '', expires: seconds() + archiveLife })
-      if (cooldown)
-        remember(quotaKey(key), {
-          ...empty,
-          retry_at: Math.max(local.get(quotaKey(key))?.retry_at ?? 0, seconds() + cooldown),
-        })
+      if (cooldown) await this.pauseSource(key, seconds() + cooldown)
       return true
     }
     const db = this.db
@@ -133,15 +148,7 @@ export class SnapshotStore {
           )
           .bind(archiveKey(key, snapshot), next.payload, now + archiveLife, now, key, owner),
       )
-    if (cooldown)
-      ops.push(
-        db
-          .prepare(
-            `INSERT INTO discovery_cache(cache_key,retry_at,touched)
-      VALUES (?,?,?) ON CONFLICT(cache_key) DO UPDATE SET retry_at=max(retry_at,excluded.retry_at), touched=excluded.touched`,
-          )
-          .bind(quotaKey(key), now + cooldown, now),
-      )
+    if (cooldown) ops.push(extendQuota(db, key, now + cooldown, now))
     if (key.startsWith('board:') || Math.random() < 0.05)
       ops.push(
         db
@@ -170,11 +177,19 @@ type Result<T> = {
   data?: T
   work?: string
   retry?: boolean
+  // A rate-limited batch saved its progress. Keep the payload stale, but
+  // use the quota window instead of escalating the ordinary error delay.
+  deferFor?: number
   snapshot?: string
   nextAt?: number
   expiresAt?: number
 }
-type Refresh<T> = (work: string, failures: number, previous?: T) => Promise<Result<T>>
+type Refresh<T> = (
+  work: string,
+  failures: number,
+  previous: T | undefined,
+  shareCooldown: () => Promise<void>,
+) => Promise<Result<T>>
 export type Snapshot<T> = { value?: T; stale?: boolean; updating?: boolean; retry?: number }
 
 export async function cached<T>(
@@ -202,8 +217,11 @@ export async function cached<T>(
       obsolete = true
     }
   }
-  if (old.retry_at > now && (!obsolete || old.failures > 0))
-    return { value, stale: old.failures > 0, retry: old.failures ? old.retry_at - now : undefined }
+  if (old.retry_at > now && (!obsolete || old.failures > 0)) {
+    if (!old.failures && !old.work) return { value, stale: old.lease > now }
+    const shared = await store.get(quotaKey(key))
+    return { value, stale: true, retry: Math.max(old.retry_at, shared.retry_at) - now }
+  }
   if (old.lease > now) return { value, stale: true, updating: true }
   const owner = crypto.randomUUID()
   if (!(await store.claim(key, now, owner, old.revision, obsolete))) {
@@ -212,17 +230,31 @@ export async function cached<T>(
   }
   async function update(): Promise<Snapshot<T>> {
     const work = obsolete ? '' : old.work
-    const result: Result<T> = await refresh(work, old.failures, value).catch(() => ({ retry: true }))
+    let notified = 0
+    async function shareCooldown() {
+      const now = seconds()
+      const until = now + cooldown()
+      if (until <= now || until <= notified) return
+      notified = until
+      // Do not wait for the other members of a batch to finish. A later
+      // deadline can extend the pause. finish() also writes it atomically.
+      await store.pauseSource(key, until).catch(() => console.warn('Discovery cooldown write failed'))
+    }
+    const result: Result<T> = await refresh(work, old.failures, value, shareCooldown).catch(() => ({
+      retry: true,
+    }))
     const end = seconds()
-    const failed = !!result.retry
-    const failures = failed ? old.failures + 1 : 0
-    const wait = failed ? Math.max(cooldown(), [3, 12, 60, 180][Math.min(failures - 1, 3)]) : 0
+    const failed = !!result.retry || !!result.deferFor
+    const failures = result.retry ? old.failures + 1 : 0
+    const backoff = result.retry ? [3, 12, 60, 180][Math.min(failures - 1, 3)] : 0
+    const wait = failed ? Math.max(cooldown(), result.deferFor ?? 0, backoff) : 0
     const publish = result.data !== undefined && (!failed || value === undefined)
     const next: Entry = {
       ...empty,
       revision: old.revision + 1,
       failures,
-      work: result.work ?? (failed ? work : ''),
+      // Keep a deferred first read visibly stale even before there is a draft.
+      work: result.work ?? (result.deferFor ? work || '{}' : failed ? work : ''),
       payload: publish ? JSON.stringify(result.data) : obsolete ? '' : old.payload,
       expires: publish
         ? Math.min(end + maxAge, result.expiresAt ?? Infinity)

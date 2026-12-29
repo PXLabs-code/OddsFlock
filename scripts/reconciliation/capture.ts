@@ -28,7 +28,7 @@ const diagnostics = new Set(
   INVALID_CAPTURE INVALID_DECIMAL INVALID_HASH INVALID_INTEGER INVALID_JSON INVALID_UTF8
   INVALID_PLAN LEASE_LOST LEGACY_PAGE_SHAPE LEGACY_VALUE_MISMATCH NOT_AUDIT_DATABASE OBJECT_REQUIRED OUT_OF_PERIOD OUT_OF_RANGE
   PAGE_BINDING PAGE_MISMATCH PAGE_SHAPE PAGE_TRUNCATED PLAN_CORRUPT REPLAY_MISMATCH
-  REQUEST_BUDGET RESPONSE_TYPE TIMEOUT UNSAFE_DATABASE UNSAFE_DIRECTORY UNSAFE_PLAN USAGE
+  REQUEST_BUDGET RESPONSE_TYPE TIMEOUT TLS_REQUIRED UNSAFE_DATABASE UNSAFE_DIRECTORY UNSAFE_PLAN USAGE
 `
     .trim()
     .split(/\s+/),
@@ -97,7 +97,13 @@ export async function runCapture(
     const collection = job.state === 'review' ? 'REVIEW' : job.state === 'busy' ? 'BUSY' : 'PAUSED'
     if (action === 'replay') {
       try {
-        captureCheckpoint(db, plan.run, String(job.checkpoint), String(job.failure ?? ''))
+        captureCheckpoint(
+          db,
+          plan.run,
+          String(job.checkpoint),
+          String(job.failure ?? ''),
+          job.state === 'ready' && job.attempts === 0,
+        )
         await collectBuys(new Reader(db, { budget: 0 }), plan.run)
       } catch (error) {
         const reason = safeCode(error instanceof Error && error.message)
@@ -129,7 +135,30 @@ export async function runCapture(
   }
 }
 
-export function captureDatabase(fetch: boolean) {
+class HostCooldown extends Error {
+  constructor(readonly retryAt: number) {
+    super('SOURCE_COOLDOWN')
+  }
+}
+export function cooldownReport(error: unknown) {
+  return error instanceof HostCooldown
+    ? { reason: 'SOURCE_COOLDOWN', retryAt: error.retryAt, requests: 0 }
+    : {}
+}
+// Check before leasing a job or creating a receipt. Both Polygon tools read
+// both hosts in one round. Do not start either if the other is still cooling.
+export function checkCaptureDeadline(db: Archive, group: 'polymarket' | 'polygon', now = seconds()) {
+  const query = db.sql.prepare('SELECT retry_at FROM public_read_deadlines WHERE upstream=?')
+  const deadline = (host: string) => Number(query.get(host)?.retry_at ?? 0)
+  const until =
+    group === 'polygon'
+      ? Math.max(deadline('polygon-bor-rpc.publicnode.com'), deadline('polygon.drpc.org'))
+      : deadline('data-api.polymarket.com')
+  requireFact(Number.isSafeInteger(until) && until >= 0, 'UNSAFE_DATABASE')
+  if (until > now) throw new HostCooldown(until)
+}
+export function captureDatabase(fetch: boolean, group: 'polymarket' | 'polygon' = 'polymarket') {
+  requireFact(!fetch || process.env.NODE_TLS_REJECT_UNAUTHORIZED !== '0', 'TLS_REQUIRED')
   const base = '.px-lab/reconciliation'
   for (const directory of ['.px-lab', base]) {
     if (fetch) mkdirSync(directory, { recursive: true, mode: 0o700 })
@@ -143,7 +172,14 @@ export function captureDatabase(fetch: boolean) {
     if (!fetch && !suffix && !info) return new Archive(':memory:')
     requireFact(!info || (info.isFile() && info.nlink === 1), 'UNSAFE_DATABASE')
   }
-  return new Archive(path, { readOnly: !fetch })
+  const db = new Archive(path, { readOnly: !fetch })
+  try {
+    if (fetch) checkCaptureDeadline(db, group)
+    return db
+  } catch (error) {
+    db.close()
+    throw error
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -162,10 +198,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.error(
       JSON.stringify({
         ...scope,
-        collection: 'ERROR',
+        collection: error instanceof HostCooldown ? 'PAUSED' : 'ERROR',
         reason: safeCode(error instanceof Error && error.message),
+        ...cooldownReport(error),
       }),
     )
-    process.exitCode = 1
+    process.exitCode = error instanceof HostCooldown ? 2 : 1
   }
 }

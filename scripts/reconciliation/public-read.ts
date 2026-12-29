@@ -42,6 +42,15 @@ export type Call =
       [{ fromBlock: string; toBlock: string; address?: string; topics: (string | string[] | null)[] }],
     ]
 export type Captured = { ref: string; body: string }
+function retrySeconds(response: Response) {
+  const retry = response.headers.get('retry-after')?.trim() ?? ''
+  return Math.min(
+    2147483647,
+    /^\d+$/.test(retry)
+      ? Number(retry)
+      : Math.max(0, Math.ceil((Date.parse(retry) - Date.now()) / 1000)) || 0,
+  )
+}
 const limit = 16 * 1024 * 1024
 async function readBounded(r: Response) {
   requireFact(Number(r.headers.get('content-length')) <= limit, 'BODY_SIZE')
@@ -100,6 +109,7 @@ export class Reader {
     const request = body ?? url.pathname + url.search
     for (let attempt = 1; ; attempt++) {
       if (this.left === 0) throw new SourceFailure('REQUEST_BUDGET')
+      requireFact(process.env.NODE_TLS_REJECT_UNAUTHORIZED !== '0', 'TLS_REQUIRED')
       const time = Date.now(),
         start = Math.max(time, this.next)
       this.next = start + integer(this.options.minDelayMs ?? 500)
@@ -126,8 +136,33 @@ export class Reader {
           cache: 'no-store',
           signal,
         })
-        bytes = await readBounded(response)
+        // Save the host deadline before touching an error stream. The
+        // operator could stop this command before the job writes its stamp.
+        if (response.status !== 200) {
+          const delay = retrySeconds(response) || (response.status === 429 ? 2 ** (attempt - 1) : 0)
+          if (delay) {
+            try {
+              this.archive.sql
+                .prepare(
+                  'INSERT INTO public_read_deadlines(upstream,retry_at) VALUES(?,?) ' +
+                    'ON CONFLICT(upstream) DO UPDATE SET retry_at=max(retry_at,excluded.retry_at)',
+                )
+                .run(url.hostname, seconds() + delay + 1)
+            } catch {
+              void response.body?.cancel().catch(() => {})
+              throw new SourceFailure('DEADLINE_STORE')
+            }
+          }
+        }
+        // A broken/oversized error body must not lose the status or its
+        // Retry-After. An absent error body can never become evidence.
+        bytes = await readBounded(response).catch(async (e: unknown) => {
+          if (response.status === 200) throw e
+          await response.body?.cancel().catch(() => {})
+          return Buffer.alloc(0)
+        })
       } catch (e) {
+        if (e instanceof SourceFailure && e.message === 'DEADLINE_STORE') throw e
         const code = signal.aborted
           ? 'TIMEOUT'
           : e instanceof Error && e.message === 'BODY_SIZE'
@@ -156,10 +191,7 @@ export class Reader {
       })
       this.checkLease?.()
       if (response.status !== 200) {
-        const retry = response.headers.get('retry-after') ?? ''
-        const after = /^\d+$/.test(retry)
-          ? Math.min(2147483647, Number(retry))
-          : Math.max(0, Math.ceil((Date.parse(retry) - Date.now()) / 1000)) || 0
+        const after = retrySeconds(response)
         if (
           ![408, 429, 500, 502, 503, 504].includes(response.status) ||
           attempt >= 3 ||

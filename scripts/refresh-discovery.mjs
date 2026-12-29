@@ -1,14 +1,14 @@
 // Node 22+. Only read public snapshots from this Site. The server controls
 // expiry and refresh leases. No credentials, cache bypass or publishing.
-import { setTimeout as wait } from 'node:timers/promises'
 import { createHash } from 'node:crypto'
-import { retryMs, warmFeed } from './discovery-round.mjs'
+import { hourlyBudget, retryMs, warmFeed, warmTrades } from './discovery-round.mjs'
 import { taskOrigin } from './task-origin.mjs'
 const endpoint = taskOrigin() + '/api/v4/discover/'
 const args = process.argv.slice(2)
 if (args.length > 1 || (args.length && !['--once', '--boards-only'].includes(args[0])))
   throw Error('USAGE')
 const once = args[0] === '--once'
+const hourly = !args.length ? hourlyBudget() : undefined
 const validAddress = (s) => typeof s === 'string' && /^0x[0-9a-f]{40}$/.test(s) && !/^0x0+$/.test(s)
 
 // Check the ranks as published, including exact wallet ratios and ties.
@@ -46,7 +46,7 @@ function current(data, params) {
     data.at > now + 60
   )
     return false
-  if (params.action === 'trades') return now - data.at <= 180
+  if (params.action === 'trades') return data.stale === false && now - data.at <= 180
   const { snapshot, stale, refreshing, ...body } = data
   if (
     stale !== false ||
@@ -197,17 +197,22 @@ async function observe(params, timeout) {
   if (response.status === 200 && tag !== 'stale') return { status: 'REJECTED' }
   // The Worker can expose a shared upstream cooldown as either a stale
   // response or a 503 with Retry-After. Respect both across the feed.
+  if (hourly && response.status === 200 && !retry) return { status: 'STALE' }
   if (response.status === 200 || response.status >= 500)
     return { status: retry > 0 ? 'THROTTLED' : 'UNAVAILABLE', retry }
   return { status: 'DENIED' }
 }
 
-const groups = await Promise.all(['wallet', 'agent'].map((source) => warmFeed(source, observe, { once })))
+const sources = ['wallet', 'agent']
+const groups = await Promise.all(sources.map((source) => warmFeed(source, observe, { once, hourly })))
 const results = groups.flat()
+const pages = hourly
+  ? await Promise.all(sources.map((source) => warmTrades(source, results, observe, { hourly })))
+  : undefined
 const boards = results.map(({ board, ...state }) => {
   if (!board) return state
-  // A slow sibling may have crossed an hourly boundary. Recheck ages at
-  // reporting time and do not warm trades for a stale or rejected generation.
+  // A slower source or the trade pass can outlive an earlier snapshot.
+  // Recheck at reporting time, after the last request has finished.
   if (!current(board, state)) return { ...state, status: 'STALE' }
   return {
     ...state,
@@ -215,52 +220,13 @@ const boards = results.map(({ board, ...state }) => {
     cutoff: board.cutoff,
     amount: (board.profitRows ?? board.rows).length,
     rate: board.rows.length,
+    ...(hourly ? { sample: board.sample, snapshot: board.snapshot } : {}),
   }
 })
 if (boards.some((b) => b.status !== 'READY')) process.exitCode = 1
 console.log(JSON.stringify({ scope: 'PUBLIC_REFERENCE_ONLY', boards }))
 
-// Same per-source concurrency as board reads. One shared Retry-After must
-// also hold back that source's trade requests, including after the last board.
-async function trades(source) {
-  const queue = new Set()
-  for (const [i, row] of results.entries()) {
-    if (row.source !== source || boards[i].status !== 'READY') continue
-    for (const item of (row.board.profitRows ?? row.board.rows).slice(0, source === 'wallet' ? 21 : 7))
-      queue.add(item.address)
-  }
-  const stats = { source, planned: queue.size, completed: 0, throttled: false }
-  if (boards.some((b) => b.source === source && b.status === 'THROTTLED'))
-    return { ...stats, throttled: true }
-  for (const address of queue) {
-    const end = Date.now() + 25000
-    let failures = 0,
-      success = false
-    for (let attempt = 0; attempt < 17 && Date.now() < end; attempt++) {
-      const r = await observe(
-        { action: 'trades', source, address },
-        Math.min(15000, Math.max(1, end - Date.now())),
-      )
-      if (r.status === 'READY') {
-        stats.completed++
-        success = true
-        break
-      }
-      if (r.status === 'THROTTLED') return { ...stats, throttled: true }
-      if (r.status === 'DENIED' || r.status === 'REJECTED') break
-      const pending = r.status === 'PENDING'
-      if (!pending && ++failures > 2) break
-      const delay = Math.max(r.retry || 0, pending ? 1500 : 1000 * 3 ** failures)
-      if (Date.now() + delay >= end) break
-      await wait(delay)
-    }
-    if (!success) process.exitCode = 1
-    await wait(450)
-  }
-  return stats
-}
-if (!args.length) {
-  const pages = await Promise.all(['wallet', 'agent'].map(trades))
+if (pages) {
   if (pages.some((group) => group.completed !== group.planned)) process.exitCode = 1
   console.log(JSON.stringify({ scope: 'PUBLIC_TRADES_ONLY', pages }))
 }

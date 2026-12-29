@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { canonical, fixed, integer, requireFact } from '@/features/reconciliation/amount'
 import { candidates, hexInt } from '@/features/reconciliation/polygon'
 import { type Archive, seconds } from './archive'
-import { captureDatabase } from './capture'
+import { captureDatabase, cooldownReport } from './capture'
 import { header, parseUint } from './chain'
 import { digest, field, manifestJson, object } from './pages'
 import { Reader, SourceFailure, type Options, type Call, type RpcHost } from './public-read'
@@ -14,7 +14,10 @@ import { incident } from './xtx'
 
 const hosts: RpcHost[] = ['polygon-bor-rpc.publicnode.com', 'polygon.drpc.org']
 const cash = candidates.pUSD
-const request = canonical({ kind: 'incident-cash/v1', incident, cash, hosts })
+// Receipt version fixes the RPC order. Never infer it from the number of
+// responses: a failed v1 probe may stop before the two walks diverge.
+const request = (version: 'v1' | 'v2') =>
+  canonical({ kind: 'incident-cash/' + version, incident, cash, hosts })
 const scope = {
   scope: 'INCIDENT_CANDIDATE_PUSD_ONLY',
   decision: 'D',
@@ -56,6 +59,7 @@ const permitted = new Set([
   'BODY_SIZE',
   'UNAVAILABLE',
   'TIMEOUT',
+  'TLS_REQUIRED',
   'REQUEST_BUDGET',
   'MISSING_HISTORY',
   'RESPONSE_TYPE',
@@ -64,11 +68,38 @@ function diagnostic(e: unknown) {
   const reason = e instanceof Error ? e.message : ''
   return permitted.has(reason) || /^HTTP_[1-5]\d\d$/.test(reason) ? reason : 'INVALID_EVIDENCE'
 }
-type RecordSet = { refs: string[]; failedRef: string | null; reason: string | null; series: number }
+type RecordSet = {
+  refs: string[]
+  failedRef: string | null
+  reason: string | null
+  series: number
+  retryAfter: number
+}
 type Transport = (call: Call) => Promise<unknown>
+type Head = ReturnType<typeof header>
+type Boundary = {
+  before: Head | null
+  after: Head | null
+  boundaryChecked: boolean
+  rechecked: boolean | null
+}
+function emptyBoundary(): Boundary {
+  return { before: null, after: null, boundaryChecked: false, rechecked: null }
+}
+function emptyHeaders() {
+  return {
+    chainId: null as number | null,
+    finalized: null as Head | null,
+    opening: emptyBoundary(),
+    closing: emptyBoundary(),
+    rangeChecked: false,
+  }
+}
+type HeadersRead = ReturnType<typeof emptyHeaders>
 
-async function endpoint(read: Transport) {
+async function endpoint(read: Transport, heads: HeadersRead, legacy: boolean) {
   requireFact(hexInt(field(await read(['eth_chainId', []]))) === incident.chainId, 'CASH_NETWORK')
+  heads.chainId = incident.chainId
   const finalized = header(await read(['eth_getBlockByNumber', ['finalized', false]]))
   requireFact(
     finalized.number > incident.claimedClosing &&
@@ -77,6 +108,7 @@ async function endpoint(read: Transport) {
       !/^0x0+$/.test(finalized.hash),
     'CASH_FINALITY',
   )
+  heads.finalized = finalized
   async function block(height: number) {
     const row = header(await read(['eth_getBlockByNumber', [hex(height), false]]))
     requireFact(
@@ -85,9 +117,11 @@ async function endpoint(read: Transport) {
     )
     return row
   }
-  async function snapshot(at: number, height: number) {
-    const before = await block(height),
-      after = await block(height + 1)
+  async function boundary(edge: Boundary, at: number, height: number) {
+    const before = await block(height)
+    edge.before = before
+    const after = await block(height + 1)
+    edge.after = after
     requireFact(before.at <= at && after.at > at && after.parent === before.hash, 'CASH_BOUNDARY')
     requireFact(
       finalized.number === after.number
@@ -97,6 +131,11 @@ async function endpoint(read: Transport) {
             (finalized.number !== after.number + 1 || finalized.parent === after.hash),
       'CASH_FINALITY',
     )
+    edge.boundaryChecked = true
+    return { before, after }
+  }
+  async function snapshot(edge: Boundary, { before, after }: Awaited<ReturnType<typeof boundary>>) {
+    const height = before.number
     const tag = hex(height)
     const code = await read(['eth_getCode', [cash, tag]])
     requireFact(
@@ -108,19 +147,23 @@ async function endpoint(read: Transport) {
     const balance = await token(selector)
     // Numeric block tags can change forks during the calls. Read both
     // headers again. This is a consistency check, not a storage proof.
-    requireFact(
+    edge.rechecked =
       canonical(await block(height)) === canonical(before) &&
-        canonical(await block(height + 1)) === canonical(after),
-      'CASH_REORG',
-    )
+      canonical(await block(height + 1)) === canonical(after)
+    requireFact(edge.rechecked, 'CASH_REORG')
     return { before, after, code: digest(Buffer.from(code.slice(2), 'hex')), balance }
   }
-  const opening = await snapshot(incident.start, incident.claimedOpening)
-  const closing = await snapshot(incident.end, incident.claimedClosing)
-  requireFact(
-    opening.after.at < closing.before.at && opening.before.hash !== closing.before.hash,
-    'CASH_BOUNDARY',
-  )
+  // The old walk completed the opening state before looking at the closing
+  // headers. V2 preserves both boundaries even when the first state is pruned.
+  const start = await boundary(heads.opening, incident.start, incident.claimedOpening)
+  const oldOpening = legacy ? await snapshot(heads.opening, start) : null
+  const end = await boundary(heads.closing, incident.end, incident.claimedClosing)
+  const ordered = start.after.at < end.before.at && start.before.hash !== end.before.hash
+  if (!legacy) requireFact(ordered, 'CASH_BOUNDARY')
+  heads.rangeChecked = ordered
+  const opening = oldOpening ?? (await snapshot(heads.opening, start))
+  const closing = await snapshot(heads.closing, end)
+  if (legacy) requireFact(ordered, 'CASH_BOUNDARY')
   return { opening, closing, finalized }
 }
 
@@ -156,37 +199,48 @@ function checkFailure(reader: Reader, host: RpcHost, rec: RecordSet, call: Call,
   throw Error(rec.reason!)
 }
 
-async function visit(reader: Reader, host: RpcHost, rec: RecordSet, replay: boolean) {
+async function visit(
+  reader: Reader,
+  host: RpcHost,
+  rec: RecordSet,
+  replay: boolean,
+  heads: HeadersRead,
+  legacy: boolean,
+) {
   let index = 0,
     first = 0,
     last = 0
-  const result = await endpoint(async (call) => {
-    const id = rec.series * 16 + index + 1
-    if (replay && index >= rec.refs.length) checkFailure(reader, host, rec, call, id)
-    const r = await reader.rpc(host, call, 'B', replay ? rec.refs[index] : undefined, id)
-    if (!replay) rec.refs.push(r.ref)
-    const raw = reader.archive.get(r.ref)
-    const envelope = object(JSON.parse(reader.archive.body(r.ref)))
-    requireFact(envelope.id === id && !Object.hasOwn(envelope, 'error'), 'CASH_PROTOCOL')
-    first ||= raw.captured
-    requireFact(
-      raw.captured >= last &&
-        raw.captured - first <= 1200 &&
-        raw.captured >= incident.end &&
-        raw.captured <= seconds(),
-      'CASH_TIME',
-    )
-    last = raw.captured
-    if (index === 1) requireFact(header(r.value).at <= last + 30, 'CASH_FINALITY')
-    index++
-    return r.value
-  })
+  const result = await endpoint(
+    async (call) => {
+      const id = rec.series * 16 + index + 1
+      if (replay && index >= rec.refs.length) checkFailure(reader, host, rec, call, id)
+      const r = await reader.rpc(host, call, 'B', replay ? rec.refs[index] : undefined, id)
+      if (!replay) rec.refs.push(r.ref)
+      const raw = reader.archive.get(r.ref)
+      const envelope = object(JSON.parse(reader.archive.body(r.ref)))
+      requireFact(envelope.id === id && !Object.hasOwn(envelope, 'error'), 'CASH_PROTOCOL')
+      first ||= raw.captured
+      requireFact(
+        raw.captured >= last &&
+          raw.captured - first <= 1200 &&
+          raw.captured >= incident.end &&
+          raw.captured <= seconds(),
+        'CASH_TIME',
+      )
+      last = raw.captured
+      if (index === 1) requireFact(header(r.value).at <= last + 30, 'CASH_FINALITY')
+      index++
+      return r.value
+    },
+    heads,
+    legacy,
+  )
   requireFact(index === rec.refs.length && rec.reason === null && rec.failedRef === null, 'CASH_RECEIPT')
   return result
 }
 
 function parseSet(input: unknown): RecordSet {
-  const { refs, failedRef, reason, series = 0 } = object(input)
+  const { refs, failedRef, reason, series = 0, retryAfter = 0 } = object(input)
   const ref = (x: unknown): x is string => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x)
   requireFact(
     Array.isArray(refs) &&
@@ -198,10 +252,15 @@ function parseSet(input: unknown): RecordSet {
       Number.isSafeInteger(series) &&
       series >= 0 &&
       series < 2 ** 40 &&
+      typeof retryAfter === 'number' &&
+      Number.isSafeInteger(retryAfter) &&
+      retryAfter >= 0 &&
+      retryAfter <= 2147483647 &&
+      (!retryAfter || (failedRef !== null && reason?.startsWith('HTTP_'))) &&
       (series > 0 || (!refs.length && failedRef !== null && reason === 'UNAVAILABLE')),
     'CASH_RECEIPT',
   )
-  return { refs, failedRef, reason, series }
+  return { refs, failedRef, reason, series, retryAfter }
 }
 
 function chronological(db: Archive, sets: RecordSet[], at: number) {
@@ -225,12 +284,14 @@ export async function compareIncidentCash(
   const budget = replay ? 0 : integer(action.fetchPerHost, 1)
   requireFact(budget <= 48, 'CASH_BUDGET')
   const sets: RecordSet[] = []
+  let legacy = false
   if (replay) {
     const raw = db.get(action.replay)
+    legacy = raw.request === request('v1')
     requireFact(
       raw.source === 'review' &&
         raw.upstream === 'offline' &&
-        raw.request === request &&
+        (legacy || raw.request === request('v2')) &&
         raw.status === 200 &&
         raw.captured >= incident.end &&
         raw.captured <= seconds(),
@@ -245,20 +306,33 @@ export async function compareIncidentCash(
   const results: Awaited<ReturnType<typeof endpoint>>[] = []
   const nodes = []
   for (const [i, host] of hosts.entries()) {
-    const rec: RecordSet = sets[i] ?? { refs: [], failedRef: null, reason: null, series }
+    const rec: RecordSet = sets[i] ?? { refs: [], failedRef: null, reason: null, series, retryAfter: 0 }
     if (!replay) sets.push(rec)
     const reader = new Reader(db, { ...options, budget })
+    const headers = emptyHeaders()
     let reason: string | null = null
     try {
-      results.push(await visit(reader, host, rec, replay))
+      results.push(await visit(reader, host, rec, replay, headers, legacy))
     } catch (e) {
       reason = diagnostic(e)
       if (!replay) {
         rec.reason = reason
         rec.failedRef = e instanceof SourceFailure ? (e.ref ?? null) : null
+        if (rec.failedRef && e instanceof SourceFailure) rec.retryAfter = e.retryAfter
       }
     }
-    nodes.push({ host, requests: budget - reader.remaining, responses: rec.refs.length, reason })
+    const retryAfter = reason === rec.reason ? rec.retryAfter : 0
+    // Captured times are floored. Leave a full final second for this node.
+    const retryAt = retryAfter && rec.failedRef ? db.get(rec.failedRef).captured + retryAfter + 1 : null
+    nodes.push({
+      host,
+      headers,
+      requests: budget - reader.remaining,
+      responses: rec.refs.length,
+      reason,
+      retryAfter,
+      retryAt,
+    })
   }
   const at = seconds()
   if (!replay) chronological(db, sets, at)
@@ -267,12 +341,12 @@ export async function compareIncidentCash(
     : db.put({
         source: 'review',
         upstream: 'offline',
-        request,
+        request: request('v2'),
         captured: at,
         status: 200,
         bytes: Buffer.from(canonical(sets)),
       })
-  const base = { ...scope, nodes, receipt }
+  const base = { ...scope, nodes, receipt, receiptVersion: legacy ? 'v1' : 'v2' }
   if (results.length !== 2) return { ...base, status: 'INCOMPLETE', observation: null }
   const [low, high] = results.map((x) => x.finalized).sort((a, b) => a.number - b.number)
   const coherent =
@@ -316,7 +390,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
           (mode === 'replay' && /^[0-9a-f]{64}$/.test(value))),
       'CASH_USAGE',
     )
-    const db = captureDatabase(mode === 'fetch')
+    const db = captureDatabase(mode === 'fetch', 'polygon')
     try {
       const result = await compareIncidentCash(
         db,
@@ -328,7 +402,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       db.close()
     }
   } catch (e) {
-    console.error(JSON.stringify({ ...scope, status: 'BLOCKED', reason: diagnostic(e) }))
+    console.error(
+      JSON.stringify({ ...scope, status: 'BLOCKED', reason: diagnostic(e), ...cooldownReport(e) }),
+    )
     process.exitCode = 2
   }
 }

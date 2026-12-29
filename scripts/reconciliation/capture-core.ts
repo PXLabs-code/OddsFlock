@@ -40,13 +40,25 @@ export function captureProgress(db: Archive, run: string) {
   return { DESC: direction('DESC'), ASC: direction('ASC') }
 }
 
+export function transientRead(code: string) {
+  return /^(?:HTTP_(?:429|408|500|502|503|504)|UNAVAILABLE|TIMEOUT)$/.test(code)
+}
+
 // A crash can leave additional valid receipts after a fenced checkpoint.
 // Require the entire previously acknowledged prefix before making any new
 // request. In particular a deleted last page must not be silently re-fetched.
-export function captureCheckpoint(db: Archive, run: string, expected = '', failure?: string | null) {
-  // An acknowledged budget pause necessarily has at least one saved page.
-  // A first claim or a process death before the first pause may have none.
-  requireFact(failure !== 'REQUEST_BUDGET' || !!expected, 'CHECKPOINT_MISMATCH')
+export function captureCheckpoint(
+  db: Archive,
+  run: string,
+  expected = '',
+  failure?: string | null,
+  progressed = false,
+) {
+  // A stalled first page has a zero-length checkpoint. A pause with
+  // progress must retain its non-empty prefix even after a 429 or timeout.
+  const deferred = transientRead(failure ?? '')
+  const requiresPages = failure === 'REQUEST_BUDGET' || (deferred && progressed)
+  requireFact(!(requiresPages || deferred) || !!expected, 'CHECKPOINT_MISMATCH')
   const statement = db.sql.prepare(`
     SELECT p.step,p.next,p.artifact,p.complete,a.captured
     FROM page_receipts p LEFT JOIN artifacts a ON a.id=p.artifact WHERE p.stream=?`)
@@ -82,7 +94,7 @@ export function captureCheckpoint(db: Archive, run: string, expected = '', failu
     const length = Number(expected.split('/')[0])
     requireFact(
       Number.isSafeInteger(length) &&
-        length >= (failure === 'REQUEST_BUDGET' ? 1 : 0) &&
+        length >= (requiresPages ? 1 : 0) &&
         length <= ordered.length &&
         tag(length) === expected,
       'CHECKPOINT_MISMATCH',

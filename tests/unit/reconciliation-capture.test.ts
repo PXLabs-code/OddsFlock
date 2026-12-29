@@ -202,6 +202,109 @@ test('all attempts cost requests, including retries and bodyless 429 backoffs', 
   assert.ok(!JSON.stringify(last).includes('DO_NOT_LOG'))
 })
 
+test('progress before rate limits keeps the cursor, Retry-After and a fresh stall budget', async (t) => {
+  const db = new Archive(':memory:')
+  t.after(() => db.close())
+  let now = end + 1
+  let calls = 0
+  const clock = () => now
+  const fetcher: typeof fetch = async (input) => {
+    const cursor = new URL(String(input)).searchParams.get('cursor')
+    if (++calls % 2 === 0) return new Response(null, { status: 429, headers: { 'Retry-After': '62' } })
+    return page([row], String(Number(cursor) + 1))
+  }
+  for (let i = 1; i <= 10; i++) {
+    const report = await runCapture(db, ['fetch', 'slow', '2'], { ...instant, fetcher }, clock)
+    assert.equal(report.collection, 'PAUSED')
+    assert.equal(report.progress.DESC.pages, i)
+    assert.equal(report.attempts, 0)
+    assert.equal(report.retryAt, now + 62)
+    assert.equal(db.get(report.ref!).status, 429)
+    now += 61
+    assert.equal(
+      (await runCapture(db, ['fetch', 'slow', '2'], { ...instant, fetcher }, clock)).requests,
+      0,
+    )
+    now++
+  }
+  assert.equal(calls, 20)
+  for (let i = 1; i <= 8; i++) {
+    const report = await runCapture(
+      db,
+      ['fetch', 'slow', '1'],
+      { ...instant, fetcher: async () => new Response(null, { status: 429 }) },
+      clock,
+    )
+    assert.equal(report.collection, i === 8 ? 'REVIEW' : 'PAUSED')
+    assert.equal(report.progress.DESC.pages, 10)
+    assert.equal(report.attempts, i)
+    now += 3601
+  }
+})
+
+test('broken error bodies do not mask a rate limit or trigger a retry loop', async (t) => {
+  const db = new Archive(':memory:')
+  t.after(() => db.close())
+  const now = end + 1
+  for (const mode of ['broken', 'oversize']) {
+    const report = await runCapture(
+      db,
+      ['fetch', mode, '4'],
+      {
+        ...instant,
+        fetcher: async () => {
+          const headers = new Headers({ 'Retry-After': '95' })
+          if (mode === 'oversize') headers.set('Content-Length', '33554432')
+          const body = new ReadableStream({
+            start(c) {
+              c.error(Error('PRIVATE_BODY'))
+            },
+          })
+          return new Response(body, { status: 429, headers })
+        },
+      },
+      () => now,
+    )
+    assert.equal(report.reason, 'HTTP_429')
+    assert.equal(report.retryAt, now + 95)
+    assert.equal(report.requests, 1)
+    assert.equal(db.get(report.ref!).status, 429)
+    assert.equal(db.get(report.ref!).bytes.length, 0)
+  }
+})
+
+test('the real queue respects the last partial second and fences cleared transient checkpoints', async (t) => {
+  let now = (end + 1) * 1000 + 900
+  t.mock.method(Date, 'now', () => now)
+  for (const progressed of [true, false]) {
+    const db = new Archive(':memory:')
+    t.after(() => db.close())
+    let calls = 0
+    const options = {
+      ...instant,
+      fetcher: async () => {
+        calls++
+        return progressed && calls === 1
+          ? page([row], 'more')
+          : new Response(null, { status: 429, headers: { 'Retry-After': '61' } })
+      },
+    }
+    const first = await runCapture(db, ['fetch', 'real', '2'], options)
+    assert.equal(first.reason, 'HTTP_429')
+    assert.equal(first.progress.DESC.pages, Number(progressed))
+    assert.equal(first.retryAt, Math.ceil(now / 1000) + 61)
+    now += 61000
+    assert.equal((await runCapture(db, ['fetch', 'real', '2'], options)).requests, 0)
+    db.sql.exec("UPDATE jobs SET checkpoint=''; DELETE FROM page_receipts")
+    now += 1000
+    assert.equal((await runCapture(db, ['replay', 'real'])).reason, 'CHECKPOINT_MISMATCH')
+    const stopped = await runCapture(db, ['fetch', 'real', '2'], options)
+    assert.equal(stopped.reason, 'CHECKPOINT_MISMATCH')
+    assert.equal(stopped.requests, 0)
+    assert.equal(calls, progressed ? 2 : 1)
+  }
+})
+
 test('terminal malformed pages and response errors stop with only sanitized diagnostics', async (t) => {
   const db = new Archive(':memory:')
   t.after(() => db.close())

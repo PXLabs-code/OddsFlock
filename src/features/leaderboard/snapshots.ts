@@ -36,7 +36,8 @@ import {
   wallets,
 } from '@/services/markets/sources'
 
-type Draft = { board: Board; queue: number[]; retries: number[]; attempts: number }
+type Draft = { board: Board; queue: number[]; retries: number[]; attempts: number; width?: number }
+const batchSize = (board: Board) => (board.rows.length >= 100 ? 6 : 3)
 function resume(saved: string, period: Period): Draft | null {
   if (!saved) return null
   try {
@@ -56,19 +57,27 @@ function resume(saved: string, period: Period): Draft | null {
       !queue.length ||
       !Array.isArray(retries) ||
       new Set([...queue, ...retries]).size !== queue.length + retries.length ||
+      // The disjoint queues must cover every unfinished row exactly once.
+      board.rows.filter((r) => r.pnl === null && !r.reason).length !== queue.length + retries.length ||
       new Set(board.rows.map((r) => r.address)).size !== board.rows.length ||
       !board.rows.every(
         (r) =>
           r.source === 'wallet' &&
           /^0x[0-9a-f]{40}$/.test(r.address) &&
-          (r.pnl === null || verified(board, r)),
+          (r.pnl === null ? !r.proof : verified(board, r)),
       ) ||
+      !Number.isSafeInteger(board.at) ||
       board.at > now ||
       now - board.at >= 3600 ||
       Math.floor(board.at / 3600) !== Math.floor(now / 3600) ||
       board.cutoff !== closingTime(period, now) ||
       !Number.isSafeInteger(draft.attempts) ||
-      ![...queue, ...retries].every((i) => Number.isInteger(i) && !!board.rows[i])
+      draft.attempts < 0 ||
+      (draft.width !== undefined &&
+        (!Number.isInteger(draft.width) || draft.width < 1 || draft.width > batchSize(board))) ||
+      ![...queue, ...retries].every(
+        (i) => Number.isInteger(i) && board.rows[i]?.pnl === null && !board.rows[i].reason,
+      )
     )
       return null
     return draft
@@ -77,22 +86,31 @@ function resume(saved: string, period: Period): Draft | null {
   }
 }
 
-type Calculation = { data?: Board; retry?: boolean; work?: string }
+type Calculation = { data?: Board; retry?: boolean; deferFor?: number; work?: string }
+function quotaDelay(error: unknown) {
+  if (!(error instanceof Error)) return
+  // The cache also honors the longest upstream deadline for this source.
+  if (error.message === 'UPSTREAM_COOLDOWN' || error.message === 'READ_QUEUE_FULL') return 3
+  if (error.message === 'LOCAL_RATE_LIMIT') return 10
+}
 async function calculate(
   period: Period,
   saved: string,
   persistent: boolean,
-  previous?: Board,
+  previous: Board | undefined,
+  shareCooldown: () => Promise<void>,
 ): Promise<Calculation> {
-  const draft: Draft =
-    resume(saved, period) ??
-    (await wallets(period).then((board) => ({
-      board: { ...board, source: 'wallet' as const, window: period },
+  let draft = resume(saved, period)
+  if (!draft) {
+    const board = await wallets(period)
+    draft = {
+      board: { ...board, source: 'wallet', window: period },
       // Sweep across the entire PnL range before revisiting adjacent ranks.
       queue: board.rows.map((_, i) => i).sort((a, b) => (a % 25) - (b % 25) || a - b),
       retries: [],
       attempts: 0,
-    })))
+    }
+  }
   const { board, queue, retries } = draft
   if (!board.rows.length) throw Error('EMPTY_CANDIDATES')
   // Save each small batch separately from the last published board. No
@@ -101,21 +119,48 @@ async function calculate(
   const target = 100
   const first = queue.length === board.rows.length && draft.attempts === 0
   do {
-    if (!saved && first && board.profitRows?.length === 100) break
-    const batch = queue.splice(0, board.rows.length >= 100 ? 6 : 3)
-    await Promise.all(
+    if ((!saved || saved === '{}') && first && board.profitRows?.length === 100) break
+    const width = draft.width ?? batchSize(board)
+    const batch = queue.splice(0, width)
+    const outcomes = await Promise.allSettled(
       batch.map(async (i) => {
         const row = board.rows[i]
-        try {
-          const data = await candidateStats(period, row.address, board.at)
-          board.rows[i] = { ...row, ...data }
-          if ('proof' in data && data.proof) covered++
-        } catch {
-          retries.push(i)
-        }
+        const data = await candidateStats(period, row.address, board.at).catch(async (error) => {
+          if (error instanceof Error && error.message === 'UPSTREAM_COOLDOWN') await shareCooldown()
+          throw error
+        })
+        board.rows[i] = { ...row, ...data }
+        if ('proof' in data && data.proof) covered++
       }),
     )
     if (Math.floor(board.at / 3600) !== Math.floor(seconds() / 3600)) return { work: '{}' }
+    // Preserve sweep order even when responses settle out of order. Only
+    // genuine failures enter the retry pass. Throttled rows are still due.
+    const deferred: number[] = []
+    let deferFor = 0,
+      failed = 0
+    for (const [i, outcome] of outcomes.entries()) {
+      if (outcome.status === 'fulfilled') continue
+      const wait = quotaDelay(outcome.reason)
+      if (wait) {
+        deferred.push(batch[i])
+        deferFor = Math.max(deferFor, wait)
+      } else {
+        retries.push(batch[i])
+        failed++
+      }
+    }
+    if (deferred.length) {
+      queue.unshift(...deferred)
+      draft.width = Math.max(1, Math.floor(width / 2))
+    } else if (!failed && width < batchSize(board)) {
+      draft.width = width + 1
+    }
+    // Keep one parallel group per persistent lease. A final successful
+    // batch can reach the goal even if a peer was rate limited.
+    const complete = board.profitRows?.length === 100 && covered >= target
+    if (!complete && queue.length && (deferFor || failed === batch.length))
+      return { work: JSON.stringify(draft), retry: failed > 0, deferFor }
   } while (!persistent && board.rows.length < 100 && queue.length && !retryAfter() && covered < target)
   if (board.profitRows?.length === 100 && (queue.length || covered >= target)) {
     const complete = covered >= target
@@ -131,15 +176,15 @@ async function calculate(
           !previous.partial &&
           (previous.rows.length >= target || !previous.excluded?.['尚未核验'])))
     )
-      return { work, retry: !!retryAfter() }
+      return { work, deferFor: retryAfter() }
     const pending = new Set(queue)
     const data = ranked({
       ...board,
       rows: board.rows.map((r, i) => (pending.has(i) ? { ...r, reason: '尚未核验' } : r)),
     })
-    return { data, work, retry: !complete && !!retryAfter() }
+    return { data, work, deferFor: complete ? 0 : retryAfter() }
   }
-  if (queue.length) return { work: JSON.stringify(draft), retry: !!retryAfter() }
+  if (queue.length) return { work: JSON.stringify(draft), deferFor: retryAfter() }
   const result = ranked(board)
   if (retries.length) {
     draft.queue = retries
@@ -174,13 +219,21 @@ export async function boardSnapshot(runtime: Runtime, source: Source, window: st
     cacheKey(source, window),
     900,
     boardMaxAge,
-    async (work, _failures, previous) => {
-      const result: Calculation =
-        source === 'agent'
-          ? { data: ranked({ ...(await agents(window)), source, window }) }
-          : await calculate(window as Period, work, !!runtime.db, previous)
+    async (work, _failures, previous, shareCooldown) => {
+      let result: Calculation
+      try {
+        result =
+          source === 'agent'
+            ? { data: ranked({ ...(await agents(window)), source, window }) }
+            : await calculate(window as Period, work, !!runtime.db, previous, shareCooldown)
+      } catch (error) {
+        const deferFor = quotaDelay(error)
+        if (deferFor) return { deferFor }
+        throw error
+      }
       if (!result.data) return result
       const data = result.data
+      if (source === 'agent' && previous && data.at < previous.at) return { retry: true }
       const snapshot = await fingerprint(data)
       const nextAt = data.partial
         ? seconds() + 60
