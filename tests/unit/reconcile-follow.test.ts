@@ -1267,6 +1267,37 @@ test('scheduled scans require paired IDs, bounded batches and the active wallet 
   assert(audit().clock?.serviceErrors.includes('CLOCK_INCOMPLETE'))
 })
 
+test('settlement diagnostics preserve unresolved and throttled observations without leaking arbitrary fields', () => {
+  const f = fixture()
+  Object.assign(f.trace, { holdingSettlementReads: { SETTLED: 1, UNRESOLVED: 2 } })
+  const read = { status: 'COOLDOWN', http: 429, attempts: 2 }
+  Object.assign(f.trace.events[2], { settlementRead: read })
+  const good = f.audit()
+  assert.deepEqual(good.accounts[0].errors, [])
+  const transport = good.plans[1].transport
+  assert.equal(transport.event_settlement_COOLDOWN, 1)
+  assert.equal(transport.event_settlement_429, 1)
+  assert.equal(transport.event_settlement_second, 1)
+  assert.equal(transport.holding_settlement_UNRESOLVED, 2)
+  for (const edit of [
+    { http: 503 },
+    { attempts: 3 },
+    { status: secret },
+    { raw: secret },
+    { status: 'SETTLED' },
+  ]) {
+    Object.assign(f.trace.events[2], { settlementRead: { ...read, ...edit } })
+    const out = f.audit()
+    assert(out.accounts[0].errors.includes('SETTLEMENT_READ'))
+    assert(!JSON.stringify(out).includes(secret))
+  }
+  Object.assign(f.trace.events[2], { settlementRead: read })
+  Object.assign(f.trace, { holdingSettlementReads: { [secret]: 1 } })
+  const bad = f.audit()
+  assert(bad.accounts[0].errors.includes('HOLDING_SETTLEMENT_READ'))
+  assert(!JSON.stringify(bad).includes(secret))
+})
+
 test('a final closed position must match a complete public read, exact final event and ledger', () => {
   const f = fixture()
   Object.assign(f.entries[1], { sourceShares: 2e6, sourceBefore: 3e6, eligibleShares: 50e6 })

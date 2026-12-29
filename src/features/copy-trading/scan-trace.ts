@@ -2,6 +2,7 @@
 // calculation only. Committing the ledger and this record is the caller's job.
 import { key, type Fill, type Source } from '@/types/model'
 import { seconds } from '@/services/cache/store'
+import type { SettlementRead } from '@/services/markets/sources'
 import type { Wire } from '@/features/reconciliation/publications'
 import { maxTapeRows, type Tape } from '@/features/reconciliation/signals'
 import { maxReplayPages } from './backlog'
@@ -50,6 +51,7 @@ type Reason = (typeof reasons)[number] | 'SOURCE_ERROR' | 'SCAN_ERROR' | 'MISSIN
 export type BookIssue = 'ERROR' | 'STALE' | 'INVALID' | 'TIMEOUT'
 type Event = {
   inventoryProof?: InventoryProof
+  settlementRead?: SettlementRead
   sourceRef: string | null
   sourceAt: number
   side: Fill['side']
@@ -100,6 +102,7 @@ export type ScanTrace = {
   cooldownSource?: 'SHARED' | 'LOCAL' | 'BOTH' | 'HTTP_429'
   cooldownCheckedAt?: number
   retryAt: number | null
+  holdingSettlementReads?: Partial<Record<SettlementRead['status'], number>>
   bookTimeout: boolean
   bookHttpErrors: number[]
   pages: number
@@ -311,7 +314,7 @@ export class PlanTrace {
     else t.truncated = true
   }
 
-  quote(fill: Fill, q: Quote | undefined, issue?: BookIssue, http?: number) {
+  quote(fill: Fill, q: Quote | undefined, issue?: BookIssue, http?: number, settlement?: SettlementRead) {
     const t = this.row
     const event = this.sampled.get(fill.id)
     this.observeBook(http)
@@ -325,6 +328,7 @@ export class PlanTrace {
     if (!event) return
     event.quoteAt = q?.observedAt ?? null
     event.bookHttp = http ?? null
+    if (settlement) event.settlementRead = settlement
     event.book = !q ? (issue ?? 'MISSING') : q.payout !== null ? 'SETTLED' : empty ? 'EMPTY' : 'READY'
     if (q && (q.payout !== null || fill.payout !== null)) event.result = 'SETTLED'
   }
@@ -356,6 +360,10 @@ export class PlanTrace {
 
 export class TraceBatch {
   readonly issues = new Map<string, BookIssue>()
+  private readonly settlementReads = new Map<string, SettlementRead>()
+  readonly observeSettlement = (token: string, read: SettlementRead) => {
+    this.settlementReads.set(token, { status: read.status, attempts: read.attempts, http: read.http })
+  }
   private readonly bookCodes = new Map<string, number>()
   private readonly byTarget = new Map<string, PlanTrace>()
 
@@ -393,7 +401,13 @@ export class TraceBatch {
       const asset = fill.asset!
       this.byTarget
         .get(key(plan.target))
-        ?.quote(fill, book.get(asset), this.issues.get(asset), this.bookCodes.get(asset))
+        ?.quote(
+          fill,
+          book.get(asset),
+          this.issues.get(asset),
+          this.bookCodes.get(asset),
+          this.settlementReads.get(asset),
+        )
     }
     // A risk-only refresh may have no new event. Record transport and
     // availability without retaining assets, quantities or position counts.
@@ -401,6 +415,11 @@ export class TraceBatch {
       const trace = this.byTarget.get(target)
       if (!trace) continue
       trace.observeBook(this.bookCodes.get(asset))
+      const settlement = this.settlementReads.get(asset)
+      if (settlement) {
+        const counts = (trace.row.holdingSettlementReads ??= {})
+        counts[settlement.status] = (counts[settlement.status] ?? 0) + 1
+      }
       if (this.issues.get(asset) === 'TIMEOUT') trace.row.bookTimeout = true
       if (!book.has(asset)) trace.row.reason ??= 'MISSING_BOOK'
     }

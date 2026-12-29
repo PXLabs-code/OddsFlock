@@ -32,13 +32,37 @@ export type BookObservation = {
 const counters = () => ({ requests: 0, shared: 0, sharedOk: 0, expired: 0, failed: 0 })
 type Counter = ReturnType<typeof counters>
 type Slot<T> = { id: number; since: number; task: Promise<T> }
+type ActivitySlot = Slot<Page> & { first?: { user: string; from: number } }
 const maxAge = 15
 const alive = (since: number, now: number) => now >= since && now - since < maxAge
 
+// An overlapping request must not inherit a wider request's failure or wait
+// for its entire network timeout. Exact requests still share their own task.
+async function terminalPage(slot: ActivitySlot) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const page = await Promise.race([
+      slot.task.catch(() => undefined),
+      new Promise<undefined>((resolve) => {
+        timer = setTimeout(() => resolve(undefined), 50)
+      }),
+    ])
+    if (
+      page?.next === null &&
+      !page.stale &&
+      !page.refreshing &&
+      !page.rows.some((row) => row.ambiguous || row.unverified) &&
+      new Set(page.rows.map((row) => row.id)).size === page.rows.length
+    )
+      return page
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 // Cache only compact projections. The caller keeps its own cursor history,
 // ownership checks, mutable balances and admission/watermark logic.
-function pages<T>(limit: number, count: Counter) {
-  const cache = new Map<string, Slot<T>>()
+function pages<T>(limit: number, count: Counter, cache = new Map<string, Slot<T>>()) {
   return (key: string, fetchPage: () => Promise<T>) => {
     const now = seconds()
     const hit = cache.get(key)
@@ -70,7 +94,8 @@ function pages<T>(limit: number, count: Counter) {
 export function createScanBatch(projectWindows = true) {
   const cutoff = seconds()
   const counts = { activity: counters(), inventory: counters(), books: counters() }
-  const activity = pages<Page>(16, counts.activity)
+  const slots = new Map<string, ActivitySlot>()
+  const activity = pages<Page>(16, counts.activity, slots)
   const positions = pages<InventoryPage>(10, counts.inventory)
   const confirmations = pages<Set<string>>(10, counts.activity)
   const closed = pages<Map<string, ClosedPosition>>(10, counts.inventory)
@@ -88,16 +113,41 @@ export function createScanBatch(projectWindows = true) {
       end: number,
       checkpoint?: () => Promise<void>,
     ) {
+      const project = projectWindows && !cursor && end === cutoff
+      const key = (from: number) => JSON.stringify([user, from, end, cursor])
       const read = (from: number) => {
         if (retryAfter()) throw Error('UPSTREAM_COOLDOWN')
-        return activity(JSON.stringify([user, from, end, cursor]), () =>
-          walletPage(user, cursor, false, undefined, { start: from, end }),
-        ).task
+        const id = key(from)
+        const slot = activity(id, () => walletPage(user, cursor, false, undefined, { start: from, end }))
+        if (project) slots.get(id)!.first = { user, from }
+        return slot.task
       }
       // First scans often have slightly different activation times. Project
       // only a fully validated terminal page, never a foreign window's cursor.
       const wide = Math.max(1, cutoff - 300)
-      if (projectWindows && !cursor && end === cutoff && start > wide) {
+      // Long backlogs have different starts. Keep the 5-minute cold query
+      // unchanged and only project a wider start already in these 16 slots.
+      if (project && start <= wide) {
+        if (retryAfter()) throw Error('UPSTREAM_COOLDOWN')
+        const now = seconds()
+        let source: ActivitySlot | undefined
+        for (const slot of slots.values()) {
+          if (slot.first?.user !== user || !alive(slot.since, now)) continue
+          if (slot.first.from === start) return structuredClone(await read(start))
+          if (slot.first.from < start && (!source || slot.first.from > source.first!.from)) source = slot
+        }
+        if (source) {
+          const page = await terminalPage(source)
+          if (page && alive(source.since, seconds()) && slots.get(key(source.first!.from)) === source) {
+            if (retryAfter()) throw Error('UPSTREAM_COOLDOWN')
+            counts.activity.shared++
+            counts.activity.sharedOk++
+            return structuredClone({ ...page, rows: page.rows.filter((row) => row.at >= start) })
+          }
+          await checkpoint?.()
+        }
+      }
+      if (project && start > wide) {
         const page = await read(wide)
         if (!page.next)
           return structuredClone({ ...page, rows: page.rows.filter((row) => row.at >= start) })

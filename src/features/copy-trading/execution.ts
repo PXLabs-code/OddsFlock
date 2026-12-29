@@ -211,7 +211,7 @@ export async function marketQuotes(
     }
     const missing = batch.filter((id) => !result.get(id)?.bids.length || !result.get(id)?.asks.length)
     if (missing.length) {
-      const marks = await quotes(missing, false, checkpoint, true)
+      const marks = await quotes(missing, false, checkpoint, true, trace?.observeSettlement)
       for (const [id, mark] of marks)
         if (mark.payout !== null && mark.observedAt !== undefined)
           result.set(id, {
@@ -721,7 +721,10 @@ async function runScan(
             .slice(i + 1, i + 4)
             .filter(
               (e) =>
-                e.plan === plan && e.unobserved === 'SALE' && book.get(e.fill.token)?.payout === null,
+                e.plan === plan &&
+                e.unobserved === 'SALE' &&
+                !(e.checkClosed && closed.get(plan)?.has(e.fill.token)) &&
+                book.get(e.fill.token)?.payout === null,
             )
             .map((e) => e.fill)
           proof = await readSale(plan.target.address, fill, following)

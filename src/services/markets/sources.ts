@@ -419,24 +419,68 @@ export function marks(raw: unknown, tokens: string[], agent = false, settledCond
   }
   return map
 }
+
+export type SettlementRead = {
+  status:
+    | 'SETTLED'
+    | 'UNRESOLVED'
+    | 'NOT_RETURNED'
+    | 'UNAVAILABLE'
+    | 'INVALID'
+    | 'TIMEOUT'
+    | 'COOLDOWN'
+    | 'BUSY'
+  http: number | null
+  attempts: number
+}
+
+function settlementFailure(error: unknown): Omit<SettlementRead, 'attempts'> {
+  if (!(error instanceof Error)) return { status: 'UNAVAILABLE', http: null }
+  const code = 'upstreamHttp' in error ? error.upstreamHttp : null
+  const http =
+    typeof code === 'number' && Number.isInteger(code) && code >= 300 && code <= 599 ? code : null
+  if (error.message === 'UPSTREAM_COOLDOWN' || http === 429) return { status: 'COOLDOWN', http }
+  if (error.message === 'BUSY') return { status: 'BUSY', http }
+  if (error.name === 'TimeoutError' || error.name === 'AbortError') return { status: 'TIMEOUT', http }
+  if (
+    error instanceof SyntaxError ||
+    error.message === 'BAD_POLYMARKET_RESPONSE' ||
+    error.message === 'POLYMARKET_TOO_LARGE' ||
+    (error.message === 'POLYMARKET_UNAVAILABLE' && code !== null && http === null)
+  )
+    return { status: 'INVALID', http }
+  return { status: 'UNAVAILABLE', http }
+}
+
 // Gamma excludes closed markets by default. Query only the outstanding IDs again.
 export async function quotes(
   ids: string[],
   agent = false,
   checkpoint?: () => Promise<void>,
   settledCondition = false,
+  observe?: (id: string, read: SettlementRead) => void,
 ) {
   const prices = new Map<string, Quote>()
   const keys = [...new Set(ids)]
+  const settlement = settledCondition && !agent
   for (let i = 0; i < keys.length; i += 25) {
     const group = keys.slice(i, i + 25)
+    let retried: string[] = []
+    let failure: Omit<SettlementRead, 'attempts'> | undefined
     for (const closed of [false, true]) {
       const missing = group.filter((id) => !prices.has(agent ? id + ':0' : id))
       if (!missing.length) break
       await checkpoint?.()
       const query = new URLSearchParams({ limit: '50' })
-      if (closed) query.set('closed', 'true')
-      for (const id of missing) query.append(agent ? 'condition_ids' : 'clob_token_ids', id)
+      if (closed) {
+        query.set('closed', 'true')
+        retried = missing
+      }
+      // Canonicalize only the wire query within an existing settlement batch.
+      // Keep caller order and never sort the outcome/price pairs in a market.
+      const params =
+        settlement && missing.every((id) => /^[1-9]\d{0,89}$/.test(id)) ? [...missing].sort() : missing
+      for (const id of params) query.append(agent ? 'condition_ids' : 'clob_token_ids', id)
       const data = await requestReceipt(gamma + query)
         .then(({ payload, at }) => {
           const prices = marks(payload, missing, agent, settledCondition)
@@ -444,10 +488,28 @@ export async function quotes(
           if (settledCondition) for (const q of prices.values()) q.observedAt = at
           return prices
         })
-        .catch(() => null)
+        .catch((error: unknown) => {
+          if (settlement && observe) failure = settlementFailure(error)
+          return null
+        })
       if (!data) break
       for (const [id, v] of data) prices.set(id, v)
     }
+    // Count the query rounds that included this token, even on a cache hit.
+    // A failed closed-market lookup must not taint the first round's quotes.
+    if (settlement && observe)
+      for (const id of group) {
+        const q = prices.get(id)
+        observe(id, {
+          status: q
+            ? q.payout === null
+              ? 'UNRESOLVED'
+              : 'SETTLED'
+            : (failure?.status ?? 'NOT_RETURNED'),
+          http: q ? null : (failure?.http ?? null),
+          attempts: retried.includes(id) ? 2 : 1,
+        })
+      }
   }
   return prices
 }

@@ -126,6 +126,32 @@ function validRpcErrors(rows) {
   return seen.size === rows.length
 }
 
+const settlementStatuses = new Set([
+  'SETTLED',
+  'UNRESOLVED',
+  'NOT_RETURNED',
+  'UNAVAILABLE',
+  'INVALID',
+  'TIMEOUT',
+  'COOLDOWN',
+  'BUSY',
+])
+function validSettlementRead(r, event) {
+  if (
+    !r ||
+    Object.keys(r).sort().join(' ') !== 'attempts http status' ||
+    !settlementStatuses.has(r.status) ||
+    ![1, 2].includes(r.attempts) ||
+    event.book === 'NOT_CHECKED' ||
+    (event.book === 'SETTLED' && r.status !== 'SETTLED')
+  )
+    return false
+  if (r.http === null) return true
+  return r.status === 'COOLDOWN'
+    ? r.http === 429
+    : r.status === 'UNAVAILABLE' && natural(r.http) && r.http >= 300 && r.http < 600 && r.http !== 429
+}
+
 // Validate the server's proof summary against source time, independently
 // exported quantity and the exact ledger row. The offline report does not
 // promote a proof digest into independent RPC or order-tape verification.
@@ -676,6 +702,22 @@ function newPlan(s, p, observer) {
       if (Number.isInteger(value) && value >= 100 && value < 600) add(transport, source + '_' + value)
     }
     if (t.bookTimeout === true) add(transport, 'book_TIMEOUT')
+    if (Object.hasOwn(t, 'holdingSettlementReads')) {
+      const counts = t.holdingSettlementReads
+      if (
+        !counts ||
+        typeof counts !== 'object' ||
+        Array.isArray(counts) ||
+        !Object.keys(counts).length ||
+        !Object.entries(counts).every(
+          ([k, n]) => settlementStatuses.has(k) && natural(n) && n > 0 && n <= 5000,
+        )
+      )
+        errors.add('HOLDING_SETTLEMENT_READ')
+      else
+        for (const [status, n] of Object.entries(counts))
+          add(transport, 'holding_settlement_' + status, n)
+    }
     if (Object.hasOwn(t, 'closedInventory')) {
       if (!validClosedRead(t)) errors.add('CLOSED_READ')
       else {
@@ -797,6 +839,15 @@ function newPlan(s, p, observer) {
     }
     for (const event of t.events) {
       const { sourceRef, sourceAt, side } = event
+      if (Object.hasOwn(event, 'settlementRead')) {
+        const read = event.settlementRead
+        if (!validSettlementRead(read, event)) errors.add('SETTLEMENT_READ')
+        else {
+          add(transport, 'event_settlement_' + read.status)
+          if (read.http) add(transport, 'event_settlement_' + read.http)
+          if (read.attempts === 2) add(transport, 'event_settlement_second')
+        }
+      }
       if (Object.hasOwn(event, 'inventoryProof')) {
         const proof = event.inventoryProof
         if (!validProof(proof, event, t, e.payload.claim, rowByRef.get(sourceRef)?.[0], observer))

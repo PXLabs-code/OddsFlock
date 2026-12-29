@@ -538,6 +538,8 @@ test('a closed but unresolved market without a book is not settlement evidence',
   assert.equal(plan.checked, at - 60)
   assert.equal(a.lots[0].shares, 40 * unit)
   assert.equal(traces[0].reason, 'MISSING_BOOK')
+  assert.deepEqual(traces[0].events[0].settlementRead, { status: 'UNRESOLVED', http: null, attempts: 1 })
+  assert.deepEqual(traces[0].holdingSettlementReads, { UNRESOLVED: 1 })
   assert.deepEqual(traces[0].events[0].inventoryProof, { kind: 'UNOBSERVED', reason: 'NO_BOOK' })
   assertLedger(a)
 })

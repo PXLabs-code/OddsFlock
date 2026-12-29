@@ -145,6 +145,142 @@ test('ten staggered scans share public reads, never mutable balances, depth, wat
   assert.doesNotMatch(JSON.stringify(reads.stats()), /0x|private/)
 })
 
+test('ten long backlogs share a single terminal read and keep each inclusive overlap and ledger', async (t) => {
+  const reads = createScanBatch()
+  const starts: number[] = []
+  const oldest = end - 3600
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const url = new URL(input)
+    if (url.pathname === '/v2/activity') {
+      const start = Number(url.searchParams.get('start'))
+      starts.push(start)
+      return page([trade(first), trade(first, oldest + 50)].filter((r) => r.timestamp >= start))
+    }
+    if (url.pathname === '/v2/positions') return page([position()])
+    if (url.pathname === '/books') return Response.json([depth('123')])
+    throw Error('UNEXPECTED_REQUEST')
+  })
+  const users = Array.from({ length: 10 }, (_, i) => {
+    const user = account(oldest - 500)
+    user.plans[0].checked = oldest + 120 + i * 10
+    return user
+  })
+  const results = await Promise.all(
+    users.map(async (user) => {
+      const traces: ScanTrace[] = []
+      const entries = await scan(user, undefined, undefined, undefined, [], traces, reads)
+      return { entries, trace: traces[0] }
+    }),
+  )
+  assert.deepEqual(starts, [oldest])
+  for (const [i, { trace, entries }] of results.entries()) {
+    assert.equal(trace.status, 'SCANNED')
+    assert.equal(trace.coverageStart, oldest + i * 10)
+    assert.equal(trace.cutoff, end)
+    assert.equal(trace.sourceRows, i <= 5 ? 2 : 1)
+    assert.equal(trace.newRows, trace.sourceRows)
+    assert.equal(entries[0].sourceAt, i <= 5 ? oldest + 50 : end - 10)
+    assert.equal(users[i].plans[0].checked, end)
+    assertLedger(users[i])
+  }
+  assert.deepEqual(reads.stats().activity, { requests: 1, shared: 9, sharedOk: 9, expired: 0, failed: 0 })
+})
+
+test('long reads isolate wallets, cutoff, cursor, batch and opt-out; derived pages cannot renew a slot', async (t) => {
+  const user = addr(701)
+  const reads = createScanBatch()
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const query = new URL(input).searchParams
+    return page([trade(query.get('user')!, end - 10)])
+  })
+  const seed = await reads.activity(user, '', end - 3600, end)
+  seed.rows[0].title = 'mutable'
+  await reads.activity(user, '', end - 3700, end)
+  now += 14
+  const subset = await reads.activity(user, '', end - 3400, end)
+  assert.notEqual(subset.rows[0].title, 'mutable')
+  assert.equal(subset.at, seed.at)
+  await reads.activity(addr(702), '', end - 3400, end)
+  await reads.activity(user, cursor, end - 3400, end)
+  await reads.activity(user, '', end - 3400, end - 1)
+  await reads.activity(user, '', end - 3300, end - 1)
+  assert.equal(reads.stats().activity.requests, 6)
+  const isolated = createScanBatch(false)
+  await isolated.activity(user, '', end - 3600, now)
+  await isolated.activity(user, '', end - 3400, now)
+  assert.equal(isolated.stats().activity.shared, 0)
+  now++
+  await reads.activity(user, '', end - 3250, end)
+  assert.equal(reads.stats().activity.requests, 7)
+  assert.equal(reads.stats().activity.sharedOk, 1)
+})
+
+test('an evicted long page cannot supply a projection or be retained in a second cache', async (t) => {
+  const reads = createScanBatch()
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++
+    return page([])
+  })
+  for (let i = 0; i < 17; i++) await reads.activity(addr(710 + i), '', end - 4000, end)
+  await reads.activity(addr(726), '', end - 3900, end)
+  assert.equal(calls, 17)
+  await reads.activity(addr(710), '', end - 3900, end)
+  assert.equal(calls, 18)
+  assert.equal(reads.stats().activity.sharedOk, 1)
+})
+
+test('ambiguous, paginated and failed wider reads never supply or fail a narrower backlog', async (t) => {
+  const reads = createScanBatch()
+  const broad = end - 1800
+  const narrow = end - 1200
+  const calls: number[] = []
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const query = new URL(input).searchParams
+    const wallet = query.get('user')!
+    const start = Number(query.get('start'))
+    calls.push(start)
+    if (start === narrow) return page([trade(wallet)])
+    if (wallet === addr(731)) return page([trade(wallet)], cursor)
+    if (wallet === addr(732)) return new Response(null, { status: 503 })
+    return page([trade(wallet), trade(wallet, broad), trade(wallet, broad)])
+  })
+  for (const wallet of [addr(730), addr(731), addr(732)]) {
+    const [wide, exact] = await Promise.allSettled([
+      reads.activity(wallet, '', broad, end),
+      reads.activity(wallet, '', narrow, end),
+    ])
+    assert.equal(wide.status, wallet === addr(732) ? 'rejected' : 'fulfilled')
+    assert.equal(exact.status, 'fulfilled')
+    assert.equal(exact.value.rows.length, 1)
+    assert.equal(exact.value.next, null)
+  }
+  assert.deepEqual(calls, [broad, narrow, broad, narrow, broad, narrow])
+  assert.equal(reads.stats().activity.sharedOk, 0)
+  assert.equal(reads.stats().activity.failed, 1)
+})
+
+test('a stalled wider read cannot hold up a narrower read or cancel its own caller', async (t) => {
+  const reads = createScanBatch()
+  const gate = Promise.withResolvers<Response>()
+  const wallet = addr(733)
+  const calls: number[] = []
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const start = Number(new URL(input).searchParams.get('start'))
+    calls.push(start)
+    return start === end - 900 ? gate.promise : page([trade(wallet)])
+  })
+  const pending = reads.activity(wallet, '', end - 900, end)
+  try {
+    const narrow = await reads.activity(wallet, '', end - 800, end)
+    assert.equal(narrow.rows.length, 1)
+    assert.deepEqual(calls, [end - 900, end - 800])
+  } finally {
+    gate.resolve(page([]))
+    assert.equal((await pending).rows.length, 0)
+  }
+})
+
 test('only terminal wide pages are projected and each narrower window keeps its own inclusive boundary', async (t) => {
   const calls: URL[] = []
   t.mock.method(globalThis, 'fetch', async (input: string) => {
@@ -580,10 +716,12 @@ test('a refused read is shared only in flight, with origin-specific cooldown and
   t.mock.method(globalThis, 'fetch', async (input: string) => {
     const url = new URL(input)
     if (url.hostname === 'gamma-api.polymarket.com') return Response.json([])
+    if (url.searchParams.get('user') === addr(734)) return page([])
     urls.push(url.pathname)
     return Response.json({}, { status: 429, headers: { 'retry-after': '20' } })
   })
   const traces = [new TraceBatch([], 0), new TraceBatch([], 0)]
+  await reads.activity(addr(734), '', end - 1800, end)
   await Promise.all(traces.map((trace) => marketQuotes(['8'], undefined, trace, reads)))
   assert.ok(traces.every((trace) => trace.issues.get('8') === 'ERROR'))
   await marketQuotes(['9'], undefined, undefined, reads)
@@ -597,6 +735,7 @@ test('a refused read is shared only in flight, with origin-specific cooldown and
     /UPSTREAM_COOLDOWN/,
   )
   await assert.rejects(reads.closed(end, first, sales()), /UPSTREAM_COOLDOWN/)
+  await assert.rejects(reads.activity(addr(734), '', end - 1600, end), /UPSTREAM_COOLDOWN/)
   assert.deepEqual(urls, ['/books', '/v2/activity'])
   const { activity, books } = reads.stats()
   assert.equal(activity.failed, 1)
