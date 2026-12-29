@@ -10,7 +10,11 @@ RUN apt-get update \
     && chown node:node /workspace
 USER node
 COPY --chown=node:node package.json package-lock.json ./
-RUN --mount=type=cache,target=/home/node/.npm,uid=1000,gid=1000 \
+# Optional public CA for an operator-managed build proxy. The certificate is
+# never copied to an image layer or configured in the application runtime.
+RUN --mount=type=secret,id=build_ca,uid=1000,mode=0400 \
+    --mount=type=cache,target=/home/node/.npm,uid=1000,gid=1000 \
+    if [ -r /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi && \
     npm ci --include=dev --include=optional --ignore-scripts --no-audit --no-fund
 
 # Only browser acceptance needs the browser binaries, system libraries and D1.
@@ -22,9 +26,13 @@ USER root
 RUN ./node_modules/.bin/playwright install-deps chromium firefox webkit \
     && rm -rf /var/lib/apt/lists/*
 USER node
-RUN ./node_modules/.bin/playwright install --only-shell chromium firefox webkit
+RUN --mount=type=secret,id=build_ca,uid=1000,mode=0400 \
+    if [ -r /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi && \
+    ./node_modules/.bin/playwright install --only-shell chromium firefox webkit
 COPY --chown=node:node docker/d1/package*.json /home/node/d1/
-RUN --mount=type=cache,target=/home/node/.npm,uid=1000,gid=1000 \
+RUN --mount=type=secret,id=build_ca,uid=1000,mode=0400 \
+    --mount=type=cache,target=/home/node/.npm,uid=1000,gid=1000 \
+    if [ -r /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi && \
     npm ci --prefix "$PX_D1_TOOLS" --ignore-scripts --no-audit --no-fund
 COPY --chown=node:node . .
 CMD ["npm", "run", "qa"]
