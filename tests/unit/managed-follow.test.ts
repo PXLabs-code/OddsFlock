@@ -31,6 +31,7 @@ type Log = {
       claim?: object
       pulseId?: string
       cadenceSeconds?: number
+      cooldownDue?: number
       batch?: number
       reads?: {
         activity: { requests: number; sharedOk: number }
@@ -703,6 +704,65 @@ test('a shared discovery cooldown blocks only the public plan and resumes at the
   assert.equal(query.get('end'), String(until))
 })
 
+test('short shared pauses schedule an earlier recheck, extensions still apply to the next read', async (t) => {
+  const f = fixture(t)
+  const a = f.session(14)
+  const since = f.now()
+  await a.ok(a.follow(0, 91))
+  await a.ok(a.follow(1, 92, activity))
+  const until = since + 27
+  f.sql
+    .prepare('INSERT INTO discovery_cache(cache_key,retry_at,touched) VALUES(?,?,?)')
+    .run('cooldown:polymarket', until, since)
+  f.advance(20)
+  await f.tick('paper-clock')
+  const first = await a.log()
+  const [pending, paused] = traces(first)
+  assert.equal(paused.retryAt, until)
+  assert.equal(paused.cooldownCheckedAt, f.now())
+  assert.equal(paused.cooldownSource, 'SHARED')
+  assert.equal(first.events.at(-1)!.payload.cadenceSeconds, 20)
+  assert.equal(first.events.at(-1)!.payload.cooldownDue, until)
+  assert.equal(first.progress.due, until)
+  assert.equal(pending.reason, 'ORDERS_PENDING')
+  f.advance(6)
+  await f.tick('paper-clock')
+  assert.equal((await a.log()).progress.revision, first.progress.revision)
+  f.sql
+    .prepare('UPDATE discovery_cache SET retry_at=? WHERE cache_key=?')
+    .run(until + 70, 'cooldown:polymarket')
+  f.advance(1)
+  await f.tick('paper-clock')
+  const extended = await a.log(first.events.at(-1)!.id)
+  assert.equal(traces(extended)[1].retryAt, until + 70)
+  assert.equal(extended.events.at(-1)!.payload.cooldownDue, undefined)
+  assert.equal(extended.progress.due, f.now() + 20)
+  assert.equal(f.network.reads.length, 0)
+  assert.equal(extended.progress.plans[1].checked, since)
+  assert.deepEqual(extended.history, [])
+})
+
+test('a D1 read crossing the cooldown second does not discard a whole scan', async (t) => {
+  const f = fixture(t)
+  const a = f.session(15)
+  await a.ok(a.follow(0, 91))
+  await a.ok(a.follow(1, 92, activity))
+  f.advance(20)
+  const boundary = f.now() + 1
+  let reads = 0
+  t.mock.method(SnapshotStore.prototype, 'pausedUntil', async () => {
+    if (!reads++) f.advance(1)
+    return boundary
+  })
+  await f.tick('paper-clock')
+  const log = await a.log()
+  assert.ok(reads > 0)
+  assert.equal(traces(log)[1].status, 'SCANNED')
+  assert.equal(traces(log)[1].cooldownSource, undefined)
+  assert.equal(log.progress.due, f.now() + 20)
+  assert.equal(f.network.reads.length, 1)
+})
+
 test('a managed activity 429 publishes its Retry-After to discovery and keeps both cursors', async (t) => {
   const warnings: unknown[][] = []
   const f = fixture(t, warnings)
@@ -726,6 +786,8 @@ test('a managed activity 429 publishes its Retry-After to discovery and keeps bo
   assert.equal(pending.reason, 'ORDERS_PENDING')
   assert.equal(rejected.reason, 'UPSTREAM_COOLDOWN')
   assert.equal(rejected.activityHttp, 429)
+  assert.equal(rejected.cooldownSource, 'HTTP_429')
+  assert.equal(rejected.cooldownCheckedAt, f.now())
   assert.equal(rejected.retryAt, until)
   assert.deepEqual(
     blocked.progress.plans.map((p) => p.checked),

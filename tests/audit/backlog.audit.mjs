@@ -49,6 +49,10 @@ test('S8: active paper plans must keep up even after the first full rotation of 
       for (let elapsed = cadence; elapsed <= duration; elapsed += cadence) {
         now = epoch + elapsed
         await tick(db)
+        // Node's test mocks retain every call and response. These assertions use
+        // the database and page counters, so discard traces after each tick.
+        Date.now.mock.resetCalls()
+        globalThis.fetch.mock.resetCalls()
         if (elapsed % (10 * cadence) !== 0 && elapsed !== duration) continue
         const all = (
           await db.prepare('SELECT revision,portfolio,failures,lease FROM paper_accounts').all()

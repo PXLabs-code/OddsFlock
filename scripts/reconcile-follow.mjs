@@ -554,6 +554,21 @@ function newPlan(s, p, observer) {
       if (Number.isInteger(value) && value >= 100 && value < 600) add(transport, source + '_' + value)
     }
     if (t.bookTimeout === true) add(transport, 'book_TIMEOUT')
+    if (Object.hasOwn(t, 'cooldownSource') || Object.hasOwn(t, 'cooldownCheckedAt')) {
+      const http = t.cooldownSource === 'HTTP_429'
+      if (
+        !['SHARED', 'LOCAL', 'BOTH', 'HTTP_429'].includes(t.cooldownSource) ||
+        !second(t.cooldownCheckedAt) ||
+        t.cooldownCheckedAt < t.startedAt ||
+        t.cooldownCheckedAt > e.recorded ||
+        t.feed !== 'wallet-activity' ||
+        (http
+          ? t.activityHttp !== 429 && t.inventoryHttp !== 429
+          : !second(t.retryAt) || t.retryAt <= t.cooldownCheckedAt)
+      )
+        errors.add('COOLDOWN_SOURCE')
+      else add(transport, 'cooldown_' + t.cooldownSource)
+    }
     if (second(t.retryAt)) latestRetryAt = Math.max(latestRetryAt ?? 0, t.retryAt)
     // Count only instrumented inventory reads. Older traces do not establish
     // either how many pages were read or whether the cursor chain ended.
@@ -1116,10 +1131,30 @@ function account(s, observations) {
     // Legacy receipts predate explicit cadence. Managed plans never
     // pause during the run, so a new receipt always has active wallets.
     const current = Object.hasOwn(a, 'cadenceSeconds')
+    let expectedDue = recorded + (current ? 20 : 60)
+    // Only a blocked public activity read can bring a scan forward. Rebuild
+    // this exception from its private traces, independent of the saved due.
+    if (Object.hasOwn(a, 'cooldownDue')) {
+      const retries =
+        kind === 'SCANNED' && current && Array.isArray(a.traces)
+          ? a.traces
+              .filter(
+                (t) =>
+                  t.feed === 'wallet-activity' &&
+                  t.status === 'BLOCKED' &&
+                  t.reason === 'UPSTREAM_COOLDOWN' &&
+                  second(t.retryAt),
+              )
+              .map((t) => t.retryAt)
+          : []
+      const resume = Math.max(recorded + 1, ...retries)
+      if (!retries.length || resume >= expectedDue || a.cooldownDue !== resume) errors.add('DUE')
+      else expectedDue = resume
+    }
     if (
       (current && a.cadenceSeconds !== 20) ||
       (kind === 'SCANNED' && current !== Object.hasOwn(a.claim, 'pulseId')) ||
-      a.due !== recorded + (current ? 20 : 60)
+      a.due !== expectedDue
     )
       errors.add('DUE')
     revision = a.revision

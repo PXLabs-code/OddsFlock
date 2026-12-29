@@ -124,6 +124,27 @@ const currentSignals = ` AND NOT EXISTS (
         WHERE later.stream=p.stream AND later.generation>p.generation)
   )
 )`
+// When a shared Data API pause expires before our normal wallet scan, take
+// the first opportunity after the pause. The source guard rechecks the
+// current deadline on every read. Longer pauses never hold up a second feed.
+function cooldownDue(receipt: Receipt | undefined, now: number, next: number) {
+  if (!next || receipt?.kind !== 'SCANNED' || !Array.isArray(receipt.payload.traces)) return
+  let until = 0
+  for (const t of receipt.payload.traces as ScanTrace[]) {
+    if (
+      t.feed === 'wallet-activity' &&
+      t.status === 'BLOCKED' &&
+      t.reason === 'UPSTREAM_COOLDOWN' &&
+      t.retryAt !== null &&
+      Number.isSafeInteger(t.retryAt) &&
+      t.retryAt > 0
+    )
+      until = Math.max(until, t.retryAt)
+  }
+  const due = Math.max(now + 1, until)
+  if (until && due < next) return due
+}
+
 async function store(
   db: Database,
   row: Stored,
@@ -140,7 +161,9 @@ async function store(
   // Leave two more opportunities to observe an active wallet within a minute.
   // Risk-only and agent scans keep their existing cadence.
   const cadenceSeconds = a.plans.some((p) => !p.paused && p.target.source === 'wallet') ? 20 : 60
-  const due = a.plans.some((p) => !p.paused) || a.lots.length ? now + cadenceSeconds : 0
+  const next = a.plans.some((p) => !p.paused) || a.lots.length ? now + cadenceSeconds : 0
+  const resume = cooldownDue(receipt, now, next)
+  const due = resume ?? next
   const json = JSON.stringify(a)
   if (encoder.encode(json).length > 1400000) throw Error('FULL')
   const ops = [
@@ -181,6 +204,7 @@ async function store(
           revision: row.revision + 1,
           due,
           cadenceSeconds,
+          ...(resume ? { cooldownDue: resume } : {}),
           entries: entries.length,
           ...ledgerTotals(a),
           plans: planState(a),

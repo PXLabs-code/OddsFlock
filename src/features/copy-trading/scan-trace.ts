@@ -88,6 +88,8 @@ export type ScanTrace = {
   inventoryPages: number
   inventoryRows: number
   inventoryComplete: boolean
+  cooldownSource?: 'SHARED' | 'LOCAL' | 'BOTH' | 'HTTP_429'
+  cooldownCheckedAt?: number
   retryAt: number | null
   bookTimeout: boolean
   bookHttpErrors: number[]

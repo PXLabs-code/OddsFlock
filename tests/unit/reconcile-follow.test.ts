@@ -1034,6 +1034,62 @@ test('trigger fields are all present or all absent and must pair across the clai
   }
 })
 
+test('the scheduler may advance a recheck only to a documented shared rate deadline', () => {
+  const f = fixture()
+  const plans = [f.a, { ...f.b, warning: true }]
+  Object.assign(f.claim, {
+    wake: 'paper-clock',
+    pulseId: '11111111-1111-4444-8111-111111111111',
+    wokenAt: start + 199,
+    batch: 1,
+    due: start + 21,
+  })
+  for (const event of f.follow.slice(-2))
+    Object.assign(event.payload, { cadenceSeconds: 20, due: event.recorded + 20 })
+  const trace = {
+    ...f.trace,
+    checkedAfter: f.b.checked,
+    status: 'BLOCKED',
+    reason: 'UPSTREAM_COOLDOWN',
+    ledgerRows: 0,
+    followFills: 0,
+    newRows: 0,
+    events: [],
+    retryAt: start + 209,
+    cooldownCheckedAt: start + 203,
+    cooldownSource: 'SHARED',
+  }
+  const scanned = {
+    ...f.scanned,
+    ...empty,
+    plans,
+    entries: 0,
+    traces: [f.blocked, trace],
+    cadenceSeconds: 20,
+    due: start + 209,
+    cooldownDue: start + 209,
+  }
+  const events = f.events.map((e) => (e.kind === 'SCANNED' ? { ...e, payload: scanned } : e))
+  const snapshot = { ...f.snapshot, history: [], progress: { ...f.progress, ...empty, plans }, events }
+  const audit = () => reconcileFollow([snapshot], f.observer)
+  assert.deepEqual(audit().accounts[0].errors, [])
+  assert.equal(audit().plans[1].transport.cooldown_SHARED, 1)
+  scanned.due--
+  assert(audit().accounts[0].errors.includes('DUE'))
+  scanned.due++
+  trace.retryAt++
+  assert(audit().accounts[0].errors.includes('DUE'))
+  trace.retryAt--
+  trace.cooldownSource = 'HTTP_429'
+  assert(audit().accounts[0].errors.includes('COOLDOWN_SOURCE'))
+  trace.cooldownSource = 'SHARED'
+  trace.cooldownCheckedAt = start + 210
+  assert(audit().accounts[0].errors.includes('COOLDOWN_SOURCE'))
+  trace.cooldownCheckedAt = start + 203
+  trace.reason = 'INVENTORY_UNOBSERVED'
+  assert(audit().accounts[0].errors.includes('DUE'))
+})
+
 test('scheduled scans require paired IDs, bounded batches and the active wallet cadence', () => {
   const pulseId = '11111111-1111-4444-8111-111111111111'
   const stats = { requests: 1, shared: 2, sharedOk: 2, expired: 0, failed: 0 }

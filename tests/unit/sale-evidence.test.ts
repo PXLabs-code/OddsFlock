@@ -317,11 +317,30 @@ function market(t: TestContext, n: number, payout: number, conflict = false, hel
   }
   const pagination = { next_cursor: null, has_more: false }
   const books: unknown[] = []
+  const reads = {
+    split: false,
+    incomplete: false,
+    inventory: [] as unknown[],
+    conditions: [] as (string | null)[],
+  }
   let unexpected = 0
   t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
     const url = new URL(input instanceof Request ? input.url : input)
-    if (url.pathname === '/v2/activity') return Response.json({ data: page, pagination })
-    if (url.pathname === '/v2/positions') return Response.json({ data: [], pagination })
+    if (url.pathname === '/v2/activity') {
+      if (!reads.split) return Response.json({ data: page, pagination })
+      if (url.searchParams.get('cursor') === 'more')
+        return Response.json({ data: page.slice(1), pagination })
+      return Response.json({
+        data: page.slice(0, 1),
+        pagination: { next_cursor: 'more', has_more: true },
+      })
+    }
+    if (url.pathname === '/v2/positions') {
+      reads.conditions.push(url.searchParams.get('condition'))
+      if (reads.incomplete)
+        return Response.json({ data: [], pagination: { next_cursor: 'missing', has_more: true } })
+      return Response.json({ data: reads.inventory, pagination })
+    }
     if (url.pathname === '/books') return Response.json(books)
     if (url.pathname === '/markets') return Response.json([quote])
     unexpected++
@@ -335,11 +354,142 @@ function market(t: TestContext, n: number, payout: number, conflict = false, hel
     page,
     quote,
     books,
+    reads,
     traces,
     clock,
     run: () => scan(a, undefined, undefined, undefined, [], traces),
   }
 }
+
+const activeBook = (token: string) => ({
+  asset_id: token,
+  timestamp: at,
+  bids: [{ price: '0.4', size: '100' }],
+  asks: [{ price: '0.6', size: '100' }],
+})
+test('an unheld public sale needs a book but no inventory read or synthetic zero', async (t) => {
+  const { a, plan, page, books, reads, run, traces } = market(t, 921, 0, false, false)
+  reads.incomplete = true
+  books.push(activeBook(page[0].token_id))
+  assert.deepEqual(await run(), [])
+  assert.deepEqual(reads.conditions, [])
+  const [trace] = traces
+  assert.equal(trace.status, 'SCANNED')
+  assert.equal(trace.inventoryStartedAt, null)
+  assert.equal(trace.inventoryConditions, null)
+  assert.equal(trace.inventoryComplete, false)
+  assert.equal(trace.events[0].book, 'READY')
+  assert.equal(trace.events[0].result, 'SALE_WITHOUT_HOLDING')
+  assert.equal(trace.events[0].inventoryProof, undefined)
+  assert.equal(plan.checked, at + 10)
+  assert.equal(a.cash, a.capital)
+  assert.deepEqual(await run(), [])
+  assert.equal(traces[1].newRows, 0)
+  assertLedger(a)
+})
+
+test('omitting unnecessary inventory never waives the market quote gate', async (t) => {
+  const { a, plan, quote, reads, run, traces } = market(t, 922, 0, false, false)
+  quote.umaResolutionStatus = 'proposed'
+  assert.deepEqual(await run(), [])
+  assert.deepEqual(reads.conditions, [])
+  assert.equal(traces[0].reason, 'MISSING_BOOK')
+  assert.equal(traces[0].events[0].result, 'PLAN_BLOCKED')
+  assert.equal(plan.checked, at - 60)
+  assertLedger(a)
+})
+
+test('an unheld token must still have a consistent market throughout the activity page', async (t) => {
+  const { a, plan, page, reads, run, traces } = market(t, 925, 0, false, false)
+  page.push({ ...page[0], timestamp: at - 4, transaction_hash: id(503), condition_id: id(13) })
+  assert.deepEqual(await run(), [])
+  assert.deepEqual(reads.conditions, [])
+  assert.equal(traces[0].reason, 'AMBIGUOUS')
+  assert.equal(plan.checked, at - 60)
+  assert.equal(plan.seen.length, 0)
+  assertLedger(a)
+})
+
+test('a missing later execution still blocks an unheld sale during replay', async (t) => {
+  const { a, plan, reads, run, traces } = market(t, 926, 0, false, false)
+  plan.checked = at + 4
+  plan.seen = [at + 2 + '#earlier-observation']
+  assert.deepEqual(await run(), [])
+  assert.deepEqual(reads.conditions, [])
+  assert.equal(traces[0].reason, 'INCOMPLETE_INVENTORY')
+  assert.equal(plan.checked, at + 4)
+  assert.deepEqual(plan.seen, [at + 2 + '#earlier-observation'])
+  assertLedger(a)
+})
+
+test('a mixed scan still checks the held token and applies the correct denominator', async (t) => {
+  const { a, plan, page, books, reads, run, traces } = market(t, 923, 0)
+  const first = page[0]
+  const other = {
+    ...first,
+    timestamp: at - 3,
+    transaction_hash: id(500),
+    token_id: '924',
+    condition_id: id(13),
+  }
+  page.push(other)
+  books.push(activeBook(first.token_id), activeBook(other.token_id))
+  reads.inventory.push({
+    proxy_wallet: first.proxy_wallet,
+    token_id: first.token_id,
+    condition_id: first.condition_id,
+    current_size: 30,
+    status: 'OPEN',
+  })
+  const lines = await run()
+  assert.deepEqual(reads.conditions, [first.condition_id!])
+  assert.equal(lines.length, 1)
+  assert.equal(lines[0].sourceBefore, 40 * unit)
+  assert.equal(lines[0].shares, 10 * unit)
+  assert.equal(a.lots[0].shares, 30 * unit)
+  assert.equal(traces[0].inventoryConditions, 1)
+  assert.deepEqual(
+    traces[0].events.map((e) => e.result),
+    ['SALE_WITHOUT_HOLDING', 'FOLLOW_SELL'],
+  )
+  assert.equal(plan.checked, at + 10)
+  assertLedger(a)
+})
+
+for (const [i, scenario] of [
+  'prior buy',
+  'tied buy',
+  'tied sales',
+  'late',
+  'pages',
+  'one atom',
+].entries())
+  test('public inventory remains mandatory for ' + scenario, async (t) => {
+    const atom = scenario === 'one atom'
+    const { a, plan, page, books, reads, run, traces } = market(t, 930 + i, 0, false, atom)
+    const first = page[0]
+    books.push(activeBook(first.token_id))
+    reads.incomplete = true
+    if (atom) a.lots[0].shares = 1
+    else if (scenario === 'late') plan.checked = at + 1
+    else {
+      reads.split = scenario === 'pages'
+      page.push({
+        ...first,
+        timestamp: scenario.startsWith('tied') ? at : at - 10,
+        side: scenario.endsWith('buy') ? 'BUY' : 'SELL',
+        transaction_hash: id(502),
+      })
+    }
+    const before = plan.checked
+    assert.deepEqual(await run(), [])
+    assert.deepEqual(reads.conditions, [first.condition_id!])
+    assert.equal(traces[0].status, 'BLOCKED')
+    assert.equal(traces[0].reason, 'INCOMPLETE_INVENTORY')
+    assert.equal(plan.checked, before)
+    assert.equal(plan.seen.length, 0)
+    assertLedger(a)
+  })
 
 test('a bound resolved market with payout zero consumes a missing sale without fabricating a sale', async (t) => {
   const { a, plan, traces, run } = market(t, 901, 0)

@@ -268,16 +268,33 @@ async function admitted(plan: Strategy, recentRows: Fill[], until: number, trace
 
 // The official user+condition query accepts at most 20 different markets.
 // Read the whole inventory for larger sets or nonstandard condition ids.
-function saleInventoryScope(plan: Strategy, rows: Fill[], incoming: Set<string>) {
+function saleInventoryScope(
+  plan: Strategy,
+  rows: Fill[],
+  incoming: Set<string>,
+  ties: ReadonlySet<string>,
+  held?: ReadonlySet<string>,
+) {
   const scope = new Map<string, string>()
   for (const row of rows) {
     if (row.side !== 'SELL' || !incoming.has(row.id) || !ruleAt(plan, row.at).rules.sync) continue
     if (!row.asset || !row.condition || !/^0x[0-9a-f]{64}$/.test(row.condition)) return
     scope.set(row.asset, row.condition)
   }
-  for (const { asset, condition } of rows)
-    if (asset && scope.has(asset) && scope.get(asset) !== condition) throw Error('AMBIGUOUS')
-  if (scope.size && new Set(scope.values()).size <= 20) return scope
+  // Narrow only a complete single page with known paper holdings. Keep
+  // every token with a buy (even a replay), a tie or a late sale. Validate
+  // all market bindings before dropping anything from the request.
+  const needed = held && new Set(held)
+  for (const { asset, condition, side, at, id } of rows) {
+    if (!asset || !scope.has(asset)) continue
+    if (scope.get(asset) !== condition) throw Error('AMBIGUOUS')
+    if (side === 'BUY' || ties.has(asset + '/' + at) || (incoming.has(id) && at <= plan.checked))
+      needed?.add(asset)
+  }
+  if (needed) for (const asset of scope.keys()) if (!needed.has(asset)) scope.delete(asset)
+  // An empty map means no denominator is needed. Undefined means the
+  // original full inventory walk is required.
+  if (new Set(scope.values()).size <= 20) return scope
 }
 
 const signalPages = 10
@@ -316,6 +333,7 @@ async function recent(
   const cutoff = Math.max(plan.since, plan.checked - overlap)
   const list = tape.rows
   const cursors = new Set(tape.cursors)
+  let singlePage = !plan.backlog
   let cursor = tape.cursors.at(-1) ?? ''
   const now = seconds()
   // A cursor always belongs to its original range. A strategy activated or
@@ -350,6 +368,7 @@ async function recent(
           : await walletPage(plan.target.address, cursor, false, undefined, { start: cutoff, end: until })
         : await agentPage(plan.target.address, cursor || until + ':0', checkpoint)
     trace?.page(page.rows, false, page.at)
+    if (page.next) singlePage = false
     if (page.rows.length && list.length && page.rows[0].at > list.at(-1)!.at) throw Error('DENSE')
     list.push(...page.rows)
     if (!page.next || (list.length && list[list.length - 1].at < cutoff)) break
@@ -378,18 +397,27 @@ async function recent(
     if (!f.asset) throw Error('UNKNOWN_ASSET')
   }
   const { incoming, sales } = await admitted(plan, rows, until, trace)
+  const times = new Set<string>(),
+    ties = new Set<string>()
+  if (plan.activityVersion && sales)
+    for (const f of rows) {
+      const stamp = f.token + '/' + f.at
+      if (times.has(stamp)) ties.add(stamp)
+      times.add(stamp)
+    }
   // A complete, filtered inventory is sufficient when every incoming sync
   // sale has a known market. A staged replay must keep the snapshot at its
   // original cutoff. Never substitute a later filtered read for that snapshot.
   const scope =
     sales && plan.activityVersion && !tape.inventory
-      ? saleInventoryScope(plan, rows, incoming)
+      ? saleInventoryScope(plan, rows, incoming, ties, singlePage ? held : undefined)
       : undefined
-  const remaining = !sales
-    ? null
-    : tape.inventory
-      ? new Map(tape.inventory)
-      : await currentInventory(scope)
+  const remaining =
+    !sales || scope?.size === 0
+      ? null
+      : tape.inventory
+        ? new Map(tape.inventory)
+        : await currentInventory(scope)
   // Rebuild the source's inventory with *all* later trades, including those
   // already copied. Only the newly observed identities may hit the ledger.
   const result: Candidate[] = signals(plan, rows, remaining).filter((e) => incoming.has(e.fill.id))
@@ -397,14 +425,6 @@ async function recent(
   // No denominator is required when a sale cannot affect the user's balance:
   // no shares and no preceding buy for the same token in this batch.
   const exposure = plan.activityVersion ? new Set(held) : undefined
-  const times = new Set<string>(),
-    ties = new Set<string>()
-  if (exposure && sales)
-    for (const f of rows) {
-      const stamp = f.token + '/' + f.at
-      if (times.has(stamp)) ties.add(stamp)
-      times.add(stamp)
-    }
   for (const signal of result) {
     const { fill, before } = signal
     if (fill.side === 'BUY') {
@@ -475,19 +495,24 @@ async function runScan(
       const guard = quota
         ? async () => {
             await checkpoint?.()
+            const sharedUntil = await quota.pausedUntil(scope)
             const at = seconds()
-            const retryAt = Math.max(at + retryAfter(), await quota.pausedUntil(scope))
+            const localUntil = at + retryAfter()
+            const retryAt = Math.max(localUntil, sharedUntil)
             if (retryAt > at) {
-              if (current) current.row.retryAt = retryAt
+              if (current) {
+                current.row.retryAt = retryAt
+                current.row.cooldownCheckedAt = at
+                current.row.cooldownSource =
+                  sharedUntil > at ? (localUntil > at ? 'BOTH' : 'SHARED') : 'LOCAL'
+              }
               throw Error('UPSTREAM_COOLDOWN')
             }
           }
         : checkpoint
       try {
         const held = plan.activityVersion
-          ? new Set(
-              a.lots.filter((h) => h.target === key(plan.target) && h.shares > 0).map((h) => h.asset),
-            )
+          ? new Set(a.lots.filter((h) => h.target === key(plan.target)).map((h) => h.asset))
           : undefined
         const incoming = await recent(
           next,
@@ -514,6 +539,10 @@ async function runScan(
         for (const e of incoming) events.push({ ...e, plan })
       } catch (error) {
         current?.block(error)
+        if (current && plan.activityVersion && httpStatus(error) === 429) {
+          current.row.cooldownSource = 'HTTP_429'
+          current.row.cooldownCheckedAt = seconds()
+        }
         if (quota && error instanceof Error && error.message === 'UPSTREAM_COOLDOWN') {
           const retryAt = seconds() + retryAfter()
           if (retryAt > seconds()) {
