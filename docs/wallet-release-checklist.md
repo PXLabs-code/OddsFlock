@@ -1,8 +1,8 @@
 # OddsFlock 钱包登录发布验收单
 
-当前记录见 [Sites 45 合并发布与钱包登录验收单](incidents/2026-12-29-public-merge.md)。真实钱包仍阻断。
+当前记录见 [Sites 50 密码和会话回读](incidents/2026-12-29-password-receipt.md)、[Sites 49 卖出份额](incidents/2026-12-29-sale-follow.md)、[Sites 48 逐笔审计](incidents/2026-12-29-trace-follow.md)、[Sites 47 持仓和冷却](incidents/2026-12-29-inventory-follow.md)及 [Sites 46 密码入口](incidents/2026-12-29-password-follow.md)。真实钱包仍阻断。
 
-上一轮见 [Sites 44 每小时任务验收单](incidents/2026-12-29-hourly-progress.md)和 [Sites 43 公开数据修复验收单](incidents/2026-12-29-hourly-recovery.md)。钱包登录仍阻断。此前见 [Sites 42 公开站与钱包验收单](incidents/2026-12-29-independent-public.md)。独立核算的[首次隔离验收单](reconciliation/acceptance.md)按检查时的事实保留。AUTH-01、AUTH-02 及正式来源人工验收仍阻断。
+上一轮见 [Sites 45 合并发布与钱包登录验收单](incidents/2026-12-29-public-merge.md)、[Sites 44 每小时任务验收单](incidents/2026-12-29-hourly-progress.md)和 [Sites 43 公开数据修复验收单](incidents/2026-12-29-hourly-recovery.md)。钱包登录仍阻断。此前见 [Sites 42 公开站与钱包验收单](incidents/2026-12-29-independent-public.md)。独立核算的[首次隔离验收单](reconciliation/acceptance.md)按检查时的事实保留。AUTH-01、AUTH-02 及正式来源人工验收仍阻断。
 
 隔离检查见[公开数据复查与钱包验收记录](incidents/2026-12-29-public-cache.md)和[运行复核与钱包验收单](incidents/2026-12-29-reconciliation-ops.md)。
 
