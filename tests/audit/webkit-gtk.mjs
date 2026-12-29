@@ -6,8 +6,14 @@ import { once } from 'node:events'
 import assert from 'node:assert/strict'
 import { createServer, request } from 'node:http'
 import { setTimeout as delay } from 'node:timers/promises'
-import { syntheticFrame } from '../unit/reconciliation-boards.ts'
-import { periods } from '../../src/features/reconciliation/ranking.ts'
+import { cohort } from '../unit/reconciliation-boards.ts'
+import {
+  periods,
+  shelfLife,
+  streamFor,
+  validRankings,
+} from '../../src/features/reconciliation/ranking.ts'
+import { periodStart } from '../../src/features/trading/period-activity.ts'
 import { fingerprint } from '../../src/features/leaderboard/integrity.ts'
 
 assert.deepEqual(process.argv.slice(2), ['--isolated'])
@@ -29,9 +35,29 @@ const next = spawn(
 )
 const wd = spawn('WebKitWebDriver', ['--port=9535', '--host=' + host], { stdio: 'inherit' })
 const cutoff = Math.floor(Date.now() / 1000) - 60
+// The audited synthetic cohort has different real sort orders. Fixture 1
+// earns $400 without buys and Fixture 3 earns $100 on $50 of purchases.
+const { frame: sample } = cohort()
 const boards = await Promise.all(
   periods.map(async (period) => {
-    const frame = syntheticFrame(period, cutoff, 3)
+    const frame = {
+      ...sample,
+      stream: streamFor(period),
+      start: periodStart({ window: period, end: cutoff }),
+      cutoff,
+      generation: cutoff + 5,
+      expires: cutoff + shelfLife(period),
+      body: {
+        ...sample.body,
+        period,
+        results: sample.body.results.map((r) => ({
+          ...r,
+          name: period + ' ' + r.name,
+          checked: cutoff + 5,
+        })),
+      },
+    }
+    assert.ok(validRankings(frame))
     return { status: 'VERIFIED', frame, digest: await fingerprint(frame) }
   }),
 )
@@ -77,6 +103,14 @@ async function command(path, body, method = 'POST') {
   return value
 }
 const execute = (script, ...args) => command('/execute/sync', { script, args })
+// Classic WebDriver can install listeners once the document has loaded.
+const listen = () =>
+  execute(`
+    window.smokeErrors = []
+    addEventListener('error', () => window.smokeErrors.push('error'))
+    addEventListener('unhandledrejection', () => window.smokeErrors.push('unhandledrejection'))
+  `)
+const checkErrors = async () => assert.deepEqual(await execute('return window.smokeErrors'), [])
 async function until(fn, label) {
   const end = Date.now() + 15000
   do {
@@ -108,6 +142,32 @@ const contains = (selector, text) =>
       ),
     selector + ' ' + text,
   )
+const ranking = (metric, period, id) => {
+  const rate = metric === '收益率榜'
+  return until(
+    () =>
+      execute(
+        `const [metric, period, first, value, count] = arguments
+        const selected = (selector, label) => {
+          const buttons = document.querySelectorAll(selector + ' button[aria-pressed="true"]')
+          return buttons.length === 1 && buttons[0].innerText.trim() === label
+        }
+        const rows = document.querySelectorAll('.rank-row')
+        const row = rows[0]
+        return selected('.major', metric) && selected('.periods', period) &&
+          document.querySelector('.verification-strip b')?.innerText === '可信榜 · 已独立验证' &&
+          rows.length === count && row.querySelector('.place')?.textContent === '1' &&
+          row.querySelector('.identity b')?.textContent === first &&
+          row.children[2]?.querySelector('strong')?.textContent === value`,
+        metric,
+        period,
+        id + (rate ? ' Fixture 3' : ' Fixture 1'),
+        rate ? '+200.00%' : '+$400.00',
+        rate ? 3 : 4,
+      ),
+    metric + ' ' + period + ' first ranked wallet',
+  )
+}
 const fits = async () => {
   const [width, overflow] = await execute(
     'return [innerWidth,document.documentElement.scrollWidth-innerWidth]',
@@ -135,6 +195,7 @@ try {
   const sizes = []
   await command('/window/rect', { width: 1200, height: 840 })
   await command('/url', { url })
+  await listen()
   await contains('.rank-row', 'Birch')
   await contains('.verification-strip', '未经独立验证')
   assert.equal(await execute('return typeof window.ethereum'), 'undefined')
@@ -155,20 +216,29 @@ try {
   await click('我的收藏')
   await contains('.saved', 'Atlas')
   await click('钱包榜')
+  assert.equal(signals, 0)
   await click('模拟跟单 Birch')
-  await click('开始模拟跟单')
+  await contains('.order-readiness', '暂无已核验订单数据')
+  await click('保存模拟计划')
   await contains('.summary', 'Birch')
+  await contains('.summary', '等待数据')
   await click('暂停跟单')
   await contains('.summary', '已暂停')
+  await checkErrors()
   verified = true
   await command('/refresh', {})
-  await contains('.verification-strip', '已独立验证')
+  await listen()
+  await ranking('收益额榜', '30天', 'month')
   for (const m of ['收益率榜', '收益额榜']) {
     await click(m)
-    for (const p of ['24小时', '7天', '全部', '30天']) {
+    for (const [p, id] of [
+      ['24小时', 'day'],
+      ['7天', 'week'],
+      ['全部', 'all'],
+      ['30天', 'month'],
+    ]) {
       await click(p)
-      await contains('.rank-row', 'Fixture 1')
-      await contains('.rank-row', '33.33%')
+      await ranking(m, p, id)
       await fits()
     }
   }
@@ -178,10 +248,11 @@ try {
   await click('查看官方参考')
   await contains('.rank-row', 'Birch')
   await click('返回可信榜')
-  await contains('.rank-row', 'Fixture 1')
+  await ranking('收益额榜', '30天', 'month')
   await click('我的跟单')
   await contains('.summary', '已暂停')
   assert.equal(unexpected, 0)
+  await checkErrors()
   console.log(
     JSON.stringify({
       engine: started.capabilities.browserName,
@@ -190,6 +261,7 @@ try {
       zone: await execute('return Intl.DateTimeFormat().resolvedOptions().timeZone'),
       signals,
       unexpected,
+      interactionErrors: 0,
       synthetic: true,
       scope:
         'guest,reference,verified,detail,positions,history,favorite,simulation,pause,reload,theme,8 switches',

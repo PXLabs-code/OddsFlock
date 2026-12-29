@@ -6,6 +6,7 @@ import { key, unit, type Rules } from '@/types/model'
 import { quoteLifetime, type Lot, type Strategy } from '@/features/copy-trading/engine'
 import { Flight } from '@/components/art'
 import { simulateBook } from '@/features/copy-trading/simulation'
+import { hasRecentFollow, orderStatus } from '@/features/copy-trading/signal-readiness'
 import { mulFloor, safe } from '@/lib/accounting'
 
 export function Legacy({ a }: { a: Accounts }) {
@@ -142,18 +143,31 @@ export function Unified({ a, home }: { a: Accounts; home: () => void }) {
         {book.plans.map((p) => {
           const id = key(p.target),
             r = p.rules
+          const status =
+            p.signalVersion &&
+            orderStatus({
+              ...p,
+              filled: hasRecentFollow(data.history, id, p.since, p.checked),
+            })
+          const progress = status
+            ? status.through && '同步至 ' + time(status.through)
+            : p.paused
+              ? '已暂停跟随'
+              : '同步至 ' + time(p.checked)
           return (
             <div className="strategy" key={id}>
               <div>
-                <Identity t={p.target} />
+                <Identity t={p.target}>
+                  {status && <span className="badge">{status.label}</span>}
+                </Identity>
                 <small>
-                  {p.paused ? '已暂停跟随' : '同步至 ' + time(p.checked)} ·{' '}
+                  {progress && progress + ' · '}
                   {r.mode === 'fixed' ? '$' + r.value + ' / 笔' : r.value + '% · 上限 $' + r.cap} · 止盈{' '}
                   {r.take ? r.take + '%' : '关闭'} · 止损 {r.stop ? r.stop + '%' : '关闭'}
                 </small>
                 {p.target.source === 'wallet' && (
                   <small>
-                    {p.signalVersion ? '仅跟随已核验订单' : '原策略 · 公开成交参考，未逐单核验'}
+                    {status ? '仅跟随已核验订单。' + status.detail : '原策略 · 公开成交参考，未逐单核验'}
                   </small>
                 )}
                 {p.warning && <p className="loss">{p.warning}</p>}
@@ -322,6 +336,7 @@ export function Unified({ a, home }: { a: Accounts; home: () => void }) {
           <Form
             t={editing.plan.target}
             rules={rules}
+            signalVersion={editing.plan.signalVersion}
             change={change}
             existing={false}
             hosted
