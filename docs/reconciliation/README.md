@@ -1,8 +1,10 @@
 # OddsFlock 独立收益核算交付索引
 
-**2026-12-29 公开数据复查**　优先查看[八期生产观察、事故钱包与验收单](../incidents/2026-12-29-public-cache.md)、[逐期核对工具](public-recovery.md)和[可离线复核的证据摘录](evidence/public-cache-20261229.json)。观测期间八个当前键均未推进。补回了事故月榜的展示精度及两条完整买入记录，独立结论为 D。
+**12 月 29 日复核**　[生产预热、公开快照和事故窗口复算](incident-recovery-20261229.md)记录新增证据及其限制。事故结论仍为 D，公开参考榜与独立收益分开处理。
 
-**2026-12-29 运行复核**　后续工作保留在 `integration/public-reconciliation-ops`，公开站仍为 Sites 42。独立收益和真实钱包发布门槛未满足。查看[本轮验收与限制](../incidents/2026-12-29-reconciliation-ops.md)、[脱敏结果](evidence/operations-20261229.json)。
+**2026-12-29 公开数据复查**　恢复前的结果见[八期生产观察、事故钱包与验收单](../incidents/2026-12-29-public-cache.md)、[逐期核对工具](public-recovery.md)和[可离线复核的证据摘录](evidence/public-cache-20261229.json)。观测期间八个当前键均未推进。补回了事故月榜的展示精度及两条完整买入记录，独立结论为 D。
+
+**2026-12-29 运行复核**　该次复核基于 Sites 42。独立收益和真实钱包发布门槛未满足。查看[本轮验收与限制](../incidents/2026-12-29-reconciliation-ops.md)、[脱敏结果](evidence/operations-20261229.json)。
 
 | 需要检查的事项 | 本轮入口 |
 | --- | --- |

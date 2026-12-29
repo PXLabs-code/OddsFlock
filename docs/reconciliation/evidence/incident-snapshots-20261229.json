@@ -1,0 +1,804 @@
+{
+  "snapshot": {
+    "amounts": {
+      "OTHER": null,
+      "SELL": null
+    },
+    "documentationSha256": "e904923f771956bc8e8e8c688279f999d1d7b7ffee04acdeb47e5f81faaf4c01",
+    "eligible": false,
+    "externalRequests": 0,
+    "externallyPinned": true,
+    "grade": "D",
+    "independent": false,
+    "ledgerCredit": 0,
+    "limits": [
+      "One public provider. Agreement of the two enumerations does not prove completeness.",
+      "The local trace records request digests and decoded bodies, not wire headers or TLS.",
+      "Count rows once with full multiplicity. No transaction classification or profit credit.",
+      "usdcSize is reported USDC value. It does not establish principal, fees or cash movement.",
+      "TIP size is user-to-user pUSD, IN received and OUT sent. Other sizes are reported units.",
+      "Each cut excludes its UTC midnight. No snapshot matches either incident boundary.",
+      "Only balances above 0.1 shares. Zero cost can mean unavailable native basis.",
+      "Average includes entry fees. Basis substitutes cost when no price is available.",
+      "Mark can predate the cut. A closed block is not an independently checked chain anchor.",
+      "Half-micro comparisons are descriptive exact residuals, not corrections or tolerances."
+    ],
+    "manifestSha256": "48db888471a10d2b1600b6043dc5ce5180ddcc889bb7ac50e53a273cb37f2a6c",
+    "mode": "snapshots",
+    "profit": null,
+    "snapshots": {
+      "2026-11-27": {
+        "arithmeticResidual": {
+          "basisPriceLessAverage": {
+            "aboveHalfMicro": 0,
+            "absolute": "0",
+            "maxAbsolute": "0",
+            "nonzero": 0,
+            "signed": "0"
+          },
+          "basisValueLessCost": {
+            "aboveHalfMicro": 0,
+            "absolute": "0",
+            "maxAbsolute": "0",
+            "nonzero": 0,
+            "signed": "0"
+          },
+          "costLessSizeTimesAverage": {
+            "aboveHalfMicro": 6,
+            "absolute": "0.010776923332",
+            "maxAbsolute": "0.000054331805",
+            "nonzero": 42290,
+            "signed": "0.000092382054"
+          },
+          "valueLessSizeTimesPrice": {
+            "aboveHalfMicro": 0,
+            "absolute": "0.007549064248",
+            "maxAbsolute": "0.0000005",
+            "nonzero": 29398,
+            "signed": "0.000230844394"
+          }
+        },
+        "assetIdsAcrossModules": 0,
+        "boundary": "opening",
+        "byPriceSource": {
+          "basis": {
+            "conditionAbsent": 0,
+            "costBasis": "177981.048012",
+            "costResidualAboveHalfMicro": 0,
+            "priceAboveOne": 0,
+            "rows": 14078,
+            "shares": "7128519.094186",
+            "unroundedSizeTimesAverage": "177981.048029065606",
+            "unroundedSizeTimesPrice": "177981.048029065606",
+            "value": "177981.048012",
+            "zeroCost": 28,
+            "zeroCostShares": "1911.836131",
+            "zeroCostValue": "0",
+            "zeroPrice": 28,
+            "zeroPriceCostBasis": "0"
+          },
+          "mark": {
+            "conditionAbsent": 0,
+            "costBasis": "664321.642668",
+            "costResidualAboveHalfMicro": 4,
+            "priceAboveOne": 0,
+            "rows": 25216,
+            "shares": "6732970.859631",
+            "unroundedSizeTimesAverage": "664321.642625580373",
+            "unroundedSizeTimesPrice": "449448.75375909",
+            "value": "449448.754007",
+            "zeroCost": 1,
+            "zeroCostShares": "11.795715",
+            "zeroCostValue": "1.828336",
+            "zeroPrice": 0,
+            "zeroPriceCostBasis": "0"
+          },
+          "settlement": {
+            "conditionAbsent": 0,
+            "costBasis": "183808.847758",
+            "costResidualAboveHalfMicro": 2,
+            "priceAboveOne": 0,
+            "rows": 10997,
+            "shares": "3849862.983824",
+            "unroundedSizeTimesAverage": "183808.847690971967",
+            "unroundedSizeTimesPrice": "347.227161",
+            "value": "347.227161",
+            "zeroCost": 206,
+            "zeroCostShares": "15353.675253",
+            "zeroCostValue": "2.220579",
+            "zeroPrice": 10470,
+            "zeroPriceCostBasis": "183630.235822"
+          }
+        },
+        "closedBlock": 98079014,
+        "cutExclusiveUTC": "2026-11-28T00:00:00Z",
+        "cutMinusBoundarySeconds": -43724,
+        "displayCostBasis": "1026111.538438",
+        "displayValue": "627777.02918",
+        "exactSummaryAgreement": false,
+        "modules": {
+          "0": 49722,
+          "2": 6,
+          "3": 563
+        },
+        "positions": 50291,
+        "summaryCostBasis": "1026111.538281",
+        "summaryMinusRows": {
+          "basis": "0.000017",
+          "costBasis": "-0.000157",
+          "mark": "-0.000248",
+          "settlement": "0",
+          "value": "-0.000231",
+          "valueLessSummaryBreakdown": "0"
+        },
+        "summaryMinusUnroundedProducts": {
+          "basis": "-0.000000065606",
+          "costBasis": "-0.000064617946",
+          "mark": "-0.00000009",
+          "settlement": "0",
+          "value": "-0.000000155606"
+        },
+        "summaryValue": "627777.028949"
+      },
+      "2026-11-28": {
+        "arithmeticResidual": {
+          "basisPriceLessAverage": {
+            "aboveHalfMicro": 0,
+            "absolute": "0",
+            "maxAbsolute": "0",
+            "nonzero": 0,
+            "signed": "0"
+          },
+          "basisValueLessCost": {
+            "aboveHalfMicro": 0,
+            "absolute": "0",
+            "maxAbsolute": "0",
+            "nonzero": 0,
+            "signed": "0"
+          },
+          "costLessSizeTimesAverage": {
+            "aboveHalfMicro": 8,
+            "absolute": "0.011020778666",
+            "maxAbsolute": "0.000054331805",
+            "nonzero": 43140,
+            "signed": "0.000148434602"
+          },
+          "valueLessSizeTimesPrice": {
+            "aboveHalfMicro": 0,
+            "absolute": "0.007457954919",
+            "maxAbsolute": "0.0000005",
+            "nonzero": 29220,
+            "signed": "0.000206605613"
+          }
+        },
+        "assetIdsAcrossModules": 0,
+        "boundary": "opening",
+        "byPriceSource": {
+          "basis": {
+            "conditionAbsent": 0,
+            "costBasis": "147122.087174",
+            "costResidualAboveHalfMicro": 0,
+            "priceAboveOne": 0,
+            "rows": 13841,
+            "shares": "6222999.857441",
+            "unroundedSizeTimesAverage": "147122.087194954387",
+            "unroundedSizeTimesPrice": "147122.087194954387",
+            "value": "147122.087174",
+            "zeroCost": 28,
+            "zeroCostShares": "1911.836131",
+            "zeroCostValue": "0",
+            "zeroPrice": 28,
+            "zeroPriceCostBasis": "0"
+          },
+          "mark": {
+            "conditionAbsent": 0,
+            "costBasis": "655900.455221",
+            "costResidualAboveHalfMicro": 5,
+            "priceAboveOne": 0,
+            "rows": 25421,
+            "shares": "6769070.700022",
+            "unroundedSizeTimesAverage": "655900.455164459423",
+            "unroundedSizeTimesPrice": "430333.43885844",
+            "value": "430333.439086",
+            "zeroCost": 1,
+            "zeroCostShares": "11.795715",
+            "zeroCostValue": "1.828336",
+            "zeroPrice": 0,
+            "zeroPriceCostBasis": "0"
+          },
+          "settlement": {
+            "conditionAbsent": 0,
+            "costBasis": "254282.619879",
+            "costResidualAboveHalfMicro": 3,
+            "priceAboveOne": 0,
+            "rows": 12330,
+            "shares": "5866628.3032",
+            "unroundedSizeTimesAverage": "254282.619766151588",
+            "unroundedSizeTimesPrice": "359.646911",
+            "value": "359.646911",
+            "zeroCost": 262,
+            "zeroCostShares": "21103.374359",
+            "zeroCostValue": "2.220579",
+            "zeroPrice": 11780,
+            "zeroPriceCostBasis": "254096.913972"
+          }
+        },
+        "closedBlock": 98136613,
+        "cutExclusiveUTC": "2026-11-29T00:00:00Z",
+        "cutMinusBoundarySeconds": 42676,
+        "displayCostBasis": "1057305.162274",
+        "displayValue": "577815.173171",
+        "exactSummaryAgreement": false,
+        "modules": {
+          "0": 51021,
+          "2": 8,
+          "3": 563
+        },
+        "positions": 51592,
+        "summaryCostBasis": "1057305.162108",
+        "summaryMinusRows": {
+          "basis": "0.000021",
+          "costBasis": "-0.000166",
+          "mark": "-0.000228",
+          "settlement": "0",
+          "value": "-0.000207",
+          "valueLessSummaryBreakdown": "0"
+        },
+        "summaryMinusUnroundedProducts": {
+          "basis": "0.000000045613",
+          "costBasis": "-0.000017565398",
+          "mark": "-0.00000044",
+          "settlement": "0",
+          "value": "-0.000000394387"
+        },
+        "summaryValue": "577815.172964"
+      },
+      "2026-12-27": {
+        "arithmeticResidual": {
+          "basisPriceLessAverage": {
+            "aboveHalfMicro": 0,
+            "absolute": "0",
+            "maxAbsolute": "0",
+            "nonzero": 0,
+            "signed": "0"
+          },
+          "basisValueLessCost": {
+            "aboveHalfMicro": 0,
+            "absolute": "0",
+            "maxAbsolute": "0",
+            "nonzero": 0,
+            "signed": "0"
+          },
+          "costLessSizeTimesAverage": {
+            "aboveHalfMicro": 13651,
+            "absolute": "0.536239159401",
+            "maxAbsolute": "0.003546365088",
+            "nonzero": 64661,
+            "signed": "0.042253706369"
+          },
+          "valueLessSizeTimesPrice": {
+            "aboveHalfMicro": 50,
+            "absolute": "0.007811917245",
+            "maxAbsolute": "0.00018827261",
+            "nonzero": 24788,
+            "signed": "-0.000021487271"
+          }
+        },
+        "assetIdsAcrossModules": 0,
+        "boundary": "closing",
+        "byPriceSource": {
+          "basis": {
+            "conditionAbsent": 53899,
+            "costBasis": "176139.369999",
+            "costResidualAboveHalfMicro": 50,
+            "priceAboveOne": 0,
+            "rows": 64485,
+            "shares": "22297587.99111",
+            "unroundedSizeTimesAverage": "176139.370226050271",
+            "unroundedSizeTimesPrice": "176139.370226050271",
+            "value": "176139.369999",
+            "zeroCost": 52767,
+            "zeroCostShares": "14299723.0366",
+            "zeroCostValue": "0",
+            "zeroPrice": 52767,
+            "zeroPriceCostBasis": "0"
+          },
+          "mark": {
+            "conditionAbsent": 0,
+            "costBasis": "663185.010362",
+            "costResidualAboveHalfMicro": 3415,
+            "priceAboveOne": 0,
+            "rows": 21802,
+            "shares": "7057030.674452",
+            "unroundedSizeTimesAverage": "663185.016236410481",
+            "unroundedSizeTimesPrice": "417145.364162937",
+            "value": "417145.364367",
+            "zeroCost": 587,
+            "zeroCostShares": "93458.596895",
+            "zeroCostValue": "1986.878114",
+            "zeroPrice": 0,
+            "zeroPriceCostBasis": "0"
+          },
+          "settlement": {
+            "conditionAbsent": 0,
+            "costBasis": "903212.336869",
+            "costResidualAboveHalfMicro": 10186,
+            "priceAboveOne": 0,
+            "rows": 48680,
+            "shares": "19212327.284604",
+            "unroundedSizeTimesAverage": "903212.288513832879",
+            "unroundedSizeTimesPrice": "5068.0931155",
+            "value": "5068.093117",
+            "zeroCost": 6491,
+            "zeroCostShares": "2413931.453819",
+            "zeroCostValue": "13.698982",
+            "zeroPrice": 46904,
+            "zeroPriceCostBasis": "899702.431132"
+          }
+        },
+        "closedBlock": 99806978,
+        "cutExclusiveUTC": "2026-12-28T00:00:00Z",
+        "cutMinusBoundarySeconds": -43724,
+        "displayCostBasis": "1742536.71723",
+        "displayValue": "598352.827483",
+        "exactSummaryAgreement": false,
+        "modules": {
+          "0": 112047,
+          "1": 5925,
+          "2": 16256,
+          "3": 611,
+          "4": 128
+        },
+        "positions": 134967,
+        "summaryCostBasis": "1742536.716788",
+        "summaryMinusRows": {
+          "basis": "-0.000174",
+          "costBasis": "-0.000442",
+          "mark": "-0.000204",
+          "settlement": "-0.000001",
+          "value": "-0.000379",
+          "valueLessSummaryBreakdown": "0"
+        },
+        "summaryMinusUnroundedProducts": {
+          "basis": "-0.000401050271",
+          "costBasis": "0.041811706369",
+          "mark": "0.000000063",
+          "settlement": "0.0000005",
+          "value": "-0.000400487271"
+        },
+        "summaryValue": "598352.827104"
+      },
+      "2026-12-28": {
+        "arithmeticResidual": {
+          "basisPriceLessAverage": {
+            "aboveHalfMicro": 0,
+            "absolute": "0",
+            "maxAbsolute": "0",
+            "nonzero": 0,
+            "signed": "0"
+          },
+          "basisValueLessCost": {
+            "aboveHalfMicro": 0,
+            "absolute": "0",
+            "maxAbsolute": "0",
+            "nonzero": 0,
+            "signed": "0"
+          },
+          "costLessSizeTimesAverage": {
+            "aboveHalfMicro": 14130,
+            "absolute": "0.553776962573",
+            "maxAbsolute": "0.003546365088",
+            "nonzero": 65255,
+            "signed": "0.041424544789"
+          },
+          "valueLessSizeTimesPrice": {
+            "aboveHalfMicro": 50,
+            "absolute": "0.007864618998",
+            "maxAbsolute": "0.00018827261",
+            "nonzero": 24749,
+            "signed": "-0.00001990877"
+          }
+        },
+        "assetIdsAcrossModules": 0,
+        "boundary": "closing",
+        "byPriceSource": {
+          "basis": {
+            "conditionAbsent": 54754,
+            "costBasis": "175367.519906",
+            "costResidualAboveHalfMicro": 50,
+            "priceAboveOne": 0,
+            "rows": 65318,
+            "shares": "22471521.522352",
+            "unroundedSizeTimesAverage": "175367.52013193827",
+            "unroundedSizeTimesPrice": "175367.52013193827",
+            "value": "175367.519906",
+            "zeroCost": 53588,
+            "zeroCostShares": "14525647.200319",
+            "zeroCostValue": "0",
+            "zeroPrice": 53588,
+            "zeroPriceCostBasis": "0"
+          },
+          "mark": {
+            "conditionAbsent": 0,
+            "costBasis": "674420.226362",
+            "costResidualAboveHalfMicro": 3485,
+            "priceAboveOne": 0,
+            "rows": 21872,
+            "shares": "7004079.605228",
+            "unroundedSizeTimesAverage": "674420.229434288505",
+            "unroundedSizeTimesPrice": "425456.8014779705",
+            "value": "425456.801682",
+            "zeroCost": 569,
+            "zeroCostShares": "89092.516408",
+            "zeroCostValue": "2048.710319",
+            "zeroPrice": 0,
+            "zeroPriceCostBasis": "0"
+          },
+          "settlement": {
+            "conditionAbsent": 0,
+            "costBasis": "914112.026683",
+            "costResidualAboveHalfMicro": 10595,
+            "priceAboveOne": 0,
+            "rows": 49592,
+            "shares": "19520832.371176",
+            "unroundedSizeTimesAverage": "914111.981960228436",
+            "unroundedSizeTimesPrice": "5178.967519",
+            "value": "5178.967521",
+            "zeroCost": 6741,
+            "zeroCostShares": "2498511.417103",
+            "zeroCostValue": "14.573982",
+            "zeroPrice": 47773,
+            "zeroPriceCostBasis": "910494.19988"
+          }
+        },
+        "closedBlock": 99864577,
+        "cutExclusiveUTC": "2026-12-29T00:00:00Z",
+        "cutMinusBoundarySeconds": 42676,
+        "displayCostBasis": "1763899.772951",
+        "displayValue": "606003.289109",
+        "exactSummaryAgreement": false,
+        "modules": {
+          "0": 112942,
+          "1": 6238,
+          "2": 16859,
+          "3": 612,
+          "4": 131
+        },
+        "positions": 136782,
+        "summaryCostBasis": "1763899.772476",
+        "summaryMinusRows": {
+          "basis": "-0.000175",
+          "costBasis": "-0.000475",
+          "mark": "-0.000204",
+          "settlement": "-0.000002",
+          "value": "-0.000381",
+          "valueLessSummaryBreakdown": "0"
+        },
+        "summaryMinusUnroundedProducts": {
+          "basis": "-0.00040093827",
+          "costBasis": "0.040949544789",
+          "mark": "0.0000000295",
+          "settlement": "0",
+          "value": "-0.00040090877"
+        },
+        "summaryValue": "606003.288728"
+      }
+    },
+    "status": "INCOMPLETE",
+    "streamSha256": {
+      "2026-11-27-SNAP.jsonl": "8182cece508c60841081879689cd20866bec58be292cb8863767970a08a26f40",
+      "2026-11-28-SNAP.jsonl": "25a775531b2c87edb8ad79a21f14e5c213b4cc33de1a447d2d6047ceeca1f1b4",
+      "2026-12-27-SNAP.jsonl": "57a3bf5ab1df40ab1d09382180ef08841eec65ad0ef8030e18d44c4063ab551c",
+      "2026-12-28-SNAP.jsonl": "e15538ec89d3d03be83803c7435883621ea3879ed9ff621317e695e204740483",
+      "trace.jsonl": "3b2b9f8fd9ca23b350391ed74dcae7594f6524f3c18b08984515ba2facdb187b"
+    },
+    "terminalChains": 4,
+    "trace": {
+      "attempts": 375,
+      "failures": {},
+      "shortestIdleMs": 4200,
+      "shortestNewSnapshotIdleMs": 247290,
+      "successes": 375
+    },
+    "walks": {
+      "2026-11-27-SNAP": {
+        "pages": 51,
+        "rows": 50291,
+        "terminal": true
+      },
+      "2026-11-28-SNAP": {
+        "pages": 52,
+        "rows": 51592,
+        "terminal": true
+      },
+      "2026-12-27-SNAP": {
+        "pages": 135,
+        "rows": 134967,
+        "terminal": true
+      },
+      "2026-12-28-SNAP": {
+        "pages": 137,
+        "rows": 136782,
+        "terminal": true
+      },
+      "OTHER-ASC": {
+        "pages": 0,
+        "reusedKeysAcrossPages": 0,
+        "rows": 0,
+        "sameSecondPageBoundaries": 0,
+        "terminal": false
+      },
+      "OTHER-DESC": {
+        "pages": 0,
+        "reusedKeysAcrossPages": 0,
+        "rows": 0,
+        "sameSecondPageBoundaries": 0,
+        "terminal": false
+      },
+      "SELL-ASC": {
+        "pages": 0,
+        "reusedKeysAcrossPages": 0,
+        "rows": 0,
+        "sameSecondPageBoundaries": 0,
+        "terminal": false
+      },
+      "SELL-DESC": {
+        "pages": 0,
+        "reusedKeysAcrossPages": 0,
+        "rows": 0,
+        "sameSecondPageBoundaries": 0,
+        "terminal": false
+      }
+    },
+    "window": {
+      "afterExclusive": 1795867724,
+      "throughInclusive": 1798459724
+    }
+  },
+  "conditions": {
+    "activity": {
+      "allBuysAndControls": {
+        "fullFlaggedCombo": 0,
+        "fullRows": 89400,
+        "fullToken03WithClearedTokenEqualCondition": 0,
+        "fullWithConditionHighByte03": 231,
+        "fullWithTokenHighByte03": 215,
+        "rows": 89636,
+        "usdcSizeMicro": 1873004199334
+      },
+      "bySlotAndLabel": {
+        "0_yes": 52,
+        "1_no": 184
+      },
+      "byteComparisonsAndAmounts": {
+        "explicitModuleField": 0,
+        "isComboFalse": 0,
+        "isComboMissing": 0,
+        "isComboTrue": 236,
+        "leftPaddedRawEqualsClearedToken": 0,
+        "quantityMicro": 315969220,
+        "rawHighByte03": 236,
+        "rawPlusSlotEqualsToken": 236,
+        "rawPlusZeroEqualsClearedToken": 236,
+        "tokenFirst31EqualRaw": 236,
+        "tokenHighByte03": 236,
+        "tokenLastByteEqualSlot": 236,
+        "unknownSlot": 0,
+        "usdcSizeMicro": 224100576
+      },
+      "conditionsWithSeveralTokens": 0,
+      "overlapWithFullConditionPlusZero": 0,
+      "pairsWithSeveralTokens": 0,
+      "raw31Conditions": 236,
+      "raw31Pairs": 236,
+      "raw31Rows": 236,
+      "raw31Tokens": 236,
+      "raw31Transactions": 236,
+      "tokensAlsoOnFullConditionRows": 0,
+      "tokensWithSeveralConditionSlotPairs": 0
+    },
+    "activityConsistentWithStructuralComboLayout": true,
+    "byDay": {
+      "2026-11-27": {
+        "comboAndControlCounts": {
+          "conditionMatchesShortBuy": 0,
+          "module3Positions": 563,
+          "otherModuleCondition31Bytes": 0,
+          "otherModuleConditionHighByte03": 229,
+          "otherModuleTokenHighByte03": 160,
+          "shortConditionOtherTokenOnly": 0,
+          "tokenHighByte03": 563
+        },
+        "exactRowsAtOrAfterCut": 0,
+        "exactRowsBeforeCut": 0,
+        "exclusiveCut": 1795824000,
+        "matchedPositionModules": {},
+        "missingConditionControls": {},
+        "module3ByTokenLastByteAndSnapshotLabel": {
+          "1_no": 563
+        },
+        "module3ConditionVersusTokenPrefix": {
+          "same31": 563
+        },
+        "positionConditionVersusRawBuy": {},
+        "positions": 50291,
+        "sharedByTokenLastByteAndSnapshotLabel": {},
+        "sharedShortTokens": 0,
+        "sharedTokensOnSeveralModules": 0,
+        "shortBuyRowsAtOrAfterCut": 236,
+        "shortBuyRowsBeforeCut": 0,
+        "shortTokensAbsent": 236,
+        "uniqueModule3ExactBuyRows": 0,
+        "uniqueModule3ExactTokens": 0
+      },
+      "2026-11-28": {
+        "comboAndControlCounts": {
+          "conditionMatchesShortBuy": 0,
+          "module3Positions": 563,
+          "otherModuleCondition31Bytes": 0,
+          "otherModuleConditionHighByte03": 232,
+          "otherModuleTokenHighByte03": 162,
+          "shortConditionOtherTokenOnly": 0,
+          "tokenHighByte03": 563
+        },
+        "exactRowsAtOrAfterCut": 0,
+        "exactRowsBeforeCut": 0,
+        "exclusiveCut": 1795910400,
+        "matchedPositionModules": {},
+        "missingConditionControls": {},
+        "module3ByTokenLastByteAndSnapshotLabel": {
+          "1_no": 563
+        },
+        "module3ConditionVersusTokenPrefix": {
+          "same31": 563
+        },
+        "positionConditionVersusRawBuy": {},
+        "positions": 51592,
+        "sharedByTokenLastByteAndSnapshotLabel": {},
+        "sharedShortTokens": 0,
+        "sharedTokensOnSeveralModules": 0,
+        "shortBuyRowsAtOrAfterCut": 236,
+        "shortBuyRowsBeforeCut": 0,
+        "shortTokensAbsent": 236,
+        "uniqueModule3ExactBuyRows": 0,
+        "uniqueModule3ExactTokens": 0
+      },
+      "2026-12-27": {
+        "comboAndControlCounts": {
+          "conditionMatchesShortBuy": 49,
+          "module3Positions": 611,
+          "otherModuleCondition31Bytes": 0,
+          "otherModuleConditionHighByte03": 252,
+          "otherModuleTokenHighByte03": 187,
+          "sameTokenActivityAndSnapshotLabelAgree": 49,
+          "sameTokenBuySlotEqualsLowByte": 49,
+          "shortConditionOtherTokenOnly": 0,
+          "tokenHighByte03": 611
+        },
+        "exactRowsAtOrAfterCut": 0,
+        "exactRowsBeforeCut": 49,
+        "exclusiveCut": 1798416000,
+        "matchedPositionModules": {
+          "3": 49
+        },
+        "missingConditionControls": {
+          "0": {
+            "basisPricing": 53899,
+            "displayValue": "21130.838243",
+            "rows": 53899,
+            "zeroCost": 52507
+          }
+        },
+        "module3ByTokenLastByteAndSnapshotLabel": {
+          "0_yes": 2,
+          "1_no": 609
+        },
+        "module3ConditionVersusTokenPrefix": {
+          "same31": 611
+        },
+        "positionConditionVersusRawBuy": {
+          "same31": 49
+        },
+        "positions": 134967,
+        "sharedByTokenLastByteAndSnapshotLabel": {
+          "0_yes": 2,
+          "1_no": 47
+        },
+        "sharedShortTokens": 49,
+        "sharedTokensOnSeveralModules": 0,
+        "shortBuyRowsAtOrAfterCut": 6,
+        "shortBuyRowsBeforeCut": 230,
+        "shortTokensAbsent": 187,
+        "uniqueModule3ExactBuyRows": 49,
+        "uniqueModule3ExactTokens": 49
+      },
+      "2026-12-28": {
+        "comboAndControlCounts": {
+          "conditionMatchesShortBuy": 50,
+          "module3Positions": 612,
+          "otherModuleCondition31Bytes": 0,
+          "otherModuleConditionHighByte03": 252,
+          "otherModuleTokenHighByte03": 187,
+          "sameTokenActivityAndSnapshotLabelAgree": 50,
+          "sameTokenBuySlotEqualsLowByte": 50,
+          "shortConditionOtherTokenOnly": 0,
+          "tokenHighByte03": 612
+        },
+        "exactRowsAtOrAfterCut": 0,
+        "exactRowsBeforeCut": 50,
+        "exclusiveCut": 1798502400,
+        "matchedPositionModules": {
+          "3": 50
+        },
+        "missingConditionControls": {
+          "0": {
+            "basisPricing": 54754,
+            "displayValue": "21266.406962",
+            "rows": 54754,
+            "zeroCost": 53328
+          }
+        },
+        "module3ByTokenLastByteAndSnapshotLabel": {
+          "0_yes": 2,
+          "1_no": 610
+        },
+        "module3ConditionVersusTokenPrefix": {
+          "same31": 612
+        },
+        "positionConditionVersusRawBuy": {
+          "same31": 50
+        },
+        "positions": 136782,
+        "sharedByTokenLastByteAndSnapshotLabel": {
+          "0_yes": 2,
+          "1_no": 48
+        },
+        "sharedShortTokens": 50,
+        "sharedTokensOnSeveralModules": 0,
+        "shortBuyRowsAtOrAfterCut": 0,
+        "shortBuyRowsBeforeCut": 236,
+        "shortTokensAbsent": 186,
+        "uniqueModule3ExactBuyRows": 50,
+        "uniqueModule3ExactTokens": 50
+      }
+    },
+    "changedRows": 0,
+    "descendingPages": 180,
+    "eligible": false,
+    "externalRequests": 0,
+    "grade": "D",
+    "independent": false,
+    "ledgerCredit": 0,
+    "limits": [
+      "Activity.is_combo is a flag. The activity schema does not declare module.",
+      "ComboActivity and ComboPosition specify a structural 03 prefix.",
+      "TokenRef distinguishes market condition from structural condition plus a 00 byte.",
+      "The tokens route accepts both 62 and 64 hex digits as selectors, not proof of aliases.",
+      "A matching byte layout is not a token reference lookup or proof of issuer.",
+      "No raw condition was padded, replaced or accepted into accounting.",
+      "Snapshot module 3 is an API observation at a different cutoff, not independent chain proof.",
+      "SnapshotPosition supplies an outcome label, not a separate numeric outcome index.",
+      "Small balances and positions absent at the cut do not appear in snapshots.",
+      "No combo legs, payouts, ownership, fills, costs or profit are inferred."
+    ],
+    "onChainIssuerChecked": false,
+    "orderedReceiptDigest": "c8b81428964a4ac48d99062e4f4fb4fee3c8083f08adb768858add19e16c96ff",
+    "profit": null,
+    "snapshotBinding": {
+      "externallyPinned": "48db888471a10d2b1600b6043dc5ce5180ddcc889bb7ac50e53a273cb37f2a6c",
+      "manifestSha256": "48db888471a10d2b1600b6043dc5ce5180ddcc889bb7ac50e53a273cb37f2a6c",
+      "scope": "snapshots"
+    },
+    "snapshotUnion": {
+      "days": 4,
+      "notSeenTokens": 186,
+      "notUniquelyMatchedTokens": 0,
+      "seenTokens": 50,
+      "uniqueModule3RawExactBuyRows": 50,
+      "uniqueModule3RawExactTokens": 50
+    },
+    "specSha256": "e904923f771956bc8e8e8c688279f999d1d7b7ffee04acdeb47e5f81faaf4c01",
+    "status": "INCOMPLETE",
+    "tokenReferenceLookup": false
+  }
+}

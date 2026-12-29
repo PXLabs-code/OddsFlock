@@ -1,0 +1,1740 @@
+{
+  "adjacentToEachAffectedHour": {
+    "4": [
+      3,
+      4,
+      5
+    ],
+    "83": [
+      82,
+      83,
+      84
+    ],
+    "102": [
+      101,
+      102,
+      103
+    ],
+    "111": [
+      110,
+      111,
+      112
+    ],
+    "112": [
+      111,
+      112,
+      113
+    ]
+  },
+  "aggregate": {
+    "anomalies": {
+      "assetPairs": 831,
+      "cashAbsoluteGapMicro": "0",
+      "chargesMicro": "47498520",
+      "exactAssetPairs": 831,
+      "exactCashTransactions": 831,
+      "hours": 5,
+      "makerTransactions": 831,
+      "netPaidOnMakerTransactionsMicro": "15860712554",
+      "orders": 841,
+      "positiveFeeOrders": 381,
+      "principalMicro": "15813214034",
+      "providerMinusSignedOrderFeesMicro": "177970",
+      "shareAbsoluteGapMicro": "0",
+      "signedProviderFeesMicro": "-47320550"
+    },
+    "anomaliesAndNeighbors": {
+      "assetPairs": 2390,
+      "cashAbsoluteGapMicro": "0",
+      "chargesMicro": "228216720",
+      "exactAssetPairs": 2390,
+      "exactCashTransactions": 2390,
+      "hours": 13,
+      "makerTransactions": 2390,
+      "netPaidOnMakerTransactionsMicro": "53906509085",
+      "orders": 2413,
+      "positiveFeeOrders": 1151,
+      "principalMicro": "53678292365",
+      "providerMinusSignedOrderFeesMicro": "177970",
+      "shareAbsoluteGapMicro": "0",
+      "signedProviderFeesMicro": "-228038750"
+    }
+  },
+  "binding": {
+    "buyPageRefs": "c8b81428964a4ac48d99062e4f4fb4fee3c8083f08adb768858add19e16c96ff",
+    "checker": "bb082c49eb9b02b8ac4b1d48829e9ead80917d4295060b3bb47dc322e40ecbdc",
+    "hourlyProgram": "9bb9dee1e140cb67b14617149e90b526b71d280c6a97be3804d4d88fa181133b",
+    "hourlyReport": "a0444cb46394f478e8705d89b502ea47fbd9b95d1c5dc4ca28ce5b581c3419c6",
+    "officialHelper": "e839db68d37b24a4e7d992fcd60f50ed59a2d243561e98e6080a9f84652a0256",
+    "priorReceiptIndex": "530daecb285d31119d0776afb76fa7d6c4608b92ef42bf05b5d17b4ee13db82b",
+    "sourcePin": "85d34f1acd3a58f9f6c948f5205e17fa095b7f1c9121a86bf9048b9879b56fe8"
+  },
+  "decision": "D",
+  "eligible": false,
+  "format": "hourly-fee-gap-1",
+  "intervals": [
+    {
+      "affected": false,
+      "earliestMakerTimestamp": "2026-11-28T13:58:26Z",
+      "gridEndInclusive": "2026-11-28T15:00:00Z",
+      "gridStartExclusive": "2026-11-28T14:00:00Z",
+      "latestMakerTimestamp": "2026-11-28T14:57:51Z",
+      "maker": {
+        "allInMicro": "6431610703",
+        "feeMicro": "26325700",
+        "orders": 245,
+        "positiveFee": 163,
+        "principalMicro": "6405285003",
+        "sharesMicro": "10981137316"
+      },
+      "observedExchange": {
+        "negV2": {
+          "allInMicro": "4852880007",
+          "feeMicro": "16301450",
+          "orders": 161,
+          "positiveFee": 122,
+          "principalMicro": "4836578557",
+          "sharesMicro": "7650933275"
+        },
+        "v2": {
+          "allInMicro": "1578730696",
+          "feeMicro": "10024250",
+          "orders": 84,
+          "positiveFee": 41,
+          "principalMicro": "1568706446",
+          "sharesMicro": "3330204041"
+        }
+      },
+      "official": {
+        "fees": "-26325700",
+        "fees_paid": "-26325700",
+        "fees_refunded": "0",
+        "paidLessRefund": "-26325700",
+        "trade_count": 245,
+        "volume": "10981137316",
+        "volume_usdc": "6405285003"
+      },
+      "officialFeeLessSignedOrderChargeMicro": "0",
+      "outsideSameUTCSlot": 16,
+      "pUSD": {
+        "entireSlotNetPaidMicro": "-13281560131",
+        "exactTransactions": 245,
+        "grossTransferInOnMakerTxMicro": "0",
+        "grossTransferOutOnMakerTxMicro": "6431610703",
+        "makerTransactions": 245,
+        "makerTxAbsoluteResidualMicro": "0",
+        "makerTxNetMinusAllInMicro": "0",
+        "makerTxNetMinusPrincipalMicro": "26325700",
+        "makerTxNetPaidMicro": "6431610703",
+        "outsideMakerTxNetPaidMicro": "-19713170834"
+      },
+      "positions": {
+        "absoluteResidualMicro": "0",
+        "exactPairs": 245,
+        "transactionIssuerTokenPairs": 245
+      },
+      "sourceBlockEndInclusive": 98114945,
+      "sourceBlockStartExclusive": 98112545,
+      "step": 3
+    },
+    {
+      "affected": true,
+      "controls": {
+        "exceedsOneMicroPerFillPlusOneEndpointMicro": true,
+        "exceedsThatLimit": true,
+        "exceedsTwoHalfMicroCumulativeEndpointErrors": true,
+        "nearestTenMicroPerFillPlusTwoRoundedEndpointsLimitMicro": "1121",
+        "observedPositiveFeeGcdMicro": "10"
+      },
+      "earliestMakerTimestamp": "2026-11-28T14:58:27Z",
+      "feeAttributionDiagnostics": {
+        "contracts": {
+          "negV2": {
+            "allInMicro": "1256496212",
+            "feeMicro": "9938160",
+            "orders": 85,
+            "positiveFee": 85,
+            "principalMicro": "1246558052",
+            "sharesMicro": "2325789724"
+          },
+          "v2": {
+            "allInMicro": "636151653",
+            "feeMicro": "7164580",
+            "orders": 38,
+            "positiveFee": 38,
+            "principalMicro": "628987073",
+            "sharesMicro": "1098440549"
+          },
+          "v3": {
+            "allInMicro": "62940607",
+            "feeMicro": "610",
+            "orders": 2,
+            "positiveFee": 2,
+            "principalMicro": "62939997",
+            "sharesMicro": "63003000"
+          }
+        },
+        "coverageByPriorReceiptIndex": 0,
+        "distinctBuilderWords": 1,
+        "distinctMetadataWords": 1,
+        "module": {
+          "0": {
+            "allInMicro": "1892647865",
+            "feeMicro": "17102740",
+            "orders": 123,
+            "positiveFee": 123,
+            "principalMicro": "1875545125",
+            "sharesMicro": "3424230273"
+          },
+          "2": {
+            "allInMicro": "62940607",
+            "feeMicro": "610",
+            "orders": 2,
+            "positiveFee": 2,
+            "principalMicro": "62939997",
+            "sharesMicro": "63003000"
+          }
+        },
+        "positiveFeeTransactionCount": 125,
+        "takerContractRole": {
+          "negV2": {
+            "allInMicro": "1256496212",
+            "feeMicro": "9938160",
+            "orders": 85,
+            "positiveFee": 85,
+            "principalMicro": "1246558052",
+            "sharesMicro": "2325789724"
+          },
+          "v2": {
+            "allInMicro": "636151653",
+            "feeMicro": "7164580",
+            "orders": 38,
+            "positiveFee": 38,
+            "principalMicro": "628987073",
+            "sharesMicro": "1098440549"
+          },
+          "v3": {
+            "allInMicro": "62940607",
+            "feeMicro": "610",
+            "orders": 2,
+            "positiveFee": 2,
+            "principalMicro": "62939997",
+            "sharesMicro": "63003000"
+          }
+        }
+      },
+      "gridEndInclusive": "2026-11-28T16:00:00Z",
+      "gridStartExclusive": "2026-11-28T15:00:00Z",
+      "latestMakerTimestamp": "2026-11-28T15:58:04Z",
+      "maker": {
+        "allInMicro": "4235829301",
+        "feeMicro": "17103350",
+        "orders": 224,
+        "positiveFee": 125,
+        "principalMicro": "4218725951",
+        "sharesMicro": "9409331479"
+      },
+      "minimumExamples": [
+        [
+          {
+            "allInMicro": "7394900",
+            "candidateModule": 0,
+            "exchange": "negV2",
+            "feeMicro": "94900",
+            "makerLogsInTransaction": 1,
+            "otherWalletTakerLogs": 1,
+            "principalMicro": "7300000",
+            "priorReceiptIndexHasTransaction": false,
+            "reportedPriceTimesSharesMinusPrincipalMicro": "0.0003648635",
+            "sameKeyBuyOccurrences": 1,
+            "sharesMicro": "9864865",
+            "transactionGrossPlusFeeMicro": "7394900",
+            "transactionNetPusdPaidMicro": "7394900"
+          }
+        ]
+      ],
+      "observedExchange": {
+        "negV2": {
+          "allInMicro": "2392223823",
+          "feeMicro": "9938160",
+          "orders": 146,
+          "positiveFee": 85,
+          "principalMicro": "2382285663",
+          "sharesMicro": "5435000997"
+        },
+        "v2": {
+          "allInMicro": "1780664871",
+          "feeMicro": "7164580",
+          "orders": 76,
+          "positiveFee": 38,
+          "principalMicro": "1773500291",
+          "sharesMicro": "3911327482"
+        },
+        "v3": {
+          "allInMicro": "62940607",
+          "feeMicro": "610",
+          "orders": 2,
+          "positiveFee": 2,
+          "principalMicro": "62939997",
+          "sharesMicro": "63003000"
+        }
+      },
+      "official": {
+        "fees": "-17008450",
+        "fees_paid": "-17008450",
+        "fees_refunded": "0",
+        "paidLessRefund": "-17008450",
+        "trade_count": 224,
+        "volume": "9409331479",
+        "volume_usdc": "4218725951"
+      },
+      "officialFeeLessSignedOrderChargeMicro": "94900",
+      "outsideSameUTCSlot": 8,
+      "pUSD": {
+        "entireSlotNetPaidMicro": "-3896676004",
+        "exactTransactions": 221,
+        "grossTransferInOnMakerTxMicro": "0",
+        "grossTransferOutOnMakerTxMicro": "4235829301",
+        "makerTransactions": 221,
+        "makerTxAbsoluteResidualMicro": "0",
+        "makerTxNetMinusAllInMicro": "0",
+        "makerTxNetMinusPrincipalMicro": "17103350",
+        "makerTxNetPaidMicro": "4235829301",
+        "outsideMakerTxNetPaidMicro": "-8132505305"
+      },
+      "positions": {
+        "absoluteResidualMicro": "0",
+        "exactPairs": 221,
+        "transactionIssuerTokenPairs": 221
+      },
+      "sourceBlockEndInclusive": 98117345,
+      "sourceBlockStartExclusive": 98114945,
+      "step": 4,
+      "subsetDiagnostic": {
+        "distinctOccurrenceSubsets": "417500556134",
+        "examplesShown": 1,
+        "minimumOccurrences": 1,
+        "minimumSubsets": "1",
+        "positiveFeeOccurrences": 125,
+        "singleMatches": 1
+      }
+    },
+    {
+      "affected": false,
+      "earliestMakerTimestamp": "2026-11-28T15:58:45Z",
+      "gridEndInclusive": "2026-11-28T17:00:00Z",
+      "gridStartExclusive": "2026-11-28T16:00:00Z",
+      "latestMakerTimestamp": "2026-11-28T16:56:25Z",
+      "maker": {
+        "allInMicro": "4625508299",
+        "feeMicro": "10765580",
+        "orders": 196,
+        "positiveFee": 104,
+        "principalMicro": "4614742719",
+        "sharesMicro": "8090636000"
+      },
+      "observedExchange": {
+        "negV2": {
+          "allInMicro": "2814917795",
+          "feeMicro": "4127570",
+          "orders": 121,
+          "positiveFee": 75,
+          "principalMicro": "2810790225",
+          "sharesMicro": "4272489701"
+        },
+        "v2": {
+          "allInMicro": "1798600396",
+          "feeMicro": "6637900",
+          "orders": 74,
+          "positiveFee": 28,
+          "principalMicro": "1791962496",
+          "sharesMicro": "3806144299"
+        },
+        "v3": {
+          "allInMicro": "11990108",
+          "feeMicro": "110",
+          "orders": 1,
+          "positiveFee": 1,
+          "principalMicro": "11989998",
+          "sharesMicro": "12002000"
+        }
+      },
+      "official": {
+        "fees": "-10765580",
+        "fees_paid": "-10765580",
+        "fees_refunded": "0",
+        "paidLessRefund": "-10765580",
+        "trade_count": 196,
+        "volume": "8090636000",
+        "volume_usdc": "4614742719"
+      },
+      "officialFeeLessSignedOrderChargeMicro": "0",
+      "outsideSameUTCSlot": 7,
+      "pUSD": {
+        "entireSlotNetPaidMicro": "11434351117",
+        "exactTransactions": 196,
+        "grossTransferInOnMakerTxMicro": "0",
+        "grossTransferOutOnMakerTxMicro": "4625508299",
+        "makerTransactions": 196,
+        "makerTxAbsoluteResidualMicro": "0",
+        "makerTxNetMinusAllInMicro": "0",
+        "makerTxNetMinusPrincipalMicro": "10765580",
+        "makerTxNetPaidMicro": "4625508299",
+        "outsideMakerTxNetPaidMicro": "6808842818"
+      },
+      "positions": {
+        "absoluteResidualMicro": "0",
+        "exactPairs": 196,
+        "transactionIssuerTokenPairs": 196
+      },
+      "sourceBlockEndInclusive": 98119745,
+      "sourceBlockStartExclusive": 98117345,
+      "step": 5
+    },
+    {
+      "affected": false,
+      "earliestMakerTimestamp": "2026-12-01T20:58:41Z",
+      "gridEndInclusive": "2026-12-01T22:00:00Z",
+      "gridStartExclusive": "2026-12-01T21:00:00Z",
+      "latestMakerTimestamp": "2026-12-01T21:57:37Z",
+      "maker": {
+        "allInMicro": "6475502177",
+        "feeMicro": "76488800",
+        "orders": 222,
+        "positiveFee": 127,
+        "principalMicro": "6399013377",
+        "sharesMicro": "14264824078"
+      },
+      "observedExchange": {
+        "negV2": {
+          "allInMicro": "3707768976",
+          "feeMicro": "41648260",
+          "orders": 104,
+          "positiveFee": 57,
+          "principalMicro": "3666120716",
+          "sharesMicro": "7228257513"
+        },
+        "v2": {
+          "allInMicro": "2647663017",
+          "feeMicro": "34543900",
+          "orders": 90,
+          "positiveFee": 55,
+          "principalMicro": "2613119117",
+          "sharesMicro": "6014591493"
+        },
+        "v3": {
+          "allInMicro": "120070184",
+          "feeMicro": "296640",
+          "orders": 28,
+          "positiveFee": 15,
+          "principalMicro": "119773544",
+          "sharesMicro": "1021975072"
+        }
+      },
+      "official": {
+        "fees": "-76488800",
+        "fees_paid": "-76488800",
+        "fees_refunded": "0",
+        "paidLessRefund": "-76488800",
+        "trade_count": 222,
+        "volume": "14264824078",
+        "volume_usdc": "6399013377"
+      },
+      "officialFeeLessSignedOrderChargeMicro": "0",
+      "outsideSameUTCSlot": 5,
+      "pUSD": {
+        "entireSlotNetPaidMicro": "-871936561",
+        "exactTransactions": 220,
+        "grossTransferInOnMakerTxMicro": "0",
+        "grossTransferOutOnMakerTxMicro": "6475502177",
+        "makerTransactions": 220,
+        "makerTxAbsoluteResidualMicro": "0",
+        "makerTxNetMinusAllInMicro": "0",
+        "makerTxNetMinusPrincipalMicro": "76488800",
+        "makerTxNetPaidMicro": "6475502177",
+        "outsideMakerTxNetPaidMicro": "-7347438738"
+      },
+      "positions": {
+        "absoluteResidualMicro": "0",
+        "exactPairs": 220,
+        "transactionIssuerTokenPairs": 220
+      },
+      "sourceBlockEndInclusive": 98304554,
+      "sourceBlockStartExclusive": 98302154,
+      "step": 82
+    },
+    {
+      "affected": true,
+      "controls": {
+        "exceedsOneMicroPerFillPlusOneEndpointMicro": true,
+        "exceedsThatLimit": true,
+        "exceedsTwoHalfMicroCumulativeEndpointErrors": true,
+        "nearestTenMicroPerFillPlusTwoRoundedEndpointsLimitMicro": "761",
+        "observedPositiveFeeGcdMicro": "10"
+      },
+      "earliestMakerTimestamp": "2026-12-01T21:59:41Z",
+      "feeAttributionDiagnostics": {
+        "contracts": {
+          "negV2": {
+            "allInMicro": "212835620",
+            "feeMicro": "1145060",
+            "orders": 30,
+            "positiveFee": 30,
+            "principalMicro": "211690560",
+            "sharesMicro": "599357394"
+          },
+          "v2": {
+            "allInMicro": "502050412",
+            "feeMicro": "7913820",
+            "orders": 23,
+            "positiveFee": 23,
+            "principalMicro": "494136592",
+            "sharesMicro": "1492482833"
+          },
+          "v3": {
+            "allInMicro": "23419978",
+            "feeMicro": "56200",
+            "orders": 6,
+            "positiveFee": 6,
+            "principalMicro": "23363778",
+            "sharesMicro": "66371138"
+          }
+        },
+        "coverageByPriorReceiptIndex": 0,
+        "distinctBuilderWords": 1,
+        "distinctMetadataWords": 1,
+        "module": {
+          "0": {
+            "allInMicro": "714886032",
+            "feeMicro": "9058880",
+            "orders": 53,
+            "positiveFee": 53,
+            "principalMicro": "705827152",
+            "sharesMicro": "2091840227"
+          },
+          "1": {
+            "allInMicro": "1466310",
+            "feeMicro": "6310",
+            "orders": 2,
+            "positiveFee": 2,
+            "principalMicro": "1460000",
+            "sharesMicro": "6294872"
+          },
+          "2": {
+            "allInMicro": "21953668",
+            "feeMicro": "49890",
+            "orders": 4,
+            "positiveFee": 4,
+            "principalMicro": "21903778",
+            "sharesMicro": "60076266"
+          }
+        },
+        "positiveFeeTransactionCount": 59,
+        "takerContractRole": {
+          "negV2": {
+            "allInMicro": "212835620",
+            "feeMicro": "1145060",
+            "orders": 30,
+            "positiveFee": 30,
+            "principalMicro": "211690560",
+            "sharesMicro": "599357394"
+          },
+          "v2": {
+            "allInMicro": "502050412",
+            "feeMicro": "7913820",
+            "orders": 23,
+            "positiveFee": 23,
+            "principalMicro": "494136592",
+            "sharesMicro": "1492482833"
+          },
+          "v3": {
+            "allInMicro": "23419978",
+            "feeMicro": "56200",
+            "orders": 6,
+            "positiveFee": 6,
+            "principalMicro": "23363778",
+            "sharesMicro": "66371138"
+          }
+        }
+      },
+      "gridEndInclusive": "2026-12-01T23:00:00Z",
+      "gridStartExclusive": "2026-12-01T22:00:00Z",
+      "latestMakerTimestamp": "2026-12-01T22:58:35Z",
+      "maker": {
+        "allInMicro": "2881137609",
+        "feeMicro": "9115080",
+        "orders": 152,
+        "positiveFee": 59,
+        "principalMicro": "2872022529",
+        "sharesMicro": "7618198277"
+      },
+      "minimumExamples": [
+        [
+          {
+            "allInMicro": "6052800",
+            "candidateModule": 0,
+            "exchange": "v2",
+            "feeMicro": "52800",
+            "makerLogsInTransaction": 1,
+            "otherWalletTakerLogs": 2,
+            "principalMicro": "6000000",
+            "priorReceiptIndexHasTransaction": false,
+            "reportedPriceTimesSharesMinusPrincipalMicro": "0.00",
+            "sameKeyBuyOccurrences": 1,
+            "sharesMicro": "50000000",
+            "transactionGrossPlusFeeMicro": "6052800",
+            "transactionNetPusdPaidMicro": "6052800"
+          }
+        ]
+      ],
+      "observedExchange": {
+        "negV2": {
+          "allInMicro": "959586053",
+          "feeMicro": "1145060",
+          "orders": 62,
+          "positiveFee": 30,
+          "principalMicro": "958440993",
+          "sharesMicro": "2384702927"
+        },
+        "v2": {
+          "allInMicro": "1853138000",
+          "feeMicro": "7913820",
+          "orders": 70,
+          "positiveFee": 23,
+          "principalMicro": "1845224180",
+          "sharesMicro": "4905387941"
+        },
+        "v3": {
+          "allInMicro": "68413556",
+          "feeMicro": "56200",
+          "orders": 20,
+          "positiveFee": 6,
+          "principalMicro": "68357356",
+          "sharesMicro": "328107409"
+        }
+      },
+      "official": {
+        "fees": "-9062280",
+        "fees_paid": "-9062280",
+        "fees_refunded": "0",
+        "paidLessRefund": "-9062280",
+        "trade_count": 152,
+        "volume": "7618198277",
+        "volume_usdc": "2872022529"
+      },
+      "officialFeeLessSignedOrderChargeMicro": "52800",
+      "outsideSameUTCSlot": 1,
+      "pUSD": {
+        "entireSlotNetPaidMicro": "4486202812",
+        "exactTransactions": 152,
+        "grossTransferInOnMakerTxMicro": "0",
+        "grossTransferOutOnMakerTxMicro": "2881137609",
+        "makerTransactions": 152,
+        "makerTxAbsoluteResidualMicro": "0",
+        "makerTxNetMinusAllInMicro": "0",
+        "makerTxNetMinusPrincipalMicro": "9115080",
+        "makerTxNetPaidMicro": "2881137609",
+        "outsideMakerTxNetPaidMicro": "1605065203"
+      },
+      "positions": {
+        "absoluteResidualMicro": "0",
+        "exactPairs": 152,
+        "transactionIssuerTokenPairs": 152
+      },
+      "sourceBlockEndInclusive": 98306955,
+      "sourceBlockStartExclusive": 98304554,
+      "step": 83,
+      "subsetDiagnostic": {
+        "distinctOccurrenceSubsets": "386",
+        "examplesShown": 1,
+        "minimumOccurrences": 1,
+        "minimumSubsets": "1",
+        "positiveFeeOccurrences": 59,
+        "singleMatches": 1
+      }
+    },
+    {
+      "affected": false,
+      "earliestMakerTimestamp": "2026-12-01T22:58:41Z",
+      "gridEndInclusive": "2026-12-02T00:00:00Z",
+      "gridStartExclusive": "2026-12-01T23:00:00Z",
+      "latestMakerTimestamp": "2026-12-01T23:57:50Z",
+      "maker": {
+        "allInMicro": "2909651862",
+        "feeMicro": "14681320",
+        "orders": 166,
+        "positiveFee": 79,
+        "principalMicro": "2894970542",
+        "sharesMicro": "6290851756"
+      },
+      "observedExchange": {
+        "negV2": {
+          "allInMicro": "1167751896",
+          "feeMicro": "1315140",
+          "orders": 61,
+          "positiveFee": 30,
+          "principalMicro": "1166436756",
+          "sharesMicro": "2042211236"
+        },
+        "v2": {
+          "allInMicro": "1665239325",
+          "feeMicro": "12881600",
+          "orders": 85,
+          "positiveFee": 38,
+          "principalMicro": "1652357725",
+          "sharesMicro": "3830010807"
+        },
+        "v3": {
+          "allInMicro": "76660641",
+          "feeMicro": "484580",
+          "orders": 20,
+          "positiveFee": 11,
+          "principalMicro": "76176061",
+          "sharesMicro": "418629713"
+        }
+      },
+      "official": {
+        "fees": "-14681320",
+        "fees_paid": "-14681320",
+        "fees_refunded": "0",
+        "paidLessRefund": "-14681320",
+        "trade_count": 166,
+        "volume": "6290851756",
+        "volume_usdc": "2894970542"
+      },
+      "officialFeeLessSignedOrderChargeMicro": "0",
+      "outsideSameUTCSlot": 2,
+      "pUSD": {
+        "entireSlotNetPaidMicro": "-37636166650",
+        "exactTransactions": 159,
+        "grossTransferInOnMakerTxMicro": "0",
+        "grossTransferOutOnMakerTxMicro": "2909651862",
+        "makerTransactions": 159,
+        "makerTxAbsoluteResidualMicro": "0",
+        "makerTxNetMinusAllInMicro": "0",
+        "makerTxNetMinusPrincipalMicro": "14681320",
+        "makerTxNetPaidMicro": "2909651862",
+        "outsideMakerTxNetPaidMicro": "-40545818512"
+      },
+      "positions": {
+        "absoluteResidualMicro": "0",
+        "exactPairs": 159,
+        "transactionIssuerTokenPairs": 159
+      },
+      "sourceBlockEndInclusive": 98309355,
+      "sourceBlockStartExclusive": 98306955,
+      "step": 84
+    },
+    {
+      "affected": false,
+      "earliestMakerTimestamp": "2026-12-02T15:59:05Z",
+      "gridEndInclusive": "2026-12-02T17:00:00Z",
+      "gridStartExclusive": "2026-12-02T16:00:00Z",
+      "latestMakerTimestamp": "2026-12-02T16:57:19Z",
+      "maker": {
+        "allInMicro": "5170002231",
+        "feeMicro": "17459520",
+        "orders": 187,
+        "positiveFee": 87,
+        "principalMicro": "5152542711",
+        "sharesMicro": "9257563973"
+      },
+      "observedExchange": {
+        "negV2": {
+          "allInMicro": "3492191389",
+          "feeMicro": "12553980",
+          "orders": 66,
+          "positiveFee": 29,
+          "principalMicro": "3479637409",
+          "sharesMicro": "4751951624"
+        },
+        "v2": {
+          "allInMicro": "1337697331",
+          "feeMicro": "4539290",
+          "orders": 73,
+          "positiveFee": 32,
+          "principalMicro": "1333158041",
+          "sharesMicro": "2900692240"
+        },
+        "v3": {
+          "allInMicro": "340113511",
+          "feeMicro": "366250",
+          "orders": 48,
+          "positiveFee": 26,
+          "principalMicro": "339747261",
+          "sharesMicro": "1604920109"
+        }
+      },
+      "official": {
+        "fees": "-17459520",
+        "fees_paid": "-17459520",
+        "fees_refunded": "0",
+        "paidLessRefund": "-17459520",
+        "trade_count": 187,
+        "volume": "9257563973",
+        "volume_usdc": "5152542711"
+      },
+      "officialFeeLessSignedOrderChargeMicro": "0",
+      "outsideSameUTCSlot": 2,
+      "pUSD": {
+        "entireSlotNetPaidMicro": "1158214974",
+        "exactTransactions": 186,
+        "grossTransferInOnMakerTxMicro": "0",
+        "grossTransferOutOnMakerTxMicro": "5170002231",
+        "makerTransactions": 186,
+        "makerTxAbsoluteResidualMicro": "0",
+        "makerTxNetMinusAllInMicro": "0",
+        "makerTxNetMinusPrincipalMicro": "17459520",
+        "makerTxNetPaidMicro": "5170002231",
+        "outsideMakerTxNetPaidMicro": "-4011787257"
+      },
+      "positions": {
+        "absoluteResidualMicro": "0",
+        "exactPairs": 186,
+        "transactionIssuerTokenPairs": 186
+      },
+      "sourceBlockEndInclusive": 98350162,
+      "sourceBlockStartExclusive": 98347762,
+      "step": 101
+    },
+    {
+      "affected": true,
+      "controls": {
+        "exceedsOneMicroPerFillPlusOneEndpointMicro": true,
+        "exceedsThatLimit": true,
+        "exceedsTwoHalfMicroCumulativeEndpointErrors": true,
+        "nearestTenMicroPerFillPlusTwoRoundedEndpointsLimitMicro": "871",
+        "observedPositiveFeeGcdMicro": "10"
+      },
+      "earliestMakerTimestamp": "2026-12-02T16:58:53Z",
+      "feeAttributionDiagnostics": {
+        "contracts": {
+          "negV2": {
+            "allInMicro": "304485393",
+            "feeMicro": "2092440",
+            "orders": 29,
+            "positiveFee": 29,
+            "principalMicro": "302392953",
+            "sharesMicro": "617625858"
+          },
+          "v2": {
+            "allInMicro": "757576776",
+            "feeMicro": "14368520",
+            "orders": 42,
+            "positiveFee": 42,
+            "principalMicro": "743208256",
+            "sharesMicro": "1524979796"
+          },
+          "v3": {
+            "allInMicro": "285925117",
+            "feeMicro": "691950",
+            "orders": 24,
+            "positiveFee": 24,
+            "principalMicro": "285233167",
+            "sharesMicro": "548668755"
+          }
+        },
+        "coverageByPriorReceiptIndex": 0,
+        "distinctBuilderWords": 1,
+        "distinctMetadataWords": 1,
+        "module": {
+          "0": {
+            "allInMicro": "1062062169",
+            "feeMicro": "16460960",
+            "orders": 71,
+            "positiveFee": 71,
+            "principalMicro": "1045601209",
+            "sharesMicro": "2142605654"
+          },
+          "1": {
+            "allInMicro": "44394828",
+            "feeMicro": "442430",
+            "orders": 9,
+            "positiveFee": 9,
+            "principalMicro": "43952398",
+            "sharesMicro": "174841426"
+          },
+          "2": {
+            "allInMicro": "241530289",
+            "feeMicro": "249520",
+            "orders": 15,
+            "positiveFee": 15,
+            "principalMicro": "241280769",
+            "sharesMicro": "373827329"
+          }
+        },
+        "positiveFeeTransactionCount": 95,
+        "takerContractRole": {
+          "negV2": {
+            "allInMicro": "304485393",
+            "feeMicro": "2092440",
+            "orders": 29,
+            "positiveFee": 29,
+            "principalMicro": "302392953",
+            "sharesMicro": "617625858"
+          },
+          "v2": {
+            "allInMicro": "757576776",
+            "feeMicro": "14368520",
+            "orders": 42,
+            "positiveFee": 42,
+            "principalMicro": "743208256",
+            "sharesMicro": "1524979796"
+          },
+          "v3": {
+            "allInMicro": "285925117",
+            "feeMicro": "691950",
+            "orders": 24,
+            "positiveFee": 24,
+            "principalMicro": "285233167",
+            "sharesMicro": "548668755"
+          }
+        }
+      },
+      "gridEndInclusive": "2026-12-02T18:00:00Z",
+      "gridStartExclusive": "2026-12-02T17:00:00Z",
+      "latestMakerTimestamp": "2026-12-02T17:58:19Z",
+      "maker": {
+        "allInMicro": "2620883054",
+        "feeMicro": "17152910",
+        "orders": 174,
+        "positiveFee": 95,
+        "principalMicro": "2603730144",
+        "sharesMicro": "6525387136"
+      },
+      "minimumExamples": [
+        [
+          {
+            "allInMicro": "4962469",
+            "candidateModule": 0,
+            "exchange": "negV2",
+            "feeMicro": "2470",
+            "makerLogsInTransaction": 1,
+            "otherWalletTakerLogs": 1,
+            "principalMicro": "4959999",
+            "priorReceiptIndexHasTransaction": false,
+            "reportedPriceTimesSharesMinusPrincipalMicro": "0.00",
+            "sameKeyBuyOccurrences": 1,
+            "sharesMicro": "5010100",
+            "transactionGrossPlusFeeMicro": "4962469",
+            "transactionNetPusdPaidMicro": "4962469"
+          }
+        ]
+      ],
+      "observedExchange": {
+        "negV2": {
+          "allInMicro": "546503435",
+          "feeMicro": "2092440",
+          "orders": 42,
+          "positiveFee": 29,
+          "principalMicro": "544410995",
+          "sharesMicro": "1160837368"
+        },
+        "v2": {
+          "allInMicro": "1652797403",
+          "feeMicro": "14368520",
+          "orders": 82,
+          "positiveFee": 42,
+          "principalMicro": "1638428883",
+          "sharesMicro": "3533580584"
+        },
+        "v3": {
+          "allInMicro": "421582216",
+          "feeMicro": "691950",
+          "orders": 50,
+          "positiveFee": 24,
+          "principalMicro": "420890266",
+          "sharesMicro": "1830969184"
+        }
+      },
+      "official": {
+        "fees": "-17150440",
+        "fees_paid": "-17150440",
+        "fees_refunded": "0",
+        "paidLessRefund": "-17150440",
+        "trade_count": 174,
+        "volume": "6525387136",
+        "volume_usdc": "2603730144"
+      },
+      "officialFeeLessSignedOrderChargeMicro": "2470",
+      "outsideSameUTCSlot": 1,
+      "pUSD": {
+        "entireSlotNetPaidMicro": "-3316938137",
+        "exactTransactions": 170,
+        "grossTransferInOnMakerTxMicro": "0",
+        "grossTransferOutOnMakerTxMicro": "2620883054",
+        "makerTransactions": 170,
+        "makerTxAbsoluteResidualMicro": "0",
+        "makerTxNetMinusAllInMicro": "0",
+        "makerTxNetMinusPrincipalMicro": "17152910",
+        "makerTxNetPaidMicro": "2620883054",
+        "outsideMakerTxNetPaidMicro": "-5937821191"
+      },
+      "positions": {
+        "absoluteResidualMicro": "0",
+        "exactPairs": 170,
+        "transactionIssuerTokenPairs": 170
+      },
+      "sourceBlockEndInclusive": 98352562,
+      "sourceBlockStartExclusive": 98350162,
+      "step": 102,
+      "subsetDiagnostic": {
+        "distinctOccurrenceSubsets": "2",
+        "examplesShown": 1,
+        "minimumOccurrences": 1,
+        "minimumSubsets": "1",
+        "positiveFeeOccurrences": 95,
+        "singleMatches": 1
+      }
+    },
+    {
+      "affected": false,
+      "earliestMakerTimestamp": "2026-12-02T17:59:02Z",
+      "gridEndInclusive": "2026-12-02T19:00:00Z",
+      "gridStartExclusive": "2026-12-02T18:00:00Z",
+      "latestMakerTimestamp": "2026-12-02T18:58:26Z",
+      "maker": {
+        "allInMicro": "4974723553",
+        "feeMicro": "32127240",
+        "orders": 218,
+        "positiveFee": 99,
+        "principalMicro": "4942596313",
+        "sharesMicro": "14140192158"
+      },
+      "observedExchange": {
+        "negV2": {
+          "allInMicro": "2875154922",
+          "feeMicro": "19862770",
+          "orders": 67,
+          "positiveFee": 32,
+          "principalMicro": "2855292152",
+          "sharesMicro": "5433533295"
+        },
+        "v2": {
+          "allInMicro": "1677844182",
+          "feeMicro": "11668460",
+          "orders": 74,
+          "positiveFee": 41,
+          "principalMicro": "1666175722",
+          "sharesMicro": "4144964715"
+        },
+        "v3": {
+          "allInMicro": "421724449",
+          "feeMicro": "596010",
+          "orders": 77,
+          "positiveFee": 26,
+          "principalMicro": "421128439",
+          "sharesMicro": "4561694148"
+        }
+      },
+      "official": {
+        "fees": "-32127240",
+        "fees_paid": "-32127240",
+        "fees_refunded": "0",
+        "paidLessRefund": "-32127240",
+        "trade_count": 218,
+        "volume": "14140192158",
+        "volume_usdc": "4942596313"
+      },
+      "officialFeeLessSignedOrderChargeMicro": "0",
+      "outsideSameUTCSlot": 11,
+      "pUSD": {
+        "entireSlotNetPaidMicro": "1085798002",
+        "exactTransactions": 217,
+        "grossTransferInOnMakerTxMicro": "0",
+        "grossTransferOutOnMakerTxMicro": "4974723553",
+        "makerTransactions": 217,
+        "makerTxAbsoluteResidualMicro": "0",
+        "makerTxNetMinusAllInMicro": "0",
+        "makerTxNetMinusPrincipalMicro": "32127240",
+        "makerTxNetPaidMicro": "4974723553",
+        "outsideMakerTxNetPaidMicro": "-3888925551"
+      },
+      "positions": {
+        "absoluteResidualMicro": "0",
+        "exactPairs": 217,
+        "transactionIssuerTokenPairs": 217
+      },
+      "sourceBlockEndInclusive": 98354962,
+      "sourceBlockStartExclusive": 98352562,
+      "step": 103
+    },
+    {
+      "affected": false,
+      "earliestMakerTimestamp": "2026-12-03T01:00:35Z",
+      "gridEndInclusive": "2026-12-03T02:00:00Z",
+      "gridStartExclusive": "2026-12-03T01:00:00Z",
+      "latestMakerTimestamp": "2026-12-03T01:58:40Z",
+      "maker": {
+        "allInMicro": "3479281223",
+        "feeMicro": "1872560",
+        "orders": 144,
+        "positiveFee": 39,
+        "principalMicro": "3477408663",
+        "sharesMicro": "7805621819"
+      },
+      "observedExchange": {
+        "negV2": {
+          "allInMicro": "1862356754",
+          "feeMicro": "588930",
+          "orders": 35,
+          "positiveFee": 18,
+          "principalMicro": "1861767824",
+          "sharesMicro": "2673803997"
+        },
+        "v2": {
+          "allInMicro": "764833680",
+          "feeMicro": "847930",
+          "orders": 20,
+          "positiveFee": 2,
+          "principalMicro": "763985750",
+          "sharesMicro": "2079384267"
+        },
+        "v3": {
+          "allInMicro": "852090789",
+          "feeMicro": "435700",
+          "orders": 89,
+          "positiveFee": 19,
+          "principalMicro": "851655089",
+          "sharesMicro": "3052433555"
+        }
+      },
+      "official": {
+        "fees": "-1872560",
+        "fees_paid": "-1872560",
+        "fees_refunded": "0",
+        "paidLessRefund": "-1872560",
+        "trade_count": 144,
+        "volume": "7805621819",
+        "volume_usdc": "3477408663"
+      },
+      "officialFeeLessSignedOrderChargeMicro": "0",
+      "outsideSameUTCSlot": 0,
+      "pUSD": {
+        "entireSlotNetPaidMicro": "9479281223",
+        "exactTransactions": 143,
+        "grossTransferInOnMakerTxMicro": "0",
+        "grossTransferOutOnMakerTxMicro": "3479281223",
+        "makerTransactions": 143,
+        "makerTxAbsoluteResidualMicro": "0",
+        "makerTxNetMinusAllInMicro": "0",
+        "makerTxNetMinusPrincipalMicro": "1872560",
+        "makerTxNetPaidMicro": "3479281223",
+        "outsideMakerTxNetPaidMicro": "6000000000"
+      },
+      "positions": {
+        "absoluteResidualMicro": "0",
+        "exactPairs": 143,
+        "transactionIssuerTokenPairs": 143
+      },
+      "sourceBlockEndInclusive": 98371763,
+      "sourceBlockStartExclusive": 98369363,
+      "step": 110
+    },
+    {
+      "affected": true,
+      "controls": {
+        "exceedsOneMicroPerFillPlusOneEndpointMicro": true,
+        "exceedsThatLimit": true,
+        "exceedsTwoHalfMicroCumulativeEndpointErrors": true,
+        "nearestTenMicroPerFillPlusTwoRoundedEndpointsLimitMicro": "751",
+        "observedPositiveFeeGcdMicro": "10"
+      },
+      "earliestMakerTimestamp": "2026-12-03T01:58:57Z",
+      "feeAttributionDiagnostics": {
+        "contracts": {
+          "negV2": {
+            "allInMicro": "172548190",
+            "feeMicro": "588400",
+            "orders": 3,
+            "positiveFee": 3,
+            "principalMicro": "171959790",
+            "sharesMicro": "323010000"
+          },
+          "v2": {
+            "allInMicro": "48477140",
+            "feeMicro": "447140",
+            "orders": 3,
+            "positiveFee": 3,
+            "principalMicro": "48030000",
+            "sharesMicro": "84207548"
+          },
+          "v3": {
+            "allInMicro": "861446993",
+            "feeMicro": "192000",
+            "orders": 34,
+            "positiveFee": 34,
+            "principalMicro": "861254993",
+            "sharesMicro": "870944879"
+          }
+        },
+        "coverageByPriorReceiptIndex": 0,
+        "distinctBuilderWords": 1,
+        "distinctMetadataWords": 1,
+        "module": {
+          "0": {
+            "allInMicro": "221025330",
+            "feeMicro": "1035540",
+            "orders": 6,
+            "positiveFee": 6,
+            "principalMicro": "219989790",
+            "sharesMicro": "407217548"
+          },
+          "2": {
+            "allInMicro": "861446993",
+            "feeMicro": "192000",
+            "orders": 34,
+            "positiveFee": 34,
+            "principalMicro": "861254993",
+            "sharesMicro": "870944879"
+          }
+        },
+        "positiveFeeTransactionCount": 40,
+        "takerContractRole": {
+          "negV2": {
+            "allInMicro": "172548190",
+            "feeMicro": "588400",
+            "orders": 3,
+            "positiveFee": 3,
+            "principalMicro": "171959790",
+            "sharesMicro": "323010000"
+          },
+          "v2": {
+            "allInMicro": "48477140",
+            "feeMicro": "447140",
+            "orders": 3,
+            "positiveFee": 3,
+            "principalMicro": "48030000",
+            "sharesMicro": "84207548"
+          },
+          "v3": {
+            "allInMicro": "861446993",
+            "feeMicro": "192000",
+            "orders": 34,
+            "positiveFee": 34,
+            "principalMicro": "861254993",
+            "sharesMicro": "870944879"
+          }
+        }
+      },
+      "gridEndInclusive": "2026-12-03T03:00:00Z",
+      "gridStartExclusive": "2026-12-03T02:00:00Z",
+      "latestMakerTimestamp": "2026-12-03T02:58:33Z",
+      "maker": {
+        "allInMicro": "1776681586",
+        "feeMicro": "1227540",
+        "orders": 150,
+        "positiveFee": 40,
+        "principalMicro": "1775454046",
+        "sharesMicro": "4648471144"
+      },
+      "minimumExamples": [
+        [
+          {
+            "allInMicro": "19981290",
+            "candidateModule": 0,
+            "exchange": "negV2",
+            "feeMicro": "1500",
+            "makerLogsInTransaction": 1,
+            "otherWalletTakerLogs": 2,
+            "principalMicro": "19979790",
+            "priorReceiptIndexHasTransaction": false,
+            "reportedPriceTimesSharesMinusPrincipalMicro": "0.0005490000",
+            "sameKeyBuyOccurrences": 1,
+            "sharesMicro": "20010000",
+            "transactionGrossPlusFeeMicro": "19981290",
+            "transactionNetPusdPaidMicro": "19981290"
+          }
+        ]
+      ],
+      "observedExchange": {
+        "negV2": {
+          "allInMicro": "497158603",
+          "feeMicro": "588400",
+          "orders": 24,
+          "positiveFee": 3,
+          "principalMicro": "496570203",
+          "sharesMicro": "1091928973"
+        },
+        "v2": {
+          "allInMicro": "316808471",
+          "feeMicro": "447140",
+          "orders": 25,
+          "positiveFee": 3,
+          "principalMicro": "316361331",
+          "sharesMicro": "1013682675"
+        },
+        "v3": {
+          "allInMicro": "962714512",
+          "feeMicro": "192000",
+          "orders": 101,
+          "positiveFee": 34,
+          "principalMicro": "962522512",
+          "sharesMicro": "2542859496"
+        }
+      },
+      "official": {
+        "fees": "-1226040",
+        "fees_paid": "-1226040",
+        "fees_refunded": "0",
+        "paidLessRefund": "-1226040",
+        "trade_count": 150,
+        "volume": "4648471144",
+        "volume_usdc": "1775454046"
+      },
+      "officialFeeLessSignedOrderChargeMicro": "1500",
+      "outsideSameUTCSlot": 1,
+      "pUSD": {
+        "entireSlotNetPaidMicro": "-13534758954",
+        "exactTransactions": 150,
+        "grossTransferInOnMakerTxMicro": "0",
+        "grossTransferOutOnMakerTxMicro": "1776681586",
+        "makerTransactions": 150,
+        "makerTxAbsoluteResidualMicro": "0",
+        "makerTxNetMinusAllInMicro": "0",
+        "makerTxNetMinusPrincipalMicro": "1227540",
+        "makerTxNetPaidMicro": "1776681586",
+        "outsideMakerTxNetPaidMicro": "-15311440540"
+      },
+      "positions": {
+        "absoluteResidualMicro": "0",
+        "exactPairs": 150,
+        "transactionIssuerTokenPairs": 150
+      },
+      "sourceBlockEndInclusive": 98374163,
+      "sourceBlockStartExclusive": 98371763,
+      "step": 111,
+      "subsetDiagnostic": {
+        "distinctOccurrenceSubsets": "1",
+        "examplesShown": 1,
+        "minimumOccurrences": 1,
+        "minimumSubsets": "1",
+        "positiveFeeOccurrences": 40,
+        "singleMatches": 1
+      }
+    },
+    {
+      "affected": true,
+      "controls": {
+        "exceedsOneMicroPerFillPlusOneEndpointMicro": true,
+        "exceedsThatLimit": true,
+        "exceedsTwoHalfMicroCumulativeEndpointErrors": true,
+        "nearestTenMicroPerFillPlusTwoRoundedEndpointsLimitMicro": "706",
+        "observedPositiveFeeGcdMicro": "10"
+      },
+      "earliestMakerTimestamp": "2026-12-03T02:59:16Z",
+      "feeAttributionDiagnostics": {
+        "contracts": {
+          "negV2": {
+            "allInMicro": "2413062985",
+            "feeMicro": "2478950",
+            "orders": 29,
+            "positiveFee": 29,
+            "principalMicro": "2410584035",
+            "sharesMicro": "2744913774"
+          },
+          "v2": {
+            "allInMicro": "37868940",
+            "feeMicro": "348940",
+            "orders": 7,
+            "positiveFee": 7,
+            "principalMicro": "37520000",
+            "sharesMicro": "104829588"
+          },
+          "v3": {
+            "allInMicro": "666734811",
+            "feeMicro": "71750",
+            "orders": 26,
+            "positiveFee": 26,
+            "principalMicro": "666663061",
+            "sharesMicro": "675272370"
+          }
+        },
+        "coverageByPriorReceiptIndex": 0,
+        "distinctBuilderWords": 1,
+        "distinctMetadataWords": 1,
+        "module": {
+          "0": {
+            "allInMicro": "2450931925",
+            "feeMicro": "2827890",
+            "orders": 36,
+            "positiveFee": 36,
+            "principalMicro": "2448104035",
+            "sharesMicro": "2849743362"
+          },
+          "2": {
+            "allInMicro": "666734811",
+            "feeMicro": "71750",
+            "orders": 26,
+            "positiveFee": 26,
+            "principalMicro": "666663061",
+            "sharesMicro": "675272370"
+          }
+        },
+        "positiveFeeTransactionCount": 62,
+        "takerContractRole": {
+          "negV2": {
+            "allInMicro": "2413062985",
+            "feeMicro": "2478950",
+            "orders": 29,
+            "positiveFee": 29,
+            "principalMicro": "2410584035",
+            "sharesMicro": "2744913774"
+          },
+          "v2": {
+            "allInMicro": "37868940",
+            "feeMicro": "348940",
+            "orders": 7,
+            "positiveFee": 7,
+            "principalMicro": "37520000",
+            "sharesMicro": "104829588"
+          },
+          "v3": {
+            "allInMicro": "666734811",
+            "feeMicro": "71750",
+            "orders": 26,
+            "positiveFee": 26,
+            "principalMicro": "666663061",
+            "sharesMicro": "675272370"
+          }
+        }
+      },
+      "gridEndInclusive": "2026-12-03T04:00:00Z",
+      "gridStartExclusive": "2026-12-03T03:00:00Z",
+      "latestMakerTimestamp": "2026-12-03T03:57:06Z",
+      "maker": {
+        "allInMicro": "4346181004",
+        "feeMicro": "2899640",
+        "orders": 141,
+        "positiveFee": 62,
+        "principalMicro": "4343281364",
+        "sharesMicro": "6284656813"
+      },
+      "minimumExamples": [
+        [
+          {
+            "allInMicro": "24950490",
+            "candidateModule": 2,
+            "exchange": "v3",
+            "feeMicro": "490",
+            "makerLogsInTransaction": 1,
+            "otherWalletTakerLogs": 1,
+            "principalMicro": "24950000",
+            "priorReceiptIndexHasTransaction": false,
+            "reportedPriceTimesSharesMinusPrincipalMicro": "0.000",
+            "sameKeyBuyOccurrences": 1,
+            "sharesMicro": "25000000",
+            "transactionGrossPlusFeeMicro": "24950490",
+            "transactionNetPusdPaidMicro": "24950490"
+          },
+          {
+            "allInMicro": "1816380",
+            "candidateModule": 0,
+            "exchange": "v2",
+            "feeMicro": "16380",
+            "makerLogsInTransaction": 1,
+            "otherWalletTakerLogs": 1,
+            "principalMicro": "1800000",
+            "priorReceiptIndexHasTransaction": false,
+            "reportedPriceTimesSharesMinusPrincipalMicro": "0.00",
+            "sameKeyBuyOccurrences": 1,
+            "sharesMicro": "20000000",
+            "transactionGrossPlusFeeMicro": "1816380",
+            "transactionNetPusdPaidMicro": "1816380"
+          },
+          {
+            "allInMicro": "1069430",
+            "candidateModule": 0,
+            "exchange": "v2",
+            "feeMicro": "9430",
+            "makerLogsInTransaction": 1,
+            "otherWalletTakerLogs": 1,
+            "principalMicro": "1060000",
+            "priorReceiptIndexHasTransaction": false,
+            "reportedPriceTimesSharesMinusPrincipalMicro": "-0.0004727288",
+            "sameKeyBuyOccurrences": 1,
+            "sharesMicro": "9636364",
+            "transactionGrossPlusFeeMicro": "1069430",
+            "transactionNetPusdPaidMicro": "1069430"
+          }
+        ],
+        [
+          {
+            "allInMicro": "1816380",
+            "candidateModule": 0,
+            "exchange": "v2",
+            "feeMicro": "16380",
+            "makerLogsInTransaction": 1,
+            "otherWalletTakerLogs": 1,
+            "principalMicro": "1800000",
+            "priorReceiptIndexHasTransaction": false,
+            "reportedPriceTimesSharesMinusPrincipalMicro": "0.00",
+            "sameKeyBuyOccurrences": 1,
+            "sharesMicro": "20000000",
+            "transactionGrossPlusFeeMicro": "1816380",
+            "transactionNetPusdPaidMicro": "1816380"
+          },
+          {
+            "allInMicro": "14871285",
+            "candidateModule": 2,
+            "exchange": "v3",
+            "feeMicro": "1330",
+            "makerLogsInTransaction": 1,
+            "otherWalletTakerLogs": 1,
+            "principalMicro": "14869955",
+            "priorReceiptIndexHasTransaction": false,
+            "reportedPriceTimesSharesMinusPrincipalMicro": "0.000",
+            "sameKeyBuyOccurrences": 1,
+            "sharesMicro": "15005000",
+            "transactionGrossPlusFeeMicro": "14871285",
+            "transactionNetPusdPaidMicro": "14871285"
+          },
+          {
+            "allInMicro": "19108590",
+            "candidateModule": 2,
+            "exchange": "v3",
+            "feeMicro": "8590",
+            "makerLogsInTransaction": 1,
+            "otherWalletTakerLogs": 1,
+            "principalMicro": "19100000",
+            "priorReceiptIndexHasTransaction": false,
+            "reportedPriceTimesSharesMinusPrincipalMicro": "0.000",
+            "sameKeyBuyOccurrences": 1,
+            "sharesMicro": "20000000",
+            "transactionGrossPlusFeeMicro": "19108590",
+            "transactionNetPusdPaidMicro": "19108590"
+          }
+        ],
+        [
+          {
+            "allInMicro": "1816380",
+            "candidateModule": 0,
+            "exchange": "v2",
+            "feeMicro": "16380",
+            "makerLogsInTransaction": 1,
+            "otherWalletTakerLogs": 1,
+            "principalMicro": "1800000",
+            "priorReceiptIndexHasTransaction": false,
+            "reportedPriceTimesSharesMinusPrincipalMicro": "0.00",
+            "sameKeyBuyOccurrences": 1,
+            "sharesMicro": "20000000",
+            "transactionGrossPlusFeeMicro": "1816380",
+            "transactionNetPusdPaidMicro": "1816380"
+          },
+          {
+            "allInMicro": "9990490",
+            "candidateModule": 0,
+            "exchange": "negV2",
+            "feeMicro": "490",
+            "makerLogsInTransaction": 1,
+            "otherWalletTakerLogs": 1,
+            "principalMicro": "9990000",
+            "priorReceiptIndexHasTransaction": false,
+            "reportedPriceTimesSharesMinusPrincipalMicro": "0.000",
+            "sameKeyBuyOccurrences": 1,
+            "sharesMicro": "10000000",
+            "transactionGrossPlusFeeMicro": "9990490",
+            "transactionNetPusdPaidMicro": "9990490"
+          },
+          {
+            "allInMicro": "1069430",
+            "candidateModule": 0,
+            "exchange": "v2",
+            "feeMicro": "9430",
+            "makerLogsInTransaction": 1,
+            "otherWalletTakerLogs": 1,
+            "principalMicro": "1060000",
+            "priorReceiptIndexHasTransaction": false,
+            "reportedPriceTimesSharesMinusPrincipalMicro": "-0.0004727288",
+            "sameKeyBuyOccurrences": 1,
+            "sharesMicro": "9636364",
+            "transactionGrossPlusFeeMicro": "1069430",
+            "transactionNetPusdPaidMicro": "1069430"
+          }
+        ]
+      ],
+      "observedExchange": {
+        "negV2": {
+          "allInMicro": "3379517309",
+          "feeMicro": "2478950",
+          "orders": 55,
+          "positiveFee": 29,
+          "principalMicro": "3377038359",
+          "sharesMicro": "4257182928"
+        },
+        "v2": {
+          "allInMicro": "271215438",
+          "feeMicro": "348940",
+          "orders": 23,
+          "positiveFee": 7,
+          "principalMicro": "270866498",
+          "sharesMicro": "592550175"
+        },
+        "v3": {
+          "allInMicro": "695448257",
+          "feeMicro": "71750",
+          "orders": 63,
+          "positiveFee": 26,
+          "principalMicro": "695376507",
+          "sharesMicro": "1434923710"
+        }
+      },
+      "official": {
+        "fees": "-2873340",
+        "fees_paid": "-2873340",
+        "fees_refunded": "0",
+        "paidLessRefund": "-2873340",
+        "trade_count": 141,
+        "volume": "6284656813",
+        "volume_usdc": "4343281364"
+      },
+      "officialFeeLessSignedOrderChargeMicro": "26300",
+      "outsideSameUTCSlot": 5,
+      "pUSD": {
+        "entireSlotNetPaidMicro": "10373442646",
+        "exactTransactions": 138,
+        "grossTransferInOnMakerTxMicro": "0",
+        "grossTransferOutOnMakerTxMicro": "4346181004",
+        "makerTransactions": 138,
+        "makerTxAbsoluteResidualMicro": "0",
+        "makerTxNetMinusAllInMicro": "0",
+        "makerTxNetMinusPrincipalMicro": "2899640",
+        "makerTxNetPaidMicro": "4346181004",
+        "outsideMakerTxNetPaidMicro": "6027261642"
+      },
+      "positions": {
+        "absoluteResidualMicro": "0",
+        "exactPairs": 138,
+        "transactionIssuerTokenPairs": 138
+      },
+      "sourceBlockEndInclusive": 98376563,
+      "sourceBlockStartExclusive": 98374163,
+      "step": 112,
+      "subsetDiagnostic": {
+        "distinctOccurrenceSubsets": "13482938517",
+        "examplesShown": 3,
+        "minimumOccurrences": 3,
+        "minimumSubsets": "3",
+        "positiveFeeOccurrences": 62,
+        "singleMatches": 0
+      }
+    },
+    {
+      "affected": false,
+      "earliestMakerTimestamp": "2026-12-03T03:59:32Z",
+      "gridEndInclusive": "2026-12-03T05:00:00Z",
+      "gridStartExclusive": "2026-12-03T04:00:00Z",
+      "latestMakerTimestamp": "2026-12-03T04:58:53Z",
+      "maker": {
+        "allInMicro": "3979516483",
+        "feeMicro": "997480",
+        "orders": 194,
+        "positiveFee": 72,
+        "principalMicro": "3978519003",
+        "sharesMicro": "8632685576"
+      },
+      "observedExchange": {
+        "negV2": {
+          "allInMicro": "2068086667",
+          "feeMicro": "729360",
+          "orders": 56,
+          "positiveFee": 30,
+          "principalMicro": "2067357307",
+          "sharesMicro": "3783742207"
+        },
+        "v2": {
+          "allInMicro": "654844472",
+          "feeMicro": "181920",
+          "orders": 24,
+          "positiveFee": 3,
+          "principalMicro": "654662552",
+          "sharesMicro": "1417069926"
+        },
+        "v3": {
+          "allInMicro": "1256585344",
+          "feeMicro": "86200",
+          "orders": 114,
+          "positiveFee": 39,
+          "principalMicro": "1256499144",
+          "sharesMicro": "3431873443"
+        }
+      },
+      "official": {
+        "fees": "-997480",
+        "fees_paid": "-997480",
+        "fees_refunded": "0",
+        "paidLessRefund": "-997480",
+        "trade_count": 194,
+        "volume": "8632685576",
+        "volume_usdc": "3978519003"
+      },
+      "officialFeeLessSignedOrderChargeMicro": "0",
+      "outsideSameUTCSlot": 1,
+      "pUSD": {
+        "entireSlotNetPaidMicro": "8722344049",
+        "exactTransactions": 193,
+        "grossTransferInOnMakerTxMicro": "0",
+        "grossTransferOutOnMakerTxMicro": "3979516483",
+        "makerTransactions": 193,
+        "makerTxAbsoluteResidualMicro": "0",
+        "makerTxNetMinusAllInMicro": "0",
+        "makerTxNetMinusPrincipalMicro": "997480",
+        "makerTxNetPaidMicro": "3979516483",
+        "outsideMakerTxNetPaidMicro": "4742827566"
+      },
+      "positions": {
+        "absoluteResidualMicro": "0",
+        "exactPairs": 193,
+        "transactionIssuerTokenPairs": 193
+      },
+      "sourceBlockEndInclusive": 98378963,
+      "sourceBlockStartExclusive": 98376563,
+      "step": 113
+    }
+  ],
+  "limitations": [
+    "Grid labels identify curve points. The actual test uses (left source block,right source block].",
+    "Hourly fee gap is signed official fees_paid plus positive candidate exchange charges.",
+    "pUSD net paid is gross out less gross in on observed addresses. Unrelated cash is separate.",
+    "The BUY multiset comparison reuses the same provider and preserves all matching occurrences.",
+    "Receipt index membership is coverage only. It does not check a receipt or unfiltered fee logs.",
+    "Subset matches are integer arithmetic diagnostics, not causal attribution or corrections.",
+    "The rounding bound tests a specified rounding precision only. No provider formula is inferred.",
+    "Contracts, issuer attribution, cash units and independent chain coverage still need proof."
+  ],
+  "networkRequests": 0,
+  "privateExamples": {
+    "distinctTransactions": 10,
+    "rows": 13,
+    "sha256": "2f5ab8eabc4049f46ff88ee125f25cbf4ffc83bafbf5da6c1e6dba2f32817aa8"
+  },
+  "profit": null,
+  "replay": {
+    "bodyTriplets": 7,
+    "filterBodies": 21,
+    "officialDescPages": 180,
+    "officialDescRows": 89636,
+    "packedManifestSha256": "d24d7e2f7b50e225ba2ab47bfde9889cf740d613550e9a3d042b550f7b91cda3",
+    "priorReceiptIndexMatches": 0,
+    "selectedBuysMatchedWithMultiplicity": 2413,
+    "selectedTransactions": 2390,
+    "selectedUniqueLogs": 35435,
+    "totalIndexTriplets": 173
+  },
+  "sourceBlockHoursReplayed": [
+    3,
+    4,
+    5,
+    82,
+    83,
+    84,
+    101,
+    102,
+    103,
+    110,
+    111,
+    112,
+    113
+  ],
+  "status": "INCOMPLETE"
+}

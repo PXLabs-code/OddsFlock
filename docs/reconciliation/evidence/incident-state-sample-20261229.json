@@ -1,0 +1,145 @@
+{
+  "alternate": {
+    "blocks": [
+      98108164,
+      99836127
+    ],
+    "chainId": 137,
+    "closing": {
+      "batches": 0,
+      "confirmedSegments": 1,
+      "failures": {},
+      "otherTokenBalancesMicro": {
+        "bridged": "0",
+        "native": "0"
+      },
+      "readAttempts": 10,
+      "stateRootSha256": "2b552e923b98bff895164c5ec45f1f2a0563bd3e4bccb0522c00f1f44edf01fa"
+    },
+    "decision": "D",
+    "eligible": false,
+    "evidence": "observed balances for enumerated selectors only",
+    "indexPrefixSha256": "b8d779739b3273d1c1d287b7c4cebac7c16df775a6a88dfa359c48e43ca7b75e",
+    "inputSha256": "4418a8e88dd27475ed00d3c6700ac8e13b6b14959e507617cee808fa896f9a8c",
+    "lines": 40,
+    "observedRuntimeSha256": {
+      "bridged": "edca5f058a3c0bc46ad3dd4073a7ff525338aad88cf2c502aa049432addad0ba",
+      "native": "dc2898fcd8071dd801212e8f34ce32f23aba05aadbad71ff84ef7faa2909a29c"
+    },
+    "opening": {
+      "batches": 0,
+      "confirmedSegments": 1,
+      "failures": {},
+      "otherTokenBalancesMicro": {
+        "bridged": "0",
+        "native": "0"
+      },
+      "readAttempts": 10,
+      "stateRootSha256": "e187b68d42e7e12aef8ca65a4f1753ab0016367071c0e8ea33e61eb6969615c2"
+    },
+    "profit": null,
+    "readOnly": true,
+    "rpc": "dRPC",
+    "scope": "coins",
+    "secondHistoricalStateSource": false,
+    "status": "DIAGNOSTIC",
+    "verifiedStorageProof": false
+  },
+  "pilot": {
+    "blocks": [
+      98108164,
+      99836127
+    ],
+    "bySubset": {
+      "ctf": {
+        "changeMicro": "14906733098",
+        "closeMicro": "73676351112",
+        "nonzeroClosing": 183,
+        "nonzeroOpening": 191,
+        "openMicro": "58769618014",
+        "positiveBoth": 183,
+        "rows": 192
+      },
+      "ctf/direct": {
+        "changeMicro": "14906733098",
+        "closeMicro": "73676351112",
+        "nonzeroClosing": 183,
+        "nonzeroOpening": 191,
+        "openMicro": "58769618014",
+        "positiveBoth": 183,
+        "rows": 192
+      },
+      "direct": {
+        "changeMicro": "15239642728",
+        "closeMicro": "76691111270",
+        "nonzeroClosing": 374,
+        "nonzeroOpening": 382,
+        "openMicro": "61451468542",
+        "positiveBoth": 374,
+        "rows": 384
+      },
+      "manager": {
+        "changeMicro": "332909630",
+        "closeMicro": "3014760158",
+        "nonzeroClosing": 191,
+        "nonzeroOpening": 191,
+        "openMicro": "2681850528",
+        "positiveBoth": 191,
+        "rows": 192
+      },
+      "manager/direct": {
+        "changeMicro": "332909630",
+        "closeMicro": "3014760158",
+        "nonzeroClosing": 191,
+        "nonzeroOpening": 191,
+        "openMicro": "2681850528",
+        "positiveBoth": 191,
+        "rows": 192
+      }
+    },
+    "chainId": 137,
+    "closing": {
+      "batches": 2,
+      "confirmedSegments": 1,
+      "failures": {},
+      "otherTokenBalancesMicro": {},
+      "readAttempts": 10,
+      "stateRootSha256": "2b552e923b98bff895164c5ec45f1f2a0563bd3e4bccb0522c00f1f44edf01fa"
+    },
+    "decision": "D",
+    "eligible": false,
+    "evidence": "observed balances for enumerated selectors only",
+    "indexPrefixSha256": "b8d779739b3273d1c1d287b7c4cebac7c16df775a6a88dfa359c48e43ca7b75e",
+    "inputSha256": "4418a8e88dd27475ed00d3c6700ac8e13b6b14959e507617cee808fa896f9a8c",
+    "lines": 40,
+    "observedRuntimeSha256": {
+      "ctf": "984de1496ba73cea948f777d72201b9418041dce65551bff0b4d62101d2acd62",
+      "manager": "c5731b62fc7c36236463af8d362688e37c08823abcda35d71ad7d1220eebf578"
+    },
+    "opening": {
+      "batches": 2,
+      "confirmedSegments": 1,
+      "failures": {},
+      "otherTokenBalancesMicro": {},
+      "readAttempts": 10,
+      "stateRootSha256": "e187b68d42e7e12aef8ca65a4f1753ab0016367071c0e8ea33e61eb6969615c2"
+    },
+    "profit": null,
+    "readOnly": true,
+    "rpc": "dRPC",
+    "sameNumberInBoth": {},
+    "scope": "pilot",
+    "secondHistoricalStateSource": false,
+    "status": "DIAGNOSTIC",
+    "totals": {
+      "changeMicro": "15239642728",
+      "closeMicro": "76691111270",
+      "nonzeroClosing": 374,
+      "nonzeroOpening": 382,
+      "openMicro": "61451468542",
+      "positiveBoth": 374,
+      "rows": 384
+    },
+    "verifiedStorageProof": false
+  }
+}

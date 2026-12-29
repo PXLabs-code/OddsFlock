@@ -1,0 +1,1739 @@
+{
+  "privateReportSha256": "a0444cb46394f478e8705d89b502ea47fbd9b95d1c5dc4ca28ce5b581c3419c6",
+  "axis": "utcGrid",
+  "data": {
+    "allMaker": {
+      "nextWholeHours": {
+        "exactTogether": {
+          "countShares": {
+            "checked": 720,
+            "equal": 64
+          },
+          "countSharesPlusFee": {
+            "checked": 720,
+            "equal": 5
+          },
+          "countSharesPlusFeeFeesPaid": {
+            "checked": 720,
+            "equal": 5
+          },
+          "countSharesPrincipal": {
+            "checked": 720,
+            "equal": 64
+          },
+          "countSharesPrincipalFeesPaid": {
+            "checked": 720,
+            "equal": 64
+          },
+          "countSharesSideAdjusted": {
+            "checked": 720,
+            "equal": 5
+          },
+          "countSharesSideAdjustedFeesPaid": {
+            "checked": 720,
+            "equal": 5
+          }
+        },
+        "hours": 720,
+        "officialMinusOrders": {
+          "buyPlusSellMinusFee": "-5913146864",
+          "count": -88,
+          "fees": "121650",
+          "feesPaid": "121650",
+          "feesPaidLessDisclosedRefund": "121650",
+          "plusFee": "-5913146864",
+          "principal": "-1622196590",
+          "shares": "-3439087820"
+        },
+        "orders": {
+          "buyCashFee": "4290950274",
+          "buys": 89615,
+          "fills": 89615,
+          "legacy": 0,
+          "legacyBuyFeeShares": "0",
+          "legacyPrincipal": "0",
+          "legacySellCashFee": "0",
+          "plusFee": "1871062228754",
+          "principal": "1866771278480",
+          "selfMatched": 0,
+          "sellCashFee": "0",
+          "sells": 0,
+          "shares": "3950004639034",
+          "sideAdjusted": "1871062228754",
+          "signedCashFee": "-4290950274",
+          "unknownModule": 0,
+          "zeroFee": 70910
+        },
+        "perHour": {
+          "buyPlusSellMinusFee": {
+            "above": 309,
+            "below": 406,
+            "checked": 720,
+            "equal": 5,
+            "maxAbs": "9730612874",
+            "p90Abs": "1247555049",
+            "sum": "-5913146864",
+            "sumAbs": "390257632944"
+          },
+          "count": {
+            "above": 308,
+            "below": 314,
+            "checked": 720,
+            "equal": 98,
+            "maxAbs": 122,
+            "p90Abs": 42,
+            "sum": -88,
+            "sumAbs": 10864
+          },
+          "fees": {
+            "above": 282,
+            "below": 260,
+            "checked": 720,
+            "equal": 178,
+            "maxAbs": "152573026",
+            "p90Abs": "2604877",
+            "sum": "121650",
+            "sumAbs": "1562847022"
+          },
+          "feesPaid": {
+            "above": 282,
+            "below": 260,
+            "checked": 720,
+            "equal": 178,
+            "maxAbs": "152573026",
+            "p90Abs": "2604877",
+            "sum": "121650",
+            "sumAbs": "1562847022"
+          },
+          "feesPaidLessDisclosedRefund": {
+            "above": 282,
+            "below": 260,
+            "checked": 720,
+            "equal": 178,
+            "maxAbs": "152573026",
+            "p90Abs": "2604877",
+            "sum": "121650",
+            "sumAbs": "1562847022"
+          },
+          "plusFee": {
+            "above": 309,
+            "below": 406,
+            "checked": 720,
+            "equal": 5,
+            "maxAbs": "9730612874",
+            "p90Abs": "1247555049",
+            "sum": "-5913146864",
+            "sumAbs": "390257632944"
+          },
+          "principal": {
+            "above": 323,
+            "below": 333,
+            "checked": 720,
+            "equal": 64,
+            "maxAbs": "9705963328",
+            "p90Abs": "1247567849",
+            "sum": "-1622196590",
+            "sumAbs": "388646393720"
+          },
+          "shares": {
+            "above": 319,
+            "below": 337,
+            "checked": 720,
+            "equal": 64,
+            "maxAbs": "17746592956",
+            "p90Abs": "2143363167",
+            "sum": "-3439087820",
+            "sumAbs": "684434080664"
+          }
+        }
+      },
+      "previousWholeHours": {
+        "exactTogether": {
+          "countShares": {
+            "checked": 720,
+            "equal": 64
+          },
+          "countSharesPlusFee": {
+            "checked": 720,
+            "equal": 5
+          },
+          "countSharesPlusFeeFeesPaid": {
+            "checked": 720,
+            "equal": 5
+          },
+          "countSharesPrincipal": {
+            "checked": 720,
+            "equal": 64
+          },
+          "countSharesPrincipalFeesPaid": {
+            "checked": 720,
+            "equal": 64
+          },
+          "countSharesSideAdjusted": {
+            "checked": 720,
+            "equal": 5
+          },
+          "countSharesSideAdjustedFeesPaid": {
+            "checked": 720,
+            "equal": 5
+          }
+        },
+        "hours": 720,
+        "officialMinusOrders": {
+          "buyPlusSellMinusFee": "-5327795333",
+          "count": -50,
+          "fees": "-664530",
+          "feesPaid": "-664530",
+          "feesPaidLessDisclosedRefund": "-664530",
+          "plusFee": "-5327795333",
+          "principal": "-1021935159",
+          "shares": "-1954596260"
+        },
+        "orders": {
+          "buyCashFee": "4305860174",
+          "buys": 89651,
+          "fills": 89651,
+          "legacy": 0,
+          "legacyBuyFeeShares": "0",
+          "legacyPrincipal": "0",
+          "legacySellCashFee": "0",
+          "plusFee": "1873285704069",
+          "principal": "1868979843895",
+          "selfMatched": 0,
+          "sellCashFee": "0",
+          "sells": 0,
+          "shares": "3953290654689",
+          "sideAdjusted": "1873285704069",
+          "signedCashFee": "-4305860174",
+          "unknownModule": 0,
+          "zeroFee": 70856
+        },
+        "perHour": {
+          "buyPlusSellMinusFee": {
+            "above": 310,
+            "below": 405,
+            "checked": 720,
+            "equal": 5,
+            "maxAbs": "9730612874",
+            "p90Abs": "1247555049",
+            "sum": "-5327795333",
+            "sumAbs": "389712256953"
+          },
+          "count": {
+            "above": 309,
+            "below": 313,
+            "checked": 720,
+            "equal": 98,
+            "maxAbs": 122,
+            "p90Abs": 42,
+            "sum": -50,
+            "sumAbs": 10834
+          },
+          "fees": {
+            "above": 282,
+            "below": 261,
+            "checked": 720,
+            "equal": 177,
+            "maxAbs": "152573026",
+            "p90Abs": "2604877",
+            "sum": "-664530",
+            "sumAbs": "1563633202"
+          },
+          "feesPaid": {
+            "above": 282,
+            "below": 261,
+            "checked": 720,
+            "equal": 177,
+            "maxAbs": "152573026",
+            "p90Abs": "2604877",
+            "sum": "-664530",
+            "sumAbs": "1563633202"
+          },
+          "feesPaidLessDisclosedRefund": {
+            "above": 282,
+            "below": 261,
+            "checked": 720,
+            "equal": 177,
+            "maxAbs": "152573026",
+            "p90Abs": "2604877",
+            "sum": "-664530",
+            "sumAbs": "1563633202"
+          },
+          "plusFee": {
+            "above": 310,
+            "below": 405,
+            "checked": 720,
+            "equal": 5,
+            "maxAbs": "9730612874",
+            "p90Abs": "1247555049",
+            "sum": "-5327795333",
+            "sumAbs": "389712256953"
+          },
+          "principal": {
+            "above": 324,
+            "below": 332,
+            "checked": 720,
+            "equal": 64,
+            "maxAbs": "9705963328",
+            "p90Abs": "1247567849",
+            "sum": "-1021935159",
+            "sumAbs": "388115927629"
+          },
+          "shares": {
+            "above": 320,
+            "below": 336,
+            "checked": 720,
+            "equal": 64,
+            "maxAbs": "17746592956",
+            "p90Abs": "2143363167",
+            "sum": "-1954596260",
+            "sumAbs": "683278001548"
+          }
+        }
+      },
+      "union": {
+        "exactTogether": {
+          "countShares": {
+            "checked": 721,
+            "equal": 64
+          },
+          "countSharesPlusFee": {
+            "checked": 721,
+            "equal": 5
+          },
+          "countSharesPlusFeeFeesPaid": {
+            "checked": 721,
+            "equal": 5
+          },
+          "countSharesPrincipal": {
+            "checked": 721,
+            "equal": 64
+          },
+          "countSharesPrincipalFeesPaid": {
+            "checked": 721,
+            "equal": 64
+          },
+          "countSharesSideAdjusted": {
+            "checked": 721,
+            "equal": 5
+          },
+          "countSharesSideAdjustedFeesPaid": {
+            "checked": 721,
+            "equal": 5
+          }
+        },
+        "hours": 721,
+        "officialMinusOrders": {
+          "buyPlusSellMinusFee": "-5893159094",
+          "count": -84,
+          "fees": "-664530",
+          "feesPaid": "-664530",
+          "feesPaidLessDisclosedRefund": "-664530",
+          "plusFee": "-5893159094",
+          "principal": "-1587298920",
+          "shares": "-3274881598"
+        },
+        "orders": {
+          "buyCashFee": "4305860174",
+          "buys": 89772,
+          "fills": 89772,
+          "legacy": 0,
+          "legacyBuyFeeShares": "0",
+          "legacyPrincipal": "0",
+          "legacySellCashFee": "0",
+          "plusFee": "1875186511603",
+          "principal": "1870880651429",
+          "selfMatched": 0,
+          "sellCashFee": "0",
+          "sells": 0,
+          "shares": "3957310121598",
+          "sideAdjusted": "1875186511603",
+          "signedCashFee": "-4305860174",
+          "unknownModule": 0,
+          "zeroFee": 70977
+        },
+        "perHour": {
+          "buyPlusSellMinusFee": {
+            "above": 310,
+            "below": 406,
+            "checked": 721,
+            "equal": 5,
+            "maxAbs": "9730612874",
+            "p90Abs": "1247555049",
+            "sum": "-5893159094",
+            "sumAbs": "390277620714"
+          },
+          "count": {
+            "above": 309,
+            "below": 314,
+            "checked": 721,
+            "equal": 98,
+            "maxAbs": 122,
+            "p90Abs": 42,
+            "sum": -84,
+            "sumAbs": 10868
+          },
+          "fees": {
+            "above": 282,
+            "below": 261,
+            "checked": 721,
+            "equal": 178,
+            "maxAbs": "152573026",
+            "p90Abs": "2604877",
+            "sum": "-664530",
+            "sumAbs": "1563633202"
+          },
+          "feesPaid": {
+            "above": 282,
+            "below": 261,
+            "checked": 721,
+            "equal": 178,
+            "maxAbs": "152573026",
+            "p90Abs": "2604877",
+            "sum": "-664530",
+            "sumAbs": "1563633202"
+          },
+          "feesPaidLessDisclosedRefund": {
+            "above": 282,
+            "below": 261,
+            "checked": 721,
+            "equal": 178,
+            "maxAbs": "152573026",
+            "p90Abs": "2604877",
+            "sum": "-664530",
+            "sumAbs": "1563633202"
+          },
+          "plusFee": {
+            "above": 310,
+            "below": 406,
+            "checked": 721,
+            "equal": 5,
+            "maxAbs": "9730612874",
+            "p90Abs": "1247555049",
+            "sum": "-5893159094",
+            "sumAbs": "390277620714"
+          },
+          "principal": {
+            "above": 324,
+            "below": 333,
+            "checked": 721,
+            "equal": 64,
+            "maxAbs": "9705963328",
+            "p90Abs": "1247567849",
+            "sum": "-1587298920",
+            "sumAbs": "388681291390"
+          },
+          "shares": {
+            "above": 320,
+            "below": 337,
+            "checked": 721,
+            "equal": 64,
+            "maxAbs": "17746592956",
+            "p90Abs": "2143363167",
+            "sum": "-3274881598",
+            "sumAbs": "684598286886"
+          }
+        }
+      }
+    },
+    "allMakerAnomalies": {
+      "daysEndingUTC": {
+        "2026-11-28": {
+          "buyPlusSellMinusFee": 11,
+          "count": 10,
+          "fees": 11,
+          "feesPaid": 11,
+          "feesPaidLessDisclosedRefund": 11,
+          "hours": 11,
+          "plusFee": 11,
+          "principal": 11,
+          "shares": 11
+        },
+        "2026-11-29": {
+          "buyPlusSellMinusFee": 24,
+          "count": 20,
+          "fees": 23,
+          "feesPaid": 23,
+          "feesPaidLessDisclosedRefund": 23,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 24,
+          "shares": 24
+        },
+        "2026-11-30": {
+          "buyPlusSellMinusFee": 24,
+          "count": 21,
+          "fees": 24,
+          "feesPaid": 24,
+          "feesPaidLessDisclosedRefund": 24,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 24,
+          "shares": 24
+        },
+        "2026-12-01": {
+          "buyPlusSellMinusFee": 24,
+          "count": 22,
+          "fees": 22,
+          "feesPaid": 22,
+          "feesPaidLessDisclosedRefund": 22,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 24,
+          "shares": 24
+        },
+        "2026-12-02": {
+          "buyPlusSellMinusFee": 24,
+          "count": 21,
+          "fees": 24,
+          "feesPaid": 24,
+          "feesPaidLessDisclosedRefund": 24,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 24,
+          "shares": 24
+        },
+        "2026-12-03": {
+          "buyPlusSellMinusFee": 24,
+          "count": 21,
+          "fees": 14,
+          "feesPaid": 14,
+          "feesPaidLessDisclosedRefund": 14,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 23,
+          "shares": 23
+        },
+        "2026-12-04": {
+          "buyPlusSellMinusFee": 24,
+          "count": 16,
+          "fees": 11,
+          "feesPaid": 11,
+          "feesPaidLessDisclosedRefund": 11,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 22,
+          "shares": 22
+        },
+        "2026-12-05": {
+          "buyPlusSellMinusFee": 24,
+          "count": 18,
+          "fees": 11,
+          "feesPaid": 11,
+          "feesPaidLessDisclosedRefund": 11,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 19,
+          "shares": 19
+        },
+        "2026-12-06": {
+          "buyPlusSellMinusFee": 24,
+          "count": 15,
+          "fees": 8,
+          "feesPaid": 8,
+          "feesPaidLessDisclosedRefund": 8,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 16,
+          "shares": 16
+        },
+        "2026-12-07": {
+          "buyPlusSellMinusFee": 24,
+          "count": 13,
+          "fees": 5,
+          "feesPaid": 5,
+          "feesPaidLessDisclosedRefund": 5,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 16,
+          "shares": 16
+        },
+        "2026-12-08": {
+          "buyPlusSellMinusFee": 22,
+          "count": 9,
+          "fees": 2,
+          "feesPaid": 2,
+          "feesPaidLessDisclosedRefund": 2,
+          "hours": 24,
+          "plusFee": 22,
+          "principal": 9,
+          "shares": 9
+        },
+        "2026-12-09": {
+          "buyPlusSellMinusFee": 22,
+          "count": 4,
+          "hours": 24,
+          "plusFee": 22,
+          "principal": 4,
+          "shares": 4
+        },
+        "2026-12-10": {
+          "buyPlusSellMinusFee": 23,
+          "count": 19,
+          "fees": 19,
+          "feesPaid": 19,
+          "feesPaidLessDisclosedRefund": 19,
+          "hours": 24,
+          "plusFee": 23,
+          "principal": 19,
+          "shares": 19
+        },
+        "2026-12-11": {
+          "buyPlusSellMinusFee": 24,
+          "count": 24,
+          "fees": 21,
+          "feesPaid": 21,
+          "feesPaidLessDisclosedRefund": 21,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 24,
+          "shares": 24
+        },
+        "2026-12-12": {
+          "buyPlusSellMinusFee": 24,
+          "count": 24,
+          "fees": 20,
+          "feesPaid": 20,
+          "feesPaidLessDisclosedRefund": 20,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 24,
+          "shares": 24
+        },
+        "2026-12-13": {
+          "buyPlusSellMinusFee": 24,
+          "count": 24,
+          "fees": 23,
+          "feesPaid": 23,
+          "feesPaidLessDisclosedRefund": 23,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 24,
+          "shares": 24
+        },
+        "2026-12-14": {
+          "buyPlusSellMinusFee": 24,
+          "count": 23,
+          "fees": 17,
+          "feesPaid": 17,
+          "feesPaidLessDisclosedRefund": 17,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 24,
+          "shares": 24
+        },
+        "2026-12-15": {
+          "buyPlusSellMinusFee": 24,
+          "count": 24,
+          "fees": 18,
+          "feesPaid": 18,
+          "feesPaidLessDisclosedRefund": 18,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 24,
+          "shares": 24
+        },
+        "2026-12-16": {
+          "buyPlusSellMinusFee": 24,
+          "count": 24,
+          "fees": 22,
+          "feesPaid": 22,
+          "feesPaidLessDisclosedRefund": 22,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 24,
+          "shares": 24
+        },
+        "2026-12-17": {
+          "buyPlusSellMinusFee": 24,
+          "count": 24,
+          "fees": 22,
+          "feesPaid": 22,
+          "feesPaidLessDisclosedRefund": 22,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 24,
+          "shares": 24
+        },
+        "2026-12-18": {
+          "buyPlusSellMinusFee": 24,
+          "count": 23,
+          "fees": 20,
+          "feesPaid": 20,
+          "feesPaidLessDisclosedRefund": 20,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 24,
+          "shares": 24
+        },
+        "2026-12-19": {
+          "buyPlusSellMinusFee": 24,
+          "count": 23,
+          "fees": 18,
+          "feesPaid": 18,
+          "feesPaidLessDisclosedRefund": 18,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 24,
+          "shares": 24
+        },
+        "2026-12-20": {
+          "buyPlusSellMinusFee": 24,
+          "count": 23,
+          "fees": 22,
+          "feesPaid": 22,
+          "feesPaidLessDisclosedRefund": 22,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 24,
+          "shares": 24
+        },
+        "2026-12-21": {
+          "buyPlusSellMinusFee": 24,
+          "count": 24,
+          "fees": 21,
+          "feesPaid": 21,
+          "feesPaidLessDisclosedRefund": 21,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 24,
+          "shares": 24
+        },
+        "2026-12-22": {
+          "buyPlusSellMinusFee": 24,
+          "count": 24,
+          "fees": 24,
+          "feesPaid": 24,
+          "feesPaidLessDisclosedRefund": 24,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 24,
+          "shares": 24
+        },
+        "2026-12-23": {
+          "buyPlusSellMinusFee": 24,
+          "count": 24,
+          "fees": 22,
+          "feesPaid": 22,
+          "feesPaidLessDisclosedRefund": 22,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 24,
+          "shares": 24
+        },
+        "2026-12-24": {
+          "buyPlusSellMinusFee": 24,
+          "count": 24,
+          "fees": 21,
+          "feesPaid": 21,
+          "feesPaidLessDisclosedRefund": 21,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 24,
+          "shares": 24
+        },
+        "2026-12-25": {
+          "buyPlusSellMinusFee": 24,
+          "count": 24,
+          "fees": 17,
+          "feesPaid": 17,
+          "feesPaidLessDisclosedRefund": 17,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 24,
+          "shares": 24
+        },
+        "2026-12-26": {
+          "buyPlusSellMinusFee": 24,
+          "count": 23,
+          "fees": 24,
+          "feesPaid": 24,
+          "feesPaidLessDisclosedRefund": 24,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 24,
+          "shares": 24
+        },
+        "2026-12-27": {
+          "buyPlusSellMinusFee": 24,
+          "count": 23,
+          "fees": 24,
+          "feesPaid": 24,
+          "feesPaidLessDisclosedRefund": 24,
+          "hours": 24,
+          "plusFee": 24,
+          "principal": 24,
+          "shares": 24
+        },
+        "2026-12-28": {
+          "buyPlusSellMinusFee": 14,
+          "count": 12,
+          "fees": 13,
+          "feesPaid": 13,
+          "feesPaidLessDisclosedRefund": 13,
+          "hours": 14,
+          "plusFee": 14,
+          "principal": 14,
+          "shares": 14
+        }
+      },
+      "largestNonzeroByAbsolute": {
+        "buyPlusSellMinusFee": {
+          "firstHourEndingUTC": "2026-12-21T22:00:00Z",
+          "signed": "-9730612874",
+          "tiedHours": 1
+        },
+        "count": {
+          "firstHourEndingUTC": "2026-12-19T00:00:00Z",
+          "signed": -122,
+          "tiedHours": 1
+        },
+        "fees": {
+          "firstHourEndingUTC": "2026-12-21T23:00:00Z",
+          "signed": "-152573026",
+          "tiedHours": 1
+        },
+        "feesPaid": {
+          "firstHourEndingUTC": "2026-12-21T23:00:00Z",
+          "signed": "-152573026",
+          "tiedHours": 1
+        },
+        "feesPaidLessDisclosedRefund": {
+          "firstHourEndingUTC": "2026-12-21T23:00:00Z",
+          "signed": "-152573026",
+          "tiedHours": 1
+        },
+        "plusFee": {
+          "firstHourEndingUTC": "2026-12-21T22:00:00Z",
+          "signed": "-9730612874",
+          "tiedHours": 1
+        },
+        "principal": {
+          "firstHourEndingUTC": "2026-12-21T23:00:00Z",
+          "signed": "9705963328",
+          "tiedHours": 1
+        },
+        "shares": {
+          "firstHourEndingUTC": "2026-12-26T18:00:00Z",
+          "signed": "17746592956",
+          "tiedHours": 1
+        }
+      },
+      "signPatternCounts": {
+        "++++++++": 52,
+        "+++++---": 109,
+        "+++++===": 41,
+        "+++--+++": 2,
+        "+++-----": 4,
+        "+++--===": 3,
+        "++---+++": 13,
+        "++------": 9,
+        "++---===": 1,
+        "+-++++++": 9,
+        "+-+++---": 7,
+        "+-+++===": 2,
+        "+-+--+++": 1,
+        "+----+++": 35,
+        "+-------": 18,
+        "+----===": 3,
+        "-+++++++": 21,
+        "-++++---": 28,
+        "-++++===": 5,
+        "-++-----": 1,
+        "-+---+++": 4,
+        "-+------": 9,
+        "-+---===": 2,
+        "--++++++": 11,
+        "--+++---": 10,
+        "--+++===": 3,
+        "--+-----": 1,
+        "-----+++": 121,
+        "--------": 52,
+        "-----===": 46,
+        "=+++++++": 2,
+        "=++++---": 4,
+        "=++++===": 4,
+        "=++--+++": 1,
+        "=+---+++": 2,
+        "=+------": 1,
+        "=+---===": 2,
+        "=-++++++": 1,
+        "=-+++---": 1,
+        "=-+-----": 1,
+        "=----+++": 7,
+        "=-------": 6,
+        "=----===": 2,
+        "===--===": 59,
+        "========": 5
+      }
+    },
+    "excludingManagerModule3": {
+      "nextWholeHours": {
+        "exactTogether": {
+          "countShares": {
+            "checked": 720,
+            "equal": 46
+          },
+          "countSharesPlusFee": {
+            "checked": 720,
+            "equal": 4
+          },
+          "countSharesPlusFeeFeesPaid": {
+            "checked": 720,
+            "equal": 4
+          },
+          "countSharesPrincipal": {
+            "checked": 720,
+            "equal": 46
+          },
+          "countSharesPrincipalFeesPaid": {
+            "checked": 720,
+            "equal": 46
+          },
+          "countSharesSideAdjusted": {
+            "checked": 720,
+            "equal": 4
+          },
+          "countSharesSideAdjustedFeesPaid": {
+            "checked": 720,
+            "equal": 4
+          }
+        },
+        "hours": 720,
+        "officialMinusOrders": {
+          "buyPlusSellMinusFee": "-5689046288",
+          "count": 148,
+          "fees": "121650",
+          "feesPaid": "121650",
+          "feesPaidLessDisclosedRefund": "121650",
+          "plusFee": "-5689046288",
+          "principal": "-1398096014",
+          "shares": "-3123118600"
+        },
+        "orders": {
+          "buyCashFee": "4290950274",
+          "buys": 89379,
+          "fills": 89379,
+          "legacy": 0,
+          "legacyBuyFeeShares": "0",
+          "legacyPrincipal": "0",
+          "legacySellCashFee": "0",
+          "plusFee": "1870838128178",
+          "principal": "1866547177904",
+          "selfMatched": 0,
+          "sellCashFee": "0",
+          "sells": 0,
+          "shares": "3949688669814",
+          "sideAdjusted": "1870838128178",
+          "signedCashFee": "-4290950274",
+          "unknownModule": 0,
+          "zeroFee": 70674
+        },
+        "perHour": {
+          "buyPlusSellMinusFee": {
+            "above": 324,
+            "below": 392,
+            "checked": 720,
+            "equal": 4,
+            "maxAbs": "9730612874",
+            "p90Abs": "1247555049",
+            "sum": "-5689046288",
+            "sumAbs": "390265815360"
+          },
+          "count": {
+            "above": 330,
+            "below": 309,
+            "checked": 720,
+            "equal": 81,
+            "maxAbs": 122,
+            "p90Abs": 42,
+            "sum": 148,
+            "sumAbs": 10896
+          },
+          "fees": {
+            "above": 282,
+            "below": 260,
+            "checked": 720,
+            "equal": 178,
+            "maxAbs": "152573026",
+            "p90Abs": "2604877",
+            "sum": "121650",
+            "sumAbs": "1562847022"
+          },
+          "feesPaid": {
+            "above": 282,
+            "below": 260,
+            "checked": 720,
+            "equal": 178,
+            "maxAbs": "152573026",
+            "p90Abs": "2604877",
+            "sum": "121650",
+            "sumAbs": "1562847022"
+          },
+          "feesPaidLessDisclosedRefund": {
+            "above": 282,
+            "below": 260,
+            "checked": 720,
+            "equal": 178,
+            "maxAbs": "152573026",
+            "p90Abs": "2604877",
+            "sum": "121650",
+            "sumAbs": "1562847022"
+          },
+          "plusFee": {
+            "above": 324,
+            "below": 392,
+            "checked": 720,
+            "equal": 4,
+            "maxAbs": "9730612874",
+            "p90Abs": "1247555049",
+            "sum": "-5689046288",
+            "sumAbs": "390265815360"
+          },
+          "principal": {
+            "above": 341,
+            "below": 333,
+            "checked": 720,
+            "equal": 46,
+            "maxAbs": "9706958328",
+            "p90Abs": "1247567849",
+            "sum": "-1398096014",
+            "sumAbs": "388673586590"
+          },
+          "shares": {
+            "above": 337,
+            "below": 337,
+            "checked": 720,
+            "equal": 46,
+            "maxAbs": "17746592956",
+            "p90Abs": "2143791643",
+            "sum": "-3123118600",
+            "sumAbs": "684475098158"
+          }
+        }
+      },
+      "previousWholeHours": {
+        "exactTogether": {
+          "countShares": {
+            "checked": 720,
+            "equal": 46
+          },
+          "countSharesPlusFee": {
+            "checked": 720,
+            "equal": 4
+          },
+          "countSharesPlusFeeFeesPaid": {
+            "checked": 720,
+            "equal": 4
+          },
+          "countSharesPrincipal": {
+            "checked": 720,
+            "equal": 46
+          },
+          "countSharesPrincipalFeesPaid": {
+            "checked": 720,
+            "equal": 46
+          },
+          "countSharesSideAdjusted": {
+            "checked": 720,
+            "equal": 4
+          },
+          "countSharesSideAdjustedFeesPaid": {
+            "checked": 720,
+            "equal": 4
+          }
+        },
+        "hours": 720,
+        "officialMinusOrders": {
+          "buyPlusSellMinusFee": "-5103694757",
+          "count": 186,
+          "fees": "-664530",
+          "feesPaid": "-664530",
+          "feesPaidLessDisclosedRefund": "-664530",
+          "plusFee": "-5103694757",
+          "principal": "-797834583",
+          "shares": "-1638627040"
+        },
+        "orders": {
+          "buyCashFee": "4305860174",
+          "buys": 89415,
+          "fills": 89415,
+          "legacy": 0,
+          "legacyBuyFeeShares": "0",
+          "legacyPrincipal": "0",
+          "legacySellCashFee": "0",
+          "plusFee": "1873061603493",
+          "principal": "1868755743319",
+          "selfMatched": 0,
+          "sellCashFee": "0",
+          "sells": 0,
+          "shares": "3952974685469",
+          "sideAdjusted": "1873061603493",
+          "signedCashFee": "-4305860174",
+          "unknownModule": 0,
+          "zeroFee": 70620
+        },
+        "perHour": {
+          "buyPlusSellMinusFee": {
+            "above": 325,
+            "below": 391,
+            "checked": 720,
+            "equal": 4,
+            "maxAbs": "9730612874",
+            "p90Abs": "1247555049",
+            "sum": "-5103694757",
+            "sumAbs": "389720439369"
+          },
+          "count": {
+            "above": 331,
+            "below": 308,
+            "checked": 720,
+            "equal": 81,
+            "maxAbs": 122,
+            "p90Abs": 42,
+            "sum": 186,
+            "sumAbs": 10866
+          },
+          "fees": {
+            "above": 282,
+            "below": 261,
+            "checked": 720,
+            "equal": 177,
+            "maxAbs": "152573026",
+            "p90Abs": "2604877",
+            "sum": "-664530",
+            "sumAbs": "1563633202"
+          },
+          "feesPaid": {
+            "above": 282,
+            "below": 261,
+            "checked": 720,
+            "equal": 177,
+            "maxAbs": "152573026",
+            "p90Abs": "2604877",
+            "sum": "-664530",
+            "sumAbs": "1563633202"
+          },
+          "feesPaidLessDisclosedRefund": {
+            "above": 282,
+            "below": 261,
+            "checked": 720,
+            "equal": 177,
+            "maxAbs": "152573026",
+            "p90Abs": "2604877",
+            "sum": "-664530",
+            "sumAbs": "1563633202"
+          },
+          "plusFee": {
+            "above": 325,
+            "below": 391,
+            "checked": 720,
+            "equal": 4,
+            "maxAbs": "9730612874",
+            "p90Abs": "1247555049",
+            "sum": "-5103694757",
+            "sumAbs": "389720439369"
+          },
+          "principal": {
+            "above": 342,
+            "below": 332,
+            "checked": 720,
+            "equal": 46,
+            "maxAbs": "9706958328",
+            "p90Abs": "1247567849",
+            "sum": "-797834583",
+            "sumAbs": "388143120499"
+          },
+          "shares": {
+            "above": 338,
+            "below": 336,
+            "checked": 720,
+            "equal": 46,
+            "maxAbs": "17746592956",
+            "p90Abs": "2143791643",
+            "sum": "-1638627040",
+            "sumAbs": "683319019042"
+          }
+        }
+      },
+      "union": {
+        "exactTogether": {
+          "countShares": {
+            "checked": 721,
+            "equal": 46
+          },
+          "countSharesPlusFee": {
+            "checked": 721,
+            "equal": 4
+          },
+          "countSharesPlusFeeFeesPaid": {
+            "checked": 721,
+            "equal": 4
+          },
+          "countSharesPrincipal": {
+            "checked": 721,
+            "equal": 46
+          },
+          "countSharesPrincipalFeesPaid": {
+            "checked": 721,
+            "equal": 46
+          },
+          "countSharesSideAdjusted": {
+            "checked": 721,
+            "equal": 4
+          },
+          "countSharesSideAdjustedFeesPaid": {
+            "checked": 721,
+            "equal": 4
+          }
+        },
+        "hours": 721,
+        "officialMinusOrders": {
+          "buyPlusSellMinusFee": "-5669058518",
+          "count": 152,
+          "fees": "-664530",
+          "feesPaid": "-664530",
+          "feesPaidLessDisclosedRefund": "-664530",
+          "plusFee": "-5669058518",
+          "principal": "-1363198344",
+          "shares": "-2958912378"
+        },
+        "orders": {
+          "buyCashFee": "4305860174",
+          "buys": 89536,
+          "fills": 89536,
+          "legacy": 0,
+          "legacyBuyFeeShares": "0",
+          "legacyPrincipal": "0",
+          "legacySellCashFee": "0",
+          "plusFee": "1874962411027",
+          "principal": "1870656550853",
+          "selfMatched": 0,
+          "sellCashFee": "0",
+          "sells": 0,
+          "shares": "3956994152378",
+          "sideAdjusted": "1874962411027",
+          "signedCashFee": "-4305860174",
+          "unknownModule": 0,
+          "zeroFee": 70741
+        },
+        "perHour": {
+          "buyPlusSellMinusFee": {
+            "above": 325,
+            "below": 392,
+            "checked": 721,
+            "equal": 4,
+            "maxAbs": "9730612874",
+            "p90Abs": "1247555049",
+            "sum": "-5669058518",
+            "sumAbs": "390285803130"
+          },
+          "count": {
+            "above": 331,
+            "below": 309,
+            "checked": 721,
+            "equal": 81,
+            "maxAbs": 122,
+            "p90Abs": 42,
+            "sum": 152,
+            "sumAbs": 10900
+          },
+          "fees": {
+            "above": 282,
+            "below": 261,
+            "checked": 721,
+            "equal": 178,
+            "maxAbs": "152573026",
+            "p90Abs": "2604877",
+            "sum": "-664530",
+            "sumAbs": "1563633202"
+          },
+          "feesPaid": {
+            "above": 282,
+            "below": 261,
+            "checked": 721,
+            "equal": 178,
+            "maxAbs": "152573026",
+            "p90Abs": "2604877",
+            "sum": "-664530",
+            "sumAbs": "1563633202"
+          },
+          "feesPaidLessDisclosedRefund": {
+            "above": 282,
+            "below": 261,
+            "checked": 721,
+            "equal": 178,
+            "maxAbs": "152573026",
+            "p90Abs": "2604877",
+            "sum": "-664530",
+            "sumAbs": "1563633202"
+          },
+          "plusFee": {
+            "above": 325,
+            "below": 392,
+            "checked": 721,
+            "equal": 4,
+            "maxAbs": "9730612874",
+            "p90Abs": "1247555049",
+            "sum": "-5669058518",
+            "sumAbs": "390285803130"
+          },
+          "principal": {
+            "above": 342,
+            "below": 333,
+            "checked": 721,
+            "equal": 46,
+            "maxAbs": "9706958328",
+            "p90Abs": "1247567849",
+            "sum": "-1363198344",
+            "sumAbs": "388708484260"
+          },
+          "shares": {
+            "above": 338,
+            "below": 337,
+            "checked": 721,
+            "equal": 46,
+            "maxAbs": "17746592956",
+            "p90Abs": "2143791643",
+            "sum": "-2958912378",
+            "sumAbs": "684639304380"
+          }
+        }
+      }
+    },
+    "managerModule3Only": {
+      "nextWholeHours": {
+        "exactTogether": {
+          "countShares": {
+            "checked": 720,
+            "equal": 2
+          },
+          "countSharesPlusFee": {
+            "checked": 720,
+            "equal": 2
+          },
+          "countSharesPlusFeeFeesPaid": {
+            "checked": 720,
+            "equal": 2
+          },
+          "countSharesPrincipal": {
+            "checked": 720,
+            "equal": 2
+          },
+          "countSharesPrincipalFeesPaid": {
+            "checked": 720,
+            "equal": 2
+          },
+          "countSharesSideAdjusted": {
+            "checked": 720,
+            "equal": 2
+          },
+          "countSharesSideAdjustedFeesPaid": {
+            "checked": 720,
+            "equal": 2
+          }
+        },
+        "hours": 720,
+        "officialMinusOrders": {
+          "buyPlusSellMinusFee": "1864924981314",
+          "count": 89291,
+          "fees": "-4290828624",
+          "feesPaid": "-4290828624",
+          "feesPaidLessDisclosedRefund": "-4290828624",
+          "plusFee": "1864924981314",
+          "principal": "1864924981314",
+          "shares": "3946249581994"
+        },
+        "orders": {
+          "buyCashFee": "0",
+          "buys": 236,
+          "fills": 236,
+          "legacy": 0,
+          "legacyBuyFeeShares": "0",
+          "legacyPrincipal": "0",
+          "legacySellCashFee": "0",
+          "plusFee": "224100576",
+          "principal": "224100576",
+          "selfMatched": 0,
+          "sellCashFee": "0",
+          "sells": 0,
+          "shares": "315969220",
+          "sideAdjusted": "224100576",
+          "signedCashFee": "0",
+          "unknownModule": 0,
+          "zeroFee": 236
+        },
+        "perHour": {
+          "buyPlusSellMinusFee": {
+            "above": 718,
+            "below": 0,
+            "checked": 720,
+            "equal": 2,
+            "maxAbs": "17483273083",
+            "p90Abs": "4656382780",
+            "sum": "1864924981314",
+            "sumAbs": "1864924981314"
+          },
+          "count": {
+            "above": 718,
+            "below": 0,
+            "checked": 720,
+            "equal": 2,
+            "maxAbs": 496,
+            "p90Abs": 205,
+            "sum": 89291,
+            "sumAbs": 89291
+          },
+          "fees": {
+            "above": 0,
+            "below": 605,
+            "checked": 720,
+            "equal": 115,
+            "maxAbs": "235052830",
+            "p90Abs": "17700730",
+            "sum": "-4290828624",
+            "sumAbs": "4290828624"
+          },
+          "feesPaid": {
+            "above": 0,
+            "below": 605,
+            "checked": 720,
+            "equal": 115,
+            "maxAbs": "235052830",
+            "p90Abs": "17700730",
+            "sum": "-4290828624",
+            "sumAbs": "4290828624"
+          },
+          "feesPaidLessDisclosedRefund": {
+            "above": 0,
+            "below": 605,
+            "checked": 720,
+            "equal": 115,
+            "maxAbs": "235052830",
+            "p90Abs": "17700730",
+            "sum": "-4290828624",
+            "sumAbs": "4290828624"
+          },
+          "plusFee": {
+            "above": 718,
+            "below": 0,
+            "checked": 720,
+            "equal": 2,
+            "maxAbs": "17483273083",
+            "p90Abs": "4656382780",
+            "sum": "1864924981314",
+            "sumAbs": "1864924981314"
+          },
+          "principal": {
+            "above": 718,
+            "below": 0,
+            "checked": 720,
+            "equal": 2,
+            "maxAbs": "17483273083",
+            "p90Abs": "4656382780",
+            "sum": "1864924981314",
+            "sumAbs": "1864924981314"
+          },
+          "shares": {
+            "above": 718,
+            "below": 0,
+            "checked": 720,
+            "equal": 2,
+            "maxAbs": "33030082283",
+            "p90Abs": "9364045488",
+            "sum": "3946249581994",
+            "sumAbs": "3946249581994"
+          }
+        }
+      },
+      "previousWholeHours": {
+        "exactTogether": {
+          "countShares": {
+            "checked": 720,
+            "equal": 2
+          },
+          "countSharesPlusFee": {
+            "checked": 720,
+            "equal": 2
+          },
+          "countSharesPlusFeeFeesPaid": {
+            "checked": 720,
+            "equal": 2
+          },
+          "countSharesPrincipal": {
+            "checked": 720,
+            "equal": 2
+          },
+          "countSharesPrincipalFeesPaid": {
+            "checked": 720,
+            "equal": 2
+          },
+          "countSharesSideAdjusted": {
+            "checked": 720,
+            "equal": 2
+          },
+          "countSharesSideAdjustedFeesPaid": {
+            "checked": 720,
+            "equal": 2
+          }
+        },
+        "hours": 720,
+        "officialMinusOrders": {
+          "buyPlusSellMinusFee": "1867733808160",
+          "count": 89365,
+          "fees": "-4306524704",
+          "feesPaid": "-4306524704",
+          "feesPaidLessDisclosedRefund": "-4306524704",
+          "plusFee": "1867733808160",
+          "principal": "1867733808160",
+          "shares": "3951020089209"
+        },
+        "orders": {
+          "buyCashFee": "0",
+          "buys": 236,
+          "fills": 236,
+          "legacy": 0,
+          "legacyBuyFeeShares": "0",
+          "legacyPrincipal": "0",
+          "legacySellCashFee": "0",
+          "plusFee": "224100576",
+          "principal": "224100576",
+          "selfMatched": 0,
+          "sellCashFee": "0",
+          "sells": 0,
+          "shares": "315969220",
+          "sideAdjusted": "224100576",
+          "signedCashFee": "0",
+          "unknownModule": 0,
+          "zeroFee": 236
+        },
+        "perHour": {
+          "buyPlusSellMinusFee": {
+            "above": 718,
+            "below": 0,
+            "checked": 720,
+            "equal": 2,
+            "maxAbs": "17483273083",
+            "p90Abs": "4656382780",
+            "sum": "1867733808160",
+            "sumAbs": "1867733808160"
+          },
+          "count": {
+            "above": 718,
+            "below": 0,
+            "checked": 720,
+            "equal": 2,
+            "maxAbs": 496,
+            "p90Abs": 205,
+            "sum": 89365,
+            "sumAbs": 89365
+          },
+          "fees": {
+            "above": 0,
+            "below": 606,
+            "checked": 720,
+            "equal": 114,
+            "maxAbs": "235052830",
+            "p90Abs": "17700730",
+            "sum": "-4306524704",
+            "sumAbs": "4306524704"
+          },
+          "feesPaid": {
+            "above": 0,
+            "below": 606,
+            "checked": 720,
+            "equal": 114,
+            "maxAbs": "235052830",
+            "p90Abs": "17700730",
+            "sum": "-4306524704",
+            "sumAbs": "4306524704"
+          },
+          "feesPaidLessDisclosedRefund": {
+            "above": 0,
+            "below": 606,
+            "checked": 720,
+            "equal": 114,
+            "maxAbs": "235052830",
+            "p90Abs": "17700730",
+            "sum": "-4306524704",
+            "sumAbs": "4306524704"
+          },
+          "plusFee": {
+            "above": 718,
+            "below": 0,
+            "checked": 720,
+            "equal": 2,
+            "maxAbs": "17483273083",
+            "p90Abs": "4656382780",
+            "sum": "1867733808160",
+            "sumAbs": "1867733808160"
+          },
+          "principal": {
+            "above": 718,
+            "below": 0,
+            "checked": 720,
+            "equal": 2,
+            "maxAbs": "17483273083",
+            "p90Abs": "4656382780",
+            "sum": "1867733808160",
+            "sumAbs": "1867733808160"
+          },
+          "shares": {
+            "above": 718,
+            "below": 0,
+            "checked": 720,
+            "equal": 2,
+            "maxAbs": "33030082283",
+            "p90Abs": "9364045488",
+            "sum": "3951020089209",
+            "sumAbs": "3951020089209"
+          }
+        }
+      },
+      "union": {
+        "exactTogether": {
+          "countShares": {
+            "checked": 721,
+            "equal": 2
+          },
+          "countSharesPlusFee": {
+            "checked": 721,
+            "equal": 2
+          },
+          "countSharesPlusFeeFeesPaid": {
+            "checked": 721,
+            "equal": 2
+          },
+          "countSharesPrincipal": {
+            "checked": 721,
+            "equal": 2
+          },
+          "countSharesPrincipalFeesPaid": {
+            "checked": 721,
+            "equal": 2
+          },
+          "countSharesSideAdjusted": {
+            "checked": 721,
+            "equal": 2
+          },
+          "countSharesSideAdjustedFeesPaid": {
+            "checked": 721,
+            "equal": 2
+          }
+        },
+        "hours": 721,
+        "officialMinusOrders": {
+          "buyPlusSellMinusFee": "1869069251933",
+          "count": 89452,
+          "fees": "-4306524704",
+          "feesPaid": "-4306524704",
+          "feesPaidLessDisclosedRefund": "-4306524704",
+          "plusFee": "1869069251933",
+          "principal": "1869069251933",
+          "shares": "3953719270780"
+        },
+        "orders": {
+          "buyCashFee": "0",
+          "buys": 236,
+          "fills": 236,
+          "legacy": 0,
+          "legacyBuyFeeShares": "0",
+          "legacyPrincipal": "0",
+          "legacySellCashFee": "0",
+          "plusFee": "224100576",
+          "principal": "224100576",
+          "selfMatched": 0,
+          "sellCashFee": "0",
+          "sells": 0,
+          "shares": "315969220",
+          "sideAdjusted": "224100576",
+          "signedCashFee": "0",
+          "unknownModule": 0,
+          "zeroFee": 236
+        },
+        "perHour": {
+          "buyPlusSellMinusFee": {
+            "above": 719,
+            "below": 0,
+            "checked": 721,
+            "equal": 2,
+            "maxAbs": "17483273083",
+            "p90Abs": "4656382780",
+            "sum": "1869069251933",
+            "sumAbs": "1869069251933"
+          },
+          "count": {
+            "above": 719,
+            "below": 0,
+            "checked": 721,
+            "equal": 2,
+            "maxAbs": 496,
+            "p90Abs": 205,
+            "sum": 89452,
+            "sumAbs": 89452
+          },
+          "fees": {
+            "above": 0,
+            "below": 606,
+            "checked": 721,
+            "equal": 115,
+            "maxAbs": "235052830",
+            "p90Abs": "17700730",
+            "sum": "-4306524704",
+            "sumAbs": "4306524704"
+          },
+          "feesPaid": {
+            "above": 0,
+            "below": 606,
+            "checked": 721,
+            "equal": 115,
+            "maxAbs": "235052830",
+            "p90Abs": "17700730",
+            "sum": "-4306524704",
+            "sumAbs": "4306524704"
+          },
+          "feesPaidLessDisclosedRefund": {
+            "above": 0,
+            "below": 606,
+            "checked": 721,
+            "equal": 115,
+            "maxAbs": "235052830",
+            "p90Abs": "17700730",
+            "sum": "-4306524704",
+            "sumAbs": "4306524704"
+          },
+          "plusFee": {
+            "above": 719,
+            "below": 0,
+            "checked": 721,
+            "equal": 2,
+            "maxAbs": "17483273083",
+            "p90Abs": "4656382780",
+            "sum": "1869069251933",
+            "sumAbs": "1869069251933"
+          },
+          "principal": {
+            "above": 719,
+            "below": 0,
+            "checked": 721,
+            "equal": 2,
+            "maxAbs": "17483273083",
+            "p90Abs": "4656382780",
+            "sum": "1869069251933",
+            "sumAbs": "1869069251933"
+          },
+          "shares": {
+            "above": 719,
+            "below": 0,
+            "checked": 721,
+            "equal": 2,
+            "maxAbs": "33030082283",
+            "p90Abs": "9364045488",
+            "sum": "3953719270780",
+            "sumAbs": "3953719270780"
+          }
+        }
+      }
+    }
+  }
+}

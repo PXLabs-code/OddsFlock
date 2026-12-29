@@ -1,0 +1,642 @@
+{
+  "canonicalHeadersVerified": false,
+  "chainIdVerified": false,
+  "closingValue": null,
+  "completeInventory": false,
+  "conditionalObservedQuantityCheck": "CONFLICT_OR_EXCLUSION",
+  "eligible": false,
+  "format": "positions-bridge-1",
+  "grade": "D",
+  "historicalDeploymentsVerified": false,
+  "limitations": [
+    "Both reported and omitted holdings rely on full enumeration above 0.1 and six decimals.",
+    "Missing holdings below the threshold may never appear in the observed universe.",
+    "An exact fit does not establish deployment history or independently complete transfers.",
+    "Header and cut alignment require separate verification. Missing log timestamps remain missing.",
+    "Quarantined and conflicting keys have no global balance. Quarantine reasons overlap.",
+    "No same-block price or proved payout. Basis, daily marks and later settlements are not substituted.",
+    "Valuation requires complete inventory, asset and collateral mapping, exact-time prices or verified payout state, plus independent chain and provider reconciliation."
+  ],
+  "networkRequests": 0,
+  "openingValue": null,
+  "pin": {
+    "auxPin": "48db888471a10d2b1600b6043dc5ce5180ddcc889bb7ac50e53a273cb37f2a6c",
+    "chain": {
+      "lines": 525,
+      "sha256": "f7d2c25004b0215efed0b2b2d7fcaf79bcd2a236564e30c4878b1345bdc5ce82"
+    },
+    "cuts": [
+      98079014,
+      98136613,
+      99806978,
+      99864577
+    ],
+    "edges": {
+      "lines": 18,
+      "sha256": "127e7d5f6dadd522f15369d561d77c82620a7b7bba04e323b5ce9628c2020da3"
+    }
+  },
+  "profit": null,
+  "quantities": {
+    "anchorDisagreement": 0,
+    "closing": {
+      "allFour": {
+        "bounded": 35630,
+        "certainlyPositive": 84167,
+        "exact": 86149,
+        "exactFromDustAndPath": 15,
+        "exactFromReported": 86134,
+        "exactPositive": 81378,
+        "exactSubtotalMicro": "34171130672406",
+        "exactZero": 4771,
+        "observedIssuerTokens": 121779,
+        "possiblyPositive": 117008,
+        "sharesLowerMicro": "34178899794262",
+        "sharesUpperMicro": "34182407206292",
+        "uncertaintyWidthMicro": "3507412030",
+        "unpricedCertainlyPositive": 84167,
+        "unpricedPossiblyPositive": 117008,
+        "valuationCoverage": {
+          "ofPossiblePositive": 117008,
+          "priced": 0
+        },
+        "value": null
+      },
+      "allFourByIssuer": {
+        "ctf": {
+          "bounded": 14040,
+          "certainlyPositive": 58782,
+          "exact": 62034,
+          "exactFromDustAndPath": 6,
+          "exactFromReported": 62028,
+          "exactPositive": 58138,
+          "exactSubtotalMicro": "30149752565834",
+          "exactZero": 3896,
+          "observedIssuerTokens": 76074,
+          "possiblyPositive": 72178,
+          "sharesLowerMicro": "30151166739643",
+          "sharesUpperMicro": "30152553309966",
+          "uncertaintyWidthMicro": "1386570323",
+          "unpricedCertainlyPositive": 58782,
+          "unpricedPossiblyPositive": 72178,
+          "valuationCoverage": {
+            "ofPossiblePositive": 72178,
+            "priced": 0
+          },
+          "value": null
+        },
+        "manager": {
+          "bounded": 21590,
+          "certainlyPositive": 25385,
+          "exact": 24115,
+          "exactFromDustAndPath": 9,
+          "exactFromReported": 24106,
+          "exactPositive": 23240,
+          "exactSubtotalMicro": "4021378106572",
+          "exactZero": 875,
+          "observedIssuerTokens": 45705,
+          "possiblyPositive": 44830,
+          "sharesLowerMicro": "4027733054619",
+          "sharesUpperMicro": "4029853896326",
+          "uncertaintyWidthMicro": "2120841707",
+          "unpricedCertainlyPositive": 25385,
+          "unpricedPossiblyPositive": 44830,
+          "valuationCoverage": {
+            "ofPossiblePositive": 44830,
+            "priced": 0
+          },
+          "value": null
+        }
+      },
+      "block": 99836127,
+      "localDiagnostics": {
+        "backwardExactOnly": 1349,
+        "bothExactDifferent": 0,
+        "bothExactSame": 80614,
+        "bothOmitted": 39424,
+        "disjointPredictions": 0,
+        "forwardExactOnly": 392,
+        "infeasibleIncludingTransfers": 0,
+        "tested": 121779
+      },
+      "localOnly": {
+        "bounded": 39424,
+        "certainlyPositive": 81530,
+        "exact": 82355,
+        "exactFromDustAndPath": 0,
+        "exactFromReported": 82355,
+        "exactPositive": 81313,
+        "exactSubtotalMicro": "34168677860656",
+        "exactZero": 1042,
+        "observedIssuerTokens": 121779,
+        "possiblyPositive": 120737,
+        "sharesLowerMicro": "34178851474936",
+        "sharesUpperMicro": "34182792022027",
+        "uncertaintyWidthMicro": "3940547091",
+        "unpricedCertainlyPositive": 81530,
+        "unpricedPossiblyPositive": 120737,
+        "valuationCoverage": {
+          "ofPossiblePositive": 120737,
+          "priced": 0
+        },
+        "value": null
+      },
+      "nearestAnchors": [
+        "2026-12-27",
+        "2026-12-28"
+      ]
+    },
+    "conflicting": 0,
+    "conservationByPair": [
+      {
+        "bothOmitted": 69271,
+        "bothReported": 49375,
+        "dustCompatible": 72404,
+        "end": "2026-11-28",
+        "endpointConflicts": 0,
+        "exactAgreement": 49375,
+        "laterAboveExpected": 0,
+        "laterBelowExpected": 0,
+        "maximumAbsDiscrepancyMicro": "0",
+        "minimumAbsDiscrepancyMicro": "0",
+        "oneReported": 3133,
+        "onlyIntermediateConflict": 0,
+        "start": "2026-11-27",
+        "tested": 121779
+      },
+      {
+        "bothOmitted": 37541,
+        "bothReported": 47059,
+        "dustCompatible": 74720,
+        "end": "2026-12-27",
+        "endpointConflicts": 0,
+        "exactAgreement": 47059,
+        "laterAboveExpected": 0,
+        "laterBelowExpected": 0,
+        "maximumAbsDiscrepancyMicro": "0",
+        "minimumAbsDiscrepancyMicro": "0",
+        "oneReported": 37179,
+        "onlyIntermediateConflict": 0,
+        "start": "2026-11-27",
+        "tested": 121779
+      },
+      {
+        "bothOmitted": 36570,
+        "bothReported": 47045,
+        "dustCompatible": 74734,
+        "end": "2026-12-28",
+        "endpointConflicts": 0,
+        "exactAgreement": 47045,
+        "laterAboveExpected": 0,
+        "laterBelowExpected": 0,
+        "maximumAbsDiscrepancyMicro": "0",
+        "minimumAbsDiscrepancyMicro": "0",
+        "oneReported": 38164,
+        "onlyIntermediateConflict": 0,
+        "start": "2026-11-27",
+        "tested": 121779
+      },
+      {
+        "bothOmitted": 37762,
+        "bothReported": 48581,
+        "dustCompatible": 73198,
+        "end": "2026-12-27",
+        "endpointConflicts": 0,
+        "exactAgreement": 48581,
+        "laterAboveExpected": 0,
+        "laterBelowExpected": 0,
+        "maximumAbsDiscrepancyMicro": "0",
+        "minimumAbsDiscrepancyMicro": "0",
+        "oneReported": 35436,
+        "onlyIntermediateConflict": 0,
+        "start": "2026-11-28",
+        "tested": 121779
+      },
+      {
+        "bothOmitted": 36784,
+        "bothReported": 48560,
+        "dustCompatible": 73219,
+        "end": "2026-12-28",
+        "endpointConflicts": 0,
+        "exactAgreement": 48560,
+        "laterAboveExpected": 0,
+        "laterBelowExpected": 0,
+        "maximumAbsDiscrepancyMicro": "0",
+        "minimumAbsDiscrepancyMicro": "0",
+        "oneReported": 36435,
+        "onlyIntermediateConflict": 0,
+        "start": "2026-11-28",
+        "tested": 121779
+      },
+      {
+        "bothOmitted": 39424,
+        "bothReported": 80614,
+        "dustCompatible": 41165,
+        "end": "2026-12-28",
+        "endpointConflicts": 0,
+        "exactAgreement": 80614,
+        "laterAboveExpected": 0,
+        "laterBelowExpected": 0,
+        "maximumAbsDiscrepancyMicro": "0",
+        "minimumAbsDiscrepancyMicro": "0",
+        "oneReported": 1741,
+        "onlyIntermediateConflict": 0,
+        "start": "2026-12-27",
+        "tested": 121779
+      }
+    ],
+    "crossIssuerTokenIds": 54819,
+    "feasible": 121779,
+    "insufficientBalanceForTransfer": 0,
+    "issuerTokens": 231417,
+    "neverReported": 35645,
+    "onlySnapshots": 84951,
+    "onlyTransfers": 90458,
+    "opening": {
+      "allFour": {
+        "bounded": 35630,
+        "certainlyPositive": 51498,
+        "exact": 86149,
+        "exactFromDustAndPath": 15,
+        "exactFromReported": 86134,
+        "exactPositive": 50807,
+        "exactSubtotalMicro": "18621419540087",
+        "exactZero": 35342,
+        "observedIssuerTokens": 121779,
+        "possiblyPositive": 86437,
+        "sharesLowerMicro": "18636743524345",
+        "sharesUpperMicro": "18640250936375",
+        "uncertaintyWidthMicro": "3507412030",
+        "unpricedCertainlyPositive": 51498,
+        "unpricedPossiblyPositive": 86437,
+        "valuationCoverage": {
+          "ofPossiblePositive": 86437,
+          "priced": 0
+        },
+        "value": null
+      },
+      "allFourByIssuer": {
+        "ctf": {
+          "bounded": 14040,
+          "certainlyPositive": 50926,
+          "exact": 62034,
+          "exactFromDustAndPath": 6,
+          "exactFromReported": 62028,
+          "exactPositive": 50236,
+          "exactSubtotalMicro": "18610876931971",
+          "exactZero": 11798,
+          "observedIssuerTokens": 76074,
+          "possiblyPositive": 64276,
+          "sharesLowerMicro": "18626186911229",
+          "sharesUpperMicro": "18627573481552",
+          "uncertaintyWidthMicro": "1386570323",
+          "unpricedCertainlyPositive": 50926,
+          "unpricedPossiblyPositive": 64276,
+          "valuationCoverage": {
+            "ofPossiblePositive": 64276,
+            "priced": 0
+          },
+          "value": null
+        },
+        "manager": {
+          "bounded": 21590,
+          "certainlyPositive": 572,
+          "exact": 24115,
+          "exactFromDustAndPath": 9,
+          "exactFromReported": 24106,
+          "exactPositive": 571,
+          "exactSubtotalMicro": "10542608116",
+          "exactZero": 23544,
+          "observedIssuerTokens": 45705,
+          "possiblyPositive": 22161,
+          "sharesLowerMicro": "10556613116",
+          "sharesUpperMicro": "12677454823",
+          "uncertaintyWidthMicro": "2120841707",
+          "unpricedCertainlyPositive": 572,
+          "unpricedPossiblyPositive": 22161,
+          "valuationCoverage": {
+            "ofPossiblePositive": 22161,
+            "priced": 0
+          },
+          "value": null
+        }
+      },
+      "block": 98108164,
+      "localDiagnostics": {
+        "backwardExactOnly": 2217,
+        "bothExactDifferent": 0,
+        "bothExactSame": 49375,
+        "bothOmitted": 69271,
+        "disjointPredictions": 0,
+        "forwardExactOnly": 916,
+        "infeasibleIncludingTransfers": 0,
+        "tested": 121779
+      },
+      "localOnly": {
+        "bounded": 69270,
+        "certainlyPositive": 51195,
+        "exact": 52509,
+        "exactFromDustAndPath": 1,
+        "exactFromReported": 52508,
+        "exactPositive": 50707,
+        "exactSubtotalMicro": "18620260661487",
+        "exactZero": 1802,
+        "observedIssuerTokens": 121779,
+        "possiblyPositive": 119977,
+        "sharesLowerMicro": "18636738104374",
+        "sharesUpperMicro": "18643661192323",
+        "uncertaintyWidthMicro": "6923087949",
+        "unpricedCertainlyPositive": 51195,
+        "unpricedPossiblyPositive": 119977,
+        "valuationCoverage": {
+          "ofPossiblePositive": 119977,
+          "priced": 0
+        },
+        "value": null
+      },
+      "nearestAnchors": [
+        "2026-11-27",
+        "2026-11-28"
+      ]
+    },
+    "overflowConstraint": 0,
+    "pathIndependentlyImpossible": 0,
+    "quarantineOverlappingReasons": {
+      "managerModuleMismatchOrUnsupported": 0,
+      "multipleManagerModules": 0,
+      "sameTokenAcrossIssuers": 109638,
+      "subMicroSnapshotSize": 0
+    },
+    "quarantined": 109638,
+    "reportedAtLeastTwice": 83101,
+    "snapshots": {
+      "2026-11-27": {
+        "closedBlock": 98079014,
+        "feasibleIncludingOmissions": {
+          "bounded": 35630,
+          "certainlyPositive": 50720,
+          "exact": 86149,
+          "exactFromDustAndPath": 15,
+          "exactFromReported": 86134,
+          "exactPositive": 50391,
+          "exactSubtotalMicro": "17711354948229",
+          "exactZero": 35758,
+          "observedIssuerTokens": 121779,
+          "possiblyPositive": 86021,
+          "sharesLowerMicro": "17711360693789",
+          "sharesUpperMicro": "17714868105819",
+          "uncertaintyWidthMicro": "3507412030"
+        },
+        "reported": 50291,
+        "reportedIntegralSubtotalMicro": "17711352937641",
+        "reportedNonIntegralMicros": 0
+      },
+      "2026-11-28": {
+        "closedBlock": 98136613,
+        "feasibleIncludingOmissions": {
+          "bounded": 35630,
+          "certainlyPositive": 52046,
+          "exact": 86149,
+          "exactFromDustAndPath": 15,
+          "exactFromReported": 86134,
+          "exactPositive": 51666,
+          "exactSubtotalMicro": "18858700428142",
+          "exactZero": 34483,
+          "observedIssuerTokens": 121779,
+          "possiblyPositive": 87296,
+          "sharesLowerMicro": "18858706936598",
+          "sharesUpperMicro": "18862214348628",
+          "uncertaintyWidthMicro": "3507412030"
+        },
+        "reported": 51592,
+        "reportedIntegralSubtotalMicro": "18858698860663",
+        "reportedNonIntegralMicros": 0
+      },
+      "2026-12-27": {
+        "closedBlock": 99806978,
+        "feasibleIncludingOmissions": {
+          "bounded": 35630,
+          "certainlyPositive": 83700,
+          "exact": 86149,
+          "exactFromDustAndPath": 15,
+          "exactFromReported": 86134,
+          "exactPositive": 81096,
+          "exactSubtotalMicro": "34099935631773",
+          "exactZero": 5053,
+          "observedIssuerTokens": 121779,
+          "possiblyPositive": 116726,
+          "sharesLowerMicro": "34099982622299",
+          "sharesUpperMicro": "34103490034329",
+          "uncertaintyWidthMicro": "3507412030"
+        },
+        "reported": 134967,
+        "reportedIntegralSubtotalMicro": "48566945950166",
+        "reportedNonIntegralMicros": 0
+      },
+      "2026-12-28": {
+        "closedBlock": 99864577,
+        "feasibleIncludingOmissions": {
+          "bounded": 35630,
+          "certainlyPositive": 84703,
+          "exact": 86149,
+          "exactFromDustAndPath": 15,
+          "exactFromReported": 86134,
+          "exactPositive": 82021,
+          "exactSubtotalMicro": "34299380669731",
+          "exactZero": 4128,
+          "observedIssuerTokens": 121779,
+          "possiblyPositive": 117651,
+          "sharesLowerMicro": "34299429060508",
+          "sharesUpperMicro": "34302936472538",
+          "uncertaintyWidthMicro": "3507412030"
+        },
+        "reported": 136782,
+        "reportedIntegralSubtotalMicro": "48996433498756",
+        "reportedNonIntegralMicros": 0
+      }
+    },
+    "targetChangesByIssuer": {
+      "ctf": {
+        "absoluteNegativeChangesMicro": "703259682584",
+        "allObservedNetMicro": "11524979828414",
+        "decreased": 6755,
+        "increased": 25759,
+        "netConflictingMicro": "0",
+        "netFeasibleMicro": "11524979828414",
+        "netQuarantinedMicro": "0",
+        "positiveChangesMicro": "12228239510998",
+        "tested": 76074,
+        "unchanged": 43560
+      },
+      "manager": {
+        "absoluteNegativeChangesMicro": "268821981",
+        "allObservedNetMicro": "18484408837119",
+        "decreased": 7,
+        "increased": 24823,
+        "netConflictingMicro": "0",
+        "netFeasibleMicro": "4017176441503",
+        "netQuarantinedMicro": "14467232395616",
+        "positiveChangesMicro": "4017445263484",
+        "tested": 45705,
+        "unchanged": 20875
+      }
+    },
+    "transfers": {
+      "2026-11-27Throughopening": {
+        "ctf": {
+          "inSharesMicro": "1199536684749",
+          "legs": 9883,
+          "netSharesMicro": "925208751271",
+          "outSharesMicro": "274327933478",
+          "selfLegs": 0,
+          "zeroLegs": 33
+        },
+        "manager": {
+          "inSharesMicro": "189084285",
+          "legs": 8,
+          "netSharesMicro": "174079285",
+          "outSharesMicro": "15005000",
+          "selfLegs": 0,
+          "zeroLegs": 0
+        }
+      },
+      "2026-11-28Through2026-12-27": {
+        "ctf": {
+          "inSharesMicro": "18783929387834",
+          "legs": 298354,
+          "netSharesMicro": "11288601062391",
+          "outSharesMicro": "7495328325443",
+          "selfLegs": 0,
+          "zeroLegs": 1251
+        },
+        "manager": {
+          "inSharesMicro": "22483069331673",
+          "legs": 569191,
+          "netSharesMicro": "18419687018926",
+          "outSharesMicro": "4063382312747",
+          "selfLegs": 0,
+          "zeroLegs": 0
+        }
+      },
+      "2026-12-27Throughclosing": {
+        "ctf": {
+          "inSharesMicro": "112092989416",
+          "legs": 2242,
+          "netSharesMicro": "14468355770",
+          "outSharesMicro": "97624633646",
+          "selfLegs": 0,
+          "zeroLegs": 0
+        },
+        "manager": {
+          "inSharesMicro": "115142824710",
+          "legs": 3451,
+          "netSharesMicro": "64668816193",
+          "outSharesMicro": "50474008517",
+          "selfLegs": 0,
+          "zeroLegs": 0
+        }
+      },
+      "closingThrough2026-12-28": {
+        "ctf": {
+          "inSharesMicro": "110092507414",
+          "legs": 3102,
+          "netSharesMicro": "42365763063",
+          "outSharesMicro": "67726744351",
+          "selfLegs": 0,
+          "zeroLegs": 0
+        },
+        "manager": {
+          "inSharesMicro": "421459384494",
+          "legs": 10525,
+          "netSharesMicro": "307985524569",
+          "outSharesMicro": "113473859925",
+          "selfLegs": 0,
+          "zeroLegs": 0
+        }
+      },
+      "openingThrough2026-11-28": {
+        "ctf": {
+          "inSharesMicro": "599258940398",
+          "legs": 16893,
+          "netSharesMicro": "221910410253",
+          "outSharesMicro": "377348530145",
+          "selfLegs": 0,
+          "zeroLegs": 484
+        },
+        "manager": {
+          "inSharesMicro": "87007000",
+          "legs": 6,
+          "netSharesMicro": "53002000",
+          "outSharesMicro": "34005000",
+          "selfLegs": 0,
+          "zeroLegs": 0
+        }
+      }
+    },
+    "withSnapshots": 140959,
+    "withTransfers": 146466
+  },
+  "replay": {
+    "blocksWithLogs": 93676,
+    "crossFilterDuplicates": 0,
+    "decompressedDigestsVerified": true,
+    "entries": 724991,
+    "filtersChecked": 537,
+    "index": {
+      "chain": {
+        "excludedAttempts": {
+          "beyondCommonPrefix": 0,
+          "otherAttempt": 5,
+          "overlappingPilot": 1
+        },
+        "triplets": 173
+      },
+      "edges": {
+        "excludedAttempts": {
+          "beyondCommonPrefix": 0
+        },
+        "triplets": 6
+      }
+    },
+    "logsWithoutTimestamp": 0,
+    "packedDigestExternallyPinned": false,
+    "packedManifestDescendingSha256": "e87533ef0d0eac9b0234a9ff358237ab81dc4c2dcff61a4631b43fe898f8e77d",
+    "transferLegsIncludingCash": 1147769,
+    "uniqueLogs": 724991,
+    "uniqueTransactions": 112693
+  },
+  "rules": {
+    "allFour": "Only feasible keys in the union of snapshots and filtered transfers",
+    "amounts": "Sums of nonfungible share quantities for diagnostics only",
+    "cutOrder": [
+      "2026-11-27",
+      "opening",
+      "2026-11-28",
+      "2026-12-27",
+      "closing",
+      "2026-12-28"
+    ],
+    "dustOutsideObservedUniverseBound": null,
+    "exact": "Unique integer quantity conditional on anchors, issuer mapping and transfer coverage",
+    "firstExclusiveLastInclusive": true,
+    "flows": "Raw transfer diagnostics include rejected keys, self on both sides and zero legs",
+    "issuerMapping": "0=ctf;1-4=manager-high-byte",
+    "issuerTokenKey": true,
+    "localOnly": "Two nearest snapshots and transfers within them, before the global fit",
+    "pricesFromSnapshotsUsed": false,
+    "projection": "One unknown per issuer-token plus its signed transfer prefix",
+    "shareAtomsPerShare": 1000000,
+    "uncertainty": "Opening and closing share the same unknown for each feasible issuer-token",
+    "unreportedInclusiveMicro": [
+      "0",
+      "100000"
+    ]
+  },
+  "sourceSha256": {
+    "aux-check.py": "3c6570171e4eef43ca172ec8931e88702f30e2a90d4567a8b4e7d8dac402dda2",
+    "chain-transfer-check.py": "94728da27a48cc9dc21a1a1c5d467082ecfdbcfb9d9aa158f20002b707c450bc",
+    "positions-bridge.py": "f51a9c6756ef86197cb86e81184c8297fb6a86cc5172e3a73c979f04c973ca83"
+  },
+  "status": "INCOMPLETE",
+  "transferCompletenessIndependentlyVerified": false
+}

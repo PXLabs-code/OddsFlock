@@ -1,0 +1,743 @@
+{
+  "actualLeaderboardWindowKnown": false,
+  "binding": {
+    "addressChecked": true,
+    "bodySha256": "02ee31d47617515028fa61f5db40e3bd4492fb8be270e606cdd0b3ad69a7df83",
+    "bytes": 6985854,
+    "captured": 1798539984,
+    "exactRequestChecked": true,
+    "firstIndexLineSha256": "e11bd05ce00f30bbdb615b5033083a2155eb21e349ca128982255098836fd45c",
+    "incidentExcerptSha256": "43434d5ecfbbc4c990597bb168ab8b2fb9918ad5cd75ba312e0d7daff3247155",
+    "rowRef": "e31036acf61064b125489748fcf8b99bceb646b57984b629e56bf6f86f9da8d8",
+    "schemaSha256": "e904923f771956bc8e8e8c688279f999d1d7b7ffee04acdeb47e5f81faaf4c01"
+  },
+  "chainProfitVerified": false,
+  "decision": "D",
+  "eligible": false,
+  "grid": {
+    "continuousStepSeconds": 3600,
+    "cumulativeStepChecks": {
+      "fees": {
+        "reversals": 0,
+        "testableSteps": 10570
+      },
+      "fees_refunded": {
+        "reversals": 0,
+        "testableSteps": 10570
+      },
+      "trade_count": {
+        "reversals": 0,
+        "testableSteps": 10570
+      },
+      "volume": {
+        "reversals": 0,
+        "testableSteps": 10570
+      },
+      "volume_usdc": {
+        "reversals": 0,
+        "testableSteps": 10570
+      }
+    },
+    "distinctBlocks": 2907,
+    "fidelity": "1h",
+    "first": 1760486400,
+    "firstBlock": 77690848,
+    "incidentAdjacentRepeatedBlocks": [
+      {
+        "block": 98779795,
+        "fromTimestamp": 1796875200,
+        "toTimestamp": 1796878800
+      }
+    ],
+    "interval": "all",
+    "last": 1798538400,
+    "lastBlock": 99886751,
+    "nullPoints": {
+      "cashflow_net": 10571,
+      "deposits": 10571,
+      "withdrawals": 10571
+    },
+    "omittedPoints": {},
+    "points": 10571,
+    "repeatedSourceBlockSteps": 7664,
+    "sameBlockFieldsUnchanged": true,
+    "secondsFromLastGridToCapture": 1584,
+    "sourceBlockTimesVerifiedOnChain": false,
+    "sourceBlocksNondecreasing": true,
+    "sourceFidelity": "1d"
+  },
+  "historicClaims": {
+    "availablePairsByField": {
+      "economic_pnl": 9851,
+      "position_pnl": 9851,
+      "realized_combo_pnl": 9851,
+      "realized_lp_pnl": 9851,
+      "realized_market_pnl": 9851,
+      "realized_pnl": 9851,
+      "settled_pnl": 9851,
+      "trade_pnl": 9851,
+      "unrealized_pnl": 9851
+    },
+    "comparisons": [
+      {
+        "assumedEndInclusive": 1798459200,
+        "assumedStartExclusive": 1795867200,
+        "centMatch": true,
+        "centMatchesByField": {
+          "economic_pnl": 1,
+          "position_pnl": 0,
+          "realized_combo_pnl": 0,
+          "realized_lp_pnl": 0,
+          "realized_market_pnl": 0,
+          "realized_pnl": 0,
+          "settled_pnl": 0,
+          "trade_pnl": 0,
+          "unrealized_pnl": 0
+        },
+        "claimUSDC": "-93636.91",
+        "exactNeighborDelta": "-93636.905378",
+        "rounded": "-93636.91"
+      },
+      {
+        "assumedEndInclusive": 1798462800,
+        "assumedStartExclusive": 1795870800,
+        "centMatch": true,
+        "centMatchesByField": {
+          "economic_pnl": 1,
+          "position_pnl": 0,
+          "realized_combo_pnl": 0,
+          "realized_lp_pnl": 0,
+          "realized_market_pnl": 0,
+          "realized_pnl": 0,
+          "settled_pnl": 0,
+          "trade_pnl": 0,
+          "unrealized_pnl": 0
+        },
+        "claimUSDC": "-93424.15",
+        "exactNeighborDelta": "-93424.149527",
+        "rounded": "-93424.15"
+      }
+    ],
+    "historicalFieldSpecified": false,
+    "historicalInputsRecovered": false,
+    "historicalTimesSpecified": false,
+    "hypothesis": "ECONOMIC_PNL_AT_PRECEDING_AND_FOLLOWING_WHOLE_HOURS",
+    "rolling30DayPairs": 9851,
+    "rounding": "NEAREST_CENT_TIES_AWAY_FROM_ZERO"
+  },
+  "identities": {
+    "cashflow_net": {
+      "maxAbsoluteResidualMicro": null,
+      "minus": [
+        "withdrawals"
+      ],
+      "mismatches": 0,
+      "plus": [
+        "deposits"
+      ],
+      "tested": 0,
+      "uncovered": 10571
+    },
+    "economic_pnl": {
+      "maxAbsoluteResidualMicro": "0",
+      "minus": [],
+      "mismatches": 0,
+      "plus": [
+        "position_pnl",
+        "wallet_income"
+      ],
+      "tested": 10571,
+      "uncovered": 0
+    },
+    "fees_paid": {
+      "maxAbsoluteResidualMicro": "0",
+      "minus": [],
+      "mismatches": 0,
+      "plus": [
+        "fees",
+        "fees_refunded"
+      ],
+      "tested": 10571,
+      "uncovered": 0
+    },
+    "position_pnl": {
+      "maxAbsoluteResidualMicro": "0",
+      "minus": [],
+      "mismatches": 0,
+      "plus": [
+        "realized_pnl",
+        "unrealized_pnl"
+      ],
+      "tested": 10571,
+      "uncovered": 0
+    },
+    "realized_pnl": {
+      "maxAbsoluteResidualMicro": "0",
+      "minus": [],
+      "mismatches": 0,
+      "plus": [
+        "realized_market_pnl",
+        "realized_lp_pnl",
+        "realized_combo_pnl"
+      ],
+      "tested": 10571,
+      "uncovered": 0
+    },
+    "settled_pnl": {
+      "maxAbsoluteResidualMicro": "0",
+      "minus": [],
+      "mismatches": 0,
+      "plus": [
+        "realized_pnl",
+        "wallet_income"
+      ],
+      "tested": 10571,
+      "uncovered": 0
+    },
+    "sponsored_income": {
+      "maxAbsoluteResidualMicro": "0",
+      "minus": [],
+      "mismatches": 0,
+      "plus": [
+        "reward_income",
+        "yield_income",
+        "referral_income"
+      ],
+      "tested": 10571,
+      "uncovered": 0
+    },
+    "trade_pnl": {
+      "maxAbsoluteResidualMicro": "0",
+      "minus": [
+        "realized_lp_pnl",
+        "fees",
+        "fees_refunded"
+      ],
+      "mismatches": 0,
+      "plus": [
+        "position_pnl"
+      ],
+      "tested": 10571,
+      "uncovered": 0
+    },
+    "wallet_income": {
+      "maxAbsoluteResidualMicro": "0",
+      "minus": [],
+      "mismatches": 0,
+      "plus": [
+        "maker_rebate",
+        "taker_rebate",
+        "reward_income",
+        "yield_income",
+        "referral_income"
+      ],
+      "tested": 10571,
+      "uncovered": 0
+    }
+  },
+  "incident": {
+    "closing": {
+      "earlierGrid": {
+        "blocksFromTarget": -2179,
+        "secondsFromTarget": -524,
+        "sourceBlock": 99833948,
+        "timestamp": 1798459200
+      },
+      "earlierSourceBlock": {
+        "blocksFromTarget": -2179,
+        "secondsFromTarget": -524,
+        "sourceBlock": 99833948,
+        "timestamp": 1798459200
+      },
+      "exactBlockPresent": false,
+      "exactTimestampPresent": false,
+      "incidentBlock": 99836127,
+      "laterGrid": {
+        "blocksFromTarget": 221,
+        "secondsFromTarget": 3076,
+        "sourceBlock": 99836348,
+        "timestamp": 1798462800
+      },
+      "laterSourceBlock": {
+        "blocksFromTarget": 221,
+        "secondsFromTarget": 3076,
+        "sourceBlock": 99836348,
+        "timestamp": 1798462800
+      },
+      "timestamp": 1798459724
+    },
+    "exactDelta": null,
+    "missingFromInteriorAtClosingSeconds": 524,
+    "missingFromInteriorAtOpeningSeconds": 3076,
+    "opening": {
+      "earlierGrid": {
+        "blocksFromTarget": -419,
+        "secondsFromTarget": -524,
+        "sourceBlock": 98107745,
+        "timestamp": 1795867200
+      },
+      "earlierSourceBlock": {
+        "blocksFromTarget": -419,
+        "secondsFromTarget": -524,
+        "sourceBlock": 98107745,
+        "timestamp": 1795867200
+      },
+      "exactBlockPresent": false,
+      "exactTimestampPresent": false,
+      "incidentBlock": 98108164,
+      "laterGrid": {
+        "blocksFromTarget": 1981,
+        "secondsFromTarget": 3076,
+        "sourceBlock": 98110145,
+        "timestamp": 1795870800
+      },
+      "laterSourceBlock": {
+        "blocksFromTarget": 1981,
+        "secondsFromTarget": 3076,
+        "sourceBlock": 98110145,
+        "timestamp": 1795870800
+      },
+      "timestamp": 1795867724
+    },
+    "partitionCheckedFields": 22,
+    "partitionUnknown": [
+      "cashflow_net",
+      "deposits",
+      "withdrawals"
+    ]
+  },
+  "interpolated": false,
+  "latestRolling30Days": [
+    {
+      "blockChange": 1726203,
+      "delta": {
+        "cashflow_net": null,
+        "deposits": null,
+        "economic_pnl": "-38733.892960",
+        "fees": "-4001.828063",
+        "fees_paid": "-4001.828063",
+        "fees_refunded": "0.000000",
+        "maker_rebate": "258.903600",
+        "position_pnl": "-61864.908760",
+        "realized_combo_pnl": "18.765225",
+        "realized_lp_pnl": "0.000000",
+        "realized_market_pnl": "48702.317008",
+        "realized_pnl": "48721.082233",
+        "referral_income": "0.000000",
+        "reward_income": "22258.003300",
+        "settled_pnl": "71852.098033",
+        "sponsored_income": "22370.574000",
+        "taker_rebate": "501.538200",
+        "trade_count": 87353,
+        "trade_pnl": "-57863.080697",
+        "unrealized_pnl": "-110585.990993",
+        "volume": "3863105.129974",
+        "volume_usdc": "1822748.061967",
+        "wallet_income": "23131.015800",
+        "withdrawals": null,
+        "yield_income": "112.570700"
+      },
+      "distinctSourceBlocks": 720,
+      "endInclusive": 1798534800,
+      "firstBlock": 98158148,
+      "gridPoints": 721,
+      "hours": 720,
+      "identitiesTested": 8,
+      "identityMismatches": [],
+      "lastBlock": 99884351,
+      "repeatSteps": 1,
+      "secondsFromIncidentEnd": 75076,
+      "secondsFromIncidentStart": 75076,
+      "startExclusive": 1795942800
+    },
+    {
+      "blockChange": 1726203,
+      "delta": {
+        "cashflow_net": null,
+        "deposits": null,
+        "economic_pnl": "-40405.600705",
+        "fees": "-3981.168233",
+        "fees_paid": "-3981.168233",
+        "fees_refunded": "0.000000",
+        "maker_rebate": "258.903600",
+        "position_pnl": "-63536.616505",
+        "realized_combo_pnl": "18.765225",
+        "realized_lp_pnl": "0.000000",
+        "realized_market_pnl": "47715.507666",
+        "realized_pnl": "47734.272891",
+        "referral_income": "0.000000",
+        "reward_income": "22258.003300",
+        "settled_pnl": "70865.288691",
+        "sponsored_income": "22370.574000",
+        "taker_rebate": "501.538200",
+        "trade_count": 87282,
+        "trade_pnl": "-59555.448272",
+        "unrealized_pnl": "-111270.889396",
+        "volume": "3862025.506146",
+        "volume_usdc": "1821984.118140",
+        "wallet_income": "23131.015800",
+        "withdrawals": null,
+        "yield_income": "112.570700"
+      },
+      "distinctSourceBlocks": 720,
+      "endInclusive": 1798538400,
+      "firstBlock": 98160548,
+      "gridPoints": 721,
+      "hours": 720,
+      "identitiesTested": 8,
+      "identityMismatches": [],
+      "lastBlock": 99886751,
+      "repeatSteps": 1,
+      "secondsFromIncidentEnd": 78676,
+      "secondsFromIncidentStart": 78676,
+      "startExclusive": 1795946400
+    }
+  ],
+  "meanings": {
+    "amounts": "USDC_EXCEPT_VOLUME_IN_SHARES_AND_TRADE_COUNT_IN_FILLS",
+    "cumulativeThroughTimestamp": true,
+    "fees": "SIGNED_NEGATIVE_CHARGE",
+    "feesPaid": "NET_DISCLOSURE_NO_SECOND_ADJUSTMENT",
+    "historicalDailyCarryPossible": true,
+    "nullMeansUncovered": true,
+    "settledPnl": "NO_UNREALIZED_MARKS",
+    "subject": "SINGLE_OR_PERSON_AGGREGATED_ACROSS_WALLETS_IF_ACTIVE",
+    "synthesizedGrid": true,
+    "tradePnl": "COMPATIBILITY_SERIES",
+    "volumesAndCount": "MAKER_ATTRIBUTED_CANONICAL_EXCHANGE_FILLS_NOT_BUY_TOTALS"
+  },
+  "nearby": {
+    "closingAdjacentHour": {
+      "blockChange": 2400,
+      "delta": {
+        "cashflow_net": null,
+        "deposits": null,
+        "economic_pnl": "26.760573",
+        "fees": "0.000000",
+        "fees_paid": "0.000000",
+        "fees_refunded": "0.000000",
+        "maker_rebate": "0.000000",
+        "position_pnl": "26.760573",
+        "realized_combo_pnl": "0.000000",
+        "realized_lp_pnl": "0.000000",
+        "realized_market_pnl": "-127.340808",
+        "realized_pnl": "-127.340808",
+        "referral_income": "0.000000",
+        "reward_income": "0.000000",
+        "settled_pnl": "-127.340808",
+        "sponsored_income": "0.000000",
+        "taker_rebate": "0.000000",
+        "trade_count": 87,
+        "trade_pnl": "26.760573",
+        "unrealized_pnl": "154.101381",
+        "volume": "2699.181571",
+        "volume_usdc": "1335.443773",
+        "wallet_income": "0.000000",
+        "withdrawals": null,
+        "yield_income": "0.000000"
+      },
+      "distinctSourceBlocks": 2,
+      "endInclusive": 1798462800,
+      "firstBlock": 99833948,
+      "gridPoints": 2,
+      "hours": 1,
+      "identitiesTested": 8,
+      "identityMismatches": [],
+      "lastBlock": 99836348,
+      "repeatSteps": 0,
+      "secondsFromIncidentEnd": 3076,
+      "secondsFromIncidentStart": 2591476,
+      "startExclusive": 1798459200
+    },
+    "enclosingOnly": {
+      "blockChange": 1728603,
+      "delta": {
+        "cashflow_net": null,
+        "deposits": null,
+        "economic_pnl": "-93610.144805",
+        "fees": "-4306.524704",
+        "fees_paid": "-4306.524704",
+        "fees_refunded": "0.000000",
+        "maker_rebate": "262.123800",
+        "position_pnl": "-117536.803605",
+        "realized_combo_pnl": "19.485337",
+        "realized_lp_pnl": "0.000000",
+        "realized_market_pnl": "-2954.773236",
+        "realized_pnl": "-2935.287899",
+        "referral_income": "0.000000",
+        "reward_income": "23018.079300",
+        "settled_pnl": "20991.370901",
+        "sponsored_income": "23122.192300",
+        "taker_rebate": "542.342700",
+        "trade_count": 89688,
+        "trade_pnl": "-113230.278901",
+        "unrealized_pnl": "-114601.515706",
+        "volume": "3954035.240000",
+        "volume_usdc": "1869293.352509",
+        "wallet_income": "23926.658800",
+        "withdrawals": null,
+        "yield_income": "104.113000"
+      },
+      "distinctSourceBlocks": 721,
+      "endInclusive": 1798462800,
+      "firstBlock": 98107745,
+      "gridPoints": 722,
+      "hours": 721,
+      "identitiesTested": 8,
+      "identityMismatches": [],
+      "lastBlock": 99836348,
+      "repeatSteps": 1,
+      "secondsFromIncidentEnd": 3076,
+      "secondsFromIncidentStart": -524,
+      "startExclusive": 1795867200
+    },
+    "interiorOnly": {
+      "blockChange": 1723803,
+      "delta": {
+        "cashflow_net": null,
+        "deposits": null,
+        "economic_pnl": "-93450.910100",
+        "fees": "-4290.828624",
+        "fees_paid": "-4290.828624",
+        "fees_refunded": "0.000000",
+        "maker_rebate": "262.123800",
+        "position_pnl": "-117377.568900",
+        "realized_combo_pnl": "19.485337",
+        "realized_lp_pnl": "0.000000",
+        "realized_market_pnl": "-3989.533011",
+        "realized_pnl": "-3970.047674",
+        "referral_income": "0.000000",
+        "reward_income": "23018.079300",
+        "settled_pnl": "19956.611126",
+        "sponsored_income": "23122.192300",
+        "taker_rebate": "542.342700",
+        "trade_count": 89440,
+        "trade_pnl": "-113086.740276",
+        "unrealized_pnl": "-113407.521226",
+        "volume": "3943866.369643",
+        "volume_usdc": "1863813.638117",
+        "wallet_income": "23926.658800",
+        "withdrawals": null,
+        "yield_income": "104.113000"
+      },
+      "distinctSourceBlocks": 719,
+      "endInclusive": 1798459200,
+      "firstBlock": 98110145,
+      "gridPoints": 720,
+      "hours": 719,
+      "identitiesTested": 8,
+      "identityMismatches": [],
+      "lastBlock": 99833948,
+      "repeatSteps": 1,
+      "secondsFromIncidentEnd": -524,
+      "secondsFromIncidentStart": 3076,
+      "startExclusive": 1795870800
+    },
+    "nextWholeHours": {
+      "blockChange": 1726203,
+      "delta": {
+        "cashflow_net": null,
+        "deposits": null,
+        "economic_pnl": "-93424.149527",
+        "fees": "-4290.828624",
+        "fees_paid": "-4290.828624",
+        "fees_refunded": "0.000000",
+        "maker_rebate": "262.123800",
+        "position_pnl": "-117350.808327",
+        "realized_combo_pnl": "19.485337",
+        "realized_lp_pnl": "0.000000",
+        "realized_market_pnl": "-4116.873819",
+        "realized_pnl": "-4097.388482",
+        "referral_income": "0.000000",
+        "reward_income": "23018.079300",
+        "settled_pnl": "19829.270318",
+        "sponsored_income": "23122.192300",
+        "taker_rebate": "542.342700",
+        "trade_count": 89527,
+        "trade_pnl": "-113059.979703",
+        "unrealized_pnl": "-113253.419845",
+        "volume": "3946565.551214",
+        "volume_usdc": "1865149.081890",
+        "wallet_income": "23926.658800",
+        "withdrawals": null,
+        "yield_income": "104.113000"
+      },
+      "distinctSourceBlocks": 720,
+      "endInclusive": 1798462800,
+      "firstBlock": 98110145,
+      "gridPoints": 721,
+      "hours": 720,
+      "identitiesTested": 8,
+      "identityMismatches": [],
+      "lastBlock": 99836348,
+      "repeatSteps": 1,
+      "secondsFromIncidentEnd": 3076,
+      "secondsFromIncidentStart": 3076,
+      "startExclusive": 1795870800
+    },
+    "openingAdjacentHour": {
+      "blockChange": 2400,
+      "delta": {
+        "cashflow_net": null,
+        "deposits": null,
+        "economic_pnl": "-185.995278",
+        "fees": "-15.696080",
+        "fees_paid": "-15.696080",
+        "fees_refunded": "0.000000",
+        "maker_rebate": "0.000000",
+        "position_pnl": "-185.995278",
+        "realized_combo_pnl": "0.000000",
+        "realized_lp_pnl": "0.000000",
+        "realized_market_pnl": "1162.100583",
+        "realized_pnl": "1162.100583",
+        "referral_income": "0.000000",
+        "reward_income": "0.000000",
+        "settled_pnl": "1162.100583",
+        "sponsored_income": "0.000000",
+        "taker_rebate": "0.000000",
+        "trade_count": 161,
+        "trade_pnl": "-170.299198",
+        "unrealized_pnl": "-1348.095861",
+        "volume": "7469.688786",
+        "volume_usdc": "4144.270619",
+        "wallet_income": "0.000000",
+        "withdrawals": null,
+        "yield_income": "0.000000"
+      },
+      "distinctSourceBlocks": 2,
+      "endInclusive": 1795870800,
+      "firstBlock": 98107745,
+      "gridPoints": 2,
+      "hours": 1,
+      "identitiesTested": 8,
+      "identityMismatches": [],
+      "lastBlock": 98110145,
+      "repeatSteps": 0,
+      "secondsFromIncidentEnd": -2588924,
+      "secondsFromIncidentStart": -524,
+      "startExclusive": 1795867200
+    },
+    "previousWholeHours": {
+      "blockChange": 1726203,
+      "delta": {
+        "cashflow_net": null,
+        "deposits": null,
+        "economic_pnl": "-93636.905378",
+        "fees": "-4306.524704",
+        "fees_paid": "-4306.524704",
+        "fees_refunded": "0.000000",
+        "maker_rebate": "262.123800",
+        "position_pnl": "-117563.564178",
+        "realized_combo_pnl": "19.485337",
+        "realized_lp_pnl": "0.000000",
+        "realized_market_pnl": "-2827.432428",
+        "realized_pnl": "-2807.947091",
+        "referral_income": "0.000000",
+        "reward_income": "23018.079300",
+        "settled_pnl": "21118.711709",
+        "sponsored_income": "23122.192300",
+        "taker_rebate": "542.342700",
+        "trade_count": 89601,
+        "trade_pnl": "-113257.039474",
+        "unrealized_pnl": "-114755.617087",
+        "volume": "3951336.058429",
+        "volume_usdc": "1867957.908736",
+        "wallet_income": "23926.658800",
+        "withdrawals": null,
+        "yield_income": "104.113000"
+      },
+      "distinctSourceBlocks": 720,
+      "endInclusive": 1798459200,
+      "firstBlock": 98107745,
+      "gridPoints": 721,
+      "hours": 720,
+      "identitiesTested": 8,
+      "identityMismatches": [],
+      "lastBlock": 99833948,
+      "repeatSteps": 1,
+      "secondsFromIncidentEnd": -524,
+      "secondsFromIncidentStart": -524,
+      "startExclusive": 1795867200
+    }
+  },
+  "networkRequests": 0,
+  "personAggregationPossible": true,
+  "profit": null,
+  "scope": "OFFICIAL_ONLY",
+  "separateReference": {
+    "basisInCurrentAPIDocs": "FINITE_WINDOW_MARKED_EQUITY_CHANGE_NET_OF_FLOWS",
+    "comparisonBasisEstablished": false,
+    "exactScoringTimesKnown": false,
+    "independentReconciliation": false,
+    "scope": "CACHED_SITE_DISPLAY_ONLY",
+    "shown": "4119329.100436"
+  },
+  "singleWalletVerified": false,
+  "status": "INCOMPLETE",
+  "targetAmount": null,
+  "sourceBlockCheck": {
+    "scope": "NEARBY_BLOCK_DIAGNOSTIC",
+    "kind": "curve",
+    "node": "d",
+    "requests": 26,
+    "refs": 26,
+    "sha": "283e9bc6eaab8205c09322722f5e696dc2364a15bd89ed49670383d6ede75c25",
+    "finalized": 99890464,
+    "summary": [
+      {
+        "height": 98107745,
+        "at": 1795867096,
+        "successorAt": 1795867097,
+        "grid": 1795867200,
+        "seconds": -104,
+        "parentConfirmed": true,
+        "brackets": false,
+        "balanceMicro": "3941323835",
+        "decimals": 6,
+        "code": "c5731b62fc7c36236463af8d362688e37c08823abcda35d71ad7d1220eebf578",
+        "rechecked": true
+      },
+      {
+        "height": 98110145,
+        "at": 1795870696,
+        "successorAt": 1795870697,
+        "grid": 1795870800,
+        "seconds": -104,
+        "parentConfirmed": true,
+        "brackets": false,
+        "balanceMicro": "5727622274",
+        "decimals": 6,
+        "code": "c5731b62fc7c36236463af8d362688e37c08823abcda35d71ad7d1220eebf578",
+        "rechecked": true
+      },
+      {
+        "height": 99833948,
+        "at": 1798456455,
+        "successorAt": 1798456456,
+        "grid": 1798459200,
+        "seconds": -2745,
+        "parentConfirmed": true,
+        "brackets": false,
+        "balanceMicro": "43027385946",
+        "decimals": 6,
+        "code": "c5731b62fc7c36236463af8d362688e37c08823abcda35d71ad7d1220eebf578",
+        "rechecked": true
+      },
+      {
+        "height": 99836348,
+        "at": 1798460055,
+        "successorAt": 1798460056,
+        "grid": 1798462800,
+        "seconds": -2745,
+        "parentConfirmed": true,
+        "brackets": false,
+        "balanceMicro": "40224120177",
+        "decimals": 6,
+        "code": "c5731b62fc7c36236463af8d362688e37c08823abcda35d71ad7d1220eebf578",
+        "rechecked": true
+      }
+    ],
+    "eligible": false,
+    "profit": null
+  }
+}

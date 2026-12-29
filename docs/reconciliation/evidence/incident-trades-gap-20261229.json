@@ -1,0 +1,99 @@
+{
+  "comparison": {
+    "ascendingPages": 180,
+    "descendingPages": 180,
+    "exactIgnoringSlot": 89633,
+    "exactIncludingSlot": 89397,
+    "missing": {
+      "additionalActivityRowsSameTransactions": 0,
+      "atFirstOrLastIncludedSecond": 0,
+      "controlTransactionsAlsoMissing": 0,
+      "controlTransactionsPresentInActivity": 3,
+      "distinctSeconds": 3,
+      "distinctSecondsWithOtherTrades": 1,
+      "distinctTokens": 3,
+      "distinctTransactions": 3,
+      "fullConditionRows": 3,
+      "reportedUSDCMicro": 5351,
+      "sharesMicro": 24210,
+      "tokensAlsoTraded": 3,
+      "transactionsPresentAnywhereInExtendedTrades": 0,
+      "zeroCash": 0,
+      "zeroPrice": 0
+    },
+    "onlyActivity": 3,
+    "onlyTrades": 0,
+    "outcomeIndexOnly": {
+      "fromOneTo999": 184,
+      "fromZeroTo999": 52,
+      "meaning": "999 denotes an unlabeled outcome in the trades schema.",
+      "other": 0,
+      "short31Bytes": 236
+    },
+    "receiptDigest": "2981d0e7259f73617b43fdcb60805e05a29ab8429e29a3f846e59e8368abbfd5",
+    "tradePages": 90
+  },
+  "controlDocumentSha256": "43434d5ecfbbc4c990597bb168ab8b2fb9918ad5cd75ba312e0d7daff3247155",
+  "eligible": false,
+  "externalRequests": 0,
+  "grade": "D",
+  "historySha256": "91ddc946238535df74e9e563aa5f448cddb78ed44504f9d9c2448e7586a37e9d",
+  "independent": false,
+  "ledgerCredit": 0,
+  "limits": [
+    "Exact multisets, with multiplicity. No price or cash imputation.",
+    "No causal claim about filtering, thresholds, labeling, fees or indexing.",
+    "Time estimated only a search range. Exact block log time and transaction are required.",
+    "Only the selected three-filter responses from one node were replayed.",
+    "No complete receipts, independent finality, cost, position valuation or profit inferred."
+  ],
+  "logCheck": {
+    "completeIndexedRanges": 173,
+    "exactHashAndTimestampTransactions": 3,
+    "excludedAttempts": {
+      "beyondCommonPrefix": 0,
+      "otherAttempt": 5,
+      "overlappingPilot": 1
+    },
+    "fullTransactionReceipts": false,
+    "independentNode": false,
+    "indexLines": 525,
+    "indexSha256": "f7d2c25004b0215efed0b2b2d7fcaf79bcd2a236564e30c4878b1345bdc5ce82",
+    "orderContracts": {
+      "negV2": 2,
+      "v3": 1
+    },
+    "selectedGzipSequenceSha256": "cedc195446b2b2dd80e4c0db768354b70c0384d6b75dc5a2aa0eba5d917e3766",
+    "selectedRangesRead": 3,
+    "selectedResponses": 9,
+    "source": "PublicNode",
+    "totals": {
+      "differentPositionPairs": 0,
+      "expectedCashMicro": 5351,
+      "feeMicro": 0,
+      "feePositive": 0,
+      "grossMicro": 5351,
+      "matchingTransactions": 3,
+      "netCashMatchesOrderAndFee": 3,
+      "netPUSDOutMicro": 5351,
+      "netSharesMatchOrder": 3,
+      "orderSharesMicro": 24210,
+      "ownBuyOrders": 3,
+      "pUSDInMicro": 0,
+      "pUSDLogs": 3,
+      "pUSDOutMicro": 5351,
+      "positionTransferLegs": 3,
+      "reportedEqualsGross": 3,
+      "reportedEqualsGrossPlusFee": 3,
+      "sameOrderShares": 3,
+      "sameToken": 3,
+      "sharesInMicro": 24210,
+      "sharesOutMicro": 0
+    }
+  },
+  "priceOrFeePolicyChanged": false,
+  "priorSummarySha256": "c76f8dbe0c835332c4ceac7b144eab848c8d644f9a2fdf79f449512f10ae7347",
+  "profit": null,
+  "status": "INCOMPLETE",
+  "tradeReceiptsSha256": "3fd42b31273c379f3c9410a3d0324c9e4a51535d3b2e36001965ca59b126a5cf"
+}

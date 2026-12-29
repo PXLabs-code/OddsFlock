@@ -1,0 +1,766 @@
+{
+  "binding": {
+    "allGridStepsChecked": true,
+    "allSourceBlocksNondecreasing": true,
+    "firstFullUTC": 1760486400,
+    "fullPoints": 10571,
+    "incidentExcerptSha256": "43434d5ecfbbc4c990597bb168ab8b2fb9918ad5cd75ba312e0d7daff3247155",
+    "indexLineSha256": "e11bd05ce00f30bbdb615b5033083a2155eb21e349ca128982255098836fd45c",
+    "lastFullUTC": 1798538400,
+    "requestedFidelity": "1h",
+    "schemaSha256": "e904923f771956bc8e8e8c688279f999d1d7b7ffee04acdeb47e5f81faaf4c01",
+    "seriesSha256": "02ee31d47617515028fa61f5db40e3bd4492fb8be270e606cdd0b3ad69a7df83",
+    "sourceFidelity": "1d",
+    "wholeSeriesNulls": {
+      "fees": 0,
+      "fees_paid": 0,
+      "fees_refunded": 0,
+      "trade_count": 0,
+      "volume": 0,
+      "volume_usdc": 0
+    },
+    "wholeSeriesOmissions": {
+      "fees": 0,
+      "fees_paid": 0,
+      "fees_refunded": 0,
+      "trade_count": 0,
+      "volume": 0,
+      "volume_usdc": 0
+    }
+  },
+  "comparison": {
+    "adjacentClosingHour": {
+      "byAxis": {
+        "sourceBlock": {
+          "buyCashFee": "0",
+          "buys": 87,
+          "fills": 87,
+          "legacy": 0,
+          "legacyBuyFeeShares": "0",
+          "legacyPrincipal": "0",
+          "legacySellCashFee": "0",
+          "plusFee": "1335443773",
+          "principal": "1335443773",
+          "selfMatched": 0,
+          "sellCashFee": "0",
+          "sells": 0,
+          "shares": "2699181571",
+          "sideAdjusted": "1335443773",
+          "signedCashFee": "0",
+          "unknownModule": 0,
+          "zeroFee": 87
+        },
+        "utcGrid": {
+          "buyCashFee": "0",
+          "buys": 121,
+          "fills": 121,
+          "legacy": 0,
+          "legacyBuyFeeShares": "0",
+          "legacyPrincipal": "0",
+          "legacySellCashFee": "0",
+          "plusFee": "1900807534",
+          "principal": "1900807534",
+          "selfMatched": 0,
+          "sellCashFee": "0",
+          "sells": 0,
+          "shares": "4019466909",
+          "sideAdjusted": "1900807534",
+          "signedCashFee": "0",
+          "unknownModule": 0,
+          "zeroFee": 121
+        }
+      },
+      "endUTC": "2026-12-28T13:00:00Z",
+      "leftBlock": 99833948,
+      "official": {
+        "fees": "0",
+        "fees_paid": "0",
+        "fees_refunded": "0",
+        "paidLessRefund": "0",
+        "trade_count": 87,
+        "volume": "2699181571",
+        "volume_usdc": "1335443773"
+      },
+      "rightBlock": 99836348
+    },
+    "adjacentOpeningHour": {
+      "byAxis": {
+        "sourceBlock": {
+          "buyCashFee": "15696080",
+          "buys": 161,
+          "fills": 161,
+          "legacy": 0,
+          "legacyBuyFeeShares": "0",
+          "legacyPrincipal": "0",
+          "legacySellCashFee": "0",
+          "plusFee": "4159966699",
+          "principal": "4144270619",
+          "selfMatched": 0,
+          "sellCashFee": "0",
+          "sells": 0,
+          "shares": "7469688786",
+          "sideAdjusted": "4159966699",
+          "signedCashFee": "-15696080",
+          "unknownModule": 0,
+          "zeroFee": 67
+        },
+        "utcGrid": {
+          "buyCashFee": "14909900",
+          "buys": 157,
+          "fills": 157,
+          "legacy": 0,
+          "legacyBuyFeeShares": "0",
+          "legacyPrincipal": "0",
+          "legacySellCashFee": "0",
+          "plusFee": "4124282849",
+          "principal": "4109372949",
+          "selfMatched": 0,
+          "sellCashFee": "0",
+          "sells": 0,
+          "shares": "7305482564",
+          "sideAdjusted": "4124282849",
+          "signedCashFee": "-14909900",
+          "unknownModule": 0,
+          "zeroFee": 67
+        }
+      },
+      "endUTC": "2026-11-28T13:00:00Z",
+      "leftBlock": 98107745,
+      "official": {
+        "fees": "-15696080",
+        "fees_paid": "-15696080",
+        "fees_refunded": "0",
+        "paidLessRefund": "-15696080",
+        "trade_count": 161,
+        "volume": "7469688786",
+        "volume_usdc": "4144270619"
+      },
+      "rightBlock": 98110145
+    },
+    "alignment": {
+      "differentBins": 37825,
+      "makerOrdersTouchingEither": 89782,
+      "onlySourceWindow": 10,
+      "onlyUTCWindow": 94,
+      "sameBin": 51957,
+      "sourceMinusUTCBin": {
+        "0": {
+          "buyCashFee": "3244772254",
+          "buys": 51957,
+          "fills": 51957,
+          "legacy": 0,
+          "legacyBuyFeeShares": "0",
+          "legacyPrincipal": "0",
+          "legacySellCashFee": "0",
+          "plusFee": "1112625871360",
+          "principal": "1109381099106",
+          "selfMatched": 0,
+          "sellCashFee": "0",
+          "sells": 0,
+          "shares": "2381962671598",
+          "sideAdjusted": "1112625871360",
+          "signedCashFee": "-3244772254",
+          "unknownModule": 0,
+          "zeroFee": 34835
+        },
+        "1": {
+          "buyCashFee": "1061930420",
+          "buys": 37825,
+          "fills": 37825,
+          "legacy": 0,
+          "legacyBuyFeeShares": "0",
+          "legacyPrincipal": "0",
+          "legacySellCashFee": "0",
+          "plusFee": "762689312313",
+          "principal": "761627381893",
+          "selfMatched": 0,
+          "sellCashFee": "0",
+          "sells": 0,
+          "shares": "1575681783607",
+          "sideAdjusted": "762689312313",
+          "signedCashFee": "-1061930420",
+          "unknownModule": 0,
+          "zeroFee": 36146
+        }
+      }
+    },
+    "exactIncidentBlocksOnly": {
+      "firstExclusive": 98108164,
+      "lastInclusive": 99836127,
+      "officialExactDelta": null,
+      "orders": {
+        "buyCashFee": "4305139314",
+        "buys": 89636,
+        "fills": 89636,
+        "legacy": 0,
+        "legacyBuyFeeShares": "0",
+        "legacyPrincipal": "0",
+        "legacySellCashFee": "0",
+        "plusFee": "1873004199334",
+        "principal": "1868699060020",
+        "selfMatched": 0,
+        "sellCashFee": "0",
+        "sells": 0,
+        "shares": "3952778830765",
+        "sideAdjusted": "1873004199334",
+        "signedCashFee": "-4305139314",
+        "unknownModule": 0,
+        "zeroFee": 70853
+      }
+    },
+    "fullLogScope": {
+      "byCandidateModule": {
+        "binary": {
+          "buyCashFee": "714605227",
+          "buys": 11041,
+          "fills": 11041,
+          "legacy": 0,
+          "legacyBuyFeeShares": "0",
+          "legacyPrincipal": "0",
+          "legacySellCashFee": "0",
+          "plusFee": "230464632073",
+          "principal": "229750026846",
+          "selfMatched": 0,
+          "sellCashFee": "0",
+          "sells": 0,
+          "shares": "509990579345",
+          "sideAdjusted": "230464632073",
+          "signedCashFee": "-714605227",
+          "unknownModule": 0,
+          "zeroFee": 10375
+        },
+        "combo": {
+          "buyCashFee": "0",
+          "buys": 247,
+          "fills": 247,
+          "legacy": 0,
+          "legacyBuyFeeShares": "0",
+          "legacyPrincipal": "0",
+          "legacySellCashFee": "0",
+          "plusFee": "235079452",
+          "principal": "235079452",
+          "selfMatched": 0,
+          "sellCashFee": "0",
+          "sells": 0,
+          "shares": "327129220",
+          "sideAdjusted": "235079452",
+          "signedCashFee": "0",
+          "unknownModule": 0,
+          "zeroFee": 247
+        },
+        "ctf": {
+          "buyCashFee": "3442626193",
+          "buys": 59225,
+          "fills": 59225,
+          "legacy": 0,
+          "legacyBuyFeeShares": "0",
+          "legacyPrincipal": "0",
+          "legacySellCashFee": "0",
+          "plusFee": "1468323553504",
+          "principal": "1464880927311",
+          "selfMatched": 0,
+          "sellCashFee": "0",
+          "sells": 0,
+          "shares": "2971639981323",
+          "sideAdjusted": "1468323553504",
+          "signedCashFee": "-3442626193",
+          "unknownModule": 0,
+          "zeroFee": 43470
+        },
+        "directional": {
+          "buyCashFee": "439312",
+          "buys": 491,
+          "fills": 491,
+          "legacy": 0,
+          "legacyBuyFeeShares": "0",
+          "legacyPrincipal": "0",
+          "legacySellCashFee": "0",
+          "plusFee": "10349702255",
+          "principal": "10349262943",
+          "selfMatched": 0,
+          "sellCashFee": "0",
+          "sells": 0,
+          "shares": "21782811325",
+          "sideAdjusted": "10349702255",
+          "signedCashFee": "-439312",
+          "unknownModule": 0,
+          "zeroFee": 467
+        },
+        "negRisk": {
+          "buyCashFee": "366432812",
+          "buys": 22132,
+          "fills": 22132,
+          "legacy": 0,
+          "legacyBuyFeeShares": "0",
+          "legacyPrincipal": "0",
+          "legacySellCashFee": "0",
+          "plusFee": "236751227407",
+          "principal": "236384794595",
+          "selfMatched": 0,
+          "sellCashFee": "0",
+          "sells": 0,
+          "shares": "619242865705",
+          "sideAdjusted": "236751227407",
+          "signedCashFee": "-366432812",
+          "unknownModule": 0,
+          "zeroFee": 18578
+        }
+      },
+      "byOrderExchange": {
+        "negV2": {
+          "buyCashFee": "1834656662",
+          "buys": 29854,
+          "fills": 29854,
+          "legacy": 0,
+          "legacyBuyFeeShares": "0",
+          "legacyPrincipal": "0",
+          "legacySellCashFee": "0",
+          "plusFee": "781042195244",
+          "principal": "779207538582",
+          "selfMatched": 0,
+          "sellCashFee": "0",
+          "sells": 0,
+          "shares": "1446272921252",
+          "sideAdjusted": "781042195244",
+          "signedCashFee": "-1834656662",
+          "unknownModule": 0,
+          "zeroFee": 19311
+        },
+        "v2": {
+          "buyCashFee": "1607969531",
+          "buys": 29371,
+          "fills": 29371,
+          "legacy": 0,
+          "legacyBuyFeeShares": "0",
+          "legacyPrincipal": "0",
+          "legacySellCashFee": "0",
+          "plusFee": "687281358260",
+          "principal": "685673388729",
+          "selfMatched": 0,
+          "sellCashFee": "0",
+          "sells": 0,
+          "shares": "1525367060071",
+          "sideAdjusted": "687281358260",
+          "signedCashFee": "-1607969531",
+          "unknownModule": 0,
+          "zeroFee": 24159
+        },
+        "v3": {
+          "buyCashFee": "1081477351",
+          "buys": 33911,
+          "fills": 33911,
+          "legacy": 0,
+          "legacyBuyFeeShares": "0",
+          "legacyPrincipal": "0",
+          "legacySellCashFee": "0",
+          "plusFee": "477800641187",
+          "principal": "476719163836",
+          "selfMatched": 0,
+          "sellCashFee": "0",
+          "sells": 0,
+          "shares": "1151343385595",
+          "sideAdjusted": "477800641187",
+          "signedCashFee": "-1081477351",
+          "unknownModule": 0,
+          "zeroFee": 29667
+        }
+      }
+    },
+    "hourlyChanges": 721,
+    "officialWindows": {
+      "nextWholeHours": {
+        "hours": 720,
+        "leftBlock": 98110145,
+        "leftGridOffsetFromIncidentSeconds": 3076,
+        "leftUTC": "2026-11-28T13:00:00Z",
+        "observedFeesDisclosureResidualMicro": "0",
+        "official": {
+          "fees": "-4290828624",
+          "fees_paid": "-4290828624",
+          "fees_refunded": "0",
+          "paidLessRefund": "-4290828624",
+          "trade_count": 89527,
+          "volume": "3946565551214",
+          "volume_usdc": "1865149081890"
+        },
+        "points": 721,
+        "repeatedSourceBlockSteps": 1,
+        "rightBlock": 99836348,
+        "rightGridOffsetFromIncidentSeconds": 3076,
+        "rightUTC": "2026-12-28T13:00:00Z"
+      },
+      "previousWholeHours": {
+        "hours": 720,
+        "leftBlock": 98107745,
+        "leftGridOffsetFromIncidentSeconds": -524,
+        "leftUTC": "2026-11-28T12:00:00Z",
+        "observedFeesDisclosureResidualMicro": "0",
+        "official": {
+          "fees": "-4306524704",
+          "fees_paid": "-4306524704",
+          "fees_refunded": "0",
+          "paidLessRefund": "-4306524704",
+          "trade_count": 89601,
+          "volume": "3951336058429",
+          "volume_usdc": "1867957908736"
+        },
+        "points": 721,
+        "repeatedSourceBlockSteps": 1,
+        "rightBlock": 99833948,
+        "rightGridOffsetFromIncidentSeconds": -524,
+        "rightUTC": "2026-12-28T12:00:00Z"
+      },
+      "union": {
+        "hours": 721,
+        "leftBlock": 98107745,
+        "leftGridOffsetFromIncidentSeconds": -524,
+        "leftUTC": "2026-11-28T12:00:00Z",
+        "observedFeesDisclosureResidualMicro": "0",
+        "official": {
+          "fees": "-4306524704",
+          "fees_paid": "-4306524704",
+          "fees_refunded": "0",
+          "paidLessRefund": "-4306524704",
+          "trade_count": 89688,
+          "volume": "3954035240000",
+          "volume_usdc": "1869293352509"
+        },
+        "points": 722,
+        "repeatedSourceBlockSteps": 1,
+        "rightBlock": 99836348,
+        "rightGridOffsetFromIncidentSeconds": 3076,
+        "rightUTC": "2026-12-28T13:00:00Z"
+      }
+    },
+    "points": 722,
+    "sourceBlockRepetition": {
+      "distinctSourceBlocks": 721,
+      "repeatedHourEndUTC": [
+        "2026-12-10T05:00:00Z"
+      ],
+      "repeatedSteps": 1,
+      "sameSourceFieldsIdentical": true,
+      "withAdjacentHours": [
+        {
+          "byAxis": {
+            "sourceBlock": {
+              "buyCashFee": "66610",
+              "buys": 89,
+              "fills": 89,
+              "legacy": 0,
+              "legacyBuyFeeShares": "0",
+              "legacyPrincipal": "0",
+              "legacySellCashFee": "0",
+              "plusFee": "1324804247",
+              "principal": "1324737637",
+              "selfMatched": 0,
+              "sellCashFee": "0",
+              "sells": 0,
+              "shares": "3497192271",
+              "sideAdjusted": "1324804247",
+              "signedCashFee": "-66610",
+              "unknownModule": 0,
+              "zeroFee": 87
+            },
+            "utcGrid": {
+              "buyCashFee": "66610",
+              "buys": 89,
+              "fills": 89,
+              "legacy": 0,
+              "legacyBuyFeeShares": "0",
+              "legacyPrincipal": "0",
+              "legacySellCashFee": "0",
+              "plusFee": "1324804247",
+              "principal": "1324737637",
+              "selfMatched": 0,
+              "sellCashFee": "0",
+              "sells": 0,
+              "shares": "3497192271",
+              "sideAdjusted": "1324804247",
+              "signedCashFee": "-66610",
+              "unknownModule": 0,
+              "zeroFee": 87
+            }
+          },
+          "endUTC": "2026-12-10T04:00:00Z",
+          "leftBlock": 98777395,
+          "official": {
+            "fees": "-66610",
+            "fees_paid": "-66610",
+            "fees_refunded": "0",
+            "paidLessRefund": "-66610",
+            "trade_count": 89,
+            "volume": "3497192271",
+            "volume_usdc": "1324737637"
+          },
+          "rightBlock": 98779795
+        },
+        {
+          "byAxis": {
+            "sourceBlock": {
+              "buyCashFee": "0",
+              "buys": 0,
+              "fills": 0,
+              "legacy": 0,
+              "legacyBuyFeeShares": "0",
+              "legacyPrincipal": "0",
+              "legacySellCashFee": "0",
+              "plusFee": "0",
+              "principal": "0",
+              "selfMatched": 0,
+              "sellCashFee": "0",
+              "sells": 0,
+              "shares": "0",
+              "sideAdjusted": "0",
+              "signedCashFee": "0",
+              "unknownModule": 0,
+              "zeroFee": 0
+            },
+            "utcGrid": {
+              "buyCashFee": "43400",
+              "buys": 74,
+              "fills": 74,
+              "legacy": 0,
+              "legacyBuyFeeShares": "0",
+              "legacyPrincipal": "0",
+              "legacySellCashFee": "0",
+              "plusFee": "3642633049",
+              "principal": "3642589649",
+              "selfMatched": 0,
+              "sellCashFee": "0",
+              "sells": 0,
+              "shares": "6452772036",
+              "sideAdjusted": "3642633049",
+              "signedCashFee": "-43400",
+              "unknownModule": 0,
+              "zeroFee": 73
+            }
+          },
+          "endUTC": "2026-12-10T05:00:00Z",
+          "leftBlock": 98779795,
+          "official": {
+            "fees": "0",
+            "fees_paid": "0",
+            "fees_refunded": "0",
+            "paidLessRefund": "0",
+            "trade_count": 0,
+            "volume": "0",
+            "volume_usdc": "0"
+          },
+          "rightBlock": 98779795
+        },
+        {
+          "byAxis": {
+            "sourceBlock": {
+              "buyCashFee": "43400",
+              "buys": 74,
+              "fills": 74,
+              "legacy": 0,
+              "legacyBuyFeeShares": "0",
+              "legacyPrincipal": "0",
+              "legacySellCashFee": "0",
+              "plusFee": "3642633049",
+              "principal": "3642589649",
+              "selfMatched": 0,
+              "sellCashFee": "0",
+              "sells": 0,
+              "shares": "6452772036",
+              "sideAdjusted": "3642633049",
+              "signedCashFee": "-43400",
+              "unknownModule": 0,
+              "zeroFee": 73
+            },
+            "utcGrid": {
+              "buyCashFee": "46620",
+              "buys": 57,
+              "fills": 57,
+              "legacy": 0,
+              "legacyBuyFeeShares": "0",
+              "legacyPrincipal": "0",
+              "legacySellCashFee": "0",
+              "plusFee": "1038616050",
+              "principal": "1038569430",
+              "selfMatched": 0,
+              "sellCashFee": "0",
+              "sells": 0,
+              "shares": "2586604472",
+              "sideAdjusted": "1038616050",
+              "signedCashFee": "-46620",
+              "unknownModule": 0,
+              "zeroFee": 56
+            }
+          },
+          "endUTC": "2026-12-10T06:00:00Z",
+          "leftBlock": 98779795,
+          "official": {
+            "fees": "-43400",
+            "fees_paid": "-43400",
+            "fees_refunded": "0",
+            "paidLessRefund": "-43400",
+            "trade_count": 74,
+            "volume": "6452772036",
+            "volume_usdc": "3642589649"
+          },
+          "rightBlock": 98782196
+        }
+      ]
+    },
+    "utcAvailable": true,
+    "utcBlockedReason": null
+  },
+  "decision": "D",
+  "eligible": false,
+  "externalHeaderContext": {
+    "checkedByThisProgram": false,
+    "curveBlockOrder": [
+      98107745,
+      98110145,
+      99833948,
+      99836348
+    ],
+    "suppliedLagSecondsAtFourBoundaryBlocks": [
+      104,
+      104,
+      2745,
+      2745
+    ],
+    "usedForAssignment": false
+  },
+  "format": "hourly-pnl-check-1",
+  "helperSha256": {
+    "chain-transfer-check.py": "94728da27a48cc9dc21a1a1c5d467082ecfdbcfb9d9aa158f20002b707c450bc",
+    "pnl-curve.py": "60187c570930012c11fb32f241eac7542069835e2ceb73a13ed1ff6f87fa21ef",
+    "positions-bridge.py": "f51a9c6756ef86197cb86e81184c8297fb6a86cc5172e3a73c979f04c973ca83"
+  },
+  "interpolated": false,
+  "limits": [
+    "An hourly grid may carry prior observations. Source-block time and grid time can differ.",
+    "The official series can aggregate a person. The logs filter one public wallet and candidate exchanges.",
+    "Module and issuer assumptions are not an independent audit of all historical deployments.",
+    "Legacy cash is separated. A bin with legacy fills has no combined nominal cash comparison.",
+    "Orders and fees are event fields. They do not establish the final payment or its attribution.",
+    "There is no exact incident curve point, valuation, correction, provider-formula or profit claim.",
+    "Log coverage and supplied daily boundary heights need independent corroboration."
+  ],
+  "logReplay": {
+    "blocksWithLogs": 93676,
+    "canonicalEmptyBatches": 155,
+    "counterpartyOrderLogsExcluded": 28218,
+    "crossFilterDuplicates": 0,
+    "decompressedDigestsVerified": true,
+    "entries": 724991,
+    "filtersChecked": 537,
+    "index": {
+      "chain": {
+        "excludedAttempts": {
+          "beyondCommonPrefix": 0,
+          "otherAttempt": 5,
+          "overlappingPilot": 1
+        },
+        "triplets": 173
+      },
+      "edges": {
+        "excludedAttempts": {
+          "beyondCommonPrefix": 0
+        },
+        "triplets": 6
+      }
+    },
+    "logsWithoutTimestamp": 0,
+    "makerOrderLogs": 93136,
+    "makerOrdersWithoutTimestamp": 0,
+    "packedDigestExternallyPinned": false,
+    "packedManifestDescendingSha256": "e87533ef0d0eac9b0234a9ff358237ab81dc4c2dcff61a4631b43fe898f8e77d",
+    "transferLegsIncludingCash": 1147769,
+    "uniqueLogs": 724991,
+    "uniqueTransactions": 112693
+  },
+  "networkRequests": 0,
+  "profit": null,
+  "programSha256": "9bb9dee1e140cb67b14617149e90b526b71d280c6a97be3804d4d88fa181133b",
+  "semantics": {
+    "axes": "sourceBlock bins by reported block. utcGrid bins by original grid epoch second.",
+    "bins": "0 and 722 are exterior bins. Offsets on the exterior are index differences, not elapsed hours.",
+    "cash": "Principal, principal plus fees on both sides, and BUY plus fee / SELL less fee.",
+    "combo": "Only v3 token high byte 3. Unknown modules remain in excludingManagerModule3.",
+    "conjunctiveFields": {
+      "countShares": [
+        "count",
+        "shares"
+      ],
+      "countSharesPlusFee": [
+        "count",
+        "shares",
+        "plusFee"
+      ],
+      "countSharesPlusFeeFeesPaid": [
+        "count",
+        "shares",
+        "plusFee",
+        "feesPaid"
+      ],
+      "countSharesPrincipal": [
+        "count",
+        "shares",
+        "principal"
+      ],
+      "countSharesPrincipalFeesPaid": [
+        "count",
+        "shares",
+        "principal",
+        "feesPaid"
+      ],
+      "countSharesSideAdjusted": [
+        "count",
+        "shares",
+        "buyPlusSellMinusFee"
+      ],
+      "countSharesSideAdjustedFeesPaid": [
+        "count",
+        "shares",
+        "buyPlusSellMinusFee",
+        "feesPaid"
+      ]
+    },
+    "convention": "Each axis independently uses (left,right]. Timestamps come from log fields.",
+    "daily": "End-date mismatch counts. Omitted daily counts are zero. unknown_ marks missing operands.",
+    "fees": "Negative cash charge compared to fees and fees_paid. Refund control uses paid less refunded.",
+    "gaps": "Unknown is null, never zero. Checked excludes unknown. Absolute P90 uses nearest rank.",
+    "maker": "One per wallet-maker log including self once. Maker field does not prove liquidity role.",
+    "residual": "Official delta minus OrderFilled candidate. Positive means official above candidate.",
+    "signAlphabet": "= exact, + above, - below, ? unknown",
+    "signPatternFieldOrder": [
+      "count",
+      "shares",
+      "principal",
+      "plusFee",
+      "buyPlusSellMinusFee",
+      "fees",
+      "feesPaid",
+      "feesPaidLessDisclosedRefund"
+    ],
+    "units": "Counts are integers. Amounts are integer micro-unit strings. Volume is in shares."
+  },
+  "sourcePin": {
+    "chain": {
+      "lines": 525,
+      "sha256": "f7d2c25004b0215efed0b2b2d7fcaf79bcd2a236564e30c4878b1345bdc5ce82"
+    },
+    "cuts": [
+      98079014,
+      98136613,
+      99806978,
+      99864577
+    ],
+    "edges": {
+      "lines": 18,
+      "sha256": "127e7d5f6dadd522f15369d561d77c82620a7b7bba04e323b5ce9628c2020da3"
+    }
+  },
+  "status": "INCOMPLETE",
+  "privateReportSha256": "a0444cb46394f478e8705d89b502ea47fbd9b95d1c5dc4ca28ce5b581c3419c6",
+  "byAxisFiles": [
+    "incident-hours-block-20261229.json",
+    "incident-hours-utc-20261229.json"
+  ]
+}

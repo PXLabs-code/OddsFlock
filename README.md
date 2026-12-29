@@ -4,7 +4,7 @@
 
 ## 核算与发布状态
 
-先查看[本轮运行复核与验收单](docs/incidents/2026-12-29-reconciliation-ops.md)和[独立核算交付索引](docs/reconciliation/README.md)。本地候选包含访客核查、订单状态、恢复演练及 VPS 压缩。线上版本仍见 [Sites 42 记录](docs/incidents/2026-12-29-independent-public.md)。公开参考收益与独立验证分开呈现。事故钱包证据不足，真实钱包登录仍阻断。
+[公开站](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/)将公开参考收益与独立核验分开呈现。事故钱包的证据仍不足以确认收益，真实钱包登录保持关闭。详见[生产预热与事故复核](docs/reconciliation/incident-recovery-20261229.md)、[独立核算交付索引](docs/reconciliation/README.md)和[发布验收记录](docs/wallet-release-checklist.md)。
 
 ## 开发
 
