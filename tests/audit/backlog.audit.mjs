@@ -6,7 +6,7 @@ import { account, activity, depth, intercept, page, strategy } from './fixtures.
 // The same 100 plans are exercised under both advertised unattended cadences.
 // No wall clock delays, real account or real feed. Each simulated owner has one source.
 test('S8: active paper plans must keep up even after the first full rotation of the queue', async (t) => {
-  const epoch = 1800000000
+  let epoch = 1800000000
   let now = epoch
   t.mock.method(Date, 'now', () => now * 1000)
   const { tick } = await import('../../src/features/portfolio/account-api.ts')
@@ -83,14 +83,20 @@ test('S8: active paper plans must keep up even after the first full rotation of 
   }
 
   const hourly = await scenario(3600, 72 * 3600, 500)
+  // The imported source keeps a real sliding request budget. Rewinding
+  // the virtual clock would still charge the preceding run's final 100 calls.
+  epoch = now + 60
   const minutely = await scenario(60, 72 * 3600, 700)
   assert.equal(minutely.dense, 0)
-  assert.ok(minutely.maxFastLag < 600 && minutely.maxSlowLag < 600)
+  for (const result of [hourly, minutely]) {
+    assert.equal(result.maxFastLag, 0)
+    assert.equal(result.maxSlowLag, 0)
+  }
   assert.equal(hourly.dense, 0, 'High-activity plans cannot resume within a 5-page replay budget')
 })
 
 test('S8b: a source ignoring either time boundary must not advance the plan, buy or spend', async (t) => {
-  const now = 1800000000
+  const now = 1800000000 + 145 * 3600
   t.mock.method(Date, 'now', () => now * 1000)
   const { scan } = await import('../../src/features/copy-trading/execution.ts')
   let attempts = 0

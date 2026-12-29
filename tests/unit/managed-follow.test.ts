@@ -29,6 +29,13 @@ type Log = {
     payload: {
       traces?: ScanTrace[]
       claim?: object
+      pulseId?: string
+      cadenceSeconds?: number
+      batch?: number
+      reads?: {
+        activity: { requests: number; sharedOk: number }
+        books: { requests: number; sharedOk: number }
+      }
       reason?: string
       retryAt?: number
       address?: string
@@ -225,7 +232,7 @@ function fixture(t: TestContext, upstreamWarnings?: unknown[][]) {
     advance(seconds = 60) {
       now += seconds
     },
-    tick: () => tick(env.DB),
+    tick: (wake?: Parameters<typeof tick>[1]) => tick(env.DB, wake),
   }
 }
 
@@ -327,14 +334,14 @@ test('tick distinguishes pending orders from an empty public page, then books a 
   const since = f.now()
   await a.ok(a.follow(0, 31))
   await a.ok(a.follow(1, 32, activity))
-  f.advance(59)
+  f.advance(19)
   await f.tick()
   const waiting = await a.log()
   assert.deepEqual(kinds(waiting), ['FOLLOW', 'FOLLOW'])
-  assert.equal(waiting.progress.due, since + 60)
+  assert.equal(waiting.progress.due, since + 20)
   assert.equal(f.network.reads.length, 0)
   f.advance(1)
-  await f.tick()
+  const pulseId = await f.tick()
   const empty = await a.log()
   assert.deepEqual(kinds(empty), ['FOLLOW', 'FOLLOW', 'CLAIMED', 'SCANNED'])
   assert.deepEqual(
@@ -348,6 +355,7 @@ test('tick distinguishes pending orders from an empty public page, then books a 
     due: f.now(),
     claimed: f.now(),
     lease: f.now() + 90,
+    pulseId,
     wake: 'server',
     wokenAt: f.now(),
     batch: 1,
@@ -381,7 +389,7 @@ test('tick distinguishes pending orders from an empty public page, then books a 
     ],
   )
   assert.equal(empty.progress.revision, 3)
-  assert.equal(empty.progress.due, f.now() + 60)
+  assert.equal(empty.progress.due, f.now() + 20)
   assert.equal(empty.progress.lease, 0)
   assert.equal(empty.progress.failures, 0)
   assert.equal(empty.progress.stopped, false)
@@ -391,7 +399,8 @@ test('tick distinguishes pending orders from an empty public page, then books a 
   assert.equal(f.network.reads.length, 1)
   const query = f.network.reads[0].searchParams
   assert.equal(query.get('user'), addr(32))
-  assert.equal(query.get('start'), String(since))
+  assert.equal(query.get('start'), String(f.now() - 300))
+  assert.equal(reference.coverageStart, since)
   assert.equal(query.get('end'), String(f.now()))
   assert.equal(f.network.books, 0)
 
@@ -441,6 +450,64 @@ test('tick distinguishes pending orders from an empty public page, then books a 
   assert.deepEqual((await a.log()).history, bought.history)
   assert.equal(replay.progress.cash, bought.progress.cash)
   assert(f.network.reads.every((url) => url.searchParams.get('user') === addr(32)))
+})
+
+test('an unattended pulse can take 100 due accounts without reusing ledger state or calling a page', async (t) => {
+  const f = fixture(t)
+  const users = Array.from({ length: 100 }, (_, i) => f.session(i + 1))
+  for (const user of users) {
+    await user.ok(user.follow(0, 30))
+    await user.ok(user.follow(1, 31, activity))
+  }
+  f.advance(20)
+  f.network.buyAt = f.now() - 1
+  const pulseId = await f.tick('paper-clock')
+  assert.match(pulseId, /^[0-9a-f-]{36}$/)
+  assert.equal(f.network.books, 1)
+  assert.equal(f.network.reads.length, 1)
+  const batches = new Set()
+  let sharedActivity = 0,
+    sharedBooks = 0
+  for (const user of users) {
+    const log = await user.log()
+    assert.deepEqual(kinds(log), ['FOLLOW', 'FOLLOW', 'CLAIMED', 'SCANNED'])
+    const [, follow, claim, scan] = log.events
+    assert.equal(follow.payload.cadenceSeconds, 20)
+    assert.equal(scan.payload.cadenceSeconds, 20)
+    assert.equal(claim.payload.pulseId, pulseId)
+    assert.deepEqual(scan.payload.claim, claim.payload)
+    batches.add(claim.payload.batch)
+    sharedActivity = Math.max(sharedActivity, scan.payload.reads!.activity.sharedOk)
+    sharedBooks = Math.max(sharedBooks, scan.payload.reads!.books.sharedOk)
+    assert.equal(log.history.length, 1)
+    assert.equal(log.history[0].entries.length, 1)
+    assert.equal(log.history[0].entries[0].action, '跟随买入')
+    assert.equal(log.progress.lease, 0)
+    assert.equal(log.progress.due, f.now() + 20)
+    assert.equal(log.progress.plans[0].warning, true)
+    assert.equal(log.progress.plans[1].checked, f.now())
+  }
+  assert.deepEqual(
+    [...batches].sort((a, b) => Number(a) - Number(b)),
+    Array.from({ length: 20 }, (_, i) => i + 1),
+  )
+  assert.equal(sharedActivity, 99)
+  assert.equal(sharedBooks, 99)
+  // A second invocation cannot claim the same revisions or reuse yesterday's cache.
+  assert.notEqual(await f.tick('paper-clock'), pulseId)
+  assert.equal(f.network.reads.length, 1)
+  f.advance(20)
+  const next = await f.tick('account-get')
+  assert.equal(f.network.reads.length, 2)
+  assert.equal(
+    f.sql
+      .prepare(
+        "SELECT count(*) AS n FROM paper_test_events WHERE kind='CLAIMED' AND json_extract(payload,'$.pulseId')=?",
+      )
+      .get(next)?.n,
+    10,
+  )
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM paper_history').get()?.n, 100)
 })
 
 test('stop revokes a live lease, preserves read access and prevents later writes or scans', async (t) => {
@@ -631,7 +698,8 @@ test('a shared discovery cooldown blocks only the public plan and resumes at the
   assert.equal(f.network.reads.length, 1)
   const query = f.network.reads[0].searchParams
   assert.equal(query.get('user'), addr(92))
-  assert.equal(query.get('start'), String(since))
+  assert.equal(query.get('start'), String(until - 300))
+  assert.equal(current.coverageStart, since)
   assert.equal(query.get('end'), String(until))
 })
 

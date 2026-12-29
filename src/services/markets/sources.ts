@@ -65,6 +65,20 @@ export async function readActivityInventory(params: URLSearchParams) {
   return (await json(response)).payload
 }
 
+// Public POST query only. A CLOB Retry-After fences this host separately
+// from activity and positions on the data API.
+export async function readBookDepth(ids: string[]) {
+  const response = await fetcher('https://clob.polymarket.com/books', {
+    method: 'POST',
+    cache: 'no-store',
+    credentials: 'omit',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(ids.map((token_id) => ({ token_id }))),
+    signal: AbortSignal.timeout(8000),
+  })
+  return (await json(response)).payload
+}
+
 export async function positions(user: string) {
   const limit = 250
   const result = await poly.read(
@@ -100,9 +114,13 @@ const ranking = 'https://predict.olas.network/api/leaderboard?'
 const gamma = 'https://gamma-api.polymarket.com/markets?'
 
 // Only server-owned, fixed URLs and read-only GraphQL documents. No client headers forwarded.
-const cache = new Map<string, { until: number; pending: Promise<unknown> }>()
+type Receipt = { payload: unknown; at: number }
+const cache = new Map<string, { until: number; pending: Promise<Receipt> }>()
 let active = 0
 async function request(url: string, body?: string): Promise<unknown> {
+  return (await requestReceipt(url, body)).payload
+}
+async function requestReceipt(url: string, body?: string): Promise<Receipt> {
   const key = url + (body ?? '')
   const hit = cache.get(key)
   if (hit && hit.until > Date.now()) return hit.pending
@@ -117,7 +135,7 @@ async function request(url: string, body?: string): Promise<unknown> {
     signal: AbortSignal.timeout(9000),
   })
     .then(json)
-    .then((r) => r.payload)
+    .then(({ payload }) => ({ payload, at: Math.floor(Date.now() / 1000) }))
     .catch((e) => {
       cache.delete(key)
       throw e
@@ -324,9 +342,9 @@ function slug(raw: unknown) {
   return typeof raw === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,240}$/.test(raw) ? raw : undefined
 }
 type Quote = Pick<Fill, 'asset' | 'mark' | 'payout' | 'eventSlug' | 'marketSlug'> &
-  Partial<Pick<Fill, 'outcome' | 'title'>>
+  Partial<Pick<Fill, 'outcome' | 'title' | 'condition'>> & { observedAt?: number }
 
-export function marks(raw: unknown, tokens: string[], agent = false) {
+export function marks(raw: unknown, tokens: string[], agent = false, settledCondition = false) {
   check(Array.isArray(raw) && raw.length <= 100)
   const map = new Map<string, Quote>()
   const ambiguous = new Set<string>()
@@ -383,6 +401,10 @@ export function marks(raw: unknown, tokens: string[], agent = false) {
         ...(agent ? { asset: String(id) } : {}),
         mark,
         payout: resolved ? mark : null,
+        ...(settledCondition &&
+          resolved &&
+          typeof m.conditionId === 'string' &&
+          /^0x[0-9a-f]{64}$/.test(condition) && { condition }),
         ...(eventSlug && { eventSlug }),
         ...(marketSlug && { marketSlug }),
         ...(agent && { title: label(m.question), outcome: label(outcomes?.[i]) }),
@@ -392,7 +414,12 @@ export function marks(raw: unknown, tokens: string[], agent = false) {
   return map
 }
 // Gamma excludes closed markets by default. Query only the outstanding IDs again.
-export async function quotes(ids: string[], agent = false, checkpoint?: () => Promise<void>) {
+export async function quotes(
+  ids: string[],
+  agent = false,
+  checkpoint?: () => Promise<void>,
+  settledCondition = false,
+) {
   const prices = new Map<string, Quote>()
   const keys = [...new Set(ids)]
   for (let i = 0; i < keys.length; i += 25) {
@@ -404,8 +431,13 @@ export async function quotes(ids: string[], agent = false, checkpoint?: () => Pr
       const query = new URLSearchParams({ limit: '50' })
       if (closed) query.set('closed', 'true')
       for (const id of missing) query.append(agent ? 'condition_ids' : 'clob_token_ids', id)
-      const data = await request(gamma + query)
-        .then((v) => marks(v, missing, agent))
+      const data = await requestReceipt(gamma + query)
+        .then(({ payload, at }) => {
+          const prices = marks(payload, missing, agent, settledCondition)
+          // A cache hit cannot turn an older settlement into new evidence.
+          if (settledCondition) for (const q of prices.values()) q.observedAt = at
+          return prices
+        })
         .catch(() => null)
       if (!data) break
       for (const [id, v] of data) prices.set(id, v)

@@ -5,6 +5,7 @@ import { seconds } from '@/services/cache/store'
 import type { Wire } from '@/features/reconciliation/publications'
 import { maxTapeRows, type Tape } from '@/features/reconciliation/signals'
 import { maxReplayPages } from './backlog'
+import type { InventoryProof } from './sale-evidence'
 import {
   silentDecisions,
   type Lot,
@@ -48,6 +49,7 @@ const reasons = [
 type Reason = (typeof reasons)[number] | 'SOURCE_ERROR' | 'SCAN_ERROR' | 'MISSING_BOOK'
 export type BookIssue = 'ERROR' | 'STALE' | 'INVALID' | 'TIMEOUT'
 type Event = {
+  inventoryProof?: InventoryProof
   sourceRef: string | null
   sourceAt: number
   side: Fill['side']
@@ -316,6 +318,12 @@ export class PlanTrace {
     if (q && (q.payout !== null || fill.payout !== null)) event.result = 'SETTLED'
   }
 
+  inventory(fill: Fill, proof: InventoryProof) {
+    const event = this.sampled.get(fill.id)
+    if (event) event.inventoryProof = proof
+    if (proof.kind === 'UNOBSERVED') this.block(Error('INVENTORY_UNOBSERVED'))
+  }
+
   decision(fill: Fill, reason: SilentDecision) {
     const event = this.sampled.get(fill.id)
     if (event && silentDecisions.includes(reason)) event.result = reason
@@ -355,6 +363,10 @@ export class TraceBatch {
 
   readonly decision = (plan: Strategy, fill: Fill, reason: SilentDecision) => {
     this.byTarget.get(key(plan.target))?.decision(fill, reason)
+  }
+
+  inventory(plan: Strategy, fill: Fill, proof: InventoryProof) {
+    this.byTarget.get(key(plan.target))?.inventory(fill, proof)
   }
 
   bookError(assets: string[], status?: number, error?: unknown) {

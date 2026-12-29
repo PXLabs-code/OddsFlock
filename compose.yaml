@@ -47,7 +47,7 @@ services:
     volumes:
       - ./scripts/paper-clock.mjs:/app/paper-clock.mjs:ro
       - ./scripts/task-origin.mjs:/app/task-origin.mjs:ro
-    command: ["sh", "-c", "while true; do node /app/paper-clock.mjs; sleep 60; done"]
+    command: ["node", "/app/paper-clock.mjs", "--serve"]
 
   check:
     profiles: [tools]

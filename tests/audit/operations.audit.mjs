@@ -59,9 +59,10 @@ test('S1: 30 virtual days of hourly clock pulses for 100 due accounts with open 
     )
     .first()
   console.log('S1 virtual days', { reads, unvisitedAfterFirstPulse: unvisited, ...counts })
-  assert.equal(unvisited, 90)
-  assert.equal(reads, 7200)
-  assert.deepEqual([counts.low, counts.high, counts.failures, counts.leases], [72, 72, 0, 0])
+  assert.equal(unvisited, 0)
+  // Each invocation visits all 100 owners but needs one book for the shared asset.
+  assert.equal(reads, 720)
+  assert.deepEqual([counts.low, counts.high, counts.failures, counts.leases], [720, 720, 0, 0])
   assert.equal((await db.prepare('PRAGMA integrity_check').first()).integrity_check, 'ok')
 })
 

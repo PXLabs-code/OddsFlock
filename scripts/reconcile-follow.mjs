@@ -6,6 +6,7 @@ import { lstatSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
+import { reconcileClock } from './reconcile-clock.mjs'
 
 const orders = 'orders-v1',
   activity = 'public-activity-v1'
@@ -77,20 +78,77 @@ const silent = new Set([
   'ZERO_DESIRED',
 ])
 const claimKey = (c) => [c.revision, c.claimed, c.due, c.lease].join('/')
-const wakeFields = ['wake', 'wokenAt', 'batch']
+const wakeFields = ['wake', 'wokenAt', 'batch', 'pulseId']
+const uuid = (v) =>
+  typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v)
 function validWake(claim) {
   if (!wakeFields.some((k) => Object.hasOwn(claim, k))) return true
+  const current = Object.hasOwn(claim, 'pulseId')
+  if (current && (!uuid(claim.pulseId) || claim.due > claim.wokenAt)) return false
   return (
     ['paper-clock', 'account-get', 'server'].includes(claim.wake) &&
     second(claim.wokenAt) &&
     claim.wokenAt <= claim.claimed &&
     natural(claim.batch) &&
     claim.batch >= 1 &&
-    claim.batch <= 5
+    claim.batch <= (current && claim.wake !== 'account-get' ? 20 : 5)
   )
 }
 const check = (v) => {
   if (!v) throw Error('INVALID_EXPORT')
+}
+
+// Validate the server's proof summary against source time, independently
+// exported quantity and the exact ledger row. The offline report does not
+// promote a proof digest into independent RPC or order-tape verification.
+function validProof(proof, event, t, claim, row, observed) {
+  if (!proof || event.side !== 'SELL' || t.feed !== 'wallet-activity') return false
+  const keys = (fields) => Object.keys(proof).sort().join(' ') === fields
+  if (proof.kind === 'UNOBSERVED')
+    return (
+      keys('kind reason') &&
+      ['BUDGET', 'COOLDOWN', 'TIMEOUT', 'UNFINALIZED', 'INVALID', 'UNAVAILABLE', 'NO_BOOK'].includes(
+        proof.reason,
+      ) &&
+      t.status !== 'SCANNED' &&
+      !row
+    )
+  if (proof.kind === 'SETTLED')
+    return (
+      keys('kind payout') &&
+      natural(proof.payout) &&
+      proof.payout <= 1e6 &&
+      event.book === 'SETTLED' &&
+      event.quoteAt >= event.sourceAt &&
+      !row
+    )
+  return (
+    proof.kind === 'POLYGON' &&
+    keys(
+      'block blockAfter blockAt digest finalized issuer kind observedAt orderIndex sourceBefore sourceShares txIndex witnesses',
+    ) &&
+    ['ctf', 'manager'].includes(proof.issuer) &&
+    second(proof.block) &&
+    proof.blockAt === event.sourceAt &&
+    natural(proof.txIndex) &&
+    natural(proof.orderIndex) &&
+    natural(proof.finalized) &&
+    proof.finalized > proof.block &&
+    second(proof.observedAt) &&
+    proof.observedAt >= Math.max(claim.wokenAt ?? claim.claimed, event.sourceAt) &&
+    proof.observedAt <= t.finishedAt &&
+    proof.witnesses === 2 &&
+    natural(proof.sourceShares) &&
+    proof.sourceShares > 0 &&
+    natural(proof.sourceBefore) &&
+    proof.sourceBefore >= proof.sourceShares &&
+    natural(proof.blockAfter) &&
+    ref(proof.digest) &&
+    (!observed || proof.sourceShares === observed.size) &&
+    (!row ||
+      !fills.has(outcomes.get(row.action)) ||
+      (row.sourceBefore === proof.sourceBefore && row.sourceShares === proof.sourceShares))
+  )
 }
 
 function observations(packets) {
@@ -423,6 +481,7 @@ function newPlan(s, p, observer) {
     transport = {},
     nonCommitReasons = {}
   const inventory = { reads: 0, pages: 0, rows: 0, complete: 0 }
+  const saleProofs = {}
   let latestRetryAt = null
   const publicFeed = p.feed === activity
   let checked = p.since,
@@ -594,6 +653,22 @@ function newPlan(s, p, observer) {
     }
     for (const event of t.events) {
       const { sourceRef, sourceAt, side } = event
+      if (Object.hasOwn(event, 'inventoryProof')) {
+        const proof = event.inventoryProof
+        if (
+          !validProof(
+            proof,
+            event,
+            t,
+            e.payload.claim,
+            rowByRef.get(sourceRef)?.[0],
+            observer?.refs.get(sourceRef),
+          )
+        )
+          errors.add('SALE_PROOF')
+        else if (commit)
+          add(saleProofs, proof.kind === 'UNOBSERVED' ? 'UNOBSERVED_' + proof.reason : proof.kind)
+      }
       if (!ref(sourceRef)) {
         if (sourceRef !== null) errors.add('INVALID_TRACE_SOURCE')
         else if (commit) gaps.add('UNIDENTIFIED_EVENT')
@@ -891,6 +966,7 @@ function newPlan(s, p, observer) {
       books,
       transport,
       inventory,
+      saleProofs,
       latestRetryAt,
       truncated,
       newRows,
@@ -1037,7 +1113,15 @@ function account(s, observations) {
       }
     }
     if (a.revision !== revision + 1) gaps.add('REVISION_GAP')
-    if (a.due !== recorded + 60) errors.add('DUE')
+    // Legacy receipts predate explicit cadence. Managed plans never
+    // pause during the run, so a new receipt always has active wallets.
+    const current = Object.hasOwn(a, 'cadenceSeconds')
+    if (
+      (current && a.cadenceSeconds !== 20) ||
+      (kind === 'SCANNED' && current !== Object.hasOwn(a.claim, 'pulseId')) ||
+      a.due !== recorded + (current ? 20 : 60)
+    )
+      errors.add('DUE')
     revision = a.revision
     due = a.due
     check(Array.isArray(a.plans) && natural(a.entries))
@@ -1193,7 +1277,8 @@ function summarize(plans, channel) {
     reasons = {},
     actions = {},
     silentReasons = {},
-    transport = {}
+    transport = {},
+    saleProofs = {}
   for (const p of plans) {
     add(states, p.state)
     for (const event of p.events) if (event.fillTiming) timings.push(event.fillTiming)
@@ -1201,6 +1286,7 @@ function summarize(plans, channel) {
     for (const [k, n] of Object.entries(p.actions)) add(actions, k, n)
     for (const [k, n] of Object.entries(p.silentReasons)) add(silentReasons, k, n)
     for (const [k, n] of Object.entries(p.transport)) add(transport, k, n)
+    for (const [k, n] of Object.entries(p.saleProofs)) add(saleProofs, k, n)
   }
   const delays = plans
     .flatMap((p) => p.events.map((e) => e.delaySeconds))
@@ -1257,10 +1343,12 @@ function summarize(plans, channel) {
     reasons,
     actions,
     transport,
+    saleProofs,
   }
 }
 
-export function reconcileFollow(client, observer) {
+/** @param {object[]} [clock] Anonymous clock service records for the same run. */
+export function reconcileFollow(client, observer, clock) {
   const { slots, pulse204 } = collect(client)
   const packets = observations(observer)
   const results = slots.map((s) => account(s, packets))
@@ -1280,6 +1368,7 @@ export function reconcileFollow(client, observer) {
     scope: 'PAPER_ONLY',
     timeUnit: 'epoch_seconds',
     pulse204,
+    ...(clock ? { clock: reconcileClock(clock, slots, client) } : {}),
     denominators: {
       accounts: size,
       plans: size * 2,
@@ -1335,12 +1424,16 @@ function load(path) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    check(process.argv.length === 4)
+    check([4, 5].includes(process.argv.length))
     const client = load(process.argv[2]),
-      observer = load(process.argv[3])
-    const report = reconcileFollow(client.lines, observer.lines)
+      observer = load(process.argv[3]),
+      clock = process.argv.length === 5 ? load(process.argv[4]) : undefined
+    const report = reconcileFollow(client.lines, observer.lines, clock?.lines)
     console.log(
-      JSON.stringify({ ...report, sha256: { client: client.sha256, observer: observer.sha256 } }),
+      JSON.stringify({
+        ...report,
+        sha256: { client: client.sha256, observer: observer.sha256, clock: clock?.sha256 },
+      }),
     )
   } catch {
     console.log(JSON.stringify({ error: 'INVALID_EXPORT' }))

@@ -26,7 +26,14 @@ import {
   type Receipt,
   type Session,
 } from './test-audit'
-import { scan, quoteLifetime, type ScanTrace, type SignalHead } from '@/features/copy-trading/execution'
+import {
+  createScanBatch,
+  scan,
+  quoteLifetime,
+  type ScanBatch,
+  type ScanTrace,
+  type SignalHead,
+} from '@/features/copy-trading/execution'
 
 type Stored = {
   owner: string
@@ -130,7 +137,10 @@ async function store(
   assertLedger(a)
   const id = crypto.randomUUID(),
     now = seconds()
-  const due = a.plans.some((p) => !p.paused) || a.lots.length ? now + 60 : 0
+  // Leave two more opportunities to observe an active wallet within a minute.
+  // Risk-only and agent scans keep their existing cadence.
+  const cadenceSeconds = a.plans.some((p) => !p.paused && p.target.source === 'wallet') ? 20 : 60
+  const due = a.plans.some((p) => !p.paused) || a.lots.length ? now + cadenceSeconds : 0
   const json = JSON.stringify(a)
   if (encoder.encode(json).length > 1400000) throw Error('FULL')
   const ops = [
@@ -170,6 +180,7 @@ async function store(
           ...receipt.payload,
           revision: row.revision + 1,
           due,
+          cadenceSeconds,
           entries: entries.length,
           ...ledgerTotals(a),
           plans: planState(a),
@@ -183,24 +194,32 @@ async function store(
 // Only previously authorized plans, selected by server time. Neither the
 // caller nor the scheduler supplies an account, a signal, or an execution price.
 type Wake = 'paper-clock' | 'account-get' | 'server'
+type Trigger = { wake: Wake; wokenAt: number; batch: number; pulseId: string }
 export async function tick(db: Database, wake: Wake = 'server') {
   const wokenAt = seconds()
+  const pulseId = crypto.randomUUID()
   const deadline = Date.now() + 15000
+  // Bound resident portfolios, total work, and the cost of a visitor wake.
+  // Never claim a future batch before all writes in the current one finish.
+  const visitor = wake === 'account-get'
+  const width = visitor ? 2 : 5
+  const groups = new Map<string, ScanBatch>()
   let failed = 0,
     checked = 0,
     delayed = 0
-  for (let batch = 0; batch < 5 && Date.now() < deadline; batch++) {
-    const progress = await scanDue(db, { wake, wokenAt, batch: batch + 1 })
+  for (let batch = 1; batch <= (visitor ? 5 : 20) && Date.now() < deadline; batch++) {
+    const progress = await scanDue(db, { wake, wokenAt, batch, pulseId }, width, groups)
     failed += progress.failed
     checked += progress.checked
     delayed += progress.delayed
-    if (progress.checked < 2) break
+    if (progress.checked < width) break
   }
-  // No private ids or upstream payloads in logs or in the public clock response.
+  // Only a fresh correlation id is exposed by the public clock.
   if (failed || delayed) console.warn('Paper scan incomplete', { checked, failed, delayed })
+  return pulseId
 }
 const leaseSeconds = 90
-async function scanDue(db: Database, trigger: { wake: Wake; wokenAt: number; batch: number }) {
+async function scanDue(db: Database, trigger: Trigger, width: number, groups: Map<string, ScanBatch>) {
   const now = seconds()
   let failed = 0,
     delayed = 0
@@ -209,12 +228,13 @@ async function scanDue(db: Database, trigger: { wake: Wake; wokenAt: number; bat
       `UPDATE paper_accounts SET lease=? WHERE owner IN
  (SELECT owner FROM paper_accounts WHERE due>0 AND due<=? AND lease<=?
     AND (owner NOT LIKE 'test:%' OR ${liveTest})
-    ORDER BY (owner LIKE 'test:%'),due,owner LIMIT 2)
- RETURNING owner,portfolio,revision,failures,lease,due`,
+    ORDER BY (owner LIKE 'test:%'),due,owner LIMIT ?)
+ RETURNING owner,portfolio,revision,failures,lease,due,
+    (SELECT t.run FROM paper_test_accounts t WHERE t.owner=paper_accounts.owner) AS cohort`,
     )
-    .bind(now + leaseSeconds, now, now, now)
-    .all<Stored>()
-  await Promise.all(
+    .bind(now + leaseSeconds, trigger.wokenAt, now, now, width)
+    .all<Stored & { cohort: string | null }>()
+  const outcomes = await Promise.allSettled(
     rows.results.map(async (row) => {
       // A lease deadline is unique for this revision. A later claimant can
       // only acquire after expiry and receives a strictly greater deadline.
@@ -232,6 +252,10 @@ async function scanDue(db: Database, trigger: { wake: Wake; wokenAt: number; bat
         row.lease = next.lease
       }
       const traces: ScanTrace[] | undefined = dedicated(row.owner) ? [] : undefined
+      // Isolate test-run statistics from other runs and ordinary accounts.
+      const scope = traces ? (row.cohort ?? row.owner) : 'regular'
+      const reads = groups.get(scope) ?? createScanBatch(!!traces)
+      if (groups.size < 4) groups.set(scope, reads)
       // Record only which server path woke this batch. No request, caller,
       // or session identity is retained or accepted from the client.
       const claim = { revision: row.revision, due: row.due, claimed: now, lease: row.lease, ...trigger }
@@ -253,7 +277,7 @@ async function scanDue(db: Database, trigger: { wake: Wake; wokenAt: number; bat
         assertLedger(a)
         if (!traces && a.plans.some((p) => p.activityVersion)) throw Error('TEST_DISABLED')
         const guards: SignalHead[] = []
-        const entries = await scan(a, undefined, renew, db, guards, traces)
+        const entries = await scan(a, undefined, renew, db, guards, traces, reads)
         await renew()
         const committed = await store(
           db,
@@ -262,7 +286,7 @@ async function scanDue(db: Database, trigger: { wake: Wake; wokenAt: number; bat
           entries,
           undefined,
           guards,
-          traces && { kind: 'SCANNED', payload: { claim, traces } },
+          traces && { kind: 'SCANNED', payload: { claim, traces, reads: reads.stats() } },
         )
         if (!committed && (guards.length || traces)) throw Error('SIGNAL_OR_ACCOUNT_CHANGED')
         if (committed && a.plans.some((p) => p.warning)) delayed++
@@ -285,12 +309,19 @@ async function scanDue(db: Database, trigger: { wake: Wake; wokenAt: number; bat
               `INSERT INTO paper_test_events(owner,recorded,kind,payload)
             SELECT owner,?,CASE WHEN changes()=1 THEN 'FAILED' ELSE 'LOST' END,? FROM paper_test_accounts WHERE owner=?`,
             )
-            .bind(at, encodeReceipt({ claim, retryAt, reason: scanFailure(e), traces }), row.owner),
+            .bind(
+              at,
+              encodeReceipt({ claim, retryAt, reason: scanFailure(e), traces, reads: reads.stats() }),
+              row.owner,
+            ),
         ])) as { results: unknown[] }[]
         if (released.results.length) failed++
       }
     }),
   )
+  // Surface a database outage after the remaining owners finish releasing
+  // their leases. A 503 is never interpreted as a successful empty tick.
+  if (outcomes.some((r) => r.status === 'rejected')) throw Error('SCAN_WRITE')
   return { checked: rows.results.length, failed, delayed }
 }
 

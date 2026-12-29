@@ -293,13 +293,16 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (running) return
     running = true
     try {
-      if (!(await dispatch(new Request(origin + '/api/paper-clock/'))).ok) throw Error()
+      const response = await dispatch(new Request(origin + '/api/paper-clock/'))
+      const pulseId = response.headers.get('x-oddsflock-pulse')
+      if (response.status !== 204 || !pulseId) throw Error()
+      console.log(JSON.stringify({ event: 'clock_result', at: Date.now(), pulseId, ok: true }))
     } catch {
-      console.warn('Scheduled check failed')
+      console.warn(JSON.stringify({ event: 'clock_result', at: Date.now(), ok: false }))
     } finally {
       running = false
     }
   }
-  setInterval(check, 60000).unref()
+  setInterval(check, 5000).unref()
   void check()
 }

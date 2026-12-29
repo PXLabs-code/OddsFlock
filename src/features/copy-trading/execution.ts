@@ -14,7 +14,16 @@ import {
   quoteLifetime,
 } from '@/features/copy-trading/engine'
 import { getActivityInventory } from './activity-inventory'
-import { walletPage, agentPage, quotes, retryAfter } from '@/services/markets/sources'
+import { missing, type InventoryProof } from './sale-evidence'
+import { saleReader } from './sale-polygon'
+import {
+  walletPage,
+  agentPage,
+  quotes,
+  retryAfter,
+  readActivityInventory,
+  readBookDepth,
+} from '@/services/markets/sources'
 import { json } from '@/services/polymarket/source'
 import { toMicro } from '@/lib/metrics'
 import { unique } from '@/features/copy-trading/simulation'
@@ -24,9 +33,11 @@ import { load, type Stored } from '@/features/reconciliation/publications'
 import { ticket, validTape, tapeAfter } from '@/features/reconciliation/signals'
 import { orderWarning, requireCoverage } from './signal-readiness'
 import { type PlanTrace, type ScanTrace, TraceBatch } from './scan-trace'
+import type { BookObservation, InventoryPage, ScanBatch } from './scan-batch'
 export type { ScanTrace } from './scan-trace'
+export { createScanBatch, type ScanBatch } from './scan-batch'
 
-async function publicData(url: string, body?: string, failed?: (status: number) => void) {
+async function publicData(url: string, body?: string) {
   const response = await fetch(url, {
     method: body ? 'POST' : 'GET',
     headers: body ? { 'Content-Type': 'application/json' } : { Accept: 'application/json' },
@@ -36,50 +47,72 @@ async function publicData(url: string, body?: string, failed?: (status: number) 
     cache: 'no-store',
     signal: AbortSignal.timeout(8000),
   })
-  if (!response.ok) failed?.(response.status)
   return (await json(response)).payload
 }
 
 type Checkpoint = () => Promise<void>
-async function inventory(user: string, checkpoint?: Checkpoint, trace?: PlanTrace) {
+function httpStatus(error: unknown) {
+  const code = error instanceof Error && 'upstreamHttp' in error ? error.upstreamHttp : null
+  return typeof code === 'number' && Number.isInteger(code) && code >= 300 && code <= 599
+    ? code
+    : undefined
+}
+
+async function legacyPage(params: URLSearchParams, guarded: boolean): Promise<InventoryPage> {
+  const result = (
+    guarded
+      ? await readActivityInventory(params)
+      : await publicData('https://data-api.polymarket.com/v2/positions?' + params)
+  ) as {
+    data: Array<{ proxy_wallet: string; token_id: string; current_size: number }>
+    pagination: { has_more?: boolean; next_cursor: string | null }
+  }
+  if (!Array.isArray(result.data) || result.data.length > 250) throw Error('INVENTORY')
+  const rows: InventoryPage['rows'] = []
+  const user = params.get('user')
+  for (const r of result.data) {
+    if (
+      r.proxy_wallet.toLowerCase() !== user ||
+      !Number.isFinite(r.current_size) ||
+      r.current_size < 0 ||
+      typeof r.token_id !== 'string' ||
+      !/^[1-9]\d{0,89}$/.test(r.token_id)
+    )
+      throw Error('INVENTORY')
+    rows.push([r.token_id, toMicro(r.current_size)])
+  }
+  const { next_cursor: next, has_more: more } = result.pagination
+  if (
+    (more !== undefined && more !== !!next) ||
+    (next !== null && (typeof next !== 'string' || !next || next.length > 4096 || !rows.length))
+  )
+    throw Error('INCOMPLETE')
+  return { rows, next }
+}
+
+async function inventory(
+  user: string,
+  checkpoint?: Checkpoint,
+  trace?: PlanTrace,
+  shared?: ReturnType<ScanBatch['inventory']>,
+) {
   if (trace) trace.row.inventoryStartedAt = seconds()
   const after = new Map<string, number>()
   const cursors = new Set<string>()
   const params = new URLSearchParams({ user, status: 'OPEN', limit: '250' })
   for (let i = 0; i < 5; i++) {
     await checkpoint?.()
-    const result = (await publicData(
-      'https://data-api.polymarket.com/v2/positions?' + params,
-      undefined,
-      trace ? (code) => (trace.row.inventoryHttp = code) : undefined,
-    )) as {
-      data: Array<{ proxy_wallet: string; token_id: string; current_size: number }>
-      pagination: { has_more?: boolean; next_cursor: string | null }
+    const task = shared ? shared(params, () => legacyPage(params, true)) : legacyPage(params, false)
+    const { rows, next: cursor } = await task.catch((error: unknown) => {
+      if (trace) trace.row.inventoryHttp = httpStatus(error) ?? null
+      throw error
+    })
+    for (const [token, amount] of rows) {
+      if (after.has(token)) throw Error('INVENTORY')
+      after.set(token, amount)
     }
-    if (!Array.isArray(result.data) || result.data.length > 250) throw Error('INVENTORY')
-    for (const r of result.data) {
-      if (
-        r.proxy_wallet.toLowerCase() !== user ||
-        !Number.isFinite(r.current_size) ||
-        r.current_size < 0 ||
-        typeof r.token_id !== 'string' ||
-        !/^[1-9]\d{0,89}$/.test(r.token_id) ||
-        after.has(r.token_id)
-      )
-        throw Error('INVENTORY')
-      after.set(r.token_id, toMicro(r.current_size))
-    }
-    const { next_cursor: cursor, has_more: more } = result.pagination
-    if (more !== undefined && more !== !!cursor) break
     if (cursor === null) return after
-    if (
-      typeof cursor !== 'string' ||
-      !cursor ||
-      cursor.length > 4096 ||
-      !result.data.length ||
-      cursors.has(cursor)
-    )
-      break
+    if (cursors.has(cursor)) break
     cursors.add(cursor)
     params.set('cursor', cursor)
   }
@@ -88,63 +121,107 @@ async function inventory(user: string, checkpoint?: Checkpoint, trace?: PlanTrac
 
 export { quoteLifetime }
 const fresh = (at: number) => at >= seconds() - quoteLifetime && at <= seconds() + 15
-export async function marketQuotes(ids: string[], checkpoint?: Checkpoint, trace?: TraceBatch) {
+function discardStale(book: Map<string, Quote>, trace?: TraceBatch) {
+  for (const [id, q] of book) {
+    if (q.payout === null && !fresh(q.observedAt!)) {
+      trace?.issues.set(id, 'STALE')
+      book.delete(id)
+    }
+  }
+}
+
+// Only immutable public projections enter the scheduler's read batch.
+// A malformed level on one asset cannot poison an unrelated joined asset.
+async function observeBooks(ids: string[], guarded = true) {
+  const result = new Map<string, BookObservation>()
+  let raw: unknown
+  try {
+    raw = guarded
+      ? await readBookDepth(ids)
+      : await publicData(
+          'https://clob.polymarket.com/books',
+          JSON.stringify(ids.map((token_id) => ({ token_id }))),
+        )
+  } catch (error) {
+    const issue = error instanceof Error && error.name === 'TimeoutError' ? 'TIMEOUT' : 'ERROR'
+    for (const id of ids) result.set(id, { issue, http: httpStatus(error) })
+    return result
+  }
+  if (!Array.isArray(raw)) {
+    if (raw !== null) for (const id of ids) result.set(id, { issue: 'INVALID' })
+    return result
+  }
+  const observed = new Set<string>()
+  for (const r of raw as Depth[]) {
+    if (!r || !ids.includes(r.asset_id)) continue
+    const id = r.asset_id
+    const entry = result.get(id) ?? {}
+    result.set(id, entry)
+    if (!Array.isArray(r.asks) || !Array.isArray(r.bids)) {
+      entry.issue = 'INVALID'
+      continue
+    }
+    const observedAt = bookTime(r.timestamp)
+    if (observedAt === null || !fresh(observedAt)) {
+      entry.issue = observedAt === null ? 'INVALID' : 'STALE'
+      continue
+    }
+    if (observed.has(id)) {
+      entry.issue = 'INVALID'
+      delete entry.quote
+      continue
+    }
+    observed.add(id)
+    try {
+      const asks = side(r.asks, true),
+        bids = side(r.bids, false)
+      if (asks.length && bids.length && bids[0].price > asks[0].price) {
+        entry.issue = 'INVALID'
+        continue
+      }
+      entry.quote = { asks, bids, observedAt, payout: null }
+    } catch (error) {
+      if (!guarded) throw error
+      entry.invalidLevel = true
+    }
+  }
+  return result
+}
+
+export async function marketQuotes(
+  ids: string[],
+  checkpoint?: Checkpoint,
+  trace?: TraceBatch,
+  reads?: ScanBatch,
+) {
   const assets = [...new Set(ids)]
-  const result = new Map<string, Quote>()
+  const result = new Map<string, Quote & { condition?: string }>()
   for (let i = 0; i < assets.length; i += 25) {
     await checkpoint?.()
     const batch = assets.slice(i, i + 25)
     // Never use a source trade price or a midpoint for a simulated execution.
-    const raw = await publicData(
-      'https://clob.polymarket.com/books',
-      JSON.stringify(batch.map((token_id) => ({ token_id }))),
-      trace ? (code) => trace.bookError(batch, code) : undefined,
-    ).catch((error: unknown) => {
-      trace?.bookError(batch, undefined, error)
-      return null
-    })
-    if (Array.isArray(raw)) {
-      const observed = new Set<string>()
-      for (const r of raw as Depth[]) {
-        if (!r || !batch.includes(r.asset_id)) continue
-        if (!Array.isArray(r.asks) || !Array.isArray(r.bids)) {
-          trace?.issues.set(r.asset_id, 'INVALID')
-          continue
-        }
-        const observedAt = bookTime(r.timestamp)
-        if (observedAt === null || !fresh(observedAt)) {
-          trace?.issues.set(r.asset_id, observedAt === null ? 'INVALID' : 'STALE')
-          continue
-        }
-        if (observed.has(r.asset_id)) {
-          trace?.issues.set(r.asset_id, 'INVALID')
-          result.delete(r.asset_id)
-          continue
-        }
-        observed.add(r.asset_id)
-        const asks = side(r.asks, true),
-          bids = side(r.bids, false)
-        if (asks.length && bids.length && bids[0].price > asks[0].price) {
-          trace?.issues.set(r.asset_id, 'INVALID')
-          continue
-        }
-        result.set(r.asset_id, { asks, bids, observedAt, payout: null })
-      }
-    } else if (trace && raw !== null) for (const id of batch) trace.issues.set(id, 'INVALID')
+    const rows = reads ? await reads.books(batch, observeBooks) : await observeBooks(batch, false)
+    for (const [id, row] of rows) {
+      if (row.invalidLevel) throw Error('BOOK_LEVEL')
+      if (row.http) trace?.bookError([id], row.http)
+      if (row.issue) trace?.issues.set(id, row.issue)
+      if (row.quote) result.set(id, row.quote)
+    }
     const missing = batch.filter((id) => !result.get(id)?.bids.length || !result.get(id)?.asks.length)
     if (missing.length) {
-      const marks = await quotes(missing, false, checkpoint)
+      const marks = await quotes(missing, false, checkpoint, true)
       for (const [id, mark] of marks)
-        if (mark.payout !== null)
-          result.set(id, { asks: [], bids: [], payout: mark.payout, observedAt: seconds() })
+        if (mark.payout !== null && mark.observedAt !== undefined)
+          result.set(id, {
+            asks: [],
+            bids: [],
+            payout: mark.payout,
+            observedAt: mark.observedAt,
+            ...(mark.condition && { condition: mark.condition }),
+          })
     }
   }
-  for (const [id, q] of result) {
-    if (q.payout === null && !fresh(q.observedAt!)) {
-      trace?.issues.set(id, 'STALE')
-      result.delete(id)
-    }
-  }
+  discardStale(result, trace)
   return result
 }
 
@@ -204,6 +281,7 @@ function saleInventoryScope(plan: Strategy, rows: Fill[], incoming: Set<string>)
 }
 
 const signalPages = 10
+type Candidate = Signal & { unobserved?: 'SALE' | 'TIED' }
 export type SignalHead = Pick<Stored, 'stream' | 'generation' | 'cutoff' | 'expires' | 'digest'>
 async function recent(
   plan: Strategy,
@@ -212,6 +290,7 @@ async function recent(
   remember?: (head: SignalHead) => void,
   trace?: PlanTrace,
   held?: Set<string>,
+  reads?: ScanBatch,
 ) {
   if (plan.signalVersion === 'orders-v1') {
     const wallet = plan.target.address
@@ -233,18 +312,29 @@ async function recent(
       .filter((f) => incoming.has(f.id))
       .map((fill) => ({ fill, plan, before: fill.sourceBefore }))
   }
-  const currentInventory = (scope?: ReadonlyMap<string, string>) => {
-    if (!plan.activityVersion) return inventory(plan.target.address, checkpoint, trace)
-    if (trace) trace.row.inventoryConditions = scope ? new Set(scope.values()).size : 0
-    return getActivityInventory(plan.target.address, checkpoint, trace, scope)
-  }
   const tape = await loadBacklog(plan)
   const cutoff = Math.max(plan.since, plan.checked - overlap)
   const list = tape.rows
   const cursors = new Set(tape.cursors)
   let cursor = tape.cursors.at(-1) ?? ''
-  const until = tape.until || seconds()
+  const now = seconds()
+  // A cursor always belongs to its original range. A strategy activated or
+  // checked after this tick began must never have its watermark rewound.
+  const until =
+    tape.until ||
+    (reads &&
+    plan.target.source === 'wallet' &&
+    reads.cutoff <= now &&
+    reads.cutoff >= Math.max(plan.since, plan.checked)
+      ? reads.cutoff
+      : now)
   tape.until = until
+  const currentInventory = (scope?: ReadonlyMap<string, string>) => {
+    const shared = reads?.inventory(until)
+    if (!plan.activityVersion) return inventory(plan.target.address, checkpoint, trace, shared)
+    if (trace) trace.row.inventoryConditions = scope ? new Set(scope.values()).size : 0
+    return getActivityInventory(plan.target.address, checkpoint, trace, scope, shared)
+  }
   if (trace) {
     trace.row.cutoff = until
     if (plan.target.source === 'wallet') trace.row.coverageStart = cutoff
@@ -255,7 +345,9 @@ async function recent(
     if (trace) trace.row.sourceStartedAt ??= seconds()
     const page =
       plan.target.source === 'wallet'
-        ? await walletPage(plan.target.address, cursor, false, undefined, { start: cutoff, end: until })
+        ? reads
+          ? await reads.activity(plan.target.address, cursor, cutoff, until, checkpoint)
+          : await walletPage(plan.target.address, cursor, false, undefined, { start: cutoff, end: until })
         : await agentPage(plan.target.address, cursor || until + ':0', checkpoint)
     trace?.page(page.rows, false, page.at)
     if (page.rows.length && list.length && page.rows[0].at > list.at(-1)!.at) throw Error('DENSE')
@@ -300,19 +392,31 @@ async function recent(
       : await currentInventory(scope)
   // Rebuild the source's inventory with *all* later trades, including those
   // already copied. Only the newly observed identities may hit the ledger.
-  const result = signals(plan, rows, remaining).filter((e) => incoming.has(e.fill.id))
+  const result: Candidate[] = signals(plan, rows, remaining).filter((e) => incoming.has(e.fill.id))
   // An absent public position cannot establish the seller's prior quantity.
   // No denominator is required when a sale cannot affect the user's balance:
   // no shares and no preceding buy for the same token in this batch.
   const exposure = plan.activityVersion ? new Set(held) : undefined
-  for (const { fill, before } of result) {
+  const times = new Set<string>(),
+    ties = new Set<string>()
+  if (exposure && sales)
+    for (const f of rows) {
+      const stamp = f.token + '/' + f.at
+      if (times.has(stamp)) ties.add(stamp)
+      times.add(stamp)
+    }
+  for (const signal of result) {
+    const { fill, before } = signal
     if (fill.side === 'BUY') {
       if (fill.asset) exposure?.add(fill.asset)
       continue
     }
     if (!ruleAt(plan, fill.at).rules.sync || before) continue
     if (exposure && fill.asset && !remaining?.has(fill.asset)) {
-      if (exposure.has(fill.asset)) throw Error('INVENTORY_UNOBSERVED')
+      // Defer until the same market quote used by the ledger is available.
+      // Neither the tentative cursor nor these fills are committed yet.
+      if (exposure.has(fill.asset))
+        signal.unobserved = ties.has(fill.token + '/' + fill.at) ? 'TIED' : 'SALE'
       continue
     }
     throw Error('INCOMPLETE_INVENTORY')
@@ -329,10 +433,12 @@ export function scan(
   db?: Database,
   guards?: SignalHead[],
   traces?: ScanTrace[],
+  reads?: ScanBatch,
 ) {
-  if (!traces || manual) return runScan(a, manual, checkpoint, db, guards)
+  if (!traces || manual)
+    return runScan(a, manual, checkpoint, db, guards, undefined, manual ? undefined : reads)
   const batch = new TraceBatch(traces, a.plans.length)
-  return runScan(a, manual, checkpoint, db, guards, batch).then(
+  return runScan(a, manual, checkpoint, db, guards, batch, reads).then(
     (entries) => {
       batch.finish(entries)
       return entries
@@ -351,10 +457,11 @@ async function runScan(
   db?: Database,
   guards?: SignalHead[],
   trace?: TraceBatch,
+  reads?: ScanBatch,
 ) {
   const pending = new Map<Strategy, Strategy>()
   const used = new Map<Strategy, SignalHead>()
-  const events: Signal[] = []
+  const events: Candidate[] = []
   if (!manual) {
     for (const plan of a.plans) {
       const current = trace?.start(plan)
@@ -382,7 +489,15 @@ async function runScan(
               a.lots.filter((h) => h.target === key(plan.target) && h.shares > 0).map((h) => h.asset),
             )
           : undefined
-        const incoming = await recent(next, guard, db, (head) => used.set(next, head), current, held)
+        const incoming = await recent(
+          next,
+          guard,
+          db,
+          (head) => used.set(next, head),
+          current,
+          held,
+          reads,
+        )
         if (next.backlog) {
           const previous = plan.backlog
           plan.backlog = next.backlog
@@ -419,7 +534,7 @@ async function runScan(
   const assets = manual
     ? [manual.asset]
     : [...a.lots.map((h) => h.asset), ...events.map((e) => e.fill.asset!)]
-  const book = await marketQuotes(assets, checkpoint, trace)
+  const book = await marketQuotes(assets, checkpoint, trace, reads)
   await checkpoint?.()
   for (const h of a.lots) {
     const q = book.get(h.asset)
@@ -428,6 +543,51 @@ async function runScan(
       book.delete(h.asset)
     }
   }
+  const gaps = events.filter((event) => event.unobserved)
+  if (gaps.length) {
+    const readSale = saleReader(reads, db)
+    for (const [i, event] of gaps.entries()) {
+      const { plan, fill } = event
+      const q = book.get(fill.token)
+      let proof: InventoryProof
+      if (!q) proof = missing('NO_BOOK')
+      else if (q.payout !== null) {
+        // Reuse the verified settlement, including a zero payout. This is
+        // not evidence that the source sold all of its shares.
+        if (
+          q.condition &&
+          q.condition === fill.condition &&
+          q.observedAt! >= fill.at &&
+          !a.lots.some((lot) => lot.asset === fill.token && lot.market !== q.condition)
+        )
+          proof = { kind: 'SETTLED', payout: q.payout }
+        else {
+          book.delete(fill.token)
+          proof = missing('INVALID')
+        }
+      } else if (event.unobserved === 'TIED') proof = missing('INVALID')
+      else if (!pending.has(plan)) continue
+      else {
+        await checkpoint?.()
+        const following = gaps
+          .slice(i + 1, i + 4)
+          .filter(
+            (e) => e.plan === plan && e.unobserved === 'SALE' && book.get(e.fill.token)?.payout === null,
+          )
+          .map((e) => e.fill)
+        proof = await readSale(plan.target.address, fill, following)
+      }
+      trace?.inventory(plan, fill, proof)
+      if (proof.kind === 'POLYGON') event.before = proof.sourceBefore
+      if (proof.kind === 'UNOBSERVED') {
+        pending.delete(plan)
+        plan.warning = '卖出前持仓尚未核实，保留同步位置'
+      }
+    }
+    await checkpoint?.()
+  }
+  // Neither a slow lease renewal nor independent evidence can extend a quote.
+  discardStale(book, trace)
   trace?.quotes(events, book, a.lots)
   if (manual && !book.has(manual.asset)) throw Error('NO_QUOTE')
   // Missing order books must not advance the affected strategy past unpriced fills.

@@ -1,0 +1,866 @@
+// Synthetic, exact-integer fixtures only. Never load a production wallet,
+// credential, response file or external transport.
+import assert from 'node:assert/strict'
+import { DatabaseSync } from 'node:sqlite'
+import { readFileSync } from 'node:fs'
+import { test, type TestContext } from 'node:test'
+import type { Database, Statement } from '@/database/store'
+import { candidates, topics, word, type Log } from '@/features/reconciliation/polygon'
+import { createScanBatch, marketQuotes, scan, type ScanTrace } from '@/features/copy-trading/execution'
+import {
+  bindReceipt,
+  reconstruct,
+  block as header,
+  type Sale,
+} from '@/features/copy-trading/sale-evidence'
+import { checkpointKey, saleReader } from '@/features/copy-trading/sale-polygon'
+import {
+  fingerprint,
+  loadSales,
+  saleKey,
+  saleLifetime,
+  saveSale,
+  type SavedSale,
+} from '@/features/copy-trading/sale-cache'
+import {
+  applyScan,
+  assertLedger,
+  blankAccount,
+  type Account,
+  type Strategy,
+} from '@/features/copy-trading/engine'
+import { defaults, key, unit, type Fill } from '@/types/model'
+import { addr, id } from './reconciliation-fixture'
+
+const at = 1_800_000_000
+const block = (number: number) => '0x' + number.toString(16)
+const words = (...values: (number | string | bigint)[]) =>
+  '0x' + values.map((value) => word(BigInt(value))).join('')
+const wallet = addr(814)
+function evidence(manager = false, offset = 0) {
+  const height = 300 + offset * 5
+  const time = at + offset * 8
+  const condition = manager ? (1n << 248n) + (2n << 104n) : 12n
+  const token = manager ? String(condition + 1n) : '123'
+  const sale: Sale = {
+    hash: id(902 + offset * 10),
+    token,
+    side: 'SELL',
+    at: time,
+    price: 500_000,
+    size: 10 * unit,
+    condition: id(condition),
+  }
+  const head = {
+    number: block(height),
+    timestamp: block(time),
+    hash: id(height),
+    parentHash: id(height - 1),
+    transactions: [id(901 + offset * 10), sale.hash, id(903 + offset * 10)],
+  }
+  const previous = {
+    number: block(height - 1),
+    timestamp: block(time - 2),
+    hash: id(height - 1),
+    parentHash: id(height - 2),
+  }
+  const final = {
+    number: block(height + 1),
+    timestamp: block(time + 2),
+    hash: id(height + 1),
+    parentHash: id(height),
+  }
+  const venue = manager ? candidates.v3 : candidates.v2
+  const issuer = manager ? candidates.manager : candidates.ctf
+  function move(tx: number, i: number, from: string, to: string, amount: number): Log {
+    return {
+      transactionHash: head.transactions[tx],
+      transactionIndex: block(tx),
+      blockNumber: head.number,
+      blockHash: head.hash,
+      logIndex: block(i),
+      address: issuer,
+      topics: [topics.single, words(venue), words(from), words(to)],
+      data: words(token, amount),
+      removed: false,
+    }
+  }
+  const buy = move(0, 1, addr(10), wallet, 15 * unit)
+  const sold = move(1, 3, wallet, addr(11), 10 * unit)
+  const order: Log = {
+    ...sold,
+    logIndex: block(4),
+    address: venue,
+    topics: [topics.orderV2, id(54), words(wallet), words(addr(11))],
+    data: words(1, token, 10 * unit, 5 * unit, 1000, 0, 0),
+  }
+  const redeem = move(2, 5, wallet, addr(0), 30 * unit)
+  const receipt = {
+    transactionHash: sale.hash,
+    transactionIndex: block(1),
+    blockNumber: head.number,
+    blockHash: head.hash,
+    status: '0x1',
+    logs: [sold, order],
+  }
+  const rows: unknown[] = [head, previous, [sold, redeem], [buy], id(25 * unit), id(0), id(0), id(0)]
+  const read = () => reconstruct(wallet, sale, bindReceipt(wallet, sale, receipt), rows)
+  return { sale, head, previous, final, buy, sold, order, redeem, receipt, rows, read }
+}
+
+function account(address: string, sale: Sale) {
+  const target = { source: 'wallet' as const, address, name: 'Test' }
+  const plan: Strategy = {
+    target,
+    since: at - 60,
+    checked: at - 60,
+    seen: [],
+    bursts: {},
+    paused: false,
+    activityVersion: 'public-activity-v1',
+    rules: { ...defaults('wallet'), stop: 0, take: 0, limit: 500 },
+  }
+  const a: Account = {
+    ...blankAccount(),
+    plans: [plan],
+    capital: 1000 * unit,
+    cash: 980 * unit,
+    limit: 500 * unit,
+    lots: [
+      {
+        target: key(target),
+        market: sale.condition!,
+        asset: sale.token,
+        title: 'Test',
+        outcome: 'Yes',
+        shares: 40 * unit,
+        cost: 20 * unit,
+        bid: null,
+        marked: at - 60,
+      },
+    ],
+  }
+  assertLedger(a)
+  return { a, plan }
+}
+
+test('sale quantity is reconstructed at transaction order, before a later full redemption', () => {
+  for (const manager of [false, true]) {
+    const f = evidence(manager)
+    const { sourceBefore, blockAfter } = f.read()
+    assert.equal(sourceBefore, 40 * unit)
+    assert.equal(blockAfter, 0)
+    const { a, plan } = account(wallet, f.sale)
+    const fill: Fill = {
+      ...f.sale,
+      id: 'public-sale',
+      asset: f.sale.token,
+      amount: 5 * unit,
+      title: 'Test',
+      outcome: 'Yes',
+      mark: null,
+      payout: null,
+    }
+    const [line] = applyScan(
+      a,
+      [{ plan, fill, before: sourceBefore }],
+      new Map([
+        [
+          f.sale.token,
+          { payout: null, bids: [{ price: 400_000, size: 100 * unit }], asks: [], observedAt: at + 4 },
+        ],
+      ]),
+      at + 4,
+    )
+    assert.equal(line.action, '跟随卖出')
+    assert.equal(line.sourceBefore, 40 * unit)
+    assert.equal(line.shares, 10 * unit)
+    assert.equal(line.amount, 4 * unit)
+    assert.equal(a.lots[0].shares, 30 * unit)
+    assertLedger(a)
+  }
+})
+
+test('ERC1155 batch and microshare dust are retained exactly', () => {
+  const f = evidence()
+  f.buy.topics[0] = topics.batch
+  f.buy.data = words(64, 160, 2, 456, f.sale.token, 2, 7, 15 * unit)
+  f.rows[4] = id(25 * unit + 1)
+  f.rows[5] = id(1)
+  const proof = f.read()
+  assert.equal(proof.sourceBefore, 40 * unit + 1)
+  assert.equal(proof.blockAfter, 1)
+})
+
+test('conflicting source row, order, issuer, receipt, block or either balance cannot size a sale', () => {
+  type Case = ReturnType<typeof evidence>
+  const invalid: ((f: Case) => void)[] = [
+    (f) => {
+      f.sale.side = 'BUY'
+    },
+    (f) => {
+      f.sale.token = String(1n << 256n)
+    },
+    (f) => {
+      f.sale.price = 600_000
+    },
+    (f) => {
+      f.sale.size--
+    },
+    (f) => {
+      f.sale.at--
+    },
+    (f) => {
+      f.sold.removed = true
+    },
+    (f) => {
+      f.sold.address = candidates.manager
+    },
+    (f) => {
+      f.sold.topics[2] = words(addr(88))
+    },
+    (f) => {
+      f.order.topics[2] = words(addr(88))
+    },
+    (f) => {
+      f.order.address = addr(92)
+    },
+    (f) => {
+      f.receipt.status = '0x0'
+    },
+    (f) => {
+      f.receipt.logs.pop()
+    },
+    (f) => {
+      f.receipt.logs.push({ ...f.order, logIndex: '0x5' })
+    },
+    (f) => {
+      f.receipt.logs.push({ ...f.sold, logIndex: '0x5' })
+    },
+    (f) => {
+      f.receipt.transactionIndex = '0x2'
+    },
+    (f) => {
+      f.head.parentHash = id(111)
+    },
+    (f) => {
+      f.head.transactions[1] = id(99)
+    },
+    (f) => {
+      f.rows[2] = [f.redeem]
+    },
+    (f) => {
+      f.rows[3] = []
+    },
+    (f) => {
+      f.rows[3] = [f.buy, f.buy]
+    },
+    (f) => {
+      f.rows[5] = id(1)
+    },
+    (f) => {
+      f.rows[6] = id(1)
+    },
+    (f) => {
+      f.rows[7] = '0x0'
+    },
+    (f) => {
+      f.buy.logIndex = '0x8'
+    },
+    (f) => {
+      f.redeem.transactionHash = id(77)
+    },
+    (f) => {
+      f.rows[4] = id(BigInt(Number.MAX_SAFE_INTEGER) + 1n)
+    },
+  ]
+  for (const [i, change] of invalid.entries()) {
+    const f = evidence()
+    change(f)
+    assert.throws(f.read, 'case ' + i)
+  }
+  const managed = evidence(true)
+  managed.sale.condition = id(888)
+  assert.throws(managed.read)
+})
+
+function market(t: TestContext, n: number, payout: number, conflict = false, held = true) {
+  const user = addr(n)
+  const { sale } = evidence()
+  sale.token = String(n)
+  const { a, plan } = account(user, sale)
+  if (!held) {
+    a.lots = []
+    a.cash = a.capital
+  }
+  const clock = t.mock.method(Date, 'now', () => (at + 10) * 1000)
+  const fill = {
+    proxy_wallet: user,
+    type: 'TRADE',
+    transaction_hash: sale.hash,
+    condition_id: sale.condition,
+    token_id: sale.token,
+    size: 10,
+    price: 0.5,
+    side: 'SELL',
+    timestamp: at,
+    title: 'Test',
+    outcome: 'Yes',
+  }
+  const page = [fill]
+  const quote = {
+    conditionId: conflict ? id(44) : sale.condition,
+    closed: true,
+    umaResolutionStatus: 'resolved',
+    clobTokenIds: JSON.stringify([sale.token, '4000']),
+    outcomePrices: JSON.stringify([payout, 1 - payout]),
+  }
+  const pagination = { next_cursor: null, has_more: false }
+  const books: unknown[] = []
+  let unexpected = 0
+  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+    const url = new URL(input instanceof Request ? input.url : input)
+    if (url.pathname === '/v2/activity') return Response.json({ data: page, pagination })
+    if (url.pathname === '/v2/positions') return Response.json({ data: [], pagination })
+    if (url.pathname === '/books') return Response.json(books)
+    if (url.pathname === '/markets') return Response.json([quote])
+    unexpected++
+    throw Error('Unexpected request')
+  })
+  t.after(() => assert.equal(unexpected, 0))
+  const traces: ScanTrace[] = []
+  return {
+    a,
+    plan,
+    page,
+    quote,
+    books,
+    traces,
+    clock,
+    run: () => scan(a, undefined, undefined, undefined, [], traces),
+  }
+}
+
+test('a bound resolved market with payout zero consumes a missing sale without fabricating a sale', async (t) => {
+  const { a, plan, traces, run } = market(t, 901, 0)
+  const lines = await run()
+  assert.deepEqual(
+    lines.map((l) => l.action),
+    ['结算'],
+  )
+  assert.equal(a.realized, -20 * unit)
+  assert.equal(traces[0].events[0].result, 'SETTLED')
+  assert.deepEqual(traces[0].events[0].inventoryProof, { kind: 'SETTLED', payout: 0 })
+  assert.equal(traces[0].followFills, 0)
+  assert.equal(plan.checked, at + 10)
+  assertLedger(a)
+  assert.equal((await run()).length, 0)
+  assert.equal(traces[1].newRows, 0)
+})
+
+test('settlement also resolves missing inventory after an earlier buy in the batch', async (t) => {
+  const { a, plan, page, traces, run } = market(t, 902, 1, false, false)
+  page.push({ ...page[0], side: 'BUY', timestamp: at - 10, transaction_hash: id(353) })
+  assert.deepEqual(await run(), [])
+  assert.equal(plan.checked, at + 10)
+  assert.deepEqual(
+    traces[0].events.map((e) => e.result),
+    ['SETTLED', 'SETTLED'],
+  )
+  assert.deepEqual(traces[0].events[1].inventoryProof, { kind: 'SETTLED', payout: unit })
+  assertLedger(a)
+})
+
+test('wrong settlement condition cannot consume the cursor or settle a paper lot', async (t) => {
+  const { a, plan, traces, run } = market(t, 903, 1, true)
+  assert.deepEqual(await run(), [])
+  assert.equal(plan.checked, at - 60)
+  assert.equal(a.lots[0].shares, 40 * unit)
+  assert.equal(traces[0].status, 'BLOCKED')
+  assert.deepEqual(traces[0].events[0].inventoryProof, { kind: 'UNOBSERVED', reason: 'INVALID' })
+  assertLedger(a)
+})
+
+test('a closed but unresolved market without a book is not settlement evidence', async (t) => {
+  const { a, plan, quote, traces, run } = market(t, 904, 1)
+  quote.umaResolutionStatus = 'proposed'
+  assert.deepEqual(await run(), [])
+  assert.equal(plan.checked, at - 60)
+  assert.equal(a.lots[0].shares, 40 * unit)
+  assert.equal(traces[0].reason, 'MISSING_BOOK')
+  assert.deepEqual(traces[0].events[0].inventoryProof, { kind: 'UNOBSERVED', reason: 'NO_BOOK' })
+  assertLedger(a)
+})
+
+test('a cached settlement predating the trade cannot certify the newly observed sale', async (t) => {
+  const { a, plan, traces, clock, run } = market(t, 905, 1)
+  clock.mock.mockImplementation(() => (at - 1) * 1000)
+  assert.equal((await marketQuotes(['905'])).get('905')?.observedAt, at - 1)
+  clock.mock.mockImplementation(() => (at + 10) * 1000)
+  assert.deepEqual(await run(), [])
+  assert.equal(plan.checked, at - 60)
+  assert.equal(a.lots[0].shares, 40 * unit)
+  assert.equal(traces[0].status, 'BLOCKED')
+  assert.deepEqual(traces[0].events[0].inventoryProof, { kind: 'UNOBSERVED', reason: 'INVALID' })
+  clock.mock.mockImplementation(() => (at + 31) * 1000)
+  assert.deepEqual(
+    (await run()).map((l) => l.action),
+    ['结算'],
+  )
+  assert.equal(plan.checked, at + 31)
+  assertLedger(a)
+})
+
+test('same-time activity without a demonstrated source order keeps its prior cursor', async (t) => {
+  const { a, plan, page, books, traces, run } = market(t, 906, 0)
+  page.push({ ...page[0], transaction_hash: id(354) })
+  books.push({
+    asset_id: '906',
+    timestamp: at,
+    bids: [{ price: '0.4', size: '100' }],
+    asks: [{ price: '0.5', size: '100' }],
+  })
+  assert.deepEqual(await run(), [])
+  assert.equal(plan.checked, at - 60)
+  assert.equal(a.lots[0].shares, 40 * unit)
+  assert.equal(traces[0].reason, 'INVENTORY_UNOBSERVED')
+  assert.ok(traces[0].events.every((event) => event.result === 'PLAN_BLOCKED'))
+  assertLedger(a)
+})
+
+type Mode =
+  | 'archive'
+  | 'reorg'
+  | 'finality'
+  | 'duplicate'
+  | 'runtime'
+  | 'network'
+  | 'timeout'
+  | 'cooldown'
+  | 'unbalanced'
+function transport(t: TestContext, mode: Mode) {
+  const f = evidence()
+  let ms = (at + 10) * 1000 + 501
+  t.mock.method(Date, 'now', () => ms)
+  const calls: string[] = []
+  const violations: string[] = []
+  t.mock.method(globalThis, 'fetch', async (raw: string, init: RequestInit) => {
+    const host = new URL(raw).hostname
+    const input = JSON.parse(String(init.body)) as { method: string; id: number; params: unknown[] }[]
+    calls.push(host)
+    if (
+      !['polygon.drpc.org', 'polygon-bor-rpc.publicnode.com'].includes(host) ||
+      init.method !== 'POST' ||
+      init.credentials !== 'omit' ||
+      init.redirect !== 'manual' ||
+      init.cache !== 'no-store' ||
+      !init.signal ||
+      new Headers(init.headers).has('Cookie') ||
+      new Headers(init.headers).has('Authorization') ||
+      input.length > 10 ||
+      input.some(
+        (v, i) =>
+          v.id !== i ||
+          ![
+            'eth_chainId',
+            'eth_getBlockByNumber',
+            'eth_getTransactionReceipt',
+            'eth_call',
+            'eth_getLogs',
+            'eth_getCode',
+          ].includes(v.method),
+      )
+    )
+      violations.push('request')
+    if (mode === 'cooldown') return new Response(null, { status: 429, headers: { 'Retry-After': '31' } })
+    if (mode === 'timeout') throw new DOMException('test', 'TimeoutError')
+    const other = host === 'polygon-bor-rpc.publicnode.com'
+    let results: unknown[]
+    if (input[0].method === 'eth_chainId') {
+      results = [
+        other && mode === 'network' ? '0x1' : '0x89',
+        mode === 'finality' ? f.head : f.final,
+        mode === 'reorg' && other ? { ...f.receipt, blockHash: id(60) } : f.receipt,
+      ]
+    } else if (input[1].method === 'eth_getBlockByNumber') {
+      results = [...f.rows]
+      if (mode === 'unbalanced' && other) results[5] = id(1)
+      const balance = { to: candidates.ctf, data: '0x00fdd58e' + words(wallet, f.sale.token).slice(2) }
+      if (
+        JSON.stringify(input[4].params) !== JSON.stringify([balance, f.previous.number]) ||
+        JSON.stringify(input[5].params) !== JSON.stringify([balance, f.head.number])
+      )
+        violations.push('balance height')
+    } else {
+      // Structurally valid answers from both providers are insufficient if
+      // both return deployment code that does not match the reviewed release.
+      results = [f.head, id(6), '0x01', '0x01', '0x02', '0x02']
+    }
+    return Response.json(
+      input
+        .map(({ id: i }) =>
+          mode === 'archive' && other && i === 4
+            ? { jsonrpc: '2.0', id: i, error: { code: -32602, message: 'redact fixture reason' } }
+            : { jsonrpc: '2.0', id: mode === 'duplicate' ? 0 : i, result: results[i] },
+        )
+        .reverse(),
+    )
+  })
+  t.after(() => assert.equal(violations.length, 0))
+  return {
+    f,
+    calls,
+    advance: (n: number) => {
+      ms += n
+    },
+  }
+}
+
+test('two accounts in a tick share one bounded dual-provider read and reject unpinned code', async (t) => {
+  const { f, calls } = transport(t, 'runtime')
+  const tick = createScanBatch()
+  const x = saleReader(tick),
+    y = saleReader(tick)
+  const result = await Promise.all([x(wallet, f.sale), y(wallet, { ...f.sale })])
+  for (const proof of result) assert.deepEqual(proof, { kind: 'UNOBSERVED', reason: 'INVALID' })
+  assert.equal(calls.filter((h) => h === 'polygon.drpc.org').length, 3)
+  assert.equal(calls.filter((h) => h === 'polygon-bor-rpc.publicnode.com').length, 3)
+  await y(wallet, f.sale)
+  assert.equal(calls.length, 6)
+  await x(addr(905), f.sale)
+  assert.equal(calls.length, 8)
+  assert.deepEqual(await x(addr(906), f.sale), { kind: 'UNOBSERVED', reason: 'BUDGET' })
+  assert.equal(calls.length, 8)
+})
+
+for (const [mode, reason, count] of [
+  ['network', 'INVALID', 2],
+  ['archive', 'UNAVAILABLE', 4],
+  ['unbalanced', 'INVALID', 4],
+  ['finality', 'UNFINALIZED', 2],
+  ['duplicate', 'INVALID', 2],
+  ['timeout', 'TIMEOUT', 2],
+  ['reorg', 'INVALID', 2],
+] as const)
+  test('one missing or inconsistent Polygon witness stays unobserved: ' + mode, async (t) => {
+    const { f, calls } = transport(t, mode)
+    const proof = await saleReader(createScanBatch())(wallet, f.sale)
+    assert.deepEqual(proof, { kind: 'UNOBSERVED', reason })
+    assert.equal(calls.length, count)
+  })
+
+test('a 429 stops the provider pair through its entire Retry-After window across ticks', async (t) => {
+  const { f, calls, advance } = transport(t, 'cooldown')
+  const attempt = () => saleReader(createScanBatch())(wallet, f.sale)
+  assert.deepEqual(await attempt(), { kind: 'UNOBSERVED', reason: 'COOLDOWN' })
+  assert.equal(calls.length, 2)
+  advance(30999)
+  assert.deepEqual(await attempt(), { kind: 'UNOBSERVED', reason: 'COOLDOWN' })
+  assert.equal(calls.length, 2)
+  advance(500)
+  await attempt()
+  assert.equal(calls.length, 4)
+})
+
+function store(t: TestContext) {
+  const sqlite = new DatabaseSync(':memory:')
+  t.after(() => sqlite.close())
+  sqlite.exec(readFileSync('drizzle/0003_discovery_cache.sql', 'utf8'))
+  const db: Database = {
+    prepare(sql) {
+      const query = sqlite.prepare(sql)
+      let args: (string | number)[] = []
+      const statement: Statement = {
+        bind(...values) {
+          args = values
+          return statement
+        },
+        async first<T>() {
+          return (query.get(...args) as T) ?? null
+        },
+        async all<T>() {
+          return { results: query.all(...args) as T[] }
+        },
+      }
+      return statement
+    },
+    async batch(statements) {
+      sqlite.exec('BEGIN IMMEDIATE')
+      try {
+        const result = []
+        for (const s of statements) result.push(await s.all())
+        sqlite.exec('COMMIT')
+        return result
+      } catch (e) {
+        sqlite.exec('ROLLBACK')
+        throw e
+      }
+    },
+  }
+  return { sqlite, db }
+}
+async function stage(db: Database, f: ReturnType<typeof evidence>, observedAt = at + 40) {
+  const bound = bindReceipt(wallet, f.sale, f.receipt)
+  const { sourceBefore, blockAfter } = f.read()
+  const key = await checkpointKey(wallet, f.sale)
+  const saved: SavedSale = {
+    proof: {
+      kind: 'POLYGON',
+      issuer: bound.issuer,
+      txIndex: bound.txIndex,
+      orderIndex: bound.orderIndex,
+      block: bound.height,
+      blockAt: bound.at,
+      observedAt,
+      witnesses: 2,
+      finalized: bound.height + 1,
+      sourceShares: f.sale.size,
+      sourceBefore,
+      blockAfter,
+      digest: await fingerprint(['synthetic verification', bound, f.rows]),
+    },
+    anchor: await fingerprint([header(f.head), bound]),
+  }
+  await saveSale(db, key, saved)
+  return { key, saved }
+}
+
+async function replay(t: TestContext, count = 4, warm = count) {
+  const { db, sqlite } = store(t)
+  // Public activity reads are cached by wallet and exact time window.
+  // Give distinct histories distinct windows, even with a mocked clock.
+  const start = at + 60 + count
+  let now = start
+  t.mock.method(Date, 'now', () => now * 1000)
+  const fixtures = Array.from({ length: count }, (_, i) => evidence(false, i))
+  for (const f of fixtures.slice(0, warm)) await stage(db, f)
+  const starts: number[] = []
+  const final = { number: block(322), timestamp: block(at + 35), hash: id(322), parentHash: id(321) }
+  const pagination = { next_cursor: null, has_more: false }
+  const changes = { remove: false, fork: false, alter: false, expire: false, throttle: false }
+  t.mock.method(globalThis, 'fetch', async (raw: string, init: RequestInit) => {
+    const url = new URL(raw)
+    if (url.pathname === '/v2/activity')
+      return Response.json({
+        data: fixtures
+          .map(({ sale }) => ({
+            proxy_wallet: wallet,
+            type: 'TRADE',
+            transaction_hash: sale.hash,
+            condition_id: sale.condition,
+            token_id: sale.token,
+            size: 10,
+            price: 0.5,
+            side: 'SELL',
+            timestamp: sale.at,
+            title: 'Test',
+            outcome: 'Yes',
+          }))
+          .reverse(),
+        pagination,
+      })
+    if (url.pathname === '/v2/positions') return Response.json({ data: [], pagination })
+    if (url.pathname === '/books')
+      return Response.json([
+        {
+          asset_id: '123',
+          timestamp: now,
+          bids: [{ price: '0.4', size: '100' }],
+          asks: [{ price: '0.6', size: '100' }],
+        },
+      ])
+    const calls = JSON.parse(String(init.body)) as { method: string; id: number; params: string[] }[]
+    starts.push(calls.length)
+    if (changes.throttle) return new Response(null, { status: 429, headers: { 'Retry-After': '31' } })
+    if (changes.expire) now = at + 40 + saleLifetime
+    if (calls.some(({ method }) => method === 'eth_call'))
+      return Response.json(calls.map(({ id }) => ({ id, jsonrpc: '2.0', error: { code: -32602 } })))
+    return Response.json(
+      calls.map(({ id: index, method, params }) => {
+        const other = url.hostname === 'polygon-bor-rpc.publicnode.com'
+        let result: unknown
+        if (method === 'eth_chainId') result = '0x89'
+        else if (method === 'eth_getBlockByNumber') {
+          if (params[0] === 'finalized') result = final
+          else {
+            const head = fixtures.find((f) => f.head.number === params[0])!.head
+            result = other && changes.fork ? { ...head, hash: id(88) } : head
+          }
+        } else if (method === 'eth_getTransactionReceipt') {
+          const receipt = structuredClone(fixtures.find((f) => f.sale.hash === params[0])!.receipt)
+          if (other && changes.remove) receipt.logs[0].removed = true
+          if (other && changes.alter) receipt.logs[1].topics[1] = id(888)
+          result = receipt
+        } else throw Error('unexpected RPC')
+        return { id: index, result, jsonrpc: '2.0' }
+      }),
+    )
+  })
+  const run = async () => {
+    const { a, plan } = account(wallet, fixtures[0].sale)
+    const traces: ScanTrace[] = []
+    const lines = await scan(a, undefined, undefined, db, [], traces, createScanBatch())
+    assertLedger(a)
+    return { a, plan, lines, trace: traces[0] }
+  }
+  return {
+    db,
+    sqlite,
+    fixtures,
+    run,
+    changes,
+    starts,
+    start,
+    advance: (delta: number) => {
+      now += delta
+    },
+  }
+}
+
+test('a second plan cannot consume a shared checkpoint after expiry or for another seller', async (t) => {
+  const { db, fixtures, starts, advance, start } = await replay(t, 1)
+  const tick = createScanBatch()
+  const sale = fixtures[0].sale
+  advance(at + 40 + saleLifetime - start - 1)
+  const first = await saleReader(tick, db)(wallet, sale)
+  assert.equal(first.kind, 'POLYGON')
+  assert.deepEqual(starts, [4, 4])
+  const foreign = await saleReader(tick, db)(addr(888), sale)
+  assert.deepEqual(foreign, { kind: 'UNOBSERVED', reason: 'INVALID' })
+  assert.deepEqual(starts, [4, 4, 3, 3])
+  advance(1)
+  const late = await saleReader(tick, db)(wallet, sale)
+  assert.deepEqual(late, { kind: 'UNOBSERVED', reason: 'INVALID' })
+  assert.deepEqual(starts, [4, 4, 3, 3])
+})
+
+test('throttled rechecks share only the Polygon deadline and preserve its reason for other plans', async (t) => {
+  const { db, sqlite, fixtures, changes, starts, start } = await replay(t, 2)
+  sqlite.exec("INSERT INTO discovery_cache(cache_key,retry_at) VALUES ('cooldown:polymarket',123456)")
+  changes.throttle = true
+  const tick = createScanBatch()
+  const failed = { kind: 'UNOBSERVED', reason: 'COOLDOWN' }
+  const [first, second] = fixtures.map((f) => f.sale)
+  assert.deepEqual(await saleReader(tick, db)(wallet, first, [second]), failed)
+  assert.deepEqual(await saleReader(tick, db)(wallet, second), failed)
+  assert.deepEqual(await saleReader(createScanBatch(), db)(wallet, second), failed)
+  assert.deepEqual(starts, [6, 6])
+  const deadline = sqlite.prepare('SELECT retry_at FROM discovery_cache WHERE cache_key=?')
+  assert.equal(deadline.get('cooldown:polygon:sale')?.retry_at, start + 31)
+  assert.equal(deadline.get('cooldown:polymarket')?.retry_at, 123456)
+})
+
+test('a cold tick rechecks the first two sales together and reaches a third without partial execution', async (t) => {
+  const { db, fixtures, run, starts, start, advance } = await replay(t, 3, 2)
+  const first = await run()
+  assert.deepEqual(starts, [6, 6, 3, 3, 8, 8])
+  assert.equal(first.trace.status, 'BLOCKED')
+  assert.deepEqual(
+    first.trace.events.map((e) => e.inventoryProof?.kind),
+    ['POLYGON', 'POLYGON', 'UNOBSERVED'],
+  )
+  assert.deepEqual(first.trace.events[2].inventoryProof, { kind: 'UNOBSERVED', reason: 'UNAVAILABLE' })
+  assert.equal(first.lines.length, 0)
+  assert.equal(first.a.lots[0].shares, 40 * unit)
+  assert.equal(first.plan.checked, at - 60)
+  // Supply the independently reconstructed missing sale, then start a new
+  // tick. No previously checked sale may execute twice or bypass a recheck.
+  await stage(db, fixtures[2], start)
+  advance(60)
+  const next = await run()
+  assert.deepEqual(starts, [6, 6, 3, 3, 8, 8, 8, 8])
+  assert.equal(next.trace.status, 'SCANNED')
+  assert.equal(next.lines.length, 3)
+  assert.equal(next.a.lots[0].shares, 16_875_000)
+  assert.equal(next.plan.checked, start + 60)
+})
+
+test('four persisted sales survive a cold tick only after both providers reconfirm every block and receipt', async (t) => {
+  const { sqlite, fixtures, run, starts, start, advance } = await replay(t)
+  const original = sqlite.prepare('SELECT * FROM discovery_cache ORDER BY cache_key').all()
+  const stored = JSON.stringify(original)
+  assert.equal(original.length, 4)
+  for (const v of [wallet, fixtures[0].sale.hash, fixtures[0].head.hash, fixtures[0].sale.condition!])
+    assert.equal(stored.includes(v), false)
+  for (const offset of [0, 60]) {
+    if (offset) advance(offset)
+    const { a, plan, trace, lines } = await run()
+    assert.equal(trace.status, 'SCANNED')
+    assert.equal(plan.checked, start + offset)
+    assert.equal(lines.length, 4)
+    assert.equal(a.lots[0].shares, 12_656_250)
+    for (const event of trace.events) {
+      const proof = event.inventoryProof
+      assert(proof?.kind === 'POLYGON')
+      assert.equal(proof.sourceBefore, 40 * unit)
+      assert.equal(proof.sourceShares, 10 * unit)
+      assert.equal(proof.blockAt, event.sourceAt)
+      assert.equal(proof.observedAt, start + offset)
+      assert.equal(proof.finalized, 322)
+      assert.equal(event.result, 'FOLLOW_SELL')
+    }
+  }
+  assert.deepEqual(starts, [10, 10, 10, 10])
+  assert.deepEqual(sqlite.prepare('SELECT * FROM discovery_cache ORDER BY cache_key').all(), original)
+})
+
+for (const mode of ['fork', 'alter', 'remove', 'expire'] as const)
+  test('cached evidence cannot outlive a failed dual-source confirmation: ' + mode, async (t) => {
+    const { run, changes, starts } = await replay(t, 1)
+    changes[mode] = true
+    const { a, plan, lines, trace } = await run()
+    assert.deepEqual(starts, [4, 4])
+    assert.equal(trace.status, 'BLOCKED')
+    assert.equal(trace.events[0].result, 'PLAN_BLOCKED')
+    assert.equal(plan.checked, at - 60)
+    assert.equal(a.lots[0].shares, 40 * unit)
+    assert.equal(lines.length, 0)
+  })
+
+test('sale cache binds every public fact, rejects corrupt and expired rows and leaves unrelated quotas alone', async (t) => {
+  const { db, sqlite } = store(t)
+  let now = at + 50
+  t.mock.method(Date, 'now', () => now * 1000)
+  const f = evidence()
+  const { sale } = f
+  sqlite.exec("INSERT INTO discovery_cache(cache_key,retry_at) VALUES ('cooldown:polymarket',123456)")
+  const { key: cacheKey, saved } = await stage(db, f)
+  const load = (key = cacheKey) => loadSales(db, new Map([[key, sale]]))
+  assert.equal((await load()).size, 1)
+  for (const key of [
+    await checkpointKey(addr(404), sale),
+    await saleKey('old-version', wallet, sale),
+    ...(await Promise.all(
+      [
+        { at: sale.at + 1 },
+        { side: 'BUY' as const },
+        { token: '999' },
+        { hash: id(33) },
+        { price: sale.price + 1 },
+        { size: sale.size + 1 },
+        { condition: id(341) },
+      ].map((update) => checkpointKey(wallet, { ...sale, ...update })),
+    )),
+  ])
+    assert.equal((await load(key)).size, 0)
+  sqlite
+    .prepare(
+      "UPDATE discovery_cache SET payload=replace(payload,'40000000','40000001') WHERE cache_key=?",
+    )
+    .run(cacheKey)
+  assert.equal((await load()).size, 0)
+  await saveSale(db, cacheKey, saved)
+  now = at + 40 + saleLifetime
+  assert.equal((await load()).size, 0)
+  for (let i = 0; i < 129; i++) await saveSale(db, await checkpointKey(addr(2000 + i), sale), saved)
+  assert.equal(
+    sqlite.prepare("SELECT count(*) AS n FROM discovery_cache WHERE cache_key GLOB 'sale-proof:*'").get()
+      ?.n,
+    128,
+  )
+  assert.equal(
+    sqlite.prepare("SELECT retry_at FROM discovery_cache WHERE cache_key='cooldown:polymarket'").get()
+      ?.retry_at,
+    123456,
+  )
+})

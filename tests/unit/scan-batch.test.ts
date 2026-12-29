@@ -1,0 +1,444 @@
+// Isolated transport checks. Nothing here is a production observation.
+import assert from 'node:assert/strict'
+import { beforeEach, test } from 'node:test'
+import { assertLedger, blankAccount, type Account } from '@/features/copy-trading/engine'
+import { getActivityInventory } from '@/features/copy-trading/activity-inventory'
+import { saveBacklog } from '@/features/copy-trading/backlog'
+import { createScanBatch, marketQuotes, scan, type ScanTrace } from '@/features/copy-trading/execution'
+import { TraceBatch } from '@/features/copy-trading/scan-trace'
+import { defaults, key } from '@/types/model'
+import { addr, end, id } from './reconciliation-fixture'
+
+const first = addr(101)
+const market = id(150)
+const cursor = 'private-cursor&=?'
+const trade = (user: string, timestamp = end - 10) => ({
+  proxy_wallet: user,
+  type: 'TRADE',
+  transaction_hash: id(timestamp),
+  condition_id: market,
+  token_id: '123',
+  size: 10,
+  price: 0.5,
+  side: 'SELL',
+  timestamp,
+})
+const position = (token = '123') => ({
+  proxy_wallet: first,
+  condition_id: market,
+  token_id: token,
+  current_size: 30,
+  status: 'OPEN',
+})
+const page = (data: unknown[], next: string | null = null) =>
+  Response.json({ data, pagination: { next_cursor: next, has_more: next !== null } })
+const depth = (asset_id: string, timestamp = end) => ({
+  asset_id,
+  timestamp,
+  bids: [{ size: '10', price: '0.5' }],
+  asks: [{ size: '10', price: '0.6' }],
+})
+const assets = (init: RequestInit) =>
+  (JSON.parse(String(init.body)) as { token_id: string }[]).map((r) => r.token_id)
+
+function account(since: number): Account {
+  const target = { address: first, name: 'private-name', source: 'wallet' as const }
+  return {
+    ...blankAccount(),
+    capital: 1000e6,
+    cash: 980e6,
+    limit: 500e6,
+    plans: [
+      {
+        activityVersion: 'public-activity-v1',
+        target,
+        since,
+        checked: since,
+        paused: false,
+        rules: { ...defaults('wallet'), take: 0, stop: 0, limit: 500 },
+        seen: [],
+        bursts: {},
+      },
+    ],
+    lots: [
+      {
+        target: key(target),
+        asset: '123',
+        market,
+        title: 'Local',
+        outcome: 'Yes',
+        shares: 40e6,
+        cost: 20e6,
+        bid: null,
+        marked: end - 60,
+      },
+    ],
+  }
+}
+
+let now: number
+beforeEach((t) => {
+  if (!('mock' in t)) throw Error('Expected a test context')
+  now = end
+  t.mock.method(Date, 'now', () => now * 1000)
+  t.mock.method(console, 'warn', () => {})
+  t.mock.method(globalThis, 'fetch', async () => {
+    throw Error('UNEXPECTED_REQUEST')
+  })
+})
+
+test('ten staggered scans share public reads, never mutable balances, depth, watermarks or receipts', async (t) => {
+  const calls: URL[] = []
+  t.mock.method(globalThis, 'fetch', async (input: string, init: RequestInit) => {
+    const url = new URL(input)
+    calls.push(url)
+    assert.equal(init.credentials, 'omit')
+    assert.equal(init.cache, 'no-store')
+    if (url.pathname === '/v2/activity') return page([trade(first), trade(first, end - 230)])
+    if (url.pathname === '/v2/positions') return page([position()])
+    if (url.pathname === '/books') return Response.json([depth('123')])
+    throw Error('UNEXPECTED_REQUEST')
+  })
+  const reads = createScanBatch()
+  const users = Array.from({ length: 10 }, (_, i) => account(end - 30 - 10 * i))
+  now += 3
+  const result = await Promise.all(
+    users.map(async (user) => {
+      const traces: ScanTrace[] = []
+      const entries = await scan(user, undefined, undefined, undefined, [], traces, reads)
+      return { entries, trace: traces[0] }
+    }),
+  )
+  for (const [i, { entries, trace }] of result.entries()) {
+    assert.equal(entries.length, 1)
+    assert.equal(entries[0].shares, 10e6)
+    assert.equal(entries[0].sourceBefore, 40e6)
+    assert.equal(users[i].lots[0].shares, 30e6)
+    assert.equal(users[i].plans[0].checked, end)
+    assert.equal(trace.coverageStart, end - 30 - 10 * i)
+    assert.equal(trace.cutoff, end)
+    assert.equal(trace.newRows, 1)
+    assert.equal(trace.sourceRows, 1)
+    assert.equal(trace.inventoryPages, 1)
+    assert.equal(trace.events[0].result, 'FOLLOW_SELL')
+    assertLedger(users[i])
+  }
+  assert.deepEqual(
+    calls.map((u) => u.pathname),
+    ['/v2/activity', '/v2/positions', '/books'],
+  )
+  assert.equal(calls[0].searchParams.get('end'), String(end))
+  assert.equal(calls[0].searchParams.get('start'), String(end - 300))
+  const stats = reads.stats()
+  for (const group of Object.values(stats)) {
+    assert.deepEqual(group, { requests: 1, shared: 9, sharedOk: 9, expired: 0, failed: 0 })
+  }
+  stats.activity.shared = 999
+  assert.equal(reads.stats().activity.shared, 9)
+  assert.deepEqual(await scan(users[0], undefined, undefined, undefined, [], undefined, reads), [])
+  assert.equal(users[0].lots[0].shares, 30e6)
+  assert.doesNotMatch(JSON.stringify(reads.stats()), /0x|private/)
+})
+
+test('only terminal wide pages are projected and each narrower window keeps its own inclusive boundary', async (t) => {
+  const calls: URL[] = []
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const url = new URL(input)
+    calls.push(url)
+    const user = url.searchParams.get('user')!
+    return page([trade(user), trade(user, end - 50), trade(user, end - 50)])
+  })
+  const reads = createScanBatch()
+  const a = await reads.activity(addr(102), '', end - 50, end)
+  assert.deepEqual(
+    a.rows.map((r) => r.at),
+    [end - 10, end - 50, end - 50],
+  )
+  assert.equal(a.rows[1].ambiguous, true)
+  a.rows[0].asset = 'mutated'
+  const b = await reads.activity(addr(102), '', end - 49, end)
+  assert.equal(b.rows.length, 1)
+  assert.equal(b.rows[0].asset, undefined)
+  assert.equal(b.at, a.at)
+  await reads.activity(addr(103), '', end - 49, end)
+  await reads.activity(addr(102), '', end - 80, end - 1)
+  await reads.activity(addr(102), '', end - 301, end)
+  assert.deepEqual(
+    calls.map((u) => [
+      u.searchParams.get('user'),
+      Number(u.searchParams.get('start')),
+      Number(u.searchParams.get('end')),
+    ]),
+    [
+      [addr(102), end - 300, end],
+      [addr(103), end - 300, end],
+      [addr(102), end - 80, end - 1],
+      [addr(102), end - 301, end],
+    ],
+  )
+})
+
+test('a paginated wide read falls back to exact ranges after each independent checkpoint', async (t) => {
+  const user = addr(104)
+  const calls: [number, string | null][] = []
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const p = new URL(input).searchParams
+    const start = Number(p.get('start'))
+    calls.push([start, p.get('cursor')])
+    return p.has('cursor')
+      ? page([trade(user, end - 11)])
+      : page([trade(user)], start === end - 300 ? 'wrong-cursor' : cursor)
+  })
+  const reads = createScanBatch()
+  const [bad, good] = await Promise.allSettled([
+    reads.activity(user, '', end - 50, end, async () => {
+      throw Error('LEASE_LOST')
+    }),
+    reads.activity(user, '', end - 60, end),
+  ])
+  assert.equal(bad.status, 'rejected')
+  assert.equal(good.status, 'fulfilled')
+  assert.equal(good.value.next, cursor)
+  await reads.activity(user, cursor, end - 60, end)
+  await reads.activity(user, cursor, end - 50, end)
+  assert.deepEqual(calls, [
+    [end - 300, null],
+    [end - 60, null],
+    [end - 60, cursor],
+    [end - 50, cursor],
+  ])
+  assert.equal(reads.stats().activity.failed, 0)
+})
+
+test('inventory is scoped to cutoff and filter, with per-walk checkpoints and token binding', async (t) => {
+  const requests: URL[] = []
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const url = new URL(input)
+    requests.push(url)
+    return url.searchParams.has('cursor') ? page([position('124')]) : page([position()], cursor)
+  })
+  const reads = createScanBatch()
+  const scope = new Map([
+    ['123', market],
+    ['456', id(151)],
+  ])
+  const swapped = new Map([
+    ['123', id(151)],
+    ['456', market],
+  ])
+  const read = (cutoff: number, filter?: Map<string, string>, check?: () => Promise<void>) =>
+    getActivityInventory(first, check, undefined, filter, reads.inventory(cutoff))
+  let checkpoints = 0
+  const [a, b] = await Promise.allSettled([
+    read(end, scope, async () => {
+      if (++checkpoints === 2) throw Error('LEASE_LOST')
+    }),
+    read(end, scope),
+  ])
+  assert.equal(a.status, 'rejected')
+  assert.equal(b.status, 'fulfilled')
+  assert.equal(b.value.size, 2)
+  b.value.set('123', 1)
+  assert.equal((await read(end, scope)).get('123'), 30e6)
+  await assert.rejects(read(end, swapped), /INVENTORY/)
+  assert.equal(requests.length, 2)
+  await read(end - 1, scope)
+  await read(end)
+  assert.equal(requests.length, 6)
+  assert.equal(requests[4].searchParams.has('condition'), false)
+  now += 16
+  await read(end, scope)
+  assert.equal(requests.length, 8)
+  assert.equal(reads.stats().inventory.expired, 1)
+})
+
+test('partially overlapping books share by asset, preserve original quote times and refresh expiry', async (t) => {
+  const requests: string[][] = []
+  t.mock.method(globalThis, 'fetch', async (_input: string, init: RequestInit) => {
+    const ids = assets(init)
+    requests.push(ids)
+    return Response.json(ids.map((asset) => depth(asset, asset === '2' && now === end ? end - 120 : now)))
+  })
+  const reads = createScanBatch()
+  const get = (ids: string[]) => marketQuotes(ids, undefined, undefined, reads)
+  const [a, b] = await Promise.all([get(['1', '2']), get(['2', '3'])])
+  a.get('2')!.asks[0].size = 0
+  assert.equal(b.get('2')!.asks[0].size, 10e6)
+  assert.equal(b.get('2')!.observedAt, end - 120)
+  now++
+  const c = await get(['1', '2'])
+  assert.equal(c.get('1')!.observedAt, end)
+  assert.equal(c.get('2')!.observedAt, now)
+  assert.equal(reads.stats().books.expired, 1)
+  await marketQuotes(['1'], undefined, undefined, createScanBatch())
+  assert.deepEqual(requests, [['1', '2'], ['3'], ['2'], ['1']])
+})
+
+test('bad levels do not poison other joined assets and settlement preserves a valid condition only', async (t) => {
+  const reads = createScanBatch()
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    if (input.endsWith('/books'))
+      return Response.json([depth('4'), { ...depth('5'), bids: [{ price: 'bad', size: '1' }] }])
+    return Response.json([
+      {
+        conditionId: market,
+        clobTokenIds: '["6","7"]',
+        outcomePrices: '["0","1"]',
+        closed: true,
+        umaResolutionStatus: 'resolved',
+      },
+    ])
+  })
+  const [bad, good] = await Promise.allSettled([
+    marketQuotes(['4', '5'], undefined, undefined, reads),
+    marketQuotes(['4', '6'], undefined, undefined, reads),
+  ])
+  assert.equal(bad.status, 'rejected')
+  assert.equal(good.status, 'fulfilled')
+  assert.equal(good.value.get('4')!.observedAt, end)
+  assert.equal(good.value.get('6')!.condition, market)
+  assert.equal(good.value.get('6')!.payout, 0)
+  now += 5
+  const cached = await marketQuotes(['6'], undefined, undefined, reads)
+  assert.equal(cached.get('6')!.observedAt, end)
+})
+
+test('a later activation cannot regress and a delayed checkpoint cannot extend a quote', async (t) => {
+  const reads = createScanBatch()
+  now = end + 5
+  const user = account(end + 1)
+  const traces: ScanTrace[] = []
+  let fetched = false
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const url = new URL(input)
+    if (url.pathname === '/v2/activity') {
+      assert.equal(url.searchParams.get('start'), String(end + 1))
+      assert.equal(url.searchParams.get('end'), String(end + 5))
+      return page([trade(first, end + 4)])
+    }
+    if (url.pathname === '/v2/positions') return page([position()])
+    fetched = true
+    return Response.json([depth('123', now - 120)])
+  })
+  user.lots[0].marked = end - 200
+  const checkpoint = async () => {
+    if (fetched) now++
+  }
+  assert.deepEqual(await scan(user, undefined, checkpoint, undefined, [], traces, reads), [])
+  assert.equal(traces[0].cutoff, end + 5)
+  assert.equal(traces[0].events[0].book, 'STALE')
+  assert.equal(traces[0].reason, 'MISSING_BOOK')
+  assert.equal(user.plans[0].checked, end + 1)
+  assert.equal(user.lots[0].shares, 40e6)
+})
+
+test('legacy and filtered positions keep their own page formats and never mix balances', async (t) => {
+  const reads = createScanBatch()
+  const users = [account(end - 30), account(end - 30), account(end - 30)]
+  delete users[0].plans[0].activityVersion
+  delete users[1].plans[0].activityVersion
+  const limits: string[] = []
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const url = new URL(input)
+    if (url.pathname === '/v2/activity') return page([trade(first)])
+    if (url.pathname === '/v2/positions') {
+      const limit = url.searchParams.get('limit')!
+      limits.push(limit)
+      return page([{ ...position(), current_size: limit === '250' ? 70 : 30 }])
+    }
+    return Response.json([depth('123')])
+  })
+  const results = await Promise.all(
+    users.map((user) => scan(user, undefined, undefined, undefined, [], undefined, reads)),
+  )
+  assert.deepEqual(
+    results.map(([entry]) => entry.shares),
+    [5e6, 5e6, 10e6],
+  )
+  assert.deepEqual(limits.sort(), ['1000', '250'])
+  assert.equal(reads.stats().inventory.sharedOk, 1)
+})
+
+test('a carried cursor never changes end or start and an unpublished order strategy cannot use it', async (t) => {
+  const reads = createScanBatch()
+  const a = account(end - 70)
+  a.cash = a.capital
+  a.lots = []
+  const plan = a.plans[0]
+  plan.backlog = await saveBacklog({
+    target: key(plan.target),
+    since: plan.since,
+    checked: plan.checked,
+    until: end - 20,
+    cursors: [cursor],
+    rows: [],
+  })
+  const b = structuredClone(a)
+  delete b.plans[0].activityVersion
+  b.plans[0].signalVersion = 'orders-v1'
+  const calls: URL[] = []
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    calls.push(new URL(input))
+    return page([])
+  })
+  const traces: ScanTrace[] = []
+  await scan(a, undefined, undefined, undefined, [], undefined, reads)
+  await scan(b, undefined, undefined, undefined, [], traces, reads)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].searchParams.get('cursor'), cursor)
+  assert.equal(calls[0].searchParams.get('start'), String(end - 70))
+  assert.equal(calls[0].searchParams.get('end'), String(end - 20))
+  assert.equal(plan.checked, end - 20)
+  assert.equal(traces[0].reason, 'ORDERS_PENDING')
+  assert.equal(b.plans[0].checked, end - 70)
+})
+
+test('oversized depth is shared while pending and released before a later scan', async (t) => {
+  const reads = createScanBatch()
+  let requests = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    requests++
+    const bids = Array.from({ length: 256 }, (_, i) => ({
+      price: ((i + 1) / 1000).toFixed(3),
+      size: '5',
+    }))
+    return Response.json([{ ...depth('301'), bids }])
+  })
+  const get = () => marketQuotes(['301'], undefined, undefined, reads)
+  const [a, b] = await Promise.all([get(), get()])
+  assert.equal(a.get('301')!.bids.length, 256)
+  assert.equal(b.get('301')!.bids.length, 256)
+  assert.equal(requests, 1)
+  await get()
+  assert.equal(requests, 2)
+})
+
+test('a refused read is shared only in flight, with origin-specific cooldown and no successful count', async (t) => {
+  const reads = createScanBatch()
+  const urls: string[] = []
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const url = new URL(input)
+    if (url.hostname === 'gamma-api.polymarket.com') return Response.json([])
+    urls.push(url.pathname)
+    return Response.json({}, { status: 429, headers: { 'retry-after': '20' } })
+  })
+  const traces = [new TraceBatch([], 0), new TraceBatch([], 0)]
+  await Promise.all(traces.map((trace) => marketQuotes(['8'], undefined, trace, reads)))
+  assert.ok(traces.every((trace) => trace.issues.get('8') === 'ERROR'))
+  await marketQuotes(['9'], undefined, undefined, reads)
+  const read = () => reads.activity(addr(105), '', end - 100, end)
+  await Promise.all([
+    assert.rejects(read(), /UPSTREAM_COOLDOWN/),
+    assert.rejects(read(), /UPSTREAM_COOLDOWN/),
+  ])
+  await assert.rejects(
+    getActivityInventory(first, undefined, undefined, undefined, reads.inventory(end)),
+    /UPSTREAM_COOLDOWN/,
+  )
+  assert.deepEqual(urls, ['/books', '/v2/activity'])
+  const { activity, books } = reads.stats()
+  assert.equal(activity.failed, 1)
+  assert.equal(books.shared, 1)
+  assert.equal(books.sharedOk, 0)
+  assert.equal(activity.sharedOk, 0)
+})

@@ -410,8 +410,8 @@ test('workerd enrolls a password-only test slot and commits both paper feeds, re
   const invitation = createHmac('sha256', key)
     .update(['oddsflock-test-v1', origin, run, expires, slot].join('|'))
     .digest('hex')
-  const verified = '0x' + '3'.repeat(40),
-    activity = '0x' + '4'.repeat(40)
+  const verified = '0x' + '3'.repeat(40)
+  let activity = '0x' + '4'.repeat(40)
   const requests: string[] = []
   let at = 0
   const mf = await startWorker(
@@ -540,11 +540,17 @@ test('workerd enrolls a password-only test slot and commits both paper feeds, re
   for (const p of account.plans) p.since = p.checked = at - 10
   await db.prepare('UPDATE paper_accounts SET due=1,portfolio=?').bind(JSON.stringify(account)).all()
   const wake = async () => {
-    const r = await mf.dispatchFetch(origin + '/api/paper-clock/')
+    const r = await mf.dispatchFetch(origin + '/api/paper-clock/', {
+      headers: { 'X-OddsFlock-Pulse': 'client-input' },
+    })
     assert.equal(r.status, 204)
+    assert.match(r.headers.get('Cache-Control') ?? '', /no-store/)
     assert.equal(await r.text(), '')
+    const pulseId = r.headers.get('X-OddsFlock-Pulse')
+    assert.match(pulseId ?? '', /^[0-9a-f-]{36}$/)
+    return pulseId
   }
-  await wake()
+  const pulseId = await wake()
   const report = (await api(log)).data
   assert.deepEqual(
     report.events.map((e: { kind: string }) => e.kind),
@@ -552,6 +558,9 @@ test('workerd enrolls a password-only test slot and commits both paper feeds, re
   )
   const scan = report.events.at(-1).payload
   assert.equal(scan.claim.wake, 'paper-clock')
+  assert.equal(scan.claim.pulseId, pulseId)
+  assert.equal(scan.cadenceSeconds, 20)
+  assert.equal(scan.reads.activity.requests, 1)
   assert.equal(scan.claim.batch, 1)
   assert(scan.claim.wokenAt <= scan.claim.claimed)
   assert.deepEqual(scan.claim, report.events.at(-2).payload)
@@ -591,6 +600,66 @@ test('workerd enrolls a password-only test slot and commits both paper feeds, re
   assert.equal(requests.length, 2)
   assert.equal(await db.prepare('SELECT 1 FROM paper_password_grants').first(), null)
   assert.equal(await db.prepare('SELECT 1 FROM paper_verification').first(), null)
+
+  await t.test(
+    'one anonymous Worker request covers a 100-owner D1 fixture, sharing reads and keeping separate histories',
+    async () => {
+      // This isolated integration test exercises real Worker/SQL limits. The
+      // public acceptance run never seeds state or injects an external event.
+      const sequence = 'WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<100) '
+      // Different from the preceding slot so even a same-second wake
+      // exercises a new upstream read, not the source's own HTTP cache.
+      activity = '0x' + '8'.repeat(40)
+      const portfolio = structuredClone(account)
+      portfolio.plans[1].target.address = activity
+      const synthetic = 'fedcba9876543210'
+      await db.batch([
+        db
+          .prepare(
+            sequence +
+              `INSERT INTO paper_accounts(owner,email_tag,created,portfolio,due,revision)
+        SELECT 'test:bulk-'||i,'bulk-'||i,?,?,1,2 FROM seq`,
+          )
+          .bind(at, JSON.stringify(portfolio)),
+        db
+          .prepare(
+            sequence +
+              `INSERT INTO paper_test_accounts(owner,run,slot,created,expires)
+        SELECT 'test:bulk-'||i,?,i,?,? FROM seq`,
+          )
+          .bind(synthetic, at, expires),
+      ])
+      requests.length = 0
+      const id = await wake()
+      const stats = await db
+        .prepare(
+          `
+      SELECT count(*) AS scans, count(distinct owner) AS owners,
+        max(json_extract(payload,'$.claim.batch')) AS batches,
+        max(json_extract(payload,'$.reads.activity.sharedOk')) AS shared,
+        min(json_extract(payload,'$.entries')) AS smallest
+      FROM paper_test_events WHERE kind='SCANNED' AND json_extract(payload,'$.claim.pulseId')=?`,
+        )
+        .bind(id!)
+        .first()
+      assert.deepEqual(stats, { scans: 100, owners: 100, batches: 20, shared: 99, smallest: 2 })
+      assert.deepEqual(requests, ['data-api.polymarket.com/v2/activity', 'clob.polymarket.com/books'])
+      assert.deepEqual(
+        await db
+          .prepare(
+            `
+      SELECT COUNT(DISTINCT a.owner) AS owners, COUNT(h.id) AS histories, SUM(json_array_length(h.entries)) AS entries
+      FROM paper_accounts a JOIN paper_history h USING(owner)
+      WHERE a.owner LIKE 'test:bulk-%' AND revision=3 AND failures=0 AND lease=0
+        AND json_extract(portfolio,'$.cash')=950000000`,
+          )
+          .first(),
+        { owners: 100, histories: 100, entries: 200 },
+      )
+      assert.notEqual(await wake(), id)
+      assert.equal(requests.length, 2)
+    },
+  )
 
   await t.test('test-log pages by UTF-8 payload bytes and owner without losing the tail', async () => {
     const peer = 'test:peer'

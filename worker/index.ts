@@ -109,11 +109,11 @@ const worker = {
         if (request.method !== 'GET') return empty(405)
         // Wake only due, user-authorized simulations. No account input or output.
         try {
-          await tick(env.DB, 'paper-clock')
+          const pulseId = await tick(env.DB, 'paper-clock')
+          return empty(204, { 'Cache-Control': 'no-store', 'X-OddsFlock-Pulse': pulseId })
         } catch {
           return empty(503, { 'Cache-Control': 'no-store' })
         }
-        return empty(204, { 'Cache-Control': 'no-store' })
       }
       const data = await accountApi(
         request,

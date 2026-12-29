@@ -3,6 +3,7 @@ import { seconds } from '@/services/cache/store'
 import { readActivityInventory } from '@/services/markets/sources'
 import { unit } from '@/types/model'
 import type { PlanTrace } from './scan-trace'
+import type { InventoryPage, ScanBatch } from './scan-batch'
 
 const pageSize = 1000
 const maxPages = 5
@@ -23,6 +24,48 @@ function shares(value: unknown) {
   return amount
 }
 
+// Decode only public fields, without retaining titles or other raw payloads.
+// The token-to-condition binding and cross-page checks belong to each walk.
+async function readPage(params: URLSearchParams): Promise<InventoryPage> {
+  const { data, pagination } = object(await readActivityInventory(params))
+  if (!Array.isArray(data) || data.length > pageSize) throw Error('INVENTORY')
+  const { next_cursor: next, has_more: more } = object(pagination)
+  if (
+    (more !== undefined && more !== (next !== null)) ||
+    (next !== null &&
+      (typeof next !== 'string' ||
+        !next ||
+        next.length > 4096 ||
+        /[\s\p{Cc}\p{Cs}]/u.test(next) ||
+        !data.length))
+  )
+    throw Error('INCOMPLETE_INVENTORY')
+  const user = params.get('user')
+  const filter = params.get('condition')?.split(',')
+  const rows: InventoryPage['rows'] = []
+  for (const item of data) {
+    const {
+      proxy_wallet: wallet,
+      token_id: token,
+      current_size: size,
+      status,
+      condition_id: condition,
+    } = object(item)
+    if (
+      typeof wallet !== 'string' ||
+      wallet.toLowerCase() !== user ||
+      !validToken(token) ||
+      (status !== 'OPEN' && status !== 'REDEEMABLE')
+    )
+      throw Error('INVENTORY')
+    if (filter) {
+      if (typeof condition !== 'string' || !filter.includes(condition)) throw Error('INVENTORY')
+      rows.push([token, shares(size), condition])
+    } else rows.push([token, shares(size)])
+  }
+  return { rows, next }
+}
+
 // Only for the public-activity feed of dedicated test accounts. A complete
 // walk covers the API's visible inventory, not every historical balance.
 // In particular, the API can omit inactive markets even with archives on.
@@ -31,6 +74,7 @@ export async function getActivityInventory(
   checkpoint?: () => Promise<void>,
   trace?: PlanTrace,
   scope?: ReadonlyMap<string, string>,
+  shared?: ReturnType<ScanBatch['inventory']>,
 ): Promise<Map<string, number>> {
   const row = trace?.row
   if (row) {
@@ -61,11 +105,13 @@ export async function getActivityInventory(
       conditions.add(condition)
     }
     if (!conditions.size || conditions.size > 20) throw Error('INVENTORY')
-    params.set('condition', [...conditions].join(','))
+    const ids = [...conditions]
+    params.set('condition', (shared ? ids.sort() : ids).join(','))
   }
   for (let i = 0; i < maxPages; i++) {
     await checkpoint?.()
-    const result = await readActivityInventory(params).catch((error: unknown) => {
+    const task = shared ? shared(params, () => readPage(params)) : readPage(params)
+    const { rows, next } = await task.catch((error: unknown) => {
       if (row && error instanceof Error && 'upstreamHttp' in error) {
         const code = error.upstreamHttp
         if (typeof code === 'number' && Number.isInteger(code) && code >= 100 && code <= 599)
@@ -73,41 +119,11 @@ export async function getActivityInventory(
       }
       throw error
     })
-    const { data, pagination } = object(result)
-    if (!Array.isArray(data) || data.length > pageSize) throw Error('INVENTORY')
-    const { next_cursor: next, has_more: more } = object(pagination)
-    if (
-      (more !== undefined && more !== (next !== null)) ||
-      (next !== null &&
-        (typeof next !== 'string' ||
-          !next ||
-          next.length > 4096 ||
-          /[\s\p{Cc}\p{Cs}]/u.test(next) ||
-          !data.length ||
-          seen.has(next)))
-    )
-      throw Error('INCOMPLETE_INVENTORY')
-    for (const item of data) {
-      const {
-        proxy_wallet: wallet,
-        token_id: token,
-        current_size: size,
-        status,
-        condition_id: condition,
-      } = object(item)
-      if (
-        typeof wallet !== 'string' ||
-        wallet.toLowerCase() !== user ||
-        !validToken(token) ||
-        (expected &&
-          (typeof condition !== 'string' ||
-            !conditions.has(condition) ||
-            (expected.has(token) && expected.get(token) !== condition))) ||
-        balances.has(token) ||
-        (status !== 'OPEN' && status !== 'REDEEMABLE')
-      )
+    if (next !== null && seen.has(next)) throw Error('INCOMPLETE_INVENTORY')
+    for (const [token, amount, condition] of rows) {
+      if (balances.has(token) || (expected?.has(token) && expected.get(token) !== condition))
         throw Error('INVENTORY')
-      balances.set(token, shares(size))
+      balances.set(token, amount)
     }
     if (row) {
       row.inventoryPages = i + 1

@@ -324,7 +324,12 @@ test('fill times use inclusive 60 seconds and login receipts are counted once pe
   assert.equal(out.denominators.loggedIn, 1)
   const timing = out.channels[activity].fillTiming
   assert.deepEqual(timing.sourceToRecordedSeconds, {
-    n: 2, min: 60, p50: 60, p95: 61, max: 61, within60Seconds: 1,
+    n: 2,
+    min: 60,
+    p50: 60,
+    p95: 61,
+    max: 61,
+    within60Seconds: 1,
   })
   assert.equal(timing.sourceToDiscoverySeconds.within60Seconds, 2)
   assert.equal(timing.discoveryToRecordedSeconds.n, 2)
@@ -397,7 +402,9 @@ test('failed and lost speculative fills stay separate from committed ledger and 
       claim: next,
       retryAt: start + 282,
       reason: 'LEASE_LOST',
-      traces: [{ ...f.trace, startedAt: start + 250, discoveredAt: start + 251, finishedAt: start + 251 }],
+      traces: [
+        { ...f.trace, startedAt: start + 250, discoveredAt: start + 251, finishedAt: start + 251 },
+      ],
     }),
   ]
   const progress = { ...f.progress, ...empty, plans: [f.a, f.b], revision: 3 }
@@ -601,7 +608,12 @@ test('a blocked attempt may be observed before a later checkpoint without ever b
     sourceToRecordedSeconds: 199,
   })
   assert.deepEqual(retried.channels[activity].fillTiming.discoveryToRecordedSeconds, {
-    n: 2, min: 3, p50: 3, p95: 3, max: 3, within60Seconds: 2,
+    n: 2,
+    min: 3,
+    p50: 3,
+    p95: 3,
+    max: 3,
+    within60Seconds: 2,
   })
   assert.equal(retried.channels[activity].fillTiming.sourceToDiscoverySeconds.max, 196)
   assert.equal(retried.channels[activity].fillTiming.sourceToRecordedSeconds.max, 199)
@@ -1019,6 +1031,113 @@ test('trigger fields are all present or all absent and must pair across the clai
     const report = f.audit()
     assert(report.accounts[0].errors.includes('CLAIM_TRIGGER'))
     assert(!JSON.stringify(report).includes(secret))
+  }
+})
+
+test('scheduled scans require paired IDs, bounded batches and the active wallet cadence', () => {
+  const pulseId = '11111111-1111-4444-8111-111111111111'
+  const stats = { requests: 1, shared: 2, sharedOk: 2, expired: 0, failed: 0 }
+  const reads = { activity: stats, inventory: stats, books: stats }
+  const first = (start + 199) * 1000
+  const clock = [
+    { event: 'clock_start', attempt: 1, at: first },
+    {
+      event: 'clock_result',
+      attempt: 1,
+      at: first + 5500,
+      elapsedMs: 5500,
+      skipped: 1,
+      ok: true,
+      status: 204,
+      pulseId,
+    },
+    { event: 'clock_end', at: first + 5501, missed: 1, failures: 0, attempts: 1, interrupted: false },
+  ]
+  const f = fixture()
+  Object.assign(f.claim, {
+    wake: 'paper-clock',
+    pulseId,
+    wokenAt: start + 199,
+    batch: 20,
+    due: start + 21,
+  })
+  for (const event of f.follow.slice(-2))
+    Object.assign(event.payload, { cadenceSeconds: 20, due: event.recorded + 20 })
+  Object.assign(f.scanned, { cadenceSeconds: 20, due: start + 224, reads })
+  const audit = (updates: object[] = []) =>
+    reconcileFollow([f.snapshot, f.last, ...updates], f.observer, clock)
+  const out = audit()
+  assert.deepEqual(out.accounts[0].errors, [])
+  assert.deepEqual(out.clock?.serviceErrors, [])
+  assert.equal(out.clock?.matched, 1)
+  assert.equal(out.clock?.reads.activity.sharedOk, 2)
+  for (const operation of ['pulse', 'account-get', 'confirm-session'])
+    assert(
+      audit([{ action: 'REQUEST', operation, at: first }]).clock?.serviceErrors.includes('CLIENT_WAKE'),
+    )
+  assert.equal(
+    audit([{ action: 'REQUEST', operation: 'confirm-session', at: start * 1000 - 1 }]).clock?.visits,
+    0,
+  )
+  Object.assign(f.scanned, { cadenceSeconds: 60 })
+  assert(audit().accounts[0].errors.includes('DUE'))
+  Object.assign(f.claim, { batch: 21 })
+  assert(audit().accounts[0].errors.includes('CLAIM_TRIGGER'))
+  Object.assign(f.claim, { batch: 6, wake: 'account-get' })
+  assert(audit().accounts[0].errors.includes('CLAIM_TRIGGER'))
+  assert(audit().clock?.serviceErrors.includes('NON_SERVICE_WAKE'))
+  Object.assign(f.claim, { batch: 1, wake: 'paper-clock', pulseId: secret })
+  assert(audit().accounts[0].errors.includes('CLAIM_TRIGGER'))
+  assert(!JSON.stringify(audit()).includes(secret))
+  Object.assign(f.claim, { pulseId: '22222222-2222-4222-9222-222222222222' })
+  assert(audit().clock?.serviceErrors.includes('UNATTRIBUTED_CLAIM'))
+  Object.assign(f.scanned, { reads: { activity: { ...stats, sharedOk: 100 } } })
+  assert(audit().clock?.serviceErrors.includes('READ_STATS'))
+  clock.pop()
+  assert(audit().clock?.serviceErrors.includes('CLOCK_INCOMPLETE'))
+})
+
+test('Polygon proof summaries must match the sale, admitted block and two witnesses', () => {
+  const f = fixture()
+  Object.assign(f.entries[1], { sourceShares: 2e6, sourceBefore: 3e6, eligibleShares: 50e6 })
+  const proof = {
+    kind: 'POLYGON',
+    issuer: 'ctf',
+    block: 3,
+    blockAt: start + 9,
+    txIndex: 0,
+    orderIndex: 2,
+    finalized: 4,
+    observedAt: start + 203,
+    witnesses: 2,
+    sourceBefore: 3e6,
+    sourceShares: 2e6,
+    blockAfter: 1e6,
+    digest: ref('review'),
+  }
+  Object.assign(f.trace.events[1], { inventoryProof: proof })
+  assert.deepEqual(f.audit().accounts[0].errors, [])
+  assert.equal(f.audit().plans[1].saleProofs.POLYGON, 1)
+  for (const change of [
+    { issuer: 'other' },
+    { block: 0 },
+    { blockAt: start + 8 },
+    { witnesses: 1 },
+    { finalized: 3 },
+    { observedAt: start + 205 },
+    { sourceShares: 1e6 },
+    { sourceBefore: 2e6 },
+    { blockAfter: -1 },
+    { digest: secret },
+    { note: secret },
+    { kind: 'UNOBSERVED' },
+    { kind: 'SETTLED' },
+  ]) {
+    Object.assign(f.trace.events[1], { inventoryProof: { ...proof, ...change } })
+    const out = f.audit()
+    assert(out.accounts[0].errors.includes('SALE_PROOF'))
+    assert(!JSON.stringify(out).includes(secret))
+    assert.equal(out.channels[activity].reconciledFills, 0)
   }
 })
 

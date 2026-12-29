@@ -77,7 +77,7 @@ app.example.com {
 }
 ```
 
-新库直接运行 `systemctl daemon-reload` 和 `systemctl enable --now oddsflock`，再加载 Caddy 配置。迁移旧数据时先完成下一节。Node 仅监听本机，启动自动执行未应用的迁移，已执行的 SQL 摘要变化时中止。VPS 进程内已有每分钟一次的唤醒。另行运行 `paper-clock.mjs` 或 `refresh-discovery.mjs` 时必须显式提供同一 `WALLET_ORIGIN`，避免重复调度。公开时钟的 204 仅表示接受唤醒，处理失败或存在延误时服务端会记录汇总。不要让多个进程在网络盘上共享此 SQLite 文件。
+新库直接运行 `systemctl daemon-reload` 和 `systemctl enable --now oddsflock`，再加载 Caddy 配置。迁移旧数据时先完成下一节。Node 仅监听本机，启动自动执行未应用的迁移，已执行的 SQL 摘要变化时中止。VPS 进程每 5 秒检查一次，到期才处理。前一请求未完成时跳过本次检查，启动服务后立即检查一次。另行运行 `paper-clock.mjs` 或 `refresh-discovery.mjs` 时必须显式提供同一 `WALLET_ORIGIN`，避免重复调度。公开时钟的 204 仅表示接受唤醒，处理失败或存在延误时服务端会记录汇总。不要让多个进程在网络盘上共享此 SQLite 文件。
 
 ## 可选密码登录
 
