@@ -48,6 +48,16 @@ export type InventoryProof =
       sourceShares: number
     }
   | {
+      kind: 'CLOSED_SERIES'
+      firstAt: number
+      lastAt: number
+      remaining: number
+      soldLater: number
+      laterCount: number
+      sourceBefore: number
+      sourceShares: number
+    }
+  | {
       kind: 'POLYGON'
       issuer: 'ctf' | 'manager'
       block: number

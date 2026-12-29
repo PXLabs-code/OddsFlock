@@ -10,6 +10,7 @@ import {
 import type { Page } from '@/types/model'
 import {
   confirmedSales,
+  snapshotFinalSales,
   type FinalSale,
   closedInventory,
   type ClosedPosition,
@@ -205,10 +206,7 @@ export function createScanBatch(projectWindows = true) {
     },
     async confirm(user: string, sales: ReadonlyMap<string, FinalSale>) {
       if (retryAfter()) throw Error('UPSTREAM_COOLDOWN')
-      const entries = Array.from(
-        sales,
-        ([token, { condition, at, size, hash }]) => [token, { condition, at, size, hash }] as const,
-      ).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      const entries = snapshotFinalSales(user, sales).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       const slot = confirmations(JSON.stringify([user, entries]), () =>
         confirmedSales(user, new Map(entries), readWalletEvents),
       )

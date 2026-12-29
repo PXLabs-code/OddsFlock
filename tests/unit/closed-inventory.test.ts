@@ -3,7 +3,9 @@ import { test } from 'node:test'
 import {
   confirmedSales,
   closedInventory,
+  type ClosedLeg,
   type ClosedSale,
+  type FinalSale,
 } from '@/features/copy-trading/closed-inventory'
 
 const user = '0x' + 'a'.repeat(40)
@@ -218,4 +220,192 @@ test('same-second mixed activity, missing markers, wrong transactions and rounde
     const found = await query(variant).catch(() => new Set())
     assert.equal(found.size, 0)
   }
+})
+
+const leg = (at: number, size = 1_000_000): ClosedLeg => ({
+  condition: id(1),
+  hash: id(at + 1000),
+  at,
+  size,
+})
+const sequence = (...legs: ClosedLeg[]): FinalSale => ({
+  ...legs.at(-1)!,
+  earlier: legs.slice(0, -1),
+})
+const activity = (item: ClosedLeg, token = '1') => ({
+  type: 'TRADE',
+  proxy_wallet: user,
+  token_id: token,
+  timestamp: item.at,
+  transaction_hash: item.hash,
+  condition_id: item.condition,
+  side: 'SELL',
+  size: item.size / 1e6,
+})
+
+test('two to twelve CLOSED legs bind the inclusive unfiltered window and a snapshot of every leg', async () => {
+  for (const count of [2, 12]) {
+    const legs = Array.from({ length: count - 1 }, (_, i) => leg(100 + i, i + 1))
+    legs.push(leg(400, 1_234_567))
+    const sales = new Map([['1', sequence(...legs)]])
+    const data = legs.map((item) => activity(item)).reverse()
+    let calls = 0
+    const found = await confirmedSales(user, sales, async (params) => {
+      calls++
+      assert.deepEqual(
+        [...params],
+        [
+          ['user', user],
+          ['start', '100'],
+          ['end', '400'],
+          ['exclude_deposits_withdrawals', 'false'],
+          ['limit', '1000'],
+        ],
+      )
+      sales.get('1')!.earlier![0].at++
+      sales.get('1')!.earlier!.pop()
+      sales.get('1')!.hash = id(77)
+      sales.clear()
+      return page(
+        ...data,
+        { ...activity(leg(100), '2'), transaction_hash: id(999), side: 'BUY' },
+        { ...activity(leg(205)), proxy_wallet: other, type: 'SPLIT' },
+      )
+    })
+    assert.equal(calls, 1)
+    assert.deepEqual(found, new Set(['1']))
+  }
+})
+
+test('incomplete, duplicate, imprecise or extraneous token activity cannot confirm a CLOSED sequence', async () => {
+  const legs = [leg(100, 1), leg(120, 10_000), leg(150, 1_000_001)]
+  const entries = legs.map((item) => activity(item))
+  const sales = new Map([['1', sequence(...legs)]])
+  const read = (v: unknown) => confirmedSales(user, sales, async () => v)
+  assert.deepEqual(await read(page(...entries)), new Set(['1']))
+  for (const [i, item] of entries.entries()) {
+    const rest = entries.filter((_, j) => i !== j)
+    assert.deepEqual(await read(page(...rest)), new Set())
+    assert.deepEqual(await read(page(...entries, item)), new Set())
+    for (const change of [
+      { proxy_wallet: other },
+      { token_id: '2' },
+      { condition_id: id(2) },
+      { transaction_hash: id(88) },
+      { transaction_hash: entries[(i + 1) % entries.length].transaction_hash },
+      { timestamp: 125 },
+      { side: 'BUY' },
+      { size: (legs[i].size + 1) / 1e6 },
+      { size: item.size + 0.0000001 },
+      { size: '1' },
+      { type: 'REDEEM' },
+    ]) {
+      assert.deepEqual(await read(page(...rest, { ...item, ...change })), new Set())
+    }
+  }
+  const extra = activity(leg(125))
+  for (const change of [
+    {},
+    { side: 'BUY' },
+    { timestamp: 120, transaction_hash: id(77) },
+    { type: 'TRANSFER', token_id: '2' },
+    { type: 'SPLIT', token_id: null },
+    { type: undefined },
+    { token_id: '2', transaction_hash: id(0) },
+    { token_id: '2', side: 'UNKNOWN' },
+    { token_id: '2', size: -1 },
+    { token_id: '2', condition_id: 'bad' },
+    { token_id: '0' },
+  ]) {
+    assert.deepEqual(await read(page(...entries, { ...extra, ...change })), new Set())
+  }
+  for (const patch of [
+    { proxy_wallet: null },
+    { timestamp: 50 },
+    { timestamp: 101.5 },
+    { timestamp: 151 },
+  ])
+    await assert.rejects(read(page(...entries, { ...extra, ...patch })), /INVENTORY/)
+  for (const pagination of [
+    { has_more: true, next_cursor: 'more' },
+    { has_more: false, next_cursor: 'more' },
+    { has_more: true, next_cursor: null },
+    { next_cursor: null },
+  ])
+    await assert.rejects(read({ data: entries, pagination }), /INCOMPLETE_INVENTORY/)
+})
+
+test('non-trades invalidate only the affected inclusive intervals, including the original single second', async () => {
+  const sales = new Map<string, FinalSale>([
+    ['1', sequence(leg(100), leg(200))],
+    ['2', sequence(leg(190), leg(300))],
+    ['3', leg(205)],
+  ])
+  const data = [...sales].flatMap(([token, sale]) =>
+    [...(sale.earlier ?? []), sale].map((item) => activity(item, token)),
+  )
+  // Token 2's earlier history is outside its proof. Later token 1 activity
+  // conflicts with the position's last_event_at, even in a wider query.
+  const read = (...extra: unknown[]) =>
+    confirmedSales(user, sales, async () => page(...data, activity(leg(110), '2'), ...extra))
+  assert.deepEqual(await read(), new Set(['1', '2', '3']))
+  assert.deepEqual(await read(activity(leg(250))), new Set(['2', '3']))
+  assert.deepEqual(await read({ ...activity(leg(250)), type: 'MERGE' }), new Set(['3']))
+  assert.deepEqual(await read(activity(leg(250), '3')), new Set(['1', '2', '3']))
+  for (const [second, expected] of [
+    [100, ['2', '3']],
+    [150, ['2', '3']],
+    [190, ['3']],
+    [200, ['3']],
+    [201, ['1', '3']],
+    [205, ['1']],
+    [300, ['1', '3']],
+  ] as const) {
+    assert.deepEqual(await read({ ...activity(leg(second), '4'), type: 'MERGE' }), new Set(expected))
+  }
+  assert.deepEqual(await read(activity(leg(195), '2')), new Set(['1', '3']))
+  assert.deepEqual(await read({ ...activity(leg(205), '4'), size: 0 }), new Set(['1', '3']))
+})
+
+test('invalid sequences never request the unfiltered activity window', async () => {
+  let calls = 0
+  const reject = (sale: FinalSale) =>
+    assert.rejects(
+      confirmedSales(user, new Map([['1', sale]]), async () => {
+        calls++
+        return page()
+      }),
+      /INVENTORY/,
+    )
+  for (const earlier of [
+    [],
+    [leg(99)],
+    [leg(400)],
+    [leg(401)],
+    [leg(200), leg(199)],
+    [leg(200), { ...leg(200), hash: id(55) }],
+    [leg(200), { ...leg(250), hash: leg(200).hash }],
+    [{ ...leg(200), hash: leg(400).hash }],
+    [{ ...leg(200), condition: id(99) }],
+    [{ ...leg(200), hash: id(0) }],
+    [{ ...leg(200), at: 200.1 }],
+    [leg(200, 0)],
+    [leg(200, 0.1)],
+    [leg(200, Number.MAX_SAFE_INTEGER + 1)],
+    Array.from({ length: 12 }, (_, i) => leg(100 + i)),
+  ])
+    await reject({ ...leg(400), earlier })
+  for (const malformed of [null, 'bad', [null], Array<ClosedLeg>(1)])
+    await reject({ ...leg(400), earlier: malformed as ClosedLeg[] })
+  const many = new Map(
+    Array.from({ length: 501 }, (_, i) => [String(i + 1), sequence(leg(100), leg(200))] as const),
+  )
+  await assert.rejects(
+    confirmedSales(user, many, async () => {
+      calls++
+      return page()
+    }),
+    /INVENTORY/,
+  )
+  assert.equal(calls, 0)
 })

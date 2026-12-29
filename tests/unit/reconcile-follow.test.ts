@@ -1455,6 +1455,240 @@ test('a final closed position must match a complete public read, exact final eve
   assert(f.audit().accounts[0].errors.includes('SALE_PROOF'))
 })
 
+function closedSeries(count = 3, spacing = 2) {
+  const f = fixture()
+  const sales = Array.from({ length: count }, (_, i) => trade(9 + spacing * i, 'SELL'))
+  // Move the entire scan together for long series. Leave the initial plan,
+  // due time and source events unchanged, with the last sale at the cutoff.
+  const delay = Math.max(0, sales.at(-1)!.at - f.trace.cutoff)
+  if (delay) {
+    f.claim.claimed += delay
+    f.claim.lease += delay
+    for (const e of f.events.slice(-3)) e.recorded += delay
+    for (const t of f.scanned.traces) {
+      t.startedAt += delay
+      t.finishedAt += delay
+    }
+    f.trace.cutoff += delay
+    f.trace.checkedAfter += delay
+    f.plans[1].checked += delay
+    f.trace.discoveredAt += delay
+    for (const e of f.trace.events) e.quoteAt += delay
+    for (const h of f.history) {
+      h.recorded += delay
+      for (const r of h.entries) {
+        r.at += delay
+        r.quoteAt += delay
+      }
+    }
+    f.scanned.due += delay
+    f.snapshot.serverAt += delay
+    f.last.serverAt += delay
+    f.observer[0] = observe(first, [trade(8)], start + 215 + delay)
+  }
+  const final = {
+    kind: 'CLOSED_POSITION',
+    firstAt: start - 10,
+    lastAt: sales.at(-1)!.at,
+    remaining: 100e6 - count * 2e6,
+    sourceShares: 2e6,
+  }
+  const legs = sales.map(({ at, sourceRef }, i) => {
+    const laterCount = count - i - 1
+    return {
+      ...f.trace.events[1],
+      result: 'FOLLOW_SELL',
+      sourceRef,
+      sourceAt: at,
+      inventoryProof: {
+        ...final,
+        sourceBefore: 100e6 - i * 2e6,
+        ...(laterCount && { kind: 'CLOSED_SERIES', laterCount, soldLater: laterCount * 2e6 }),
+      },
+    }
+  })
+  const entries = legs.map(({ sourceRef, sourceAt, inventoryProof }, i) => ({
+    ...f.entries[1],
+    sourceRef,
+    sourceAt,
+    action: '跟随卖出',
+    sourceShares: inventoryProof.sourceShares,
+    sourceBefore: inventoryProof.sourceBefore,
+    eligibleShares: 50e6 - i * 1e6,
+    price: 5e5,
+    shares: 1e6,
+    amount: 5e5,
+    basis: 5e5,
+    gain: 0,
+    cashAfter: 975e6 + (i + 1) * 5e5,
+    remaining: 50e6 - (i + 1) * 1e6,
+  }))
+  const read = {
+    startedAt: f.trace.discoveredAt,
+    finishedAt: f.trace.finishedAt,
+    requested: 1,
+    candidates: 1,
+    matched: 1,
+    status: 'COMPLETE',
+    http: null,
+  }
+  Object.assign(f.trace, {
+    pages: 1,
+    carriedRows: 0,
+    inventoryConditions: 1,
+    inventoryComplete: true,
+    inventoryStartedAt: f.trace.discoveredAt,
+    closedInventory: read,
+    events: [f.trace.events[0], ...legs],
+    newRows: count + 1,
+    followFills: count + 1,
+    ledgerRows: count + 1,
+  })
+  const balance = { cash: 975e6 + count * 5e5, realized: 0, cost: 25e6 - count * 5e5 }
+  Object.assign(f.scanned, balance, { entries: count + 1 })
+  Object.assign(f.progress, balance)
+  Object.assign(f.history[1], { entries })
+  f.observer[1] = observe(
+    second,
+    [trade(205 + delay, 'SELL'), ...sales.slice().reverse(), trade(7)],
+    start + 215 + delay,
+  )
+  return { ...f, legs, sales, sold: entries, read }
+}
+
+test('one closed token can prove each earlier reduction and its actual ledger denominator', () => {
+  for (const n of [2, 3, 12]) {
+    const f = closedSeries(n)
+    const out = f.audit()
+    assert.deepEqual(out.accounts[0].errors, [])
+    assert.equal(out.accounts[0].status, 'CONSISTENT')
+    assert.equal(out.plans[1].reconciledFills, n + 1)
+    assert.deepEqual(out.channels[activity].saleProofs, { CLOSED_SERIES: n - 1, CLOSED_POSITION: 1 })
+    assert.equal(out.plans[1].transport.closed_COMPLETE, 1)
+    assert(!JSON.stringify(out).includes(f.sales[0].transaction))
+  }
+  const f = closedSeries()
+  f.sold[0].sourceBefore--
+  assert(f.audit().accounts[0].errors.includes('SALE_PROOF'))
+  assert.equal(closedSeries(2, 300).audit().accounts[0].status, 'CONSISTENT')
+  assert.deepEqual(closedSeries(2, 301).audit().accounts[0].errors, ['SALE_PROOF'])
+})
+
+test('series proofs reject altered share sums, windows and missing terminal proofs', () => {
+  for (const edit of [
+    { laterCount: 0 },
+    { laterCount: 1 },
+    { laterCount: 12 },
+    { soldLater: 4e6 - 1, sourceBefore: 100e6 - 1 },
+    { soldLater: 4e6 + 0.5 },
+    { sourceShares: 2e6 + 1 },
+    { sourceBefore: 100e6 - 1 },
+    { sourceBefore: Number.MAX_SAFE_INTEGER + 1 },
+    { remaining: -1 },
+    { firstAt: start + 9 },
+    { lastAt: start + 9 },
+    { lastAt: start + 310 },
+    { tag: secret },
+  ]) {
+    const f = closedSeries()
+    Object.assign(f.legs[0].inventoryProof, edit)
+    const bad = f.audit()
+    assert(bad.accounts[0].errors.includes('SALE_PROOF'))
+    assert(!JSON.stringify(bad).includes(secret))
+  }
+  for (const edit of [
+    { pages: 2 },
+    { carriedRows: 1 },
+    { truncated: true },
+    { checkedBefore: start + 9 },
+    { cutoff: start + 12 },
+    { cutoff: start + 204 },
+  ]) {
+    const f = closedSeries()
+    Object.assign(f.trace, edit)
+    assert(f.audit().accounts[0].errors.includes('SALE_PROOF'))
+  }
+  for (const i of [1, 2]) {
+    const f = closedSeries()
+    f.legs[i].inventoryProof.firstAt--
+    assert(f.audit().accounts[0].errors.includes('SALE_PROOF'))
+    Reflect.deleteProperty(f.legs[i], 'inventoryProof')
+    assert(f.audit().accounts[0].errors.includes('SALE_PROOF'))
+  }
+  const f = closedSeries()
+  f.read.matched++
+  assert(f.audit().accounts[0].errors.includes('CLOSED_READ'))
+  assert(closedSeries(13).audit().accounts[0].errors.includes('SALE_PROOF'))
+})
+
+test('an independent observation must match all later sales of this token in the same wallet', () => {
+  for (const change of [
+    'absent',
+    'last',
+    'wallet',
+    'market',
+    'token',
+    'buy',
+    'same-transaction',
+    'same-second',
+    'later-buy',
+    'trace-order',
+  ]) {
+    const f = closedSeries()
+    const [firstSale, middle, last] = f.sales
+    const rows = [last, middle, firstSale, trade(7)]
+    if (change === 'absent') rows.splice(1, 1)
+    if (change === 'last') rows.shift()
+    if (change === 'wallet') f.observer[0] = observe(first, rows.splice(0))
+    if (change === 'market') middle.condition = '0x' + 'e'.repeat(64)
+    if (change === 'token') middle.token = '56789'
+    if (change === 'buy') middle.side = 'BUY'
+    if (change === 'same-transaction') middle.transaction = firstSale.transaction
+    if (change === 'same-second') middle.at = firstSale.at
+    if (change === 'later-buy') rows.unshift(trade(15))
+    // Keep each revised independent row self-consistent. A broken digest
+    // would merely disqualify the entire observation as incomplete.
+    const { transaction, token, side, at, size, price } = middle
+    middle.sourceRef = ref([transaction, token, side, at, size, price].join('/'))
+    f.legs[1].sourceRef = f.sold[1].sourceRef = middle.sourceRef
+    f.legs[1].sourceAt = f.sold[1].sourceAt = middle.at
+    if (change === 'trace-order') f.trace.events.splice(2, 2, f.legs[2], f.legs[1])
+    f.observer[1] = observe(second, rows)
+    const out = f.audit()
+    assert.equal(out.plans[1].observation.complete, true, change)
+    assert(out.accounts[0].errors.includes('SALE_PROOF'), change)
+    assert.equal(out.plans[1].reconciledFills, 0)
+  }
+})
+
+test('an early observation cannot disprove a future leg, a blocked sequence does not book a sale', () => {
+  const early = closedSeries()
+  early.observer[1] = observe(second, [early.sales[0], trade(7)], start + 10)
+  const pending = early.audit()
+  assert.deepEqual(pending.accounts[0].errors, [])
+  assert(pending.accounts[0].gaps.includes('UNOBSERVED_SERIES'))
+  assert.equal(pending.plans[1].reconciledFills, 0)
+  const f = closedSeries()
+  const plans = [f.a, { ...f.b, warning: true }]
+  for (const e of f.trace.events) e.result = 'PLAN_BLOCKED'
+  for (const e of f.legs.slice(1)) Reflect.deleteProperty(e, 'inventoryProof')
+  Object.assign(f.trace, {
+    status: 'BLOCKED',
+    reason: 'INVENTORY_UNOBSERVED',
+    checkedAfter: f.b.checked,
+    ledgerRows: 0,
+    followFills: 0,
+  })
+  Object.assign(f.scanned, empty, { plans, entries: 0 })
+  Object.assign(f.progress, empty, { plans })
+  f.history.length = 0
+  const out = f.audit()
+  assert.deepEqual(out.accounts[0].errors, [])
+  assert.equal(out.plans[1].saleProofs.CLOSED_SERIES, 1)
+  assert.equal(out.plans[1].blockedAttempts, 4)
+  assert.equal(out.plans[1].reconciledFills, 0)
+})
+
 test('Polygon proof summaries must match the sale, admitted block and two witnesses', () => {
   const f = fixture()
   Object.assign(f.entries[1], { sourceShares: 2e6, sourceBefore: 3e6, eligibleShares: 50e6 })

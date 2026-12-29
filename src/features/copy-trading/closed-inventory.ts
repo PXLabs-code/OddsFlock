@@ -102,27 +102,70 @@ export async function closedInventory(
   return matches
 }
 
-export type FinalSale = ClosedSale & { hash: string }
+export type ClosedLeg = ClosedSale & { hash: string }
+export type FinalSale = ClosedLeg & { earlier?: ClosedLeg[] }
+
+function copyLeg(leg: ClosedLeg): ClosedLeg {
+  check(leg && typeof leg === 'object' && !Array.isArray(leg))
+  const { condition, at, size, hash } = leg
+  check(market(condition) && market(hash))
+  check(timestamp(at) && at > 0 && Number.isSafeInteger(size) && size > 0)
+  return { condition, at, size, hash }
+}
+
+// Canonical copies bind both the request and its cache key. Check the whole
+// sequence before allowing a caller to join a previous confirmation.
+export function snapshotFinalSales(user: string, sales: ReadonlyMap<string, FinalSale>) {
+  check(wallet(user) && sales.size > 0 && sales.size <= limit)
+  const entries: [string, FinalSale][] = []
+  let rows = sales.size
+  for (const [token, sale] of sales) {
+    check(isToken(token))
+    const last: FinalSale = copyLeg(sale)
+    const { earlier } = sale
+    if (earlier !== undefined) {
+      check(Array.isArray(earlier) && earlier.length > 0 && earlier.length <= 11)
+      rows += earlier.length
+      check(rows <= limit)
+      const hashes = new Set([last.hash])
+      let previous = 0
+      last.earlier = Array.from(earlier, (item) => {
+        const leg = copyLeg(item)
+        check(leg.condition === last.condition && !hashes.has(leg.hash))
+        check(previous < leg.at && leg.at < last.at && last.at - leg.at <= 300)
+        previous = leg.at
+        hashes.add(leg.hash)
+        return leg
+      })
+    }
+    entries.push([token, last])
+  }
+  return entries
+}
+
+function validTrade(row: Record<string, unknown>) {
+  if (!market(row.condition_id) || !market(row.transaction_hash)) return false
+  if (row.side !== 'BUY' && row.side !== 'SELL') return false
+  try {
+    return shares(row.size) > 0
+  } catch {
+    return false
+  }
+}
 
 // A timestamp supplied by positions is only precise to a second. Check the
-// entire wallet feed for these seconds, with no market or trade-type filter.
+// entire wallet feed between the first and last legs, with no market or
+// trade-type filter. The order in which the provider returns rows is immaterial.
 // A split, conversion or other non-trade can affect multiple tokens.
 export async function confirmedSales(
   user: string,
   sales: ReadonlyMap<string, FinalSale>,
   loader: (params: URLSearchParams) => Promise<unknown>,
 ) {
-  check(wallet(user) && sales.size > 0 && sales.size <= limit)
-  const expected = new Map<string, FinalSale>()
-  const times = new Set<number>()
-  for (const [token, s] of sales) {
-    check(isToken(token) && market(s.condition) && market(s.hash))
-    check(timestamp(s.at) && s.at > 0 && Number.isSafeInteger(s.size) && s.size > 0)
-    expected.set(token, { ...s })
-    times.add(s.at)
-  }
-  const start = Math.min(...times),
-    end = Math.max(...times)
+  const expected = snapshotFinalSales(user, sales)
+  const hasSequence = expected.some(([, sale]) => sale.earlier)
+  const start = Math.min(...expected.map(([, sale]) => sale.earlier?.[0].at ?? sale.at))
+  const end = Math.max(...expected.map(([, sale]) => sale.at))
   const page = record(
     await loader(
       new URLSearchParams({
@@ -138,8 +181,8 @@ export async function confirmedSales(
   const cursor = record(page.pagination)
   if (cursor.has_more !== false || cursor.next_cursor !== null) throw Error('INCOMPLETE_INVENTORY')
   const blocked = new Set<number>()
-  const found = new Set<string>()
-  const disqualified = new Set<string>()
+  const malformed = new Set<number>()
+  const activity = new Map<string, { at: number; row: Record<string, unknown> }[]>()
   for (const value of page.data) {
     const row = record(value)
     const { proxy_wallet: owner, timestamp: at, token_id: token } = row
@@ -150,24 +193,40 @@ export async function confirmedSales(
         at >= start &&
         at <= end,
     )
-    if (owner.toLowerCase() !== user || !times.has(at)) continue
-    if (row.type !== 'TRADE' || typeof token !== 'string' || !isToken(token)) {
+    if (owner.toLowerCase() !== user) continue
+    if (typeof token !== 'string' || !isToken(token)) {
       blocked.add(at)
       continue
     }
-    const sale = expected.get(token)
-    if (!sale || sale.at !== at) continue
-    if (
-      found.has(token) ||
-      row.side !== 'SELL' ||
-      row.condition_id !== sale.condition ||
-      row.transaction_hash !== sale.hash ||
-      shares(row.size) !== sale.size
-    )
-      disqualified.add(token)
-    else found.add(token)
+    if (row.type !== 'TRADE') blocked.add(at)
+    else if (hasSequence && !validTrade(row)) malformed.add(at)
+    const list = activity.get(token) ?? []
+    list.push({ at, row })
+    activity.set(token, list)
   }
-  for (const token of found)
-    if (disqualified.has(token) || blocked.has(expected.get(token)!.at)) found.delete(token)
+  const found = new Set<string>()
+  nextToken: for (const [token, sale] of expected) {
+    const from = sale.earlier?.[0].at ?? sale.at
+    for (let at = from; at <= sale.at; at++) {
+      if (blocked.has(at) || (sale.earlier && malformed.has(at))) continue nextToken
+    }
+    const pending = new Map([...(sale.earlier ?? []), sale].map((leg) => [leg.at, leg]))
+    for (const { at, row } of activity.get(token) ?? []) {
+      // A wider query for another token can reveal activity contradicting
+      // the sequence's last_event_at. Keep single-sale checks at one second.
+      if (at < from || (!sale.earlier && at > sale.at)) continue
+      const leg = pending.get(at)
+      if (
+        !leg ||
+        row.side !== 'SELL' ||
+        row.condition_id !== leg.condition ||
+        row.transaction_hash !== leg.hash ||
+        shares(row.size) !== leg.size
+      )
+        continue nextToken
+      pending.delete(at)
+    }
+    if (!pending.size) found.add(token)
+  }
   return found
 }

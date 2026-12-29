@@ -14,7 +14,13 @@ import {
   quoteLifetime,
 } from '@/features/copy-trading/engine'
 import { getActivityInventory } from './activity-inventory'
-import { closedInventory, confirmedSales, type ClosedPosition, type FinalSale } from './closed-inventory'
+import {
+  closedInventory,
+  confirmedSales,
+  type ClosedLeg,
+  type ClosedPosition,
+  type FinalSale,
+} from './closed-inventory'
 import { missing, type InventoryProof } from './sale-evidence'
 import { saleReader } from './sale-polygon'
 import {
@@ -300,7 +306,62 @@ function saleInventoryScope(
 }
 
 const signalPages = 10
-type Candidate = Signal & { unobserved?: 'SALE' | 'TIED'; checkClosed?: boolean }
+type Candidate = Signal & {
+  unobserved?: 'SALE' | 'TIED'
+  checkClosed?: boolean
+  earlier?: ClosedLeg[]
+  series?: { lastAt: number; soldLater: number; laterCount: number }
+}
+
+// Bind an earlier sale to a candidate terminal balance only if the whole
+// suffix can be independently checked. No allocation or watermark changes
+// here. The unfiltered read must still confirm every leg and exclude other
+// movements before any of these quantities can become evidence.
+function linkClosedSeries(plan: Strategy, rows: Fill[], events: Candidate[], trace: ScanTrace) {
+  if (
+    trace.truncated ||
+    trace.events.length !== events.length ||
+    trace.events.some((e) => !e.sourceRef) ||
+    events.length > 100
+  )
+    return
+  for (const last of events) {
+    if (!last.checkClosed) continue
+    const { token, condition, at } = last.fill
+    if (!condition) continue
+    const group = events.filter((e) => e.fill.token === token && e.unobserved)
+    if (group.length < 2 || group.length > 12 || group.at(-1) !== last) continue
+    const start = group[0].fill.at
+    if (
+      start <= plan.checked ||
+      at - start > 300 ||
+      rows.filter((r) => r.token === token && r.at >= start).length !== group.length ||
+      new Set(group.map((e) => e.fill.hash)).size !== group.length ||
+      group.some(
+        (e, i) =>
+          e.unobserved !== 'SALE' ||
+          e.fill.side !== 'SELL' ||
+          e.fill.condition !== condition ||
+          (i > 0 && e.fill.at <= group[i - 1].fill.at),
+      )
+    )
+      continue
+    // Amounts are positive integer microshares. Check the sum again once
+    // the residual has been read, before exposing any intermediate result.
+    if (!Number.isSafeInteger(group.reduce((n, e) => n + e.fill.size, 0))) continue
+    last.earlier = group.slice(0, -1).map(({ fill }) => ({
+      condition,
+      hash: fill.hash,
+      at: fill.at,
+      size: fill.size,
+    }))
+    let soldLater = last.fill.size
+    for (let i = group.length - 2; i >= 0; i--) {
+      group[i].series = { lastAt: at, soldLater, laterCount: group.length - i - 1 }
+      soldLater += group[i].fill.size
+    }
+  }
+}
 export type SignalHead = Pick<Stored, 'stream' | 'generation' | 'cutoff' | 'expires' | 'digest'>
 async function recent(
   plan: Strategy,
@@ -446,8 +507,8 @@ async function recent(
       // Neither the tentative cursor nor these fills are committed yet.
       if (exposure.has(fill.asset)) {
         signal.unobserved = ties.has(fill.token + '/' + fill.at) ? 'TIED' : 'SALE'
-        // Never use a closed snapshot to infer anything about an older
-        // fill. Include replays and all later activity in this check.
+        // This is the only sale that may anchor a CLOSED balance. Include
+        // replays and all later activity in this check.
         if (
           singlePage &&
           signal.unobserved === 'SALE' &&
@@ -460,6 +521,8 @@ async function recent(
     }
     throw Error('INCOMPLETE_INVENTORY')
   }
+  if (singlePage && plan.activityVersion && trace && sales > 1)
+    linkClosedSeries(plan, rows, result, trace.row)
   plan.checked = until
   delete plan.backlog
   return result
@@ -496,6 +559,15 @@ function closureReader(
         ? await reads.closed(until, user, sales)
         : await closedInventory(user, sales, readActivityInventory)
       receipt.candidates = matched.size
+      for (const [token, position] of matched) {
+        const { earlier, size } = sales.get(token)!
+        if (
+          earlier &&
+          (position.firstAt >= earlier[0].at ||
+            !Number.isSafeInteger(earlier.reduce((n, leg) => n + leg.size, position.remaining + size)))
+        )
+          matched.delete(token)
+      }
       if (matched.size) {
         reading = false
         await guard?.()
@@ -717,7 +789,7 @@ async function runScan(
       else {
         await checkpoint?.()
         const checkClosed = closures.get(plan)
-        if (event.checkClosed && checkClosed && !closed.has(plan)) {
+        if ((event.checkClosed || event.series) && checkClosed && !closed.has(plan)) {
           const sales = new Map<string, FinalSale>()
           for (const e of gaps) {
             const { token, condition, at, size } = e.fill
@@ -728,12 +800,26 @@ async function runScan(
               book.get(token)?.payout === null &&
               !a.lots.some((lot) => lot.asset === token && lot.market !== condition)
             )
-              sales.set(token, { condition, at, size, hash: e.fill.hash })
+              sales.set(token, {
+                condition,
+                at,
+                size,
+                hash: e.fill.hash,
+                ...(e.earlier && { earlier: e.earlier }),
+              })
           }
           if (sales.size) closed.set(plan, await checkClosed(sales))
         }
-        const position = event.checkClosed && closed.get(plan)?.get(fill.token)
-        if (position && position.lastAt === fill.at)
+        const position = closed.get(plan)?.get(fill.token)
+        if (event.series && position && position.lastAt === event.series.lastAt)
+          proof = {
+            kind: 'CLOSED_SERIES',
+            ...position,
+            ...event.series,
+            sourceBefore: position.remaining + event.series.soldLater + fill.size,
+            sourceShares: fill.size,
+          }
+        else if (event.checkClosed && position && position.lastAt === fill.at)
           proof = {
             kind: 'CLOSED_POSITION',
             ...position,
@@ -747,7 +833,7 @@ async function runScan(
               (e) =>
                 e.plan === plan &&
                 e.unobserved === 'SALE' &&
-                !(e.checkClosed && closed.get(plan)?.has(e.fill.token)) &&
+                !((e.checkClosed || e.series) && closed.get(plan)?.has(e.fill.token)) &&
                 book.get(e.fill.token)?.payout === null,
             )
             .map((e) => e.fill)
@@ -755,7 +841,8 @@ async function runScan(
         }
       }
       trace?.inventory(plan, fill, proof)
-      if (proof.kind === 'POLYGON' || proof.kind === 'CLOSED_POSITION') event.before = proof.sourceBefore
+      if (proof.kind === 'POLYGON' || proof.kind === 'CLOSED_POSITION' || proof.kind === 'CLOSED_SERIES')
+        event.before = proof.sourceBefore
       if (proof.kind === 'UNOBSERVED') {
         pending.delete(plan)
         plan.warning = '卖出前持仓尚未核实，保留同步位置'

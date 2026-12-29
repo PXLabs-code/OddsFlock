@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 import { assertLedger, blankAccount, type Account } from '@/features/copy-trading/engine'
 import { getActivityInventory } from '@/features/copy-trading/activity-inventory'
+import type { FinalSale } from '@/features/copy-trading/closed-inventory'
 import { saveBacklog } from '@/features/copy-trading/backlog'
 import { createScanBatch, marketQuotes, scan, type ScanTrace } from '@/features/copy-trading/execution'
 import { TraceBatch } from '@/features/copy-trading/scan-trace'
@@ -522,6 +523,83 @@ test('CLOSED confirmations share the unfiltered window and bind each transaction
   assert.equal((await reads.confirm(first, sales)).size, 0)
   assert.equal(calls, 2)
   assert.equal(reads.stats().activity.sharedOk, 9)
+})
+
+test('confirmation keys bind every ordered leg while CLOSED positions share the same last sale', async (t) => {
+  const reads = createScanBatch()
+  const leg = (at: number) => ({ condition: market, at, size: 10e6, hash: id(at) })
+  const input = () =>
+    new Map<string, FinalSale>([
+      ['123', { ...leg(end - 10), earlier: [leg(end - 30), leg(end - 20)] }],
+      ['456', leg(end - 5)],
+    ])
+  const data = [
+    { ...trade(first, end - 5), token_id: '456' },
+    trade(first, end - 10),
+    trade(first, end - 20),
+    trade(first, end - 30),
+  ]
+  const starts: number[] = []
+  let positions = 0
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const { searchParams: p, pathname } = new URL(url)
+    if (pathname === '/v2/positions') {
+      positions++
+      assert.equal(p.get('status'), 'CLOSED')
+      return page([])
+    }
+    assert.equal(pathname, '/v2/activity')
+    assert.equal(p.has('type') || p.has('condition'), false)
+    assert.equal(p.get('end'), String(end - 5))
+    const from = Number(p.get('start'))
+    starts.push(from)
+    return page(data.filter((r) => r.timestamp >= from))
+  })
+  const both = new Set(['123', '456'])
+  const original = input()
+  const a = reads.confirm(first, original)
+  const b = reads.confirm(first, new Map([...input()].reverse()))
+  original.get('123')!.earlier![0].hash = id(999)
+  original.get('123')!.earlier!.reverse()
+  original.clear()
+  const [left, right] = await Promise.all([a, b])
+  assert.deepEqual(left, both)
+  left.clear()
+  assert.deepEqual(right, both)
+  assert.deepEqual(starts, [end - 30])
+  await reads.closed(end, first, input())
+  for (const change of [{ hash: id(6) }, { size: 10e6 + 1 }, { at: end - 21 }]) {
+    const altered = input()
+    Object.assign(altered.get('123')!.earlier![1], change)
+    assert.deepEqual(await reads.confirm(first, altered), new Set(['456']))
+    await reads.closed(end, first, altered)
+  }
+  const missing = input()
+  missing.get('123')!.earlier!.pop()
+  assert.deepEqual(await reads.confirm(first, missing), new Set(['456']))
+  const shorter = input()
+  shorter.get('123')!.earlier!.shift()
+  assert.deepEqual(await reads.confirm(first, shorter), both)
+  const single = input()
+  delete single.get('123')!.earlier
+  assert.deepEqual(await reads.confirm(first, single), both)
+  await reads.closed(end, first, single)
+  assert.equal(positions, 1)
+  assert.deepEqual(await reads.confirm(addr(902), input()), new Set())
+  for (const change of ['reverse', 'market', 'empty']) {
+    const invalid = input()
+    const earlier = invalid.get('123')!.earlier!
+    if (change === 'reverse') earlier.reverse()
+    if (change === 'market') earlier[0].condition = id(501)
+    if (change === 'empty') earlier.length = 0
+    await assert.rejects(reads.confirm(first, invalid), /INVENTORY/)
+  }
+  assert.deepEqual(await reads.confirm(first, input()), both)
+  assert.deepEqual(
+    starts.map((at) => end - at),
+    [30, 30, 30, 30, 30, 20, 10, 30],
+  )
+  assert.deepEqual(reads.stats().activity, { requests: 8, shared: 2, sharedOk: 2, expired: 0, failed: 0 })
 })
 
 test('ten CLOSED callers share only validated zero and positive projections, never mutable evidence', async (t) => {

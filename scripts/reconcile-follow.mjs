@@ -228,7 +228,114 @@ function validClosedRead(t) {
   )
 }
 
-function validProof(proof, event, t, claim, row, observer) {
+// A CLOSED read counts matched tokens, not sales. Earlier reductions must
+// all lead to the same final observed position in this account's own scan.
+function validSeries(proof, event, t, row, observer, gaps) {
+  if (
+    Object.keys(proof).sort().join(' ') !==
+      'firstAt kind lastAt laterCount remaining soldLater sourceBefore sourceShares' ||
+    !validClosedRead(t) ||
+    t.closedInventory.status !== 'COMPLETE' ||
+    !t.closedInventory.matched ||
+    t.truncated !== false ||
+    t.events.length !== t.newRows ||
+    t.events.length > 100 ||
+    t.events.some((e) => !ref(e.sourceRef)) ||
+    !['SCANNED', 'BLOCKED', 'ABORTED'].includes(t.status) ||
+    (t.status === 'SCANNED' && !['EMPTY', 'READY'].includes(event.book)) ||
+    !second(t.checkedBefore) ||
+    !second(t.cutoff) ||
+    !second(event.sourceAt) ||
+    !second(proof.firstAt) ||
+    !second(proof.lastAt) ||
+    event.sourceAt <= Math.max(t.checkedBefore, proof.firstAt) ||
+    event.sourceAt >= proof.lastAt ||
+    proof.lastAt > t.cutoff ||
+    t.cutoff > t.closedInventory.startedAt ||
+    proof.lastAt - event.sourceAt > 300 ||
+    !natural(proof.laterCount) ||
+    !proof.laterCount ||
+    proof.laterCount > Math.min(11, proof.lastAt - event.sourceAt) ||
+    !natural(proof.remaining) ||
+    !natural(proof.soldLater) ||
+    proof.soldLater < proof.laterCount ||
+    !natural(proof.sourceShares) ||
+    !proof.sourceShares ||
+    !natural(proof.sourceBefore) ||
+    BigInt(proof.sourceBefore) !==
+      BigInt(proof.remaining) + BigInt(proof.soldLater) + BigInt(proof.sourceShares) ||
+    (row &&
+      fills.has(outcomes.get(row.action)) &&
+      (row.sourceBefore !== proof.sourceBefore || row.sourceShares !== proof.sourceShares))
+  )
+    return false
+
+  // An observer that ran before this scan cannot disprove a later sale.
+  // Preserve the gap and withhold reconciliation until it has full coverage.
+  const info = observer?.info
+  if (!info?.complete || info.from >= event.sourceAt || info.through < t.cutoff) {
+    gaps.add('UNOBSERVED_SERIES')
+    return true
+  }
+  const current = observer.refs.get(event.sourceRef)
+  if (
+    info.address !== t.address ||
+    !current ||
+    current.side !== 'SELL' ||
+    current.at !== event.sourceAt ||
+    current.shortCondition ||
+    /^0x0+$/.test(current.condition) ||
+    current.size !== proof.sourceShares
+  )
+    return false
+  const transactions = new Set()
+  let previous = event.sourceAt - 1,
+    index = -1,
+    sold = 0n
+  // The validated observer packet is newest first. Include equal seconds
+  // and rows after lastAt through the cutoff so a collision cannot hide.
+  for (let i = observer.packet.rows.length - 1; i >= 0; i--) {
+    const r = observer.packet.rows[i]
+    if (r.token !== current.token || r.at < event.sourceAt || r.at > t.cutoff) continue
+    const next = t.events.findIndex((e) => e.sourceRef === r.sourceRef)
+    if (
+      r.condition !== current.condition ||
+      r.side !== 'SELL' ||
+      r.at <= previous ||
+      r.at > proof.lastAt ||
+      /^0x0+$/.test(r.transaction) ||
+      transactions.has(r.transaction) ||
+      next <= index ||
+      t.events[next].sourceAt !== r.at ||
+      t.events[next].side !== 'SELL'
+    )
+      return false
+    previous = r.at
+    index = next
+    transactions.add(r.transaction)
+    if (r.sourceRef === event.sourceRef) continue
+    sold += BigInt(r.size)
+    const p = t.events[next].inventoryProof
+    // A preceding blocked calculation can stop before emitting later
+    // proofs. The independent events themselves must still match.
+    if (!p && t.status !== 'SCANNED') continue
+    if (
+      p?.kind !== (r.at === proof.lastAt ? 'CLOSED_POSITION' : 'CLOSED_SERIES') ||
+      p.firstAt !== proof.firstAt ||
+      p.lastAt !== proof.lastAt ||
+      p.remaining !== proof.remaining ||
+      p.sourceShares !== r.size
+    )
+      return false
+  }
+  return (
+    previous === proof.lastAt &&
+    transactions.size === proof.laterCount + 1 &&
+    sold === BigInt(proof.soldLater)
+  )
+}
+
+function validProof(proof, event, t, claim, row, observer, gaps) {
   const observed = observer?.refs.get(event.sourceRef)
   if (!proof || event.side !== 'SELL' || t.feed !== 'wallet-activity') return false
   const keys = (fields) => Object.keys(proof).sort().join(' ') === fields
@@ -263,6 +370,7 @@ function validProof(proof, event, t, claim, row, observer) {
       event.quoteAt >= event.sourceAt &&
       !row
     )
+  if (proof.kind === 'CLOSED_SERIES') return validSeries(proof, event, t, row, observer, gaps)
   if (proof.kind === 'CLOSED_POSITION') {
     if (
       !keys('firstAt kind lastAt remaining sourceBefore sourceShares') ||
@@ -887,7 +995,7 @@ function newPlan(s, p, observer) {
       }
       if (Object.hasOwn(event, 'inventoryProof')) {
         const proof = event.inventoryProof
-        if (!validProof(proof, event, t, e.payload.claim, rowByRef.get(sourceRef)?.[0], observer))
+        if (!validProof(proof, event, t, e.payload.claim, rowByRef.get(sourceRef)?.[0], observer, gaps))
           errors.add('SALE_PROOF')
         else if (commit) {
           add(saleProofs, proof.kind === 'UNOBSERVED' ? 'UNOBSERVED_' + proof.reason : proof.kind)
