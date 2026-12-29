@@ -75,30 +75,34 @@ export async function pause(signal: AbortSignal, delay: number) {
 // Only retain public, completed rankings, never a partially fetched page or an alert.
 const snapshots = new Map<string, Board>()
 let preloadedAt = -Infinity
+async function acceptPreload(b: Board) {
+  const s = b?.source,
+    w = b?.window
+  if (
+    !s ||
+    !w ||
+    !Object.hasOwn(windows, s) ||
+    b.partial ||
+    b.refreshing ||
+    b.at > now() + 60 ||
+    now() - b.at >= boardMaxAge ||
+    !(await validSnapshot(b, s, w))
+  )
+    return
+  const k = s + '/' + w
+  if ((snapshots.get(k)?.at ?? 0) >= b.at) return
+  snapshots.set(k, b)
+  window.dispatchEvent(new CustomEvent('oddsflock:boards', { detail: k }))
+}
 async function preload() {
   if (now() - preloadedAt < 120) return
   preloadedAt = now()
   try {
     const list = await read<Board[]>({ action: 'preload' }, AbortSignal.timeout(8000))
     if (!Array.isArray(list) || list.length > 8) return
-    for (const b of list) {
-      const s = b?.source,
-        w = b?.window
-      if (
-        !s ||
-        !w ||
-        !Object.hasOwn(windows, s) ||
-        b.partial ||
-        b.refreshing ||
-        b.at > now() + 60 ||
-        now() - b.at >= boardMaxAge ||
-        !(await validSnapshot(b, s, w))
-      )
-        continue
-      const k = s + '/' + w
-      if ((snapshots.get(k)?.at ?? 0) < b.at) snapshots.set(k, b)
-    }
-    window.dispatchEvent(new Event('oddsflock:boards'))
+    // Verify each period independently. A stalled digest or malformed period
+    // cannot delay a usable peer, and no extra HTTP request is needed.
+    await Promise.allSettled(list.map(acceptPreload))
   } catch {
     /* The selected period has its own retry path. */
   }
@@ -137,8 +141,8 @@ export function useBoard(source: Source, period: string, reload: number, enabled
     let timer: ReturnType<typeof setTimeout>
     let running = false
     let retry = 0
-    function preview() {
-      if (signal.aborted) return
+    function preview(event?: Event) {
+      if (signal.aborted || (event && (event as CustomEvent).detail !== cacheKey)) return
       const saved = snapshots.get(cacheKey)
       if (
         !saved ||

@@ -11,6 +11,7 @@ import { type Board, type Fill, type Page, type Row, type WalletPosition, unit }
 // Older Worker runtimes reject redirect: 'error'. Manual never follows
 // redirects, and the shared JSON validator rejects every non-2xx response.
 const limited = new Map<string, number>()
+const walletOrigin = 'https://data-api.polymarket.com'
 const fetcher: typeof fetch = async (url, init) => {
   const origin = new URL(url instanceof Request ? url.url : url).origin
   if ((limited.get(origin) ?? 0) > Date.now()) throw Error('UPSTREAM_COOLDOWN')
@@ -19,29 +20,37 @@ const fetcher: typeof fetch = async (url, init) => {
   const headers = new Headers(options.headers)
   headers.set('Accept-Encoding', 'identity')
   const response = await fetch(url, { ...options, headers })
+  if (!response.ok) console.warn('Discovery upstream HTTP', response.status)
   if (response.status === 429) {
+    const now = Date.now()
     const delay = response.headers.get('retry-after')?.trim() || '15'
-    const until = /^\d+$/.test(delay) ? Date.now() + Number(delay) * 1000 : Date.parse(delay)
+    const until = /^\d+$/.test(delay) ? now + Number(delay) * 1000 : Date.parse(delay)
     limited.set(
       origin,
-      Math.max(limited.get(origin) ?? 0, Number.isSafeInteger(until) ? until : Date.now() + 15000),
+      Math.max(
+        limited.get(origin) ?? 0,
+        Number.isSafeInteger(until) && until > now ? until : now + 15000,
+      ),
     )
+    // Notify the batch as soon as headers arrive. The common JSON reader
+    // otherwise turns both 429 and 5xx into the same error.
+    void response.body?.cancel().catch(() => {})
+    throw Error('UPSTREAM_COOLDOWN')
   }
-  if (!response.ok) console.warn('Discovery upstream HTTP', response.status)
   return response
 }
 const poly = new PublicReads({ fetcher, budgetMs: 16000, requestMs: 12000 })
 export const retryAfter = (source: 'wallet' | 'agent' | 'bets' = 'wallet') => {
   const host =
     source === 'wallet'
-      ? 'https://data-api.polymarket.com'
+      ? walletOrigin
       : source === 'agent'
         ? 'https://predict.olas.network'
         : 'https://subgraph.autonolas.tech'
-  return Math.max(
-    source === 'wallet' ? poly.retryAfter() : 0,
-    Math.ceil(((limited.get(host) ?? 0) - Date.now()) / 1000),
-  )
+  const now = Date.now()
+  const until = limited.get(host) ?? 0
+  // D1 stores whole seconds. Never round a shared deadline down.
+  return until > now ? Math.ceil(until / 1000) - Math.floor(now / 1000) : 0
 }
 export async function positions(user: string) {
   const limit = 250

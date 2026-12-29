@@ -101,14 +101,17 @@ export async function discover(
       Object.keys(windows[s]).map((w) => 'board:' + s + ':' + w),
     )
     const now = seconds()
+    // Keep published checkpoints visible, but don't report them as fresh
+    // while a draft awaits another batch or a refresh lease is active.
     const { results } = await options.db
       .prepare(
-        'SELECT cache_key,payload,failures FROM discovery_cache WHERE expires>? AND cache_key IN (' +
+        "SELECT cache_key,payload,(failures>0 OR work<>'' OR lease>?) AS stale " +
+          'FROM discovery_cache WHERE expires>? AND cache_key IN (' +
           keys.map(() => '?').join(',') +
           ')',
       )
-      .bind(now, ...keys)
-      .all<{ cache_key: string; payload: string; failures: number }>()
+      .bind(now, now, ...keys)
+      .all<{ cache_key: string; payload: string; stale: number }>()
     const boards: Board[] = []
     for (const row of results) {
       try {
@@ -121,7 +124,7 @@ export async function discover(
           !(await validSnapshot(b, s as Source, w))
         )
           continue
-        boards.push({ ...b, stale: row.failures > 0 || boardRefreshAt(s as Source, b) <= now })
+        boards.push({ ...b, stale: row.stale > 0 || boardRefreshAt(s as Source, b) <= now })
       } catch {
         /* A corrupt period cannot invalidate its peers. */
       }

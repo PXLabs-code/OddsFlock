@@ -390,7 +390,20 @@ test('retries transient board errors and keeps only the same period on throttlin
   )
   await expect(rows).toHaveCount(0)
   limited = false
+  // Returning to the month can immediately render its cached rows. Wait for
+  // the actual recovery response before tearing down the intercepted request.
+  const recovered = page.waitForResponse((res) => {
+    const u = new URL(res.url())
+    return (
+      u.pathname === '/api/v4/discover/' &&
+      u.searchParams.get('action') === 'board' &&
+      u.searchParams.get('source') === 'wallet' &&
+      u.searchParams.get('window') === 'month' &&
+      res.status() === 200
+    )
+  })
   await button(page, '30天').click()
+  await recovered
   await expect(rows).toHaveCount(2)
   await expect(page.getByRole('alert').filter({ hasText: '重新加载' })).toHaveCount(0)
 })
@@ -436,4 +449,79 @@ test('detail button opens activity and older trades have a full size button', as
   await button(page, '操作详细 Birch').click()
   await expect(page.locator('.trade-result')).toHaveCount(3)
   expect(firstReads).toBe(before)
+})
+
+test('first visit renders the validated month while other periods and live reads are pending', async ({
+  page,
+}) => {
+  const at = Math.floor(Date.now() / 1000)
+  const entry = (window: string, name: string) => {
+    const body = {
+      source: 'wallet',
+      window,
+      at,
+      cutoff: at - (at % 3600),
+      formula: 'buys-v1',
+      rows: [],
+      profitRows: [
+        {
+          source: 'wallet',
+          address: '0x' + '4'.repeat(40),
+          name,
+          rank: 1,
+          pnl: 16,
+          roi: null,
+          cost: null,
+          accuracy: null,
+          count: null,
+          trend: [],
+        },
+      ],
+      sample: 1,
+      total: 1,
+      excluded: { 期内无买入: 1 },
+    }
+    return {
+      ...body,
+      snapshot: createHash('sha256').update(JSON.stringify(body)).digest('hex'),
+      stale: false,
+    }
+  }
+  const bad = entry('week', 'Invalid sibling')
+  bad.snapshot = '0'.repeat(64)
+  let preloads = 0
+  await page.addInitScript(() => {
+    const digest = crypto.subtle.digest.bind(crypto.subtle)
+    crypto.subtle.digest = async (algorithm, data) => {
+      if (new TextDecoder().decode(data).includes('Delayed sibling')) {
+        document.documentElement.dataset.held = 'true'
+        await new Promise<void>((resolve) =>
+          window.addEventListener('release-digest', () => resolve(), { once: true }),
+        )
+      }
+      return digest(algorithm, data)
+    }
+  })
+  await page.route(/discover\/\?.*action=board/, (route) =>
+    route.fulfill({ status: 202, headers: { 'Retry-After': '20' } }),
+  )
+  await page.route(/discover\/\?.*action=preload/, (route) => {
+    preloads++
+    return route.fulfill({
+      json: [entry('day', 'Delayed sibling'), bad, entry('month', 'Available month')],
+    })
+  })
+  await page.goto('/')
+  await expect(page.locator('html')).toHaveAttribute('data-held', 'true')
+  const ranks = page.getByTestId('rank-row')
+  await expect(ranks.first()).toContainText('Available month')
+  await button(page, '7天').click()
+  await expect(ranks).toHaveCount(0)
+  await button(page, '24小时').click()
+  await expect(ranks).toHaveCount(0)
+  await page.evaluate(() => window.dispatchEvent(new Event('release-digest')))
+  await expect(ranks.first()).toContainText('Delayed sibling')
+  await button(page, '30天').click()
+  await expect(ranks.first()).toContainText('Available month')
+  expect(preloads).toBe(1)
 })
