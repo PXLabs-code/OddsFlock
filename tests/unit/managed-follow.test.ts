@@ -122,6 +122,7 @@ function fixture(t: TestContext, upstreamWarnings?: unknown[][]) {
     reads: [] as URL[],
     books: 0,
     buyAt: 0,
+    sellAt: 0,
     beforeReply: undefined as ((url: URL) => Promise<Response | void>) | undefined,
   }
   let unexpected = 0
@@ -155,6 +156,13 @@ function fixture(t: TestContext, upstreamWarnings?: unknown[][]) {
             },
           ]
         : []
+      if (network.sellAt && data.length)
+        data.unshift({
+          ...data[0],
+          side: 'SELL',
+          transaction_hash: id(101),
+          timestamp: network.sellAt,
+        })
       return Response.json({ data, pagination: { has_more: false, next_cursor: null } })
     }
     if (
@@ -869,6 +877,112 @@ test('a shared discovery cooldown blocks only the public plan and resumes at the
   assert.equal(query.get('end'), String(until))
 })
 
+// The first five leases share one completed activity read. Install the shared
+// pause on the first commit, before a sixth owner can enter the same pulse.
+function pauseAfterFirstScan(f: ReturnType<typeof fixture>) {
+  f.sql.exec(`CREATE TEMP TRIGGER pause_after_scan AFTER INSERT ON paper_test_events
+    WHEN NEW.kind='SCANNED'
+    BEGIN INSERT OR IGNORE INTO discovery_cache(cache_key,retry_at,touched)
+      VALUES('cooldown:polymarket',NEW.recorded+45,NEW.recorded); END`)
+  return { source: 'SHARED', checkedAt: f.now(), until: f.now() + 45 }
+}
+
+// PublicReads timestamps its payloads with the original Date.now. Start
+// before wall time so the last tick sees a fresh (never future-dated) page.
+function pageFixture(t: TestContext, ticks: number, warnings?: unknown[][]) {
+  const f = fixture(t, warnings)
+  f.advance(4 - 20 * ticks)
+  return f
+}
+
+test('during a pause only the same wallet in the same pulse can consume a completed activity page', async (t) => {
+  const f = pageFixture(t, 1)
+  const users = Array.from({ length: 7 }, (_, i) => f.session(i + 1))
+  users.sort((a, b) => (a.owner < b.owner ? -1 : 1))
+  const since = f.now()
+  for (const [i, user] of users.entries()) {
+    await user.ok(user.follow(0, 91))
+    await user.ok(user.follow(1, i === 6 ? 953 : 952, activity))
+  }
+  f.advance(20)
+  f.network.buyAt = f.now() - 1
+  const pause = pauseAfterFirstScan(f)
+  const pulse = await f.tick('paper-clock')
+  const reused = await users[5].log()
+  const [ordersPlan, trade] = traces(reused)
+  assert.equal(reused.events[2].payload.pulseId, pulse)
+  assert.equal(ordersPlan.reason, 'ORDERS_PENDING')
+  assert.equal(ordersPlan.activityReuse, undefined)
+  assert.deepEqual(trade.activityReuse, pause)
+  assert.equal(trade.cooldownSource, undefined)
+  assert.equal(trade.retryAt, null)
+  assert.equal(trade.status, 'SCANNED')
+  assert.equal(trade.checkedAfter, f.now())
+  assert.equal(trade.events[0].result, 'FOLLOW_BUY')
+  assert.equal(reused.progress.due, f.now() + 20)
+  assert.equal(reused.progress.cash, 975_000_000)
+  assert.equal(reused.history[0].entries[0].sourceAt, f.network.buyAt)
+  const other = await users[6].log()
+  const [, blocked] = traces(other)
+  assert.equal(blocked.activityReuse, undefined)
+  assert.equal(blocked.reason, 'UPSTREAM_COOLDOWN')
+  assert.equal(blocked.checkedAfter, since)
+  assert.deepEqual(other.history, [])
+  assert.equal(f.network.reads.length, 1)
+  assert.equal(f.network.reads[0].searchParams.get('user'), addr(952))
+  assert.equal(f.network.books, 1)
+
+  f.advance(20)
+  assert.notEqual(await f.tick('paper-clock'), pulse)
+  const next = await users[5].log()
+  const [, paused] = traces(next)
+  assert.equal(paused.activityReuse, undefined)
+  assert.equal(paused.reason, 'UPSTREAM_COOLDOWN')
+  assert.equal(paused.checkedAfter, trade.checkedAfter)
+  assert.deepEqual(next.history, reused.history)
+  assert.equal(f.network.reads.length, 1)
+})
+
+test('reusing a completed page during a pause cannot supply missing inventory for a held sale', async (t) => {
+  const f = pageFixture(t, 2)
+  const users = Array.from({ length: 6 }, (_, i) => f.session(i + 1))
+  users.sort((a, b) => (a.owner < b.owner ? -1 : 1))
+  const holder = users[5]
+  await holder.ok(holder.follow(0, 91))
+  await holder.ok(holder.follow(1, 962, activity))
+  f.advance(20)
+  f.network.buyAt = f.now() - 1
+  await f.tick('paper-clock')
+  const bought = await holder.log()
+  assert.equal(bought.progress.cost, 25_000_000)
+  // Other accounts start after the purchase and have no lot to sell.
+  for (const user of users.slice(0, 5)) {
+    await user.ok(user.follow(0, 91))
+    await user.ok(user.follow(1, 962, activity))
+  }
+  f.advance(20)
+  f.network.sellAt = f.now() - 1
+  const pause = pauseAfterFirstScan(f)
+  await f.tick('paper-clock')
+  const deferred = await holder.log()
+  const [, blocked] = traces(deferred)
+  assert.deepEqual(blocked.activityReuse, pause)
+  assert.equal(blocked.newRows, 1)
+  assert.equal(blocked.events[0].side, 'SELL')
+  assert.equal(blocked.inventoryStartedAt, f.now())
+  assert.equal(blocked.inventoryPages, 0)
+  assert.equal(blocked.inventoryComplete, false)
+  assert.equal(blocked.reason, 'UPSTREAM_COOLDOWN')
+  assert.equal(blocked.cooldownSource, 'SHARED')
+  assert.equal(blocked.retryAt, pause.until)
+  assert.equal(blocked.checkedAfter, bought.progress.plans[1].checked)
+  assert.equal(blocked.followFills, 0)
+  assert.deepEqual(deferred.history, bought.history)
+  assert.equal(deferred.progress.cash, bought.progress.cash)
+  assert.equal(deferred.progress.cost, bought.progress.cost)
+  assert.equal(f.network.reads.length, 2)
+})
+
 test('short shared pauses schedule an earlier recheck, extensions still apply to the next read', async (t) => {
   const f = fixture(t)
   const a = f.session(14)
@@ -970,4 +1084,50 @@ test('a managed activity 429 publishes its Retry-After to discovery and keeps bo
       ?.retry_at,
     until,
   )
+})
+
+test('a 429 on one wallet leaves a completed page usable without another request', async (t) => {
+  const warnings: unknown[][] = []
+  const f = pageFixture(t, 1, warnings)
+  const users = Array.from({ length: 11 }, (_, i) => f.session(i + 1))
+  users.sort((a, b) => (a.owner < b.owner ? -1 : 1))
+  const since = f.now()
+  // Five owners use the same page, then five encounter the pause. The final
+  // owner can only be claimed after at least one paused scan has completed.
+  for (const [i, user] of users.entries()) {
+    await user.ok(user.follow(0, 91))
+    await user.ok(user.follow(1, i < 5 || i === 10 ? 971 : 972, activity))
+  }
+  f.advance(20)
+  f.network.buyAt = f.now() - 1
+  f.network.beforeReply = async (url) => {
+    if (url.searchParams.get('user') === addr(972))
+      return new Response(null, { status: 429, headers: { 'Retry-After': '38' } })
+  }
+  await f.tick('paper-clock')
+  const until = f.now() + 38
+  const last = await users[10].log()
+  const [, trade] = traces(last)
+  assert.deepEqual(trade.activityReuse, { source: 'BOTH', checkedAt: f.now(), until })
+  assert.equal(trade.cooldownSource, undefined)
+  assert.equal(trade.retryAt, null)
+  assert.equal(trade.status, 'SCANNED')
+  assert.equal(trade.followFills, 1)
+  assert.equal(last.progress.cash, 975_000_000)
+  assert.equal(await new SnapshotStore(adapter(f.sql)).pausedUntil('board:wallet:day'), until)
+  for (const user of users.slice(5, 10)) {
+    const failed = await user.log()
+    const [, paused] = traces(failed)
+    assert.equal(paused.activityReuse, undefined)
+    assert.equal(paused.reason, 'UPSTREAM_COOLDOWN')
+    assert.equal(paused.retryAt, until)
+    assert.equal(paused.checkedAfter, since)
+    assert.deepEqual(failed.history, [])
+  }
+  assert.deepEqual(
+    f.network.reads.map((url) => url.searchParams.get('user')),
+    [addr(971), addr(972)],
+  )
+  assert.equal(f.network.books, 1)
+  assert.deepEqual(warnings, [['Discovery upstream HTTP', 429]])
 })

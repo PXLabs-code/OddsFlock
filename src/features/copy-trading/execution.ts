@@ -1,6 +1,6 @@
 import { loadBacklog, saveBacklog, maxReplayPages } from '@/features/copy-trading/backlog'
 import { type Depth, bookTime, side } from './depth'
-import { key, type Fill } from '@/types/model'
+import { key, type Fill, type Page } from '@/types/model'
 import {
   type Account,
   type Signal,
@@ -310,6 +310,7 @@ async function recent(
   trace?: PlanTrace,
   held?: Set<string>,
   reads?: ScanBatch,
+  firstActivity?: (start: number, end: number) => Promise<Page | undefined>,
 ): Promise<Candidate[]> {
   if (plan.signalVersion === 'orders-v1') {
     const wallet = plan.target.address
@@ -361,14 +362,20 @@ async function recent(
     trace.page(list, true)
   }
   for (let i = 0; i < signalPages; i++) {
-    await checkpoint?.()
+    let ready: Page | undefined
+    // A completed page cannot satisfy a continuation or supply the
+    // inventory of a staged batch. Always use the normal guard for those.
+    if (firstActivity && singlePage && !cursor && i === 0 && plan.target.source === 'wallet')
+      ready = await firstActivity(cutoff, until)
+    else await checkpoint?.()
     if (trace) trace.row.sourceStartedAt ??= seconds()
     const page =
-      plan.target.source === 'wallet'
+      ready ??
+      (plan.target.source === 'wallet'
         ? reads
           ? await reads.activity(plan.target.address, cursor, cutoff, until, checkpoint)
           : await walletPage(plan.target.address, cursor, false, undefined, { start: cutoff, end: until })
-        : await agentPage(plan.target.address, cursor || until + ':0', checkpoint)
+        : await agentPage(plan.target.address, cursor || until + ':0', checkpoint))
     trace?.page(page.rows, false, page.at)
     if (page.next) singlePage = false
     if (page.rows.length && list.length && page.rows[0].at > list.at(-1)!.at) throw Error('DENSE')
@@ -580,22 +587,38 @@ async function runScan(
       const scope = 'detail:wallet:follow'
       // Public follow and discovery share the same data host. Check each
       // page, even across different Workers, without affecting the order tape.
-      const guard = quota
-        ? async () => {
+      const checkSource = quota
+        ? async (start?: number, end?: number) => {
             await checkpoint?.()
             const sharedUntil = await quota.pausedUntil(scope)
             const at = seconds()
             const localUntil = at + retryAfter()
             const retryAt = Math.max(localUntil, sharedUntil)
             if (retryAt > at) {
+              const source = sharedUntil > at ? (localUntil > at ? 'BOTH' : 'SHARED') : 'LOCAL'
               if (current) {
+                // No network fallback while paused. Only the dedicated
+                // first-page path supplies a range. A miss must throw.
+                if (reads && start !== undefined && end !== undefined) {
+                  const ready = reads.readyActivity(plan.target.address, start, end)
+                  if (ready) {
+                    current.row.activityReuse = { source, checkedAt: at, until: retryAt }
+                    current.row.sourceStartedAt = at
+                    return ready
+                  }
+                }
                 current.row.retryAt = retryAt
                 current.row.cooldownCheckedAt = at
-                current.row.cooldownSource =
-                  sharedUntil > at ? (localUntil > at ? 'BOTH' : 'SHARED') : 'LOCAL'
+                current.row.cooldownSource = source
               }
               throw Error('UPSTREAM_COOLDOWN')
             }
+            return undefined
+          }
+        : undefined
+      const guard = checkSource
+        ? async () => {
+            await checkSource()
           }
         : checkpoint
       try {
@@ -610,6 +633,7 @@ async function runScan(
           current,
           held,
           reads,
+          plan.activityVersion === 'public-activity-v1' && current && reads ? checkSource : undefined,
         )
         if (next.backlog) {
           const previous = plan.backlog

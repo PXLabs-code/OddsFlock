@@ -84,6 +84,11 @@ export type ScanTrace = {
   cutoff: number | null
   expires: number | null
   activityHttp: number | null
+  activityReuse?: {
+    source: 'SHARED' | 'LOCAL' | 'BOTH'
+    checkedAt: number
+    until: number
+  }
   inventoryStartedAt: number | null
   inventoryConditions: number | null
   inventoryHttp: number | null

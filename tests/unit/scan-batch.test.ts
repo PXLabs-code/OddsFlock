@@ -81,6 +81,9 @@ function account(since: number): Account {
   }
 }
 
+// PublicReads captures the real clock at construction. Keep successful
+// cache-only test windows just ahead of its response timestamps.
+const realNow = Date.now
 let now: number
 beforeEach((t) => {
   if (!('mock' in t)) throw Error('Expected a test context')
@@ -349,6 +352,107 @@ test('a paginated wide read falls back to exact ranges after each independent ch
     [end - 50, cursor],
   ])
   assert.equal(reads.stats().activity.failed, 0)
+})
+
+test('ready activity projects only complete in-tick observations and never refreshes or mutates them', async (t) => {
+  const tick = (now = Math.floor(realNow() / 1000) + 2)
+  const user = addr(801)
+  const reads = createScanBatch()
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++
+    return page([trade(user, tick - 10), trade(user, tick - 50)])
+  })
+  const seed = await reads.activity(user, '', tick - 500, tick)
+  assert.equal(seed.missing, true) // no quotes requested
+  seed.rows[0].title = 'changed'
+  const exact = reads.readyActivity(user, tick - 500, tick)!
+  assert.notEqual(exact.rows[0].title, 'changed')
+  assert.equal(exact.rows.length, 2)
+  exact.rows[0].asset = 'changed'
+  for (const start of [tick - 501, tick + 1, NaN, tick - 1.5])
+    assert.equal(reads.readyActivity(user, start, tick), undefined)
+  assert.equal(reads.readyActivity(addr(802), tick - 40, tick), undefined)
+  assert.equal(reads.readyActivity(user, tick - 40, tick - 1), undefined)
+  assert.equal(createScanBatch().readyActivity(user, tick - 40, tick), undefined)
+  now = tick - 1
+  assert.equal(reads.readyActivity(user, tick - 40, tick), undefined)
+  now = seed.at + 14
+  const narrower = reads.readyActivity(user, tick - 10, tick)!
+  assert.equal(narrower.at, seed.at)
+  assert.equal(narrower.rows.length, 1)
+  assert.equal(narrower.rows[0].asset, undefined)
+  now++
+  assert.equal(reads.readyActivity(user, tick - 10, tick), undefined)
+  now = tick + 15
+  assert.equal(reads.readyActivity(user, tick - 10, tick), undefined)
+  assert.equal(calls, 1)
+  assert.deepEqual(reads.stats().activity, { requests: 1, shared: 2, sharedOk: 2, expired: 0, failed: 0 })
+})
+
+test('ready activity neither waits for a stalled read nor resurrects an evicted slot', async (t) => {
+  const tick = (now = Math.floor(realNow() / 1000) + 2)
+  const reads = createScanBatch()
+  const gate = Promise.withResolvers<Response>()
+  const user = addr(811)
+  const start = tick - 90
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++
+    return calls === 1 ? gate.promise : page([])
+  })
+  const pending = reads.activity(user, '', start, tick)
+  try {
+    assert.equal(reads.readyActivity(user, start, tick), undefined)
+    for (let i = 0; i < 16; i++) await reads.activity(addr(812 + i), '', start, tick)
+    assert.equal(reads.readyActivity(user, start, tick), undefined)
+    await reads.activity(addr(828), '', start, tick)
+    assert.equal(reads.readyActivity(addr(812), start, tick), undefined)
+  } finally {
+    gate.resolve(page([trade(user, tick - 10)]))
+    assert.equal((await pending).rows.length, 1)
+  }
+  assert.equal(reads.readyActivity(user, start, tick), undefined)
+  assert.deepEqual(reads.readyActivity(addr(828), start, tick)?.rows, [])
+  assert.equal(calls, 18)
+  assert.equal(reads.stats().activity.sharedOk, 1)
+})
+
+test('ready activity excludes ambiguous, paginated, cursor, failed, future and opted-out reads', async (t) => {
+  const tick = (now = Math.floor(realNow() / 1000) + 2)
+  const reads = createScanBatch()
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    calls++
+    const user = new URL(input).searchParams.get('user')!
+    if (user === addr(831))
+      return page([trade(user, tick - 10), trade(user, tick - 20), trade(user, tick - 20)])
+    if (user === addr(832)) return page([trade(user, tick - 10)], cursor)
+    if (user === addr(833)) return new Response(null, { status: 503 })
+    return page([])
+  })
+  const start = tick - 600
+  await reads.activity(addr(831), '', start, tick)
+  await reads.activity(addr(832), '', start, tick)
+  await assert.rejects(reads.activity(addr(833), '', start, tick))
+  await reads.activity(addr(834), cursor, start, tick)
+  await reads.activity(addr(835), '', start, tick - 1)
+  for (let i = 831; i <= 835; i++) {
+    assert.equal(reads.readyActivity(addr(i), start, tick), undefined)
+    assert.equal(reads.readyActivity(addr(i), tick - 10, tick), undefined)
+  }
+  assert.deepEqual(reads.stats().activity, { requests: 5, shared: 0, sharedOk: 0, expired: 0, failed: 1 })
+  const isolated = createScanBatch(false)
+  await isolated.activity(addr(836), '', start, tick)
+  assert.equal(isolated.readyActivity(addr(836), start, tick), undefined)
+  now = tick - 120
+  const delayed = createScanBatch()
+  const future = await delayed.activity(addr(837), '', start, now)
+  assert.ok(future.at > now)
+  assert.equal(delayed.readyActivity(addr(837), start, now), undefined)
+  now = future.at
+  assert.equal(delayed.readyActivity(addr(837), start, delayed.cutoff), undefined)
+  assert.equal(calls, 7)
 })
 
 test('inventory is scoped to cutoff and filter, with per-walk checkpoints and token binding', async (t) => {
@@ -711,6 +815,7 @@ test('oversized depth is shared while pending and released before a later scan',
 })
 
 test('a refused read is shared only in flight, with origin-specific cooldown and no successful count', async (t) => {
+  const tick = (now = Math.floor(realNow() / 1000) + 2)
   const reads = createScanBatch()
   const urls: string[] = []
   t.mock.method(globalThis, 'fetch', async (input: string) => {
@@ -721,11 +826,11 @@ test('a refused read is shared only in flight, with origin-specific cooldown and
     return Response.json({}, { status: 429, headers: { 'retry-after': '20' } })
   })
   const traces = [new TraceBatch([], 0), new TraceBatch([], 0)]
-  await reads.activity(addr(734), '', end - 1800, end)
+  await reads.activity(addr(734), '', tick - 1800, tick)
   await Promise.all(traces.map((trace) => marketQuotes(['8'], undefined, trace, reads)))
   assert.ok(traces.every((trace) => trace.issues.get('8') === 'ERROR'))
   await marketQuotes(['9'], undefined, undefined, reads)
-  const read = () => reads.activity(addr(105), '', end - 100, end)
+  const read = () => reads.activity(addr(105), '', tick - 100, tick)
   await Promise.all([
     assert.rejects(read(), /UPSTREAM_COOLDOWN/),
     assert.rejects(read(), /UPSTREAM_COOLDOWN/),
@@ -735,11 +840,16 @@ test('a refused read is shared only in flight, with origin-specific cooldown and
     /UPSTREAM_COOLDOWN/,
   )
   await assert.rejects(reads.closed(end, first, sales()), /UPSTREAM_COOLDOWN/)
-  await assert.rejects(reads.activity(addr(734), '', end - 1600, end), /UPSTREAM_COOLDOWN/)
+  await assert.rejects(reads.activity(addr(734), '', tick - 1600, tick), /UPSTREAM_COOLDOWN/)
   assert.deepEqual(urls, ['/books', '/v2/activity'])
   const { activity, books } = reads.stats()
   assert.equal(activity.failed, 1)
   assert.equal(books.shared, 1)
   assert.equal(books.sharedOk, 0)
   assert.equal(activity.sharedOk, 0)
+  assert.deepEqual(reads.readyActivity(addr(734), tick - 1600, tick)?.rows, [])
+  assert.equal(reads.readyActivity(addr(105), tick - 100, tick), undefined)
+  assert.equal(reads.stats().activity.sharedOk, 1)
+  assert.equal(reads.stats().activity.requests, activity.requests)
+  assert.deepEqual(urls, ['/books', '/v2/activity'])
 })

@@ -1129,6 +1129,72 @@ test('RPC timeout diagnostics admit only observed bounded fields on blocked publ
   assert(check({ ...proof, timeout: detail, reason: 'BUDGET' }).accounts[0].errors.includes('SALE_PROOF'))
 })
 
+function reusedActivity(source = 'SHARED') {
+  return {
+    activityReuse: { source, checkedAt: start + 203, until: start + 217 },
+    sourceStartedAt: start + 203,
+    activityReadAt: start + 202,
+    activityHttp: null,
+    pages: 1,
+    carriedRows: 0,
+    retryAt: null,
+  }
+}
+
+test('a complete activity read reused during a pause is not a new rate limit or a retry', () => {
+  for (const source of ['SHARED', 'LOCAL', 'BOTH']) {
+    const f = fixture()
+    Object.assign(f.trace, reusedActivity(source), { startedAt: start + 203 })
+    const out = f.audit()
+    assert.deepEqual(out.accounts[0].errors, [])
+    assert.deepEqual(out.channels[activity].transport, { ['activity_reuse_' + source]: 1 })
+    assert.deepEqual(out.plans[1].transport, out.channels[activity].transport)
+    assert.deepEqual(out.plans[0].transport, {})
+    assert.equal(out.plans[1].latestRetryAt, null)
+    assert.equal(out.plans[1].reconciledFills, 2)
+  }
+})
+
+test('reused pages require a bounded pause and original read evidence from the public feed', () => {
+  const page = reusedActivity()
+  const r = page.activityReuse
+  for (const change of [
+    { activityReuse: null },
+    { activityReuse: { ...r, source: 'HTTP_429' } },
+    { activityReuse: { ...r, source: secret } },
+    { activityReuse: { ...r, extra: secret } },
+    { activityReuse: { ...r, until: r.checkedAt } },
+    {
+      activityReuse: { ...r, checkedAt: start + 200 },
+      sourceStartedAt: start + 200,
+      activityReadAt: start,
+    },
+    { activityReuse: { ...r, checkedAt: start + 205 }, sourceStartedAt: start + 205 },
+    { sourceStartedAt: start + 201 },
+    { pages: 2 },
+    { carriedRows: 1 },
+    { activityReadAt: null },
+    { activityReadAt: start + 204 },
+    { activityReadAt: r.checkedAt - 15 },
+    { activityHttp: 429 },
+    { retryAt: r.until },
+    { cooldownSource: 'SHARED', cooldownCheckedAt: r.checkedAt, retryAt: r.until },
+  ]) {
+    const f = fixture()
+    Object.assign(f.trace, page, change)
+    const out = f.audit()
+    assert(out.accounts[0].errors.includes('ACTIVITY_REUSE'))
+    assert.equal(out.plans[1].reconciledFills, 0)
+    assert(!Object.keys(out.plans[1].transport).some((k) => k.startsWith('activity_reuse_')))
+    assert(!JSON.stringify(out).includes(secret))
+  }
+  const f = fixture()
+  Object.assign(f.blocked, page)
+  const out = f.audit()
+  assert(out.accounts[0].errors.includes('ACTIVITY_REUSE'))
+  assert.deepEqual(out.plans[0].transport, {})
+})
+
 test('the scheduler may advance a recheck only to a documented shared rate deadline', () => {
   const f = fixture()
   const plans = [f.a, { ...f.b, warning: true }]
@@ -1169,6 +1235,16 @@ test('the scheduler may advance a recheck only to a documented shared rate deadl
   const audit = () => reconcileFollow([snapshot], f.observer)
   assert.deepEqual(audit().accounts[0].errors, [])
   assert.equal(audit().plans[1].transport.cooldown_SHARED, 1)
+  // The inherited activity deadline is distinct from the later pause
+  // encountered while checking inventory for this account.
+  Object.assign(trace, reusedActivity('LOCAL'), { inventoryStartedAt: start + 203, retryAt: start + 209 })
+  const later = audit()
+  assert.deepEqual(later.accounts[0].errors, [])
+  assert.deepEqual(later.plans[1].transport, { activity_reuse_LOCAL: 1, cooldown_SHARED: 1 })
+  assert.equal(later.plans[1].latestRetryAt, start + 209)
+  Object.assign(trace, { inventoryStartedAt: start + 202 })
+  assert(audit().accounts[0].errors.includes('ACTIVITY_REUSE'))
+  Object.assign(trace, { inventoryStartedAt: start + 203 })
   scanned.due--
   assert(audit().accounts[0].errors.includes('DUE'))
   scanned.due++

@@ -32,9 +32,19 @@ export type BookObservation = {
 const counters = () => ({ requests: 0, shared: 0, sharedOk: 0, expired: 0, failed: 0 })
 type Counter = ReturnType<typeof counters>
 type Slot<T> = { id: number; since: number; task: Promise<T> }
-type ActivitySlot = Slot<Page> & { first?: { user: string; from: number } }
+type ActivitySlot = Slot<Page> & { first?: { user: string; from: number }; ready?: Page }
 const maxAge = 15
 const alive = (since: number, now: number) => now >= since && now - since < maxAge
+
+function completePage(page: Page) {
+  return (
+    page.next === null &&
+    !page.stale &&
+    !page.refreshing &&
+    !page.rows.some((row) => row.ambiguous || row.unverified) &&
+    new Set(page.rows.map((row) => row.id)).size === page.rows.length
+  )
+}
 
 // An overlapping request must not inherit a wider request's failure or wait
 // for its entire network timeout. Exact requests still share their own task.
@@ -47,14 +57,7 @@ async function terminalPage(slot: ActivitySlot) {
         timer = setTimeout(() => resolve(undefined), 50)
       }),
     ])
-    if (
-      page?.next === null &&
-      !page.stale &&
-      !page.refreshing &&
-      !page.rows.some((row) => row.ambiguous || row.unverified) &&
-      new Set(page.rows.map((row) => row.id)).size === page.rows.length
-    )
-      return page
+    if (page && completePage(page)) return page
   } finally {
     clearTimeout(timer)
   }
@@ -106,6 +109,36 @@ export function createScanBatch(projectWindows = true) {
     // Requests count source calls (including any lower-level cache hits).
     // For books a request is a POST group, shares and expiry are per asset.
     stats: () => structuredClone(counts),
+    // A paused source may only use a completed first page from this same
+    // tick. Never join a promise, start a read or extend the slot lifetime.
+    readyActivity(user: string, start: number, end: number): Page | undefined {
+      const now = seconds()
+      if (
+        !projectWindows ||
+        end !== cutoff ||
+        end > now ||
+        !Number.isSafeInteger(start) ||
+        start < 1 ||
+        start > end
+      )
+        return
+      let best: { from: number; page: Page } | undefined
+      for (const { first, since, ready } of slots.values()) {
+        if (!first || first.user !== user || !ready || !alive(since, now)) continue
+        if (!Number.isSafeInteger(first.from) || first.from < 1) continue
+        if (!Number.isSafeInteger(ready.at) || ready.at < 1 || !alive(ready.at, now)) continue
+        // walletPage marks a non-empty trade page as missing when quotes
+        // were not requested. Consumers still have to verify fresh books.
+        if (first.from > start || (best && first.from <= best.from) || !completePage(ready)) continue
+        best = { from: first.from, page: ready }
+      }
+      if (!best) return
+      const { page } = best
+      const result = structuredClone({ ...page, rows: page.rows.filter((row) => row.at >= start) })
+      counts.activity.shared++
+      counts.activity.sharedOk++
+      return result
+    },
     async activity(
       user: string,
       cursor: string,
@@ -115,12 +148,15 @@ export function createScanBatch(projectWindows = true) {
     ) {
       const project = projectWindows && !cursor && end === cutoff
       const key = (from: number) => JSON.stringify([user, from, end, cursor])
-      const read = (from: number) => {
+      const read = async (from: number) => {
         if (retryAfter()) throw Error('UPSTREAM_COOLDOWN')
         const id = key(from)
         const slot = activity(id, () => walletPage(user, cursor, false, undefined, { start: from, end }))
-        if (project) slots.get(id)!.first = { user, from }
-        return slot.task
+        const resident = project ? slots.get(id) : undefined
+        if (resident) resident.first = { user, from }
+        const page = await slot.task
+        if (resident) resident.ready = page
+        return page
       }
       // First scans often have slightly different activation times. Project
       // only a fully validated terminal page, never a foreign window's cursor.

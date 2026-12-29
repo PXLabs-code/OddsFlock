@@ -152,6 +152,39 @@ function validSettlementRead(r, event) {
     : r.status === 'UNAVAILABLE' && natural(r.http) && r.http >= 300 && r.http < 600 && r.http !== 429
 }
 
+// The earlier read can predate this account's claim. Only an already
+// complete first page is reusable. A later inventory check can still pause
+// independently and its deadline must not be inferred from the reuse.
+function validActivityReuse(t) {
+  const r = t.activityReuse
+  const paused = Object.hasOwn(t, 'cooldownSource') || t.retryAt != null
+  return (
+    r &&
+    Object.keys(r).sort().join(' ') === 'checkedAt source until' &&
+    ['LOCAL', 'SHARED', 'BOTH'].includes(r.source) &&
+    t.feed === 'wallet-activity' &&
+    t.pages === 1 &&
+    t.carriedRows === 0 &&
+    t.activityHttp == null &&
+    second(r.checkedAt) &&
+    second(r.until) &&
+    r.until > r.checkedAt &&
+    second(t.startedAt) &&
+    second(t.finishedAt) &&
+    r.checkedAt >= t.startedAt &&
+    r.checkedAt <= t.finishedAt &&
+    t.sourceStartedAt === r.checkedAt &&
+    second(t.activityReadAt) &&
+    t.activityReadAt <= r.checkedAt &&
+    r.checkedAt - t.activityReadAt < 15 &&
+    (!paused ||
+      (second(t.inventoryStartedAt) &&
+        t.inventoryStartedAt >= r.checkedAt &&
+        t.inventoryStartedAt <= t.finishedAt &&
+        (!Object.hasOwn(t, 'cooldownCheckedAt') || t.cooldownCheckedAt >= t.inventoryStartedAt)))
+  )
+}
+
 // Validate the server's proof summary against source time, independently
 // exported quantity and the exact ledger row. The offline report does not
 // promote a proof digest into independent RPC or order-tape verification.
@@ -702,6 +735,10 @@ function newPlan(s, p, observer) {
       if (Number.isInteger(value) && value >= 100 && value < 600) add(transport, source + '_' + value)
     }
     if (t.bookTimeout === true) add(transport, 'book_TIMEOUT')
+    if (Object.hasOwn(t, 'activityReuse')) {
+      if (!publicFeed || !validActivityReuse(t)) errors.add('ACTIVITY_REUSE')
+      else add(transport, 'activity_reuse_' + t.activityReuse.source)
+    }
     if (Object.hasOwn(t, 'holdingSettlementReads')) {
       const counts = t.holdingSettlementReads
       if (
