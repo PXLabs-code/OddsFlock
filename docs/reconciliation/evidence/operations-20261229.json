@@ -1,0 +1,1416 @@
+{
+  "dateUTC": "2026-12-29",
+  "branch": "integration/public-reconciliation-ops",
+  "base": "504f19a40dc1785a5287e9edcca3b36b257dacb3",
+  "application": "4da98c5c2f9b6749743ebfb5fa201b638aa76628",
+  "localOnly": true,
+  "publicObservations": {
+    "sampleWindowUtc": "2026-12-29T03:16:27Z / 2026-12-29T03:17:42Z",
+    "dataSource": "Sites D1 discovery_cache current board keys only, paginated snapshots, payloads truncated",
+    "publicPeriods": [
+      {
+        "key": "agent/1y",
+        "expiresUtc": "2026-12-28T18:00:38.000Z",
+        "touchedUtc": "2026-12-28T12:25:26.000Z",
+        "failures": 0,
+        "withinTtl": false,
+        "payloadValidated": false
+      },
+      {
+        "key": "agent/30d",
+        "expiresUtc": "2026-12-28T19:00:38.000Z",
+        "touchedUtc": "2026-12-28T13:01:34.000Z",
+        "failures": 0,
+        "withinTtl": false,
+        "payloadValidated": false
+      },
+      {
+        "key": "agent/7d",
+        "expiresUtc": "2026-12-28T18:00:38.000Z",
+        "touchedUtc": "2026-12-28T12:25:26.000Z",
+        "failures": 0,
+        "withinTtl": false,
+        "payloadValidated": false
+      },
+      {
+        "key": "agent/90d",
+        "expiresUtc": "2026-12-28T18:00:38.000Z",
+        "touchedUtc": "2026-12-28T12:25:26.000Z",
+        "failures": 0,
+        "withinTtl": false,
+        "payloadValidated": false
+      },
+      {
+        "key": "wallet/all",
+        "expiresUtc": "2026-12-28T18:05:48.000Z",
+        "touchedUtc": "2026-12-28T13:39:02.000Z",
+        "failures": 0,
+        "withinTtl": false,
+        "payloadValidated": false
+      },
+      {
+        "key": "wallet/day",
+        "expiresUtc": "2026-12-28T19:39:01.000Z",
+        "touchedUtc": "2026-12-28T14:36:50.000Z",
+        "failures": 0,
+        "withinTtl": false,
+        "payloadValidated": false
+      },
+      {
+        "key": "wallet/month",
+        "expiresUtc": "2026-12-29T08:27:10.000Z",
+        "touchedUtc": "2026-12-29T02:28:59.000Z",
+        "failures": 0,
+        "withinTtl": true,
+        "payloadValidated": false
+      },
+      {
+        "key": "wallet/week",
+        "expiresUtc": "2026-12-28T18:09:13.000Z",
+        "touchedUtc": "2026-12-28T13:45:22.000Z",
+        "failures": 0,
+        "withinTtl": false,
+        "payloadValidated": false
+      }
+    ],
+    "site": {
+      "state": "active",
+      "access": "public",
+      "version": 42,
+      "appCommit": "0d59b4fa6a395611ce133a8d642916089efd0f70",
+      "origin": "https://predictx-sim-26381.bubblymyrtle512.chatgpt.site",
+      "workerSha256": "7af00f1376d831f7c4730364690d85aca1babdd1bb1483c1b5579f38c2dda4ca",
+      "warmupEnabled": false,
+      "paperChecksEnabled": true,
+      "configurationChanged": false,
+      "publicProjectionRowsAt0300": 0,
+      "applicationTables": 15,
+      "workerErrorSample": {
+        "at": "2026-12-29T03:16:35Z",
+        "lookbackMinutes": 50,
+        "limit": 100,
+        "returned": 0
+      }
+    },
+    "guestCheck": {
+      "at": "2026-12-29T03:02:18.106Z",
+      "result": "INCOMPLETE",
+      "reason": "NETWORK",
+      "homeRequests": 1,
+      "eligibleToRelease": false
+    },
+    "acquisition": {
+      "budgetPerAttempt": 1,
+      "attempts": 2,
+      "descendingPages": 0,
+      "ascendingPages": 0,
+      "reaudit": "BLOCKED",
+      "reason": "UNAVAILABLE",
+      "decision": "D"
+    },
+    "polygon": {
+      "phase": "eth_chainId",
+      "hosts": 2,
+      "perHostAttempts": 2,
+      "responses": 0,
+      "replayNetwork": 0,
+      "status": "INCOMPLETE",
+      "balance": null,
+      "profit": null
+    }
+  },
+  "publicRecheck": {
+    "at": "2026-12-29 03:45:34 UTC",
+    "status": "active",
+    "version": 42,
+    "access": "public",
+    "sameOrigin": true,
+    "tasks": [
+      [
+        "更新 OddsFlock 收益榜和近期成交缓存",
+        false
+      ],
+      [
+        "运行 OddsFlock 模拟跟单和止盈止损检查",
+        true
+      ]
+    ],
+    "tables": 15,
+    "hasProjection": true,
+    "projectionCheckedAt": "2026-12-29 03:45:44 UTC",
+    "projectionZero": true
+  },
+  "incident": {
+    "status": "INCOMPLETE",
+    "decision": "D",
+    "regression": "BLOCKED",
+    "eligible": false,
+    "missing": 14,
+    "reasons": [
+      "ORIGINAL_PAGES_MISSING"
+    ],
+    "attempts": 2,
+    "offlineReplay": {
+      "activityRequests": 0,
+      "chain": "UNVERIFIED",
+      "status": "INCOMPLETE",
+      "reason": "UNAVAILABLE",
+      "cashStatus": "INCOMPLETE",
+      "cashRequests": 0,
+      "nodes": 2
+    },
+    "economicNet": null,
+    "profit": null,
+    "roi": null
+  },
+  "isolatedBuild": {
+    "origin": "https://oddsflock.invalid",
+    "files": 39,
+    "bytes": 1620258,
+    "gzip": 625037,
+    "receiptFiles": 87,
+    "releaseSha256": "458f2c03313838daeab81867997204cb179bd94c411e4eeab05f0ee4470dca60",
+    "workerSha256": "4e204db692d7eeb2e5669b170c40af0b82029e7a2d3ad62203a8b2060e1439af",
+    "vpsSha256": "357d2cd232995ef01c4986ba319152af675847992e8686dd798a90d320c83c10",
+    "migrationFiles": 7,
+    "changedMigrations": 0
+  },
+  "isolatedTests": {
+    "notes": "Synthetic and local. Suites overlap. No wallet extension, mobile device, public HTTP or production recovery acceptance.",
+    "node": "24.24.0",
+    "next": "16.5.3",
+    "chromiumVersion": "156.0.8078.159",
+    "chromiumPlaywright": "1.66.1",
+    "firefoxVersion": "153.9.0esr",
+    "firefoxPlaywright": "1.58.2 (BiDi)",
+    "typecheck": true,
+    "eslint": true,
+    "unit": {
+      "tests": 166,
+      "pass": 166,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    "d1": {
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    "worker": {
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    "vpsChromiumAndUpgrade": {
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    "vpsFirefox": {
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    "frontPass": {
+      "dev": 2,
+      "chromium": 15,
+      "firefox": 15
+    },
+    "supplementaryWebKitGTK": {
+      "engine": "MiniBrowser",
+      "version": "2.50.6",
+      "sizes": [
+        1200,
+        447
+      ],
+      "zone": "Asia/Shanghai",
+      "signals": 2,
+      "unexpected": 0,
+      "interactionErrors": 0,
+      "synthetic": true,
+      "scope": "guest,reference,verified,detail,positions,history,favorite,simulation,pause,reload,theme,8 switches"
+    },
+    "audit": {
+      "nonBrowser": {
+        "tests": 98,
+        "pass": 98,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "chrome": {
+        "tests": 11,
+        "pass": 11,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "firefox": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "pass": 113,
+      "playwrightWebKit": "BLOCKED"
+    },
+    "cadence": {
+      "cases": 180,
+      "incorrect": 0
+    },
+    "interruptions": [
+      "claim",
+      "portfolio",
+      "history",
+      "commit"
+    ],
+    "stateCost": {
+      "profile": "state-cost",
+      "node": "v24.24.0",
+      "results": [
+        {
+          "batches": 50,
+          "linesPerBatch": 3,
+          "measured": 30,
+          "seededBytes": 35450,
+          "batchesRead": 50,
+          "historyInputBytes": 35450,
+          "linesReturned": 150,
+          "responseBytes": 35950,
+          "inputToOutputRows": 1,
+          "p50ms": 2.812,
+          "p95ms": 12.505
+        },
+        {
+          "batches": 50,
+          "linesPerBatch": 20,
+          "measured": 30,
+          "seededBytes": 236050,
+          "batchesRead": 8,
+          "historyInputBytes": 37768,
+          "linesReturned": 150,
+          "responseBytes": 35950,
+          "inputToOutputRows": 1.0666666666666667,
+          "p50ms": 2.505,
+          "p95ms": 9.216
+        },
+        {
+          "batches": 50,
+          "linesPerBatch": 100,
+          "measured": 30,
+          "seededBytes": 1180050,
+          "batchesRead": 2,
+          "historyInputBytes": 47202,
+          "linesReturned": 150,
+          "responseBytes": 35950,
+          "inputToOutputRows": 1.3333333333333333,
+          "p50ms": 3.618,
+          "p95ms": 16.297
+        },
+        {
+          "batches": 50,
+          "linesPerBatch": 500,
+          "measured": 30,
+          "seededBytes": 5900050,
+          "batchesRead": 1,
+          "historyInputBytes": 118001,
+          "linesReturned": 150,
+          "responseBytes": 35950,
+          "inputToOutputRows": 3.3333333333333335,
+          "p50ms": 4.875,
+          "p95ms": 25.551
+        }
+      ]
+    },
+    "deployedPackageSynthetic": {
+      "scope": "ISOLATED_WORKER",
+      "synthetic": true,
+      "external": 0,
+      "selects": 8,
+      "results": [
+        {
+          "label": "empty",
+          "exit": 2,
+          "calls": 17
+        },
+        {
+          "label": "references",
+          "exit": 2,
+          "calls": 17
+        },
+        {
+          "label": "independent",
+          "exit": 0,
+          "calls": 17
+        },
+        {
+          "label": "revoked",
+          "exit": 2,
+          "calls": 17
+        }
+      ]
+    },
+    "localPackageSynthetic": {
+      "scope": "ISOLATED_WORKER",
+      "synthetic": true,
+      "external": 0,
+      "selects": 8,
+      "results": [
+        {
+          "label": "empty",
+          "exit": 2,
+          "calls": 17
+        },
+        {
+          "label": "references",
+          "exit": 2,
+          "calls": 17
+        },
+        {
+          "label": "independent",
+          "exit": 0,
+          "calls": 17
+        },
+        {
+          "label": "revoked",
+          "exit": 2,
+          "calls": 17
+        }
+      ]
+    },
+    "recovery": {
+      "restart": {
+        "synthetic": true,
+        "accounts": {
+          "liveWAL": true,
+          "beforeAndAfter": true,
+          "upgrade": "0005 to 0006",
+          "restored": true,
+          "paperUnchanged": true,
+          "tombstoneSurvivesRestart": true
+        },
+        "evidence": {
+          "liveWAL": true,
+          "rawPreserved": true,
+          "immutable": true,
+          "leaseFenced": true
+        },
+        "wrongDatabaseRejected": true,
+        "symlinksRejected": true,
+        "tamperRejected": true
+      },
+      "d1": {
+        "instances": 2,
+        "tables": 15,
+        "nonemptyTables": 4,
+        "ledgerLines": 1,
+        "existingId": 9,
+        "sequence": 17,
+        "nextId": 18,
+        "latestRevoked": true,
+        "oldFallback": false,
+        "productionVerified": false,
+        "cutoverAuthorized": false
+      }
+    },
+    "rotation": {
+      "synthetic": true,
+      "signal": "orders-v1",
+      "owners": 100,
+      "sourceOrders": 40,
+      "virtualMinutes": 130,
+      "concurrentTicks": 2,
+      "restarts": 2,
+      "checkpoints": 13000,
+      "commits": 1320,
+      "warnings": 30,
+      "peakLag": 1140,
+      "books": 1300,
+      "unexpected": 0,
+      "history": 4000,
+      "each": {
+        "cash": 960,
+        "cost": 40,
+        "shares": 80
+      },
+      "integrity": "ok"
+    },
+    "cli": {
+      "synthetic": true,
+      "artifacts": 31,
+      "reviewRequired": true,
+      "denominator": "100000000",
+      "economic": "50000000",
+      "repeatable": true,
+      "operationRows": 1,
+      "signals": 1,
+      "singleMemberBoardRefused": true,
+      "incidentRefused": true,
+      "networkJobs": 0
+    }
+  },
+  "syntheticScale": {
+    "captureScale": {
+      "synthetic": true,
+      "realIncidentGate": false,
+      "eligible": false,
+      "inMemory": true,
+      "requestsToFixture": 360,
+      "networkAttempts": 0,
+      "pages": {
+        "DESC": 180,
+        "ASC": 180
+      },
+      "rows": 89636,
+      "subMicroPrices": 89636,
+      "legacyLost": 323,
+      "replay": {
+        "preserved": 89636,
+        "uncertain": 646,
+        "collisionRows": 646,
+        "unrelatedFlagged": 0
+      },
+      "replayRequests": 0,
+      "captureMs": 12204,
+      "replayMs": 13115,
+      "peakRssKiB": 499120
+    },
+    "collisionScale": {
+      "current": {
+        "collisionRows": 721,
+        "preserved": 89636,
+        "uncertain": 721,
+        "unrelatedFlagged": 0
+      },
+      "generatedMs": 2865,
+      "hundredThousandScanAndSortMs": 474,
+      "ledgerMs": 11706,
+      "netAtoms": "0",
+      "old": {
+        "buyCount": 89636,
+        "distinctLegacyKeys": 89255,
+        "groups": 340,
+        "legacyFlagged": 5385,
+        "legacyLostNotional": "381000000",
+        "lost": 381,
+        "missingAmounts": 0,
+        "publicNotional": "89636000000",
+        "related": 5766,
+        "tokens": 295
+      },
+      "peakRssKiB": 918276,
+      "publicNotionalAtoms": "89636000000",
+      "rawComparisonMs": 2070,
+      "realIncidentGate": false,
+      "synthetic": true,
+      "verifiedOrders": 89636
+    },
+    "cohortScale": {
+      "synthetic": true,
+      "sourceArtifacts": 21012,
+      "assessmentCount": 1000,
+      "ledgerEntries": 1000,
+      "eligibleBeforeReorg": 980,
+      "withheldBeforeReorg": 20,
+      "amountRows": 100,
+      "rateRows": 100,
+      "revoked": 3,
+      "publicHead": "INVALID",
+      "milliseconds": {
+        "assess": 56871,
+        "stage": 10726,
+        "relay": 9278,
+        "total": 77077
+      },
+      "archiveBytes": 76148736,
+      "projectionBytes": 151552,
+      "maxRssKiB": 262928
+    }
+  },
+  "syntheticVPS": {
+    "notes": "Loopback only. Unpaired runs have differing CPU load. The paired test alternates first encoding for each pair and verifies body sizes. Sites compression is separate.",
+    "before": {
+      "synthetic": true,
+      "network": "loopback HTTP",
+      "browser": "156.0.8078.159",
+      "units": "ms",
+      "periods": 4,
+      "samplePerPeriod": 1000,
+      "eligiblePerPeriod": 200,
+      "api": {
+        "processCold": {
+          "n": 25,
+          "p50": 268.38,
+          "p95": 581.16,
+          "max": 582.87
+        },
+        "startup": {
+          "n": 25,
+          "p50": 178.27,
+          "p95": 413.11,
+          "max": 418.24
+        },
+        "firstRequest": {
+          "n": 25,
+          "p50": 86.24,
+          "p95": 164.63,
+          "max": 168.05
+        },
+        "hot": {
+          "n": 80,
+          "p50": 5.13,
+          "p95": 11.99,
+          "max": 38.68
+        },
+        "parallel12": {
+          "n": 96,
+          "p50": 115.58,
+          "p95": 209.9,
+          "max": 230.3
+        },
+        "gzip": {
+          "n": 40,
+          "p50": 5.11,
+          "p95": 15.25,
+          "max": 18.4
+        },
+        "bytes": 484070,
+        "gzipBytes": 92086
+      },
+      "views": [
+        {
+          "condition": "loopback",
+          "apiStart": {
+            "n": 20,
+            "p50": 356.4,
+            "p95": 511.1,
+            "max": 528.5
+          },
+          "apiDuration": {
+            "n": 20,
+            "p50": 35.5,
+            "p95": 68.3,
+            "max": 75.6
+          },
+          "afterResponse": {
+            "n": 20,
+            "p50": 386.9,
+            "p95": 709.5,
+            "max": 945.8
+          },
+          "first": {
+            "n": 20,
+            "p50": 772.5,
+            "p95": 1016,
+            "max": 1496.6
+          },
+          "switches": {
+            "n": 80,
+            "p50": 50.2,
+            "p95": 98.9,
+            "max": 234.9
+          },
+          "detailWithIndex": {
+            "n": 20,
+            "p50": 84.5,
+            "p95": 134.8,
+            "max": 182.4
+          }
+        },
+        {
+          "condition": "30ms 30Mbps CDP",
+          "apiStart": {
+            "n": 20,
+            "p50": 367.7,
+            "p95": 606.6,
+            "max": 926.2
+          },
+          "apiDuration": {
+            "n": 20,
+            "p50": 74.1,
+            "p95": 131.1,
+            "max": 132
+          },
+          "afterResponse": {
+            "n": 20,
+            "p50": 346.9,
+            "p95": 528.1,
+            "max": 672.8
+          },
+          "first": {
+            "n": 20,
+            "p50": 799.4,
+            "p95": 1021.7,
+            "max": 1668.2
+          },
+          "switches": {
+            "n": 80,
+            "p50": 49.9,
+            "p95": 82.9,
+            "max": 166.9
+          },
+          "detailWithIndex": {
+            "n": 20,
+            "p50": 102.7,
+            "p95": 233.2,
+            "max": 283.8
+          }
+        },
+        {
+          "condition": "150ms 1.5Mbps CDP",
+          "apiStart": {
+            "n": 6,
+            "p50": 1953.9,
+            "p95": 2117.3,
+            "max": 2117.3
+          },
+          "apiDuration": {
+            "n": 6,
+            "p50": 660.9,
+            "p95": 679.9,
+            "max": 679.9
+          },
+          "afterResponse": {
+            "n": 6,
+            "p50": 209.1,
+            "p95": 313.8,
+            "max": 313.8
+          },
+          "first": {
+            "n": 6,
+            "p50": 2869.7,
+            "p95": 2994.1,
+            "max": 2994.1
+          },
+          "switches": {
+            "n": 24,
+            "p50": 49.7,
+            "p95": 93.3,
+            "max": 136.5
+          },
+          "detailWithIndex": {
+            "n": 6,
+            "p50": 217.1,
+            "p95": 250.6,
+            "max": 250.6
+          }
+        }
+      ],
+      "otherApiRequests": {}
+    },
+    "after": {
+      "synthetic": true,
+      "network": "loopback HTTP",
+      "browser": "156.0.8078.159",
+      "units": "ms",
+      "periods": 4,
+      "samplePerPeriod": 1000,
+      "eligiblePerPeriod": 200,
+      "api": {
+        "processCold": {
+          "n": 25,
+          "p50": 382.21,
+          "p95": 520.69,
+          "max": 702.85
+        },
+        "startup": {
+          "n": 25,
+          "p50": 232.47,
+          "p95": 362.36,
+          "max": 379.25
+        },
+        "firstRequest": {
+          "n": 25,
+          "p50": 126.09,
+          "p95": 197.28,
+          "max": 340.5
+        },
+        "hot": {
+          "n": 80,
+          "p50": 7.63,
+          "p95": 20.19,
+          "max": 31.37
+        },
+        "parallel12": {
+          "n": 96,
+          "p50": 148.39,
+          "p95": 335.74,
+          "max": 348.99
+        },
+        "gzip": {
+          "n": 40,
+          "p50": 7.99,
+          "p95": 31.56,
+          "max": 36.87
+        },
+        "br": {
+          "n": 40,
+          "p50": 7.83,
+          "p95": 23.76,
+          "max": 28.12
+        },
+        "bytes": 484070,
+        "gzipBytes": 92084,
+        "brBytes": 46920
+      },
+      "views": [
+        {
+          "condition": "loopback",
+          "observedApiEncoding": {
+            "identity": 0,
+            "gzip": 0,
+            "br": 20
+          },
+          "apiStart": {
+            "n": 20,
+            "p50": 479.2,
+            "p95": 717.1,
+            "max": 719.2
+          },
+          "apiDuration": {
+            "n": 20,
+            "p50": 34,
+            "p95": 153.2,
+            "max": 211
+          },
+          "afterResponse": {
+            "n": 20,
+            "p50": 488.5,
+            "p95": 697.4,
+            "max": 903
+          },
+          "first": {
+            "n": 20,
+            "p50": 1049.7,
+            "p95": 1384,
+            "max": 1411.8
+          },
+          "switches": {
+            "n": 80,
+            "p50": 50,
+            "p95": 69.3,
+            "max": 143.9
+          },
+          "detailWithIndex": {
+            "n": 20,
+            "p50": 107.2,
+            "p95": 203.1,
+            "max": 203.3
+          }
+        },
+        {
+          "condition": "30ms 30Mbps CDP",
+          "observedApiEncoding": {
+            "identity": 0,
+            "gzip": 0,
+            "br": 20
+          },
+          "apiStart": {
+            "n": 20,
+            "p50": 421.8,
+            "p95": 589.2,
+            "max": 662.2
+          },
+          "apiDuration": {
+            "n": 20,
+            "p50": 66.8,
+            "p95": 148.7,
+            "max": 164.8
+          },
+          "afterResponse": {
+            "n": 20,
+            "p50": 419.7,
+            "p95": 595.8,
+            "max": 609.5
+          },
+          "first": {
+            "n": 20,
+            "p50": 940.2,
+            "p95": 1240.6,
+            "max": 1310.1
+          },
+          "switches": {
+            "n": 80,
+            "p50": 49.9,
+            "p95": 85,
+            "max": 119.9
+          },
+          "detailWithIndex": {
+            "n": 20,
+            "p50": 117,
+            "p95": 187.2,
+            "max": 403.7
+          }
+        },
+        {
+          "condition": "150ms 1.5Mbps CDP",
+          "observedApiEncoding": {
+            "identity": 0,
+            "gzip": 0,
+            "br": 6
+          },
+          "apiStart": {
+            "n": 6,
+            "p50": 1727.9,
+            "p95": 1830.8,
+            "max": 1830.8
+          },
+          "apiDuration": {
+            "n": 6,
+            "p50": 413.5,
+            "p95": 434.5,
+            "max": 434.5
+          },
+          "afterResponse": {
+            "n": 6,
+            "p50": 165.1,
+            "p95": 259.4,
+            "max": 259.4
+          },
+          "first": {
+            "n": 6,
+            "p50": 2315.4,
+            "p95": 2418,
+            "max": 2418
+          },
+          "switches": {
+            "n": 24,
+            "p50": 49.8,
+            "p95": 66.1,
+            "max": 70.6
+          },
+          "detailWithIndex": {
+            "n": 6,
+            "p50": 232.9,
+            "p95": 250.7,
+            "max": 250.7
+          }
+        }
+      ],
+      "otherApiRequests": {}
+    },
+    "paired": {
+      "synthetic": true,
+      "paired": true,
+      "network": "loopback HTTP",
+      "browser": "156.0.8078.159",
+      "units": "ms",
+      "periods": 4,
+      "samplePerPeriod": 1000,
+      "eligiblePerPeriod": 200,
+      "api": {
+        "processCold": {
+          "n": 25,
+          "p50": 305.29,
+          "p95": 505.67,
+          "max": 640.24
+        },
+        "startup": {
+          "n": 25,
+          "p50": 203.18,
+          "p95": 374.36,
+          "max": 389.99
+        },
+        "firstRequest": {
+          "n": 25,
+          "p50": 97.85,
+          "p95": 225.55,
+          "max": 250.25
+        },
+        "hot": {
+          "n": 80,
+          "p50": 5.9,
+          "p95": 20.36,
+          "max": 31.19
+        },
+        "parallel12": {
+          "n": 96,
+          "p50": 109.54,
+          "p95": 231.65,
+          "max": 250.75
+        },
+        "gzip": {
+          "n": 40,
+          "p50": 5.39,
+          "p95": 19.88,
+          "max": 57.54
+        },
+        "br": {
+          "n": 40,
+          "p50": 5.78,
+          "p95": 13.81,
+          "max": 22.83
+        },
+        "bytes": 484070,
+        "gzipBytes": 92089,
+        "brBytes": 46932
+      },
+      "views": [
+        {
+          "requested": "gzip",
+          "condition": "30ms 30Mbps CDP",
+          "observedApiEncoding": {
+            "identity": 0,
+            "gzip": 20,
+            "br": 0
+          },
+          "apiStart": {
+            "n": 20,
+            "p50": 623.8,
+            "p95": 890.3,
+            "max": 911.8
+          },
+          "apiDuration": {
+            "n": 20,
+            "p50": 83.8,
+            "p95": 138.7,
+            "max": 210.4
+          },
+          "afterResponse": {
+            "n": 20,
+            "p50": 512.3,
+            "p95": 746,
+            "max": 1004.3
+          },
+          "first": {
+            "n": 20,
+            "p50": 1199.1,
+            "p95": 1500.3,
+            "max": 1527.1
+          },
+          "switches": {
+            "n": 80,
+            "p50": 62.2,
+            "p95": 126,
+            "max": 288.3
+          },
+          "detailWithIndex": {
+            "n": 20,
+            "p50": 132.5,
+            "p95": 200.8,
+            "max": 201.9
+          }
+        },
+        {
+          "requested": "br",
+          "condition": "30ms 30Mbps CDP",
+          "observedApiEncoding": {
+            "identity": 0,
+            "gzip": 0,
+            "br": 20
+          },
+          "apiStart": {
+            "n": 20,
+            "p50": 547.6,
+            "p95": 920.4,
+            "max": 1457.7
+          },
+          "apiDuration": {
+            "n": 20,
+            "p50": 67.4,
+            "p95": 166.5,
+            "max": 230.5
+          },
+          "afterResponse": {
+            "n": 20,
+            "p50": 500.8,
+            "p95": 750.4,
+            "max": 923.6
+          },
+          "first": {
+            "n": 20,
+            "p50": 1235.4,
+            "p95": 1548,
+            "max": 2096.6
+          },
+          "switches": {
+            "n": 80,
+            "p50": 64.7,
+            "p95": 110.6,
+            "max": 173.6
+          },
+          "detailWithIndex": {
+            "n": 20,
+            "p50": 118.7,
+            "p95": 183.6,
+            "max": 221.3
+          },
+          "firstGzipMinusBr": {
+            "n": 20,
+            "p50": -53.5,
+            "p95": 464.8,
+            "max": 571,
+            "brFaster": 10
+          }
+        },
+        {
+          "requested": "gzip",
+          "condition": "150ms 1.5Mbps CDP",
+          "observedApiEncoding": {
+            "identity": 0,
+            "gzip": 20,
+            "br": 0
+          },
+          "apiStart": {
+            "n": 20,
+            "p50": 1973.6,
+            "p95": 2266.9,
+            "max": 2296.1
+          },
+          "apiDuration": {
+            "n": 20,
+            "p50": 659.5,
+            "p95": 687.3,
+            "max": 712.8
+          },
+          "afterResponse": {
+            "n": 20,
+            "p50": 191.7,
+            "p95": 244.8,
+            "max": 294.7
+          },
+          "first": {
+            "n": 20,
+            "p50": 2864.6,
+            "p95": 3093.1,
+            "max": 3163.7
+          },
+          "switches": {
+            "n": 80,
+            "p50": 50.1,
+            "p95": 93.7,
+            "max": 240.8
+          },
+          "detailWithIndex": {
+            "n": 20,
+            "p50": 245.7,
+            "p95": 283.6,
+            "max": 350.1
+          }
+        },
+        {
+          "requested": "br",
+          "condition": "150ms 1.5Mbps CDP",
+          "observedApiEncoding": {
+            "identity": 0,
+            "gzip": 0,
+            "br": 20
+          },
+          "apiStart": {
+            "n": 20,
+            "p50": 1733.8,
+            "p95": 1965.2,
+            "max": 2215
+          },
+          "apiDuration": {
+            "n": 20,
+            "p50": 418.9,
+            "p95": 443.2,
+            "max": 458.5
+          },
+          "afterResponse": {
+            "n": 20,
+            "p50": 207.2,
+            "p95": 296.5,
+            "max": 316
+          },
+          "first": {
+            "n": 20,
+            "p50": 2360.3,
+            "p95": 2697.4,
+            "max": 2946.7
+          },
+          "switches": {
+            "n": 80,
+            "p50": 50.2,
+            "p95": 99.4,
+            "max": 166.8
+          },
+          "detailWithIndex": {
+            "n": 20,
+            "p50": 248.7,
+            "p95": 300.5,
+            "max": 300.8
+          },
+          "firstGzipMinusBr": {
+            "n": 20,
+            "p50": 445,
+            "p95": 776.9,
+            "max": 782.7,
+            "brFaster": 19
+          }
+        }
+      ],
+      "otherApiRequests": {}
+    },
+    "automaticRecheck": {
+      "synthetic": true,
+      "paired": false,
+      "network": "loopback HTTP",
+      "browser": "156.0.8078.159",
+      "units": "ms",
+      "periods": 4,
+      "samplePerPeriod": 1000,
+      "eligiblePerPeriod": 200,
+      "api": {
+        "processCold": {
+          "n": 25,
+          "p50": 256.58,
+          "p95": 516.2,
+          "max": 532.35
+        },
+        "startup": {
+          "n": 25,
+          "p50": 175.68,
+          "p95": 363.76,
+          "max": 411.76
+        },
+        "firstRequest": {
+          "n": 25,
+          "p50": 82.85,
+          "p95": 210.93,
+          "max": 301.78
+        },
+        "hot": {
+          "n": 80,
+          "p50": 5.63,
+          "p95": 13.18,
+          "max": 101.34
+        },
+        "parallel12": {
+          "n": 96,
+          "p50": 108.83,
+          "p95": 274.15,
+          "max": 302.71
+        },
+        "gzip": {
+          "n": 40,
+          "p50": 6.95,
+          "p95": 28.63,
+          "max": 40.04
+        },
+        "br": {
+          "n": 40,
+          "p50": 6.39,
+          "p95": 21.99,
+          "max": 40.67
+        },
+        "bytes": 484070,
+        "gzipBytes": 92086,
+        "brBytes": 46924
+      },
+      "views": [
+        {
+          "requested": "auto",
+          "condition": "loopback",
+          "observedApiEncoding": {
+            "identity": 0,
+            "gzip": 0,
+            "br": 20
+          },
+          "apiStart": {
+            "n": 20,
+            "p50": 349.4,
+            "p95": 494.1,
+            "max": 609
+          },
+          "apiDuration": {
+            "n": 20,
+            "p50": 29.2,
+            "p95": 83.6,
+            "max": 89.3
+          },
+          "afterResponse": {
+            "n": 20,
+            "p50": 404.5,
+            "p95": 542.4,
+            "max": 632.6
+          },
+          "first": {
+            "n": 20,
+            "p50": 800,
+            "p95": 1007.7,
+            "max": 1156.5
+          },
+          "switches": {
+            "n": 80,
+            "p50": 50.9,
+            "p95": 80.3,
+            "max": 96.2
+          },
+          "detailWithIndex": {
+            "n": 20,
+            "p50": 98.4,
+            "p95": 118.3,
+            "max": 133.2
+          }
+        },
+        {
+          "requested": "auto",
+          "condition": "30ms 30Mbps CDP",
+          "observedApiEncoding": {
+            "identity": 0,
+            "gzip": 0,
+            "br": 20
+          },
+          "apiStart": {
+            "n": 20,
+            "p50": 380.3,
+            "p95": 595.3,
+            "max": 729
+          },
+          "apiDuration": {
+            "n": 20,
+            "p50": 54.8,
+            "p95": 86.2,
+            "max": 168.7
+          },
+          "afterResponse": {
+            "n": 20,
+            "p50": 307.5,
+            "p95": 498.4,
+            "max": 514.4
+          },
+          "first": {
+            "n": 20,
+            "p50": 747,
+            "p95": 1138.2,
+            "max": 1148.9
+          },
+          "switches": {
+            "n": 80,
+            "p50": 49.8,
+            "p95": 103.2,
+            "max": 117.1
+          },
+          "detailWithIndex": {
+            "n": 20,
+            "p50": 103.5,
+            "p95": 134.3,
+            "max": 140
+          }
+        },
+        {
+          "requested": "auto",
+          "condition": "150ms 1.5Mbps CDP",
+          "observedApiEncoding": {
+            "identity": 0,
+            "gzip": 0,
+            "br": 6
+          },
+          "apiStart": {
+            "n": 6,
+            "p50": 1736.7,
+            "p95": 1756.7,
+            "max": 1756.7
+          },
+          "apiDuration": {
+            "n": 6,
+            "p50": 414.5,
+            "p95": 496.6,
+            "max": 496.6
+          },
+          "afterResponse": {
+            "n": 6,
+            "p50": 166,
+            "p95": 257.6,
+            "max": 257.6
+          },
+          "first": {
+            "n": 6,
+            "p50": 2330.5,
+            "p95": 2490.9,
+            "max": 2490.9
+          },
+          "switches": {
+            "n": 24,
+            "p50": 49.6,
+            "p95": 96,
+            "max": 103.8
+          },
+          "detailWithIndex": {
+            "n": 6,
+            "p50": 217.4,
+            "p95": 235.4,
+            "max": 235.4
+          }
+        }
+      ],
+      "otherApiRequests": {}
+    },
+    "runnerSha256": "aa0b60f0c0fcfcc927baf9d15a197fdae15b11400bc78ad323d2f94b98271389"
+  },
+  "gates": {
+    "wallet": "BLOCKED",
+    "walletCheckExit": 1,
+    "incidents": [
+      "AUTH-01",
+      "AUTH-02"
+    ],
+    "officialExtension": "BLOCKED",
+    "ios": "BLOCKED",
+    "android": "BLOCKED",
+    "productionRestore": "UNTESTED",
+    "guest": "INCOMPLETE",
+    "earningAuditExit": 2,
+    "realSampleExpansion": false,
+    "productionChanged": false
+  },
+  "docker": {
+    "stock": {
+      "check": {
+        "stage": "npm ci",
+        "exit": 1,
+        "reason": "SELF_SIGNED_CERT_IN_CHAIN"
+      },
+      "qa": {
+        "stage": "npm ci",
+        "exit": 1,
+        "reason": "SELF_SIGNED_CERT_IN_CHAIN"
+      }
+    },
+    "buildCA": {
+      "check": {
+        "exit": 0,
+        "installedPackages": 402,
+        "tests": {
+          "tests": 166,
+          "pass": 166,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0
+        },
+        "typecheck": true,
+        "eslint": true,
+        "customCARuntimeVariables": 0,
+        "buildSecretMountedAtRuntime": false
+      },
+      "qa": {
+        "attempts": 2,
+        "exit": 1,
+        "stage": "Playwright browser installation",
+        "host": "cdn.playwright.dev",
+        "status": 403,
+        "download": "chromium-headless-shell v1260",
+        "testsStarted": false
+      },
+      "officialImage": {
+        "manifest": "v1.66.1-noble",
+        "manifestRead": true,
+        "imageLayerDownload": 403
+      },
+      "tlsVerificationDisabled": false
+    }
+  },
+  "verificationOnlyCommit": "92f37e5ce212005a75838f0bc41db9522169ca45"
+}

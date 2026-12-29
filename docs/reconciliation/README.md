@@ -1,5 +1,14 @@
 # OddsFlock 独立收益核算交付索引
 
+**2026-12-29 运行复核**　后续工作保留在 `integration/public-reconciliation-ops`，公开站仍为 Sites 42。独立收益和真实钱包发布门槛未满足。查看[本轮验收与限制](../incidents/2026-12-29-reconciliation-ops.md)、[脱敏结果](evidence/operations-20261229.json)。
+
+| 需要检查的事项 | 本轮入口 |
+| --- | --- |
+| 首页、脚本、来源、参考与独立榜 | [公开站访客核查](public-acceptance.md)与[缓存时效及预热](warmup.md) |
+| 事故钱包的买入、区块与现金 | [双向补采](capture.md)、[双节点核对](incident-cash.md)与[原件缺口](xtx.md) |
+| 撤销与库间一致性 | [投影恢复](dispatch.md)与[D1 离线复核](restore.md) |
+| 模拟计划是否已经跟随 | [保存、等待和已成交的区别](../discovery.md) |
+
 **2026-12-29 发布更新**　用户追加公开发布要求后，代码已合并到 main 并部署为 [Sites 42](../incidents/2026-12-29-independent-public.md)。公开版保留未验证标识，不导入核算样本或订单。真实钱包登录与收益推广仍阻断。下文记录 2026-12-28 初次交付时的状态和验收门槛。
 
 **首次发布决定为阻断。** 基线 `a668fe9a98f5b6a3ee3df449af98423b04b9fcbb`，工作分支 `audit/independent-wallet-pnl`。本地代码、追加迁移、复算脚本、测试与审计记录保留在工作区。没有发布提交、远端推送、正式迁移、实盘操作或付费资源。
