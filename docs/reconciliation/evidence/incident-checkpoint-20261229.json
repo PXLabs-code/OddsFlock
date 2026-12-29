@@ -1,0 +1,76 @@
+{
+  "scope": "PRIVATE_LOCAL_AUDIT_DB_ONLY",
+  "originalReceipt": "3061bbf901681aa089dfb46508a4a7ab5b12e24a937f9cdac6cda1844e41420f",
+  "verifiedCopies": 2,
+  "confirmation": {
+    "source": "THREE_PREVIOUS_LOCAL_REPORTS",
+    "reason": "UNAVAILABLE",
+    "descPages": 0,
+    "ascPages": 0,
+    "attempts": 2,
+    "remoteFirstResponses": 0,
+    "priorTransportFailures": 2
+  },
+  "gate": {
+    "before": "CHECKPOINT_MISMATCH",
+    "changed": "jobs.checkpoint",
+    "old": "",
+    "now": "0/4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "reviewedTables": 16,
+    "onlyCheckpointChanged": true,
+    "artifactCount": 8,
+    "protectedArtifacts": "62c15752f227e6bff7ecaa1f2db84c42a41fd27426844af64f869cb4f13f7ba4",
+    "attempts": 2,
+    "retryAt": 1798513657
+  },
+  "trial": {
+    "offline": true,
+    "networkRequests": 0,
+    "callsAgainstSyntheticResponses": [
+      {
+        "exit": 2,
+        "mode": [
+          "capture.mjs",
+          "fetch"
+        ],
+        "requests": 1,
+        "status": "PAUSED",
+        "why": "HTTP_429",
+        "retry": 1798537613,
+        "attempts": 3
+      },
+      {
+        "exit": 2,
+        "mode": [
+          "capture.mjs",
+          "replay"
+        ],
+        "requests": 0,
+        "status": "PAUSED",
+        "why": "HTTP_429",
+        "retry": 1798537613,
+        "attempts": 3
+      },
+      {
+        "exit": 2,
+        "mode": [
+          "incident-activity.mjs",
+          "fetch"
+        ],
+        "requests": 0,
+        "status": "PAUSED",
+        "why": "SOURCE_COOLDOWN",
+        "retry": 1798537613
+      }
+    ],
+    "secondUseDenied": true,
+    "preRetryReplay": "3061bbf901681aa089dfb46508a4a7ab5b12e24a937f9cdac6cda1844e41420f"
+  },
+  "postChangeReplay": "3061bbf901681aa089dfb46508a4a7ab5b12e24a937f9cdac6cda1844e41420f",
+  "after": "PAUSED",
+  "reason": "UNAVAILABLE",
+  "originalFilesRestored": false,
+  "networkRequests": 0,
+  "decision": "D",
+  "profit": null
+}

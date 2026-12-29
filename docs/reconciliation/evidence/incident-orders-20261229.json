@@ -1,0 +1,852 @@
+{
+  "orders": {
+    "allOrders": {
+      "allInMicro": "1873004199334",
+      "feesMicro": "4305139314",
+      "grossMicro": "1868699060020",
+      "quantityMicro": "3952778830765",
+      "rows": 89636,
+      "withFee": 18783
+    },
+    "allReceiptsReplayed": false,
+    "byVersion": {
+      "negV2": {
+        "allInMicro": "743040824834",
+        "feesMicro": "1674191252",
+        "grossMicro": "741366633582",
+        "quantityMicro": "1355539867665",
+        "rows": 28290,
+        "withFee": 9731
+      },
+      "v2": {
+        "allInMicro": "666902909290",
+        "feesMicro": "1554786564",
+        "grossMicro": "665348122726",
+        "quantityMicro": "1475996106175",
+        "rows": 28225,
+        "withFee": 4822
+      },
+      "v3": {
+        "allInMicro": "463060465210",
+        "feesMicro": "1076161498",
+        "grossMicro": "461984303712",
+        "quantityMicro": "1121242856925",
+        "rows": 33121,
+        "withFee": 4230
+      }
+    },
+    "comparison": {
+      "chain": {
+        "quantityMicro": "3952778830765",
+        "rows": 89636,
+        "usdcSizeMicro": "1873004199334"
+      },
+      "grossOnlyMatchRows": 70853,
+      "matched": {
+        "quantityMicro": "3952778830765",
+        "rows": 89636,
+        "usdcSizeMicro": "1873004199334"
+      },
+      "matchedLegacyGroups": {
+        "fullExtra": 381,
+        "fullExtraReportedMicro": "6054547300",
+        "fullGroups": 340,
+        "fullIdenticalAmounts": 340,
+        "fullIdenticalExactPrices": 340,
+        "fullRows": 721,
+        "fullUniqueTransactions": 337
+      },
+      "official": {
+        "quantityMicro": "3952778830765",
+        "rows": 89636,
+        "usdcSizeMicro": "1873004199334"
+      },
+      "repeatedOfficialGroups": 340,
+      "repeatedOfficialRows": 721,
+      "unmatchedFeedRows": {
+        "quantityMicro": "0",
+        "rows": 0,
+        "usdcSizeMicro": "0"
+      },
+      "unmatchedLogRows": {
+        "quantityMicro": "0",
+        "rows": 0,
+        "usdcSizeMicro": "0"
+      }
+    },
+    "completeSegments": true,
+    "contractAttributionReviewed": false,
+    "decision": "D",
+    "distinctOrderHashes": 81852,
+    "distinctWalletTransactions": 108516,
+    "eligible": false,
+    "events": {
+      "counterpartyOrderLogsExcluded": 26452
+    },
+    "firstBlock": 98108165,
+    "groups": 173,
+    "indexSha256": "f7d2c25004b0215efed0b2b2d7fcaf79bcd2a236564e30c4878b1345bdc5ce82",
+    "key": "tx token timestamp quantity reportedMicro (gross+fee), with multiplicity; buy only",
+    "lastBlock": 99836127,
+    "lines": 525,
+    "logsSha256": "4ac8b8803ef4139a2a7bfb0b7c338329bc715c5d7fd3699de8402e205754e13f",
+    "movements": {
+      "assetResidualAbsMicro": "0",
+      "assetTransactionPairs": 84621,
+      "cashResidualAbsMicro": "0",
+      "cashResidualMicro": "0",
+      "cashResidualNegative": 0,
+      "cashResidualPositive": 0,
+      "exactCashDeltaTransactions": 84621,
+      "exactNetIncomingPairs": 84621,
+      "netPusdPaidMicro": "1873004199334",
+      "otherAssetMovementPairsOnBuyTransactions": 0,
+      "pUSDTransfers": 93709,
+      "purchaseGrossPlusFeeMicro": "1873004199334",
+      "transactions": 84621
+    },
+    "networkRequests": 0,
+    "official": {
+      "digest": "c8b81428964a4ac48d99062e4f4fb4fee3c8083f08adb768858add19e16c96ff",
+      "pages": 180,
+      "rows": 89636
+    },
+    "ownerField": "OrderFilled maker",
+    "priceIdentityClaim": false,
+    "profit": null,
+    "rawToLogBijectionConfirmed": false,
+    "requestedGroups": 173,
+    "scope": "INCIDENT_OFFLINE_CANDIDATE_ORDERS",
+    "status": "INCOMPLETE",
+    "warnings": [
+      "LOG_INDEX_SEPARATES_ORDER_OCCURRENCES",
+      "AMBIGUOUS_ROW_TO_LOG_MAPPING_WITHIN_EQUAL_GROUPS",
+      "CANDIDATE_CONTRACT_SET",
+      "ONE_LOG_SERVICE",
+      "NO_COST_BASIS_OR_PAYOUT_ASSUMPTION"
+    ]
+  },
+  "buyCash": {
+    "canBook": false,
+    "chainPrefix": "f7d2c25004b0215efed0b2b2d7fcaf79bcd2a236564e30c4878b1345bdc5ce82",
+    "classes": {
+      "charged": {
+        "feeMicro": "4305139314.000000",
+        "principalMicro": "625711347650.000000",
+        "quantityMicro": "964274213315.000000",
+        "reportedMicro": "630016486964.000000",
+        "rows": 18783,
+        "v2Rows": 4822,
+        "v3Rows": 9731,
+        "v4Rows": 4230
+      },
+      "zeroFee": {
+        "feeMicro": "0.000000",
+        "principalMicro": "1242987712370.000000",
+        "quantityMicro": "2988504617450.000000",
+        "reportedMicro": "1242987712370.000000",
+        "rows": 70853,
+        "v2Rows": 23403,
+        "v3Rows": 18559,
+        "v4Rows": 28891
+      }
+    },
+    "coverage": "REQUESTS_PRESENT",
+    "decision": "D",
+    "distinctOrderHashes": 81852,
+    "eligible": false,
+    "keysWithReusedOrderHash": 5358,
+    "lines": 525,
+    "logOccurrences": {
+      "matchedOrders": 89636,
+      "matchedRepeatRows": 721,
+      "repeatGroups": 340,
+      "sameHashRepetitions": 0,
+      "sameTransactionMultipleHashes": 340
+    },
+    "missingFromObservedLogs": 0,
+    "multisetIntersection": 89636,
+    "observedTotalsMicro": {
+      "allIn": "1873004199334",
+      "fees": "4305139314",
+      "gross": "1868699060020"
+    },
+    "officialBuys": 89636,
+    "officialDigest": "c8b81428964a4ac48d99062e4f4fb4fee3c8083f08adb768858add19e16c96ff",
+    "orderHashReuseCount": 7784,
+    "orderLogs": 89636,
+    "positiveFeeRows": 18783,
+    "priceComparableRows": 89636,
+    "priceComparison": "raw price * micro quantity vs micro principal or reported cash. No tolerance used to approve a row.",
+    "productResiduals": {
+      "chargedVsPrincipal": {
+        "absoluteDifferenceMicro": "10.4964599674",
+        "atMostHalfMicroRows": 18783,
+        "identicalProductRows": 12995,
+        "maxAbsDifferenceMicro": "0.16",
+        "moreThanOneMicroRows": 0,
+        "overHalfMicroRows": 0,
+        "rows": 18783,
+        "signedDifferenceMicro": "2.1935180708",
+        "sumPriceTimesQuantityMicro": "625711347652.1935180708"
+      },
+      "chargedVsReported": {
+        "absoluteDifferenceMicro": "4305139311.8064819292",
+        "atMostHalfMicroRows": 0,
+        "identicalProductRows": 0,
+        "maxAbsDifferenceMicro": "40207419.84",
+        "moreThanOneMicroRows": 18783,
+        "overHalfMicroRows": 18783,
+        "rows": 18783,
+        "signedDifferenceMicro": "-4305139311.8064819292",
+        "sumPriceTimesQuantityMicro": "625711347652.1935180708"
+      },
+      "zeroFeeVsPrincipal": {
+        "absoluteDifferenceMicro": "7.1136615651",
+        "atMostHalfMicroRows": 70853,
+        "identicalProductRows": 60820,
+        "maxAbsDifferenceMicro": "0.066",
+        "moreThanOneMicroRows": 0,
+        "overHalfMicroRows": 0,
+        "rows": 70853,
+        "signedDifferenceMicro": "0.1312607477",
+        "sumPriceTimesQuantityMicro": "1242987712370.1312607477"
+      },
+      "zeroFeeVsReported": {
+        "absoluteDifferenceMicro": "7.1136615651",
+        "atMostHalfMicroRows": 70853,
+        "identicalProductRows": 60820,
+        "maxAbsDifferenceMicro": "0.066",
+        "moreThanOneMicroRows": 0,
+        "overHalfMicroRows": 0,
+        "rows": 70853,
+        "signedDifferenceMicro": "0.1312607477",
+        "sumPriceTimesQuantityMicro": "1242987712370.1312607477"
+      }
+    },
+    "profit": null,
+    "rule": "Same transaction, token, timestamp, quantity and principal plus recorded fee with multiplicity.",
+    "scope": "RECOVERY_BUY_DIAGNOSTIC_V1",
+    "scopeExclusions": [
+      "No sale extrapolation",
+      "No contract registry approval",
+      "No fee assignment for ambiguous repeated groups",
+      "No transfer cost or income inference"
+    ],
+    "segments": 173,
+    "status": "INCOMPLETE",
+    "unmatchedOrderLogs": 0
+  },
+  "captureSummary": {
+    "at": "2026-12-29T11:22:20.276Z",
+    "completed": 519,
+    "spent": 517,
+    "events": 702544,
+    "size": 57478277,
+    "terminal": true,
+    "pin": "f55faa62b2b1762490d287b81634fa537af8abcfd46fd19f6591821b9b720f18",
+    "failed": false
+  },
+  "secondary": {
+    "activity": {
+      "ascendingPages": 180,
+      "descendingPages": 180,
+      "directionalMultisetsEqual": true,
+      "missingUSDC": 0,
+      "receiptDigest": "2981d0e7259f73617b43fdcb60805e05a29ab8429e29a3f846e59e8368abbfd5",
+      "reportedUSDCMicro": 1873004199334,
+      "rows": 89636
+    },
+    "combos": {
+      "comparisonBlocksAfterThrough": [
+        98108164,
+        99836127
+      ],
+      "conflictingExtraVersions": 0,
+      "diagnostics": {
+        "comboCondition31Prefix03": 1000,
+        "comboCondition32": 0,
+        "conditionEqualsPositionPrefix": 1000,
+        "inBlockInterval": 370,
+        "inWallClockInterval": 370,
+        "leg31ByteCondition": 0,
+        "leg32ClearedAndSlotEqual": 1114,
+        "leg32ConditionClearedTokenEqual": 1114,
+        "legIndicesOutOfOrder": 0,
+        "legPrefixAndSlotEqual": 0,
+        "legs": 4345,
+        "repeatedLegIdentitiesWithinRow": 0,
+        "sameBlockLogOrderInversions": 0,
+        "timeVersusBlockBoundaryDifferences": 0,
+        "timestampIncreases": 0,
+        "unknownLegSlot": 0
+      },
+      "distinctShortBuysWithOppositeSplit": 184,
+      "distinctShortTokensRedeemedAfterClosing": 1,
+      "distinctShortTokensRedeemedInIncident": 185,
+      "earlierHistoryRequested": false,
+      "fullCursorChainExhausted": false,
+      "incidentAfterThrough": [
+        1795867724,
+        1798459724
+      ],
+      "intervals": {
+        "afterClosing": {
+          "REDEEM": {
+            "amount": {
+              "absent": 0,
+              "negative": 0,
+              "null": 14,
+              "reported": 0,
+              "sum": null,
+              "zero": 0
+            },
+            "bothCashFields": 0,
+            "distinctTransactions": 14,
+            "legs": 55,
+            "nonRedemptionPayout": 0,
+            "payout": {
+              "absent": 0,
+              "negative": 0,
+              "null": 0,
+              "reported": 14,
+              "sum": "14.77",
+              "zero": 0
+            },
+            "repeatedEventIds": 0,
+            "rows": 14,
+            "sharedShortConditionAndToken": 1,
+            "sharedShortToken": 1,
+            "transactionAlsoInBuys": 0
+          },
+          "SPLIT": {
+            "amount": {
+              "absent": 0,
+              "negative": 0,
+              "null": 0,
+              "reported": 4,
+              "sum": "5.46",
+              "zero": 0
+            },
+            "bothCashFields": 0,
+            "distinctTransactions": 4,
+            "legs": 11,
+            "nonRedemptionPayout": 0,
+            "payout": {
+              "absent": 0,
+              "negative": 0,
+              "null": 4,
+              "reported": 0,
+              "sum": null,
+              "zero": 0
+            },
+            "repeatedEventIds": 0,
+            "rows": 4,
+            "sharedShortConditionAndToken": 0,
+            "sharedShortToken": 0,
+            "transactionAlsoInBuys": 0
+          }
+        },
+        "beforeOrAtOpening": {
+          "REDEEM": {
+            "amount": {
+              "absent": 0,
+              "negative": 0,
+              "null": 403,
+              "reported": 0,
+              "sum": null,
+              "zero": 0
+            },
+            "bothCashFields": 0,
+            "distinctTransactions": 403,
+            "legs": 2141,
+            "nonRedemptionPayout": 0,
+            "payout": {
+              "absent": 0,
+              "negative": 0,
+              "null": 0,
+              "reported": 403,
+              "sum": "887.315601",
+              "zero": 0
+            },
+            "repeatedEventIds": 0,
+            "rows": 403,
+            "sharedShortConditionAndToken": 0,
+            "sharedShortToken": 0,
+            "transactionAlsoInBuys": 0
+          },
+          "SPLIT": {
+            "amount": {
+              "absent": 0,
+              "negative": 0,
+              "null": 0,
+              "reported": 209,
+              "sum": "315.804787",
+              "zero": 0
+            },
+            "bothCashFields": 0,
+            "distinctTransactions": 209,
+            "legs": 928,
+            "nonRedemptionPayout": 0,
+            "payout": {
+              "absent": 0,
+              "negative": 0,
+              "null": 209,
+              "reported": 0,
+              "sum": null,
+              "zero": 0
+            },
+            "repeatedEventIds": 0,
+            "rows": 209,
+            "sharedShortConditionAndToken": 0,
+            "sharedShortToken": 0,
+            "transactionAlsoInBuys": 0
+          }
+        },
+        "incident": {
+          "REDEEM": {
+            "amount": {
+              "absent": 0,
+              "negative": 0,
+              "null": 186,
+              "reported": 0,
+              "sum": null,
+              "zero": 0
+            },
+            "bothCashFields": 0,
+            "distinctTransactions": 186,
+            "legs": 592,
+            "nonRedemptionPayout": 0,
+            "payout": {
+              "absent": 0,
+              "negative": 0,
+              "null": 0,
+              "reported": 186,
+              "sum": "253.568803",
+              "zero": 0
+            },
+            "repeatedEventIds": 0,
+            "rows": 186,
+            "sharedShortConditionAndToken": 185,
+            "sharedShortToken": 185,
+            "transactionAlsoInBuys": 0
+          },
+          "SPLIT": {
+            "amount": {
+              "absent": 0,
+              "negative": 0,
+              "null": 0,
+              "reported": 184,
+              "sum": "258.87922",
+              "zero": 0
+            },
+            "bothCashFields": 0,
+            "distinctTransactions": 184,
+            "legs": 618,
+            "nonRedemptionPayout": 0,
+            "payout": {
+              "absent": 0,
+              "negative": 0,
+              "null": 184,
+              "reported": 0,
+              "sum": null,
+              "zero": 0
+            },
+            "repeatedEventIds": 0,
+            "rows": 184,
+            "sharedShortConditionAndToken": 0,
+            "sharedShortToken": 0,
+            "transactionAlsoInBuys": 184
+          }
+        }
+      },
+      "matchedShortTokensInWindow": 185,
+      "pages": 1,
+      "redeemedBothInIncidentAndAfter": 0,
+      "repeatedEconomicRows": 0,
+      "repeatedEventIds": 0,
+      "rows": 1000,
+      "sameTransactionAndPositionDiagnostics": {
+        "matchedPayoutReported": "231.861107",
+        "oppositeSlotBuyShares": "258.87922",
+        "oppositeSlotReportedBuyCash": "172.237076",
+        "redeemAfterBuy": 185,
+        "redeemBeforeBuy": 0,
+        "redeemPayoutNumericallyEqualsBuyShares": 183,
+        "redeemSameSecondAsBuy": 0,
+        "redeemUniqueSamePositionBuy": 185,
+        "splitAmountEqualsReportedBuyCash": 0,
+        "splitAmountNumericallyEqualsBuyShares": 184,
+        "splitOppositeSlot": 184,
+        "splitSameSecondAndCondition": 184,
+        "splitSlot0AndBuySlot1": 184,
+        "splitUniqueSameTransactionShortBuy": 184
+      },
+      "snapshotChecks": {
+        "closingDays": {
+          "2026-12-27": {
+            "both": 0,
+            "cutExclusive": 1798416000,
+            "either": 230,
+            "listedAndRedeemedAtOrAfterCut": 0,
+            "listedBeforeFirstWindowBuy": 0,
+            "listedPositions": 49,
+            "neither": 0,
+            "observedRedemptionAfterBuyBeforeCut": 181,
+            "redemptionAtOrAfterCut": 5,
+            "shortTokensBoughtBeforeCut": 230
+          },
+          "2026-12-28": {
+            "both": 0,
+            "cutExclusive": 1798502400,
+            "either": 236,
+            "listedAndRedeemedAtOrAfterCut": 0,
+            "listedBeforeFirstWindowBuy": 0,
+            "listedPositions": 50,
+            "neither": 0,
+            "observedRedemptionAfterBuyBeforeCut": 186,
+            "redemptionAtOrAfterCut": 0,
+            "shortTokensBoughtBeforeCut": 236
+          }
+        },
+        "manifestSha256": "48db888471a10d2b1600b6043dc5ce5180ddcc889bb7ac50e53a273cb37f2a6c"
+      },
+      "stoppedAtOpeningWithCursor": true,
+      "transactionsWithSeveralRows": 0
+    },
+    "eligible": false,
+    "externalRequests": 0,
+    "externallyPinnedHistory": true,
+    "grade": "D",
+    "historySha256": "91ddc946238535df74e9e563aa5f448cddb78ed44504f9d9c2448e7586a37e9d",
+    "independent": false,
+    "ledgerCredit": 0,
+    "limitations": [
+      "A single API provider. Different endpoints are not independent chain witnesses.",
+      "Response digests bind decoded HTTP bodies. Request headers were not separately archived.",
+      "Token selectors can be absent. A padded structural match is not raw equality or issuer proof.",
+      "The trades schema supplies shares and price, not a required cash field. No amounts imputed.",
+      "Combo lifecycle records are not trade fills. Amount and payout are distinct, never added.",
+      "Matched tokens and equal numerical quantities do not assign cash, prove disposal or verify P&L.",
+      "Current resolution flags and leg prices do not establish historical proceeds."
+    ],
+    "profit": null,
+    "receiptSha256": {
+      "combos": "c1da899bf2e61ea959af2f1188b472841db53e6938bf4e80173a9cbb657f240f",
+      "tokens": "c20225209f09fd4de4f2ef6942079e99b13f9810c65b087893aeaeafb5138670",
+      "trades": "3fd42b31273c379f3c9410a3d0324c9e4a51535d3b2e36001965ca59b126a5cf"
+    },
+    "specSha256": "e904923f771956bc8e8e8c688279f999d1d7b7ffee04acdeb47e5f81faaf4c01",
+    "status": "INCOMPLETE",
+    "tokens": {
+      "byGroup": {
+        "collision": {
+          "currentResolvedFlag": 64,
+          "marketBytes31": 0,
+          "marketConditionNotReturned": 0,
+          "marketEmptyString": 0,
+          "marketEqualsStructural": 138,
+          "missing": 0,
+          "moduleEqualsTokenFirstByte": 138,
+          "moduleSlotStructuralAligned": 138,
+          "module_binary": 64,
+          "module_directional": 5,
+          "module_neg_risk": 69,
+          "module_v1_ctf": 157,
+          "oppositeTokenUnavailable": 0,
+          "rawMarketConditionEqual": 295,
+          "rawShortPlus00EqualsMarket": 0,
+          "rawShortPlus00EqualsStructural": 0,
+          "requested": 295,
+          "returned": 295,
+          "slotAndRawConditionEqual": 295,
+          "slotEqual": 295,
+          "slotEqualsTokenLastByte": 138,
+          "structuralAbsent": 0,
+          "structuralBytes31": 0,
+          "structuralBytes32": 138,
+          "structuralEmptyString": 0,
+          "structuralEqualsTokenWithLastByteCleared": 138,
+          "structuralNull": 157,
+          "structuralUnavailableForV2": 0,
+          "structuralUnexpectedForLegacy": 0,
+          "uniqueObservedConditionSlot": 295
+        },
+        "short": {
+          "missing": 236,
+          "requested": 236,
+          "returned": 0
+        }
+      },
+      "byModule": {
+        "binary": {
+          "currentResolvedFlag": 15,
+          "marketBytes31": 0,
+          "marketConditionNotReturned": 0,
+          "marketEmptyString": 0,
+          "marketEqualsStructural": 64,
+          "moduleEqualsTokenFirstByte": 64,
+          "moduleSlotStructuralAligned": 64,
+          "module_binary": 64,
+          "oppositeTokenUnavailable": 0,
+          "rawMarketConditionEqual": 64,
+          "rawShortPlus00EqualsMarket": 0,
+          "rawShortPlus00EqualsStructural": 0,
+          "returned": 64,
+          "slotAndRawConditionEqual": 64,
+          "slotEqual": 64,
+          "slotEqualsTokenLastByte": 64,
+          "structuralAbsent": 0,
+          "structuralBytes31": 0,
+          "structuralBytes32": 64,
+          "structuralEmptyString": 0,
+          "structuralEqualsTokenWithLastByteCleared": 64,
+          "structuralNull": 0,
+          "structuralUnavailableForV2": 0,
+          "structuralUnexpectedForLegacy": 0,
+          "uniqueObservedConditionSlot": 64
+        },
+        "directional": {
+          "currentResolvedFlag": 2,
+          "marketBytes31": 0,
+          "marketConditionNotReturned": 0,
+          "marketEmptyString": 0,
+          "marketEqualsStructural": 5,
+          "moduleEqualsTokenFirstByte": 5,
+          "moduleSlotStructuralAligned": 5,
+          "module_directional": 5,
+          "oppositeTokenUnavailable": 0,
+          "rawMarketConditionEqual": 5,
+          "rawShortPlus00EqualsMarket": 0,
+          "rawShortPlus00EqualsStructural": 0,
+          "returned": 5,
+          "slotAndRawConditionEqual": 5,
+          "slotEqual": 5,
+          "slotEqualsTokenLastByte": 5,
+          "structuralAbsent": 0,
+          "structuralBytes31": 0,
+          "structuralBytes32": 5,
+          "structuralEmptyString": 0,
+          "structuralEqualsTokenWithLastByteCleared": 5,
+          "structuralNull": 0,
+          "structuralUnavailableForV2": 0,
+          "structuralUnexpectedForLegacy": 0,
+          "uniqueObservedConditionSlot": 5
+        },
+        "neg_risk": {
+          "currentResolvedFlag": 19,
+          "marketBytes31": 0,
+          "marketConditionNotReturned": 0,
+          "marketEmptyString": 0,
+          "marketEqualsStructural": 69,
+          "moduleEqualsTokenFirstByte": 69,
+          "moduleSlotStructuralAligned": 69,
+          "module_neg_risk": 69,
+          "oppositeTokenUnavailable": 0,
+          "rawMarketConditionEqual": 69,
+          "rawShortPlus00EqualsMarket": 0,
+          "rawShortPlus00EqualsStructural": 0,
+          "returned": 69,
+          "slotAndRawConditionEqual": 69,
+          "slotEqual": 69,
+          "slotEqualsTokenLastByte": 69,
+          "structuralAbsent": 0,
+          "structuralBytes31": 0,
+          "structuralBytes32": 69,
+          "structuralEmptyString": 0,
+          "structuralEqualsTokenWithLastByteCleared": 69,
+          "structuralNull": 0,
+          "structuralUnavailableForV2": 0,
+          "structuralUnexpectedForLegacy": 0,
+          "uniqueObservedConditionSlot": 69
+        },
+        "v1_ctf": {
+          "currentResolvedFlag": 28,
+          "marketBytes31": 0,
+          "marketConditionNotReturned": 0,
+          "marketEmptyString": 0,
+          "marketEqualsStructural": 0,
+          "module_v1_ctf": 157,
+          "oppositeTokenUnavailable": 0,
+          "rawMarketConditionEqual": 157,
+          "rawShortPlus00EqualsMarket": 0,
+          "rawShortPlus00EqualsStructural": 0,
+          "returned": 157,
+          "slotAndRawConditionEqual": 157,
+          "slotEqual": 157,
+          "structuralAbsent": 0,
+          "structuralBytes31": 0,
+          "structuralBytes32": 0,
+          "structuralEmptyString": 0,
+          "structuralNull": 157,
+          "structuralUnavailableForV2": 0,
+          "structuralUnexpectedForLegacy": 0,
+          "uniqueObservedConditionSlot": 157
+        }
+      },
+      "historicalPayoutVerified": false,
+      "pages": 14,
+      "requested": 531,
+      "returned": 295,
+      "rows": 295,
+      "unlisted": 236
+    },
+    "trace": {
+      "accepted": {
+        "combos": 1,
+        "tokens": 14,
+        "trades": 90
+      },
+      "allKindsBound": true,
+      "failures": {},
+      "shortestIdleMs": 4900
+    },
+    "trades": {
+      "allBuyCashComparable": false,
+      "allBuyCashPresent": false,
+      "cashMultisetsEqual": null,
+      "comparableCashRowsWithEqualCoreAndAmount": 0,
+      "extendedInclusive": [
+        1795867097,
+        1798462800
+      ],
+      "incidentAfterThrough": [
+        1795867724,
+        1798459724
+      ],
+      "incidentBuyMultisets": {
+        "size": {
+          "common": 89633,
+          "equal": false,
+          "onlyActivity": 3,
+          "onlyTrades": 0
+        },
+        "sizePrice": {
+          "common": 89633,
+          "equal": false,
+          "onlyActivity": 3,
+          "onlyTrades": 0
+        },
+        "sizePriceCondition": {
+          "common": 89633,
+          "equal": false,
+          "onlyActivity": 3,
+          "onlyTrades": 0
+        },
+        "sizePriceConditionSlot": {
+          "common": 89397,
+          "equal": false,
+          "onlyActivity": 239,
+          "onlyTrades": 236
+        }
+      },
+      "intervals": {
+        "afterClosing": {
+          "BUY": {
+            "cash": {
+              "absent": 111,
+              "negative": 0,
+              "null": 0,
+              "reported": 0,
+              "sum": null,
+              "zero": 0
+            },
+            "rows": 111,
+            "shares": "3896.046909",
+            "shortConditionRows": 0,
+            "subMicroPriceRows": 14
+          },
+          "SELL": {
+            "cash": {
+              "absent": 0,
+              "negative": 0,
+              "null": 0,
+              "reported": 0,
+              "sum": null,
+              "zero": 0
+            },
+            "rows": 0,
+            "shares": "0",
+            "shortConditionRows": 0,
+            "subMicroPriceRows": 0
+          }
+        },
+        "beforeOrAtOpening": {
+          "BUY": {
+            "cash": {
+              "absent": 35,
+              "negative": 0,
+              "null": 0,
+              "reported": 0,
+              "sum": null,
+              "zero": 0
+            },
+            "rows": 35,
+            "shares": "969.577531",
+            "shortConditionRows": 0,
+            "subMicroPriceRows": 10
+          },
+          "SELL": {
+            "cash": {
+              "absent": 0,
+              "negative": 0,
+              "null": 0,
+              "reported": 0,
+              "sum": null,
+              "zero": 0
+            },
+            "rows": 0,
+            "shares": "0",
+            "shortConditionRows": 0,
+            "subMicroPriceRows": 0
+          }
+        },
+        "incident": {
+          "BUY": {
+            "cash": {
+              "absent": 89633,
+              "negative": 0,
+              "null": 0,
+              "reported": 0,
+              "sum": null,
+              "zero": 0
+            },
+            "rows": 89633,
+            "shares": "3952778.806555",
+            "shortConditionRows": 236,
+            "subMicroPriceRows": 15694
+          },
+          "SELL": {
+            "cash": {
+              "absent": 0,
+              "negative": 0,
+              "null": 0,
+              "reported": 0,
+              "sum": null,
+              "zero": 0
+            },
+            "rows": 0,
+            "shares": "0",
+            "shortConditionRows": 0,
+            "subMicroPriceRows": 0
+          }
+        }
+      },
+      "keyOrder": [
+        "transaction",
+        "second",
+        "token",
+        "side",
+        "shares",
+        "price",
+        "condition",
+        "slot"
+      ],
+      "pages": 90,
+      "repeatedCoreRows": 381,
+      "rows": 89779,
+      "sameSecondPageBoundaries": 15,
+      "takerOnly": false
+    }
+  }
+}

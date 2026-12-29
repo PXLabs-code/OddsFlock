@@ -1,0 +1,771 @@
+{
+  "scope": "DEC_29_READ_ONLY_RECOVERY",
+  "status": "INCOMPLETE",
+  "decision": "D",
+  "profit": null,
+  "eligible": false,
+  "recaptureIsNotPriorArchive": true,
+  "buyer": {
+    "source": "RECAPTURE_ONLY",
+    "originals": "NOT_ASSESSED",
+    "chain": "UNVERIFIED",
+    "status": "INCOMPLETE",
+    "decision": "D",
+    "eligible": false,
+    "regression": "BLOCKED",
+    "id": "manual/fa55e3c97e690ec4f293eec9b96438c42ed9c14961178670553fc34d5fbadee3",
+    "budget": 186,
+    "requests": 179,
+    "progress": {
+      "DESC": {
+        "pages": 180,
+        "terminal": true,
+        "firstCaptured": 1798539287,
+        "lastCaptured": 1798539750,
+        "bytes": 81457297
+      },
+      "ASC": {
+        "pages": 180,
+        "terminal": true,
+        "firstCaptured": 1798539754,
+        "lastCaptured": 1798540946,
+        "bytes": 81460161
+      }
+    },
+    "attempts": 0,
+    "retryAt": null,
+    "leaseUntil": null,
+    "collection": "REVIEW",
+    "reason": "UNSUPPORTED_CONDITION",
+    "receiptDigest": "2981d0e7259f73617b43fdcb60805e05a29ab8429e29a3f846e59e8368abbfd5",
+    "summary": {
+      "rows": 89636,
+      "enumeration": "6ec88cc798751eb6d141c69d155bcf9060f8245f07523ad6b7c600a3935ed557",
+      "identicalGroups": 340,
+      "subMicroPrices": 15697,
+      "zeroAmounts": 0,
+      "unsupportedConditionRows": 236,
+      "simulation": {
+        "replay": {
+          "preserved": 89636,
+          "uncertain": 721,
+          "collisionRows": 721,
+          "unrelatedFlagged": 0
+        },
+        "matches": {
+          "volume": true,
+          "legacyLost": true,
+          "groups": true,
+          "affected": true,
+          "legacyFlagged": true,
+          "publicNotional": true,
+          "legacyDifference": true,
+          "observationsPreserved": true,
+          "unrelatedFlags": true
+        },
+        "collisions": "3fbcf4a067b1ecdec155b9e4f6935855bb5199e159483191b282bb57f3ef6b81",
+        "totals": {
+          "buyCount": 89636,
+          "distinctLegacyKeys": 89255,
+          "lost": 381,
+          "groups": 340,
+          "tokens": 295,
+          "related": 5766,
+          "legacyFlagged": 5385,
+          "publicNotional": "1873004.199334",
+          "legacyLostNotional": "6054.547300",
+          "missingAmounts": 0
+        }
+      }
+    }
+  },
+  "requestsFieldRefersToLastInvocationOnly": true,
+  "independentDecimalReplay": {
+    "allSevenMatch": true,
+    "byToken": {
+      "distinctTokens": 23250,
+      "notionalOnAffectedTokensMicro": "111991790261",
+      "rowsOnAffectedTokens": 5766,
+      "shortConditionCollisionRows": 0,
+      "shortConditionNotionalMicro": "224100576",
+      "shortConditionTokensWithLegacyCollisions": 0,
+      "singletonRowsOnAffectedTokens": 5045,
+      "tokensByCollisionGroupCount": [
+        {
+          "groups": 255,
+          "multiplicity": 1
+        },
+        {
+          "groups": 37,
+          "multiplicity": 2
+        },
+        {
+          "groups": 2,
+          "multiplicity": 3
+        },
+        {
+          "groups": 1,
+          "multiplicity": 5
+        }
+      ],
+      "tokensByDiscardedCount": [
+        {
+          "groups": 228,
+          "multiplicity": 1
+        },
+        {
+          "groups": 53,
+          "multiplicity": 2
+        },
+        {
+          "groups": 12,
+          "multiplicity": 3
+        },
+        {
+          "groups": 1,
+          "multiplicity": 4
+        },
+        {
+          "groups": 1,
+          "multiplicity": 7
+        }
+      ],
+      "tokensWithMultipleConditions": 0,
+      "tokensWithShortConditions": 236
+    },
+    "chain": "UNVERIFIED",
+    "collection": "REVIEW",
+    "comparisons": {
+      "affected": {
+        "expected": 295,
+        "match": true,
+        "observed": 295
+      },
+      "groups": {
+        "expected": 340,
+        "match": true,
+        "observed": 340
+      },
+      "legacyDifferenceMicro": {
+        "expected": "6054547300",
+        "match": true,
+        "observed": "6054547300"
+      },
+      "legacyFlagged": {
+        "expected": 5385,
+        "match": true,
+        "observed": 5385
+      },
+      "legacyLost": {
+        "expected": 381,
+        "match": true,
+        "observed": 381
+      },
+      "publicNotionalMicro": {
+        "expected": "1873004199334",
+        "match": true,
+        "observed": "1873004199334"
+      },
+      "volume": {
+        "expected": 89636,
+        "match": true,
+        "observed": 89636
+      }
+    },
+    "decision": "D",
+    "directions": {
+      "ASC": {
+        "discardedMicro": "6054547300",
+        "earliestCapture": 1798539754,
+        "exactCrossPageGroups": 0,
+        "exactCrossPageRows": 0,
+        "latestCapture": 1798540946,
+        "legacyCrossPageGroups": 0,
+        "legacyCrossPageRows": 0,
+        "pages": 180,
+        "rawBodyBytes": 81460161,
+        "rows": 89636,
+        "tiedPageBoundaries": 40
+      },
+      "DESC": {
+        "discardedMicro": "6054547300",
+        "earliestCapture": 1798539287,
+        "exactCrossPageGroups": 2,
+        "exactCrossPageRows": 4,
+        "latestCapture": 1798539750,
+        "legacyCrossPageGroups": 2,
+        "legacyCrossPageRows": 4,
+        "pages": 180,
+        "rawBodyBytes": 81457297,
+        "rows": 89636,
+        "tiedPageBoundaries": 46
+      }
+    },
+    "distinctLegacyKeys": 89255,
+    "eligible": false,
+    "exact": {
+      "affectedTokens": 295,
+      "distinct": 89255,
+      "excessNotionalMicro": "6054547300",
+      "excessOccurrences": 381,
+      "multiRowTransactionTokenSeconds": 3957,
+      "multiVariantTransactionTokenSeconds": 3825,
+      "multiplicity": [
+        {
+          "groups": 301,
+          "multiplicity": 2
+        },
+        {
+          "groups": 37,
+          "multiplicity": 3
+        },
+        {
+          "groups": 2,
+          "multiplicity": 4
+        }
+      ],
+      "repeatedGroups": 340,
+      "repeatedRows": 721
+    },
+    "exactMultisetsEqual": true,
+    "fullNotionalMicro": "1873004199334",
+    "legacy": {
+      "additionalDistinctObservationsLost": 0,
+      "collisionRows": 721,
+      "differentAmountGroups": 0,
+      "differentAmountRows": 0,
+      "differentConditionGroups": 0,
+      "differentExactPriceGroups": 0,
+      "differentExactPriceRows": 0,
+      "differentPriceAndAmountGroups": 0,
+      "groupsWithUnequalObservations": 0,
+      "legacyPriceRoundingDiffersFromExactRows": 0,
+      "maxDroppedMicro": "6054547300",
+      "minDroppedMicro": "6054547300",
+      "multiplicity": [
+        {
+          "groups": 301,
+          "multiplicity": 2
+        },
+        {
+          "groups": 37,
+          "multiplicity": 3
+        },
+        {
+          "groups": 2,
+          "multiplicity": 4
+        }
+      ]
+    },
+    "legacyRetainedMicro": "1866949652034",
+    "missingAmountRows": 0,
+    "networkRequests": 0,
+    "originals": "NOT_ASSESSED",
+    "rawBodyBytes": 162917458,
+    "reason": "UNSUPPORTED_CONDITION",
+    "receiptBinding": true,
+    "regression": "BLOCKED",
+    "replay": {
+      "collisionRows": 721,
+      "preserved": 89636,
+      "uncertain": 721,
+      "unrelatedFlagged": 0
+    },
+    "source": "RECAPTURE_ONLY",
+    "status": "INCOMPLETE",
+    "storedResultAndReportAgree": true,
+    "subMicroPriceRows": 15697,
+    "unsupportedConditionRows": 236,
+    "verification": "RECOMPUTED",
+    "zeroAmountRows": 0
+  },
+  "shortWindow": {
+    "source": "OFFICIAL_ACTIVITY_RECAPTURE_ONLY",
+    "sourceDigest": "43434d5ecfbbc4c990597bb168ab8b2fb9918ad5cd75ba312e0d7daff3247155",
+    "startExclusive": 1798459604,
+    "endInclusive": 1798459724,
+    "status": "INCOMPLETE",
+    "decision": "D",
+    "profit": null,
+    "eligible": false,
+    "independent": false,
+    "originalsRestored": false,
+    "walletLogin": "BLOCKED",
+    "reason": null,
+    "failedRef": null,
+    "retryAfter": 0,
+    "progress": {
+      "DESC": {
+        "refs": [
+          "78c31e9df0b7451c30a538794e166d985ceb9cea0687b216c1f7c8c0c441f966"
+        ],
+        "rows": 3,
+        "terminal": true
+      },
+      "ASC": {
+        "refs": [
+          "f75db599433fd05b028b2273b5ed14cd3323c89741ede0788f5f281fa61183d1"
+        ],
+        "rows": 3,
+        "terminal": true
+      }
+    },
+    "firstCaptured": 1798539267,
+    "lastCaptured": 1798539268,
+    "comparison": [
+      {
+        "row": 1,
+        "expectedAt": 1798459656,
+        "expectedSizeMicro": "20000000",
+        "expectedPrice": "0.7",
+        "originalReportedMicro": "14000000",
+        "DESC": [
+          {
+            "page": 1,
+            "index": 0,
+            "at": 1798459656,
+            "sizeMicro": "20000000",
+            "price": "0.7",
+            "newReportedMicro": "14000000",
+            "differences": []
+          }
+        ],
+        "ASC": [
+          {
+            "page": 1,
+            "index": 2,
+            "at": 1798459656,
+            "sizeMicro": "20000000",
+            "price": "0.7",
+            "newReportedMicro": "14000000",
+            "differences": []
+          }
+        ]
+      },
+      {
+        "row": 2,
+        "expectedAt": 1798459608,
+        "expectedSizeMicro": "8000000",
+        "expectedPrice": "0.084",
+        "originalReportedMicro": "672000",
+        "DESC": [
+          {
+            "page": 1,
+            "index": 1,
+            "at": 1798459608,
+            "sizeMicro": "8000000",
+            "price": "0.084",
+            "newReportedMicro": "672000",
+            "differences": []
+          }
+        ],
+        "ASC": [
+          {
+            "page": 1,
+            "index": 1,
+            "at": 1798459608,
+            "sizeMicro": "8000000",
+            "price": "0.084",
+            "newReportedMicro": "672000",
+            "differences": []
+          }
+        ]
+      },
+      {
+        "row": 3,
+        "expectedAt": 1798459605,
+        "expectedSizeMicro": "420000",
+        "expectedPrice": "0.855",
+        "originalReportedMicro": null,
+        "DESC": [
+          {
+            "page": 1,
+            "index": 2,
+            "at": 1798459605,
+            "sizeMicro": "420000",
+            "price": "0.855",
+            "newReportedMicro": "359100",
+            "differences": []
+          }
+        ],
+        "ASC": [
+          {
+            "page": 1,
+            "index": 0,
+            "at": 1798459605,
+            "sizeMicro": "420000",
+            "price": "0.855",
+            "newReportedMicro": "359100",
+            "differences": []
+          }
+        ]
+      }
+    ],
+    "enumeration": "48e165e8d63122db5b5121bb258da460388577e0a4082a88a2b3ba069be3659a",
+    "duplicateGroups": 0,
+    "requests": 2,
+    "collection": "MATCHED",
+    "retryAt": null,
+    "receipt": "dc9c958e69ef3e4d6cf25b576527f83f0a8c76184083fd702155b5e900eb247c"
+  },
+  "receiptSample": {
+    "scope": "THREE_PUBLIC_RECEIPTS_ONLY",
+    "sourceDigest": "43434d5ecfbbc4c990597bb168ab8b2fb9918ad5cd75ba312e0d7daff3247155",
+    "status": "OBSERVATIONS_AGREE",
+    "receipt": "0c7544dc1cc330eebeac165faeec452adf233e905adf8ee7d928f521f0d350b2",
+    "comparison": [
+      {
+        "row": 1,
+        "expectedAt": 1798459656,
+        "expectedAtoms": "20000000",
+        "reportedMicro": "14000000",
+        "agreement": "AGREE"
+      },
+      {
+        "row": 2,
+        "expectedAt": 1798459608,
+        "expectedAtoms": "8000000",
+        "reportedMicro": "672000",
+        "agreement": "AGREE"
+      },
+      {
+        "row": 3,
+        "expectedAt": 1798459605,
+        "expectedAtoms": "420000",
+        "reportedMicro": null,
+        "agreement": "AGREE"
+      }
+    ],
+    "headsCompatible": true,
+    "networks": [
+      {
+        "host": "polygon-bor-rpc.publicnode.com",
+        "chainConfirmed": true,
+        "finalizedHeight": 99889247,
+        "requests": 8,
+        "stopped": null,
+        "rows": [
+          {
+            "row": 1,
+            "reason": null,
+            "block": 99836082,
+            "timestamp": 1798459656,
+            "timeMatches": true,
+            "logDigest": "3208e1990118499085a3eb5271fe6fab35f322afb87b0447a1f97877403853d9",
+            "legDigest": "e107b3edd0641c9e8d5e87de55371979f0ab5c9a201d8fdaaf49ddd9147d5ce1",
+            "unknownTransfers": 0,
+            "positionLegs": 1,
+            "exactIncoming": 1,
+            "legCount": 2,
+            "omitted": 0,
+            "legs": [
+              {
+                "logIndex": 35,
+                "subIndex": 0,
+                "kind": "pUSD",
+                "direction": "OUT",
+                "atoms": "14000000"
+              },
+              {
+                "logIndex": 42,
+                "subIndex": 0,
+                "kind": "manager",
+                "direction": "IN",
+                "atoms": "20000000"
+              }
+            ],
+            "consistent": true
+          },
+          {
+            "row": 2,
+            "reason": null,
+            "block": 99836050,
+            "timestamp": 1798459608,
+            "timeMatches": true,
+            "logDigest": "c46e922077d90e05c17819c16441162afd839274187d1ece39adf0c81199dede",
+            "legDigest": "ff5ec25bdae1b9df3ea0e11aa63958d83e412b14631ae19bba5dcc213287f885",
+            "unknownTransfers": 0,
+            "positionLegs": 1,
+            "exactIncoming": 1,
+            "legCount": 2,
+            "omitted": 0,
+            "legs": [
+              {
+                "logIndex": 293,
+                "subIndex": 0,
+                "kind": "pUSD",
+                "direction": "OUT",
+                "atoms": "672000"
+              },
+              {
+                "logIndex": 310,
+                "subIndex": 0,
+                "kind": "ctf",
+                "direction": "IN",
+                "atoms": "8000000"
+              }
+            ],
+            "consistent": true
+          },
+          {
+            "row": 3,
+            "reason": null,
+            "block": 99836048,
+            "timestamp": 1798459605,
+            "timeMatches": true,
+            "logDigest": "641ddc305a15de55cb3275cabb84dcbbd4bb5ced74ae5e74938f470c2d5458be",
+            "legDigest": "de7faaef992c399355d672fd673ecf09fd56bea90cce301ac0fb5c9aafc1cb9e",
+            "unknownTransfers": 0,
+            "positionLegs": 1,
+            "exactIncoming": 1,
+            "legCount": 2,
+            "omitted": 0,
+            "legs": [
+              {
+                "logIndex": 100,
+                "subIndex": 0,
+                "kind": "ctf",
+                "direction": "IN",
+                "atoms": "420000"
+              },
+              {
+                "logIndex": 101,
+                "subIndex": 0,
+                "kind": "pUSD",
+                "direction": "OUT",
+                "atoms": "359100"
+              }
+            ],
+            "consistent": true
+          }
+        ]
+      },
+      {
+        "host": "polygon.drpc.org",
+        "chainConfirmed": true,
+        "finalizedHeight": 99889249,
+        "requests": 8,
+        "stopped": null,
+        "rows": [
+          {
+            "row": 1,
+            "reason": null,
+            "block": 99836082,
+            "timestamp": 1798459656,
+            "timeMatches": true,
+            "logDigest": "3208e1990118499085a3eb5271fe6fab35f322afb87b0447a1f97877403853d9",
+            "legDigest": "e107b3edd0641c9e8d5e87de55371979f0ab5c9a201d8fdaaf49ddd9147d5ce1",
+            "unknownTransfers": 0,
+            "positionLegs": 1,
+            "exactIncoming": 1,
+            "legCount": 2,
+            "omitted": 0,
+            "legs": [
+              {
+                "logIndex": 35,
+                "subIndex": 0,
+                "kind": "pUSD",
+                "direction": "OUT",
+                "atoms": "14000000"
+              },
+              {
+                "logIndex": 42,
+                "subIndex": 0,
+                "kind": "manager",
+                "direction": "IN",
+                "atoms": "20000000"
+              }
+            ],
+            "consistent": true
+          },
+          {
+            "row": 2,
+            "reason": null,
+            "block": 99836050,
+            "timestamp": 1798459608,
+            "timeMatches": true,
+            "logDigest": "c46e922077d90e05c17819c16441162afd839274187d1ece39adf0c81199dede",
+            "legDigest": "ff5ec25bdae1b9df3ea0e11aa63958d83e412b14631ae19bba5dcc213287f885",
+            "unknownTransfers": 0,
+            "positionLegs": 1,
+            "exactIncoming": 1,
+            "legCount": 2,
+            "omitted": 0,
+            "legs": [
+              {
+                "logIndex": 293,
+                "subIndex": 0,
+                "kind": "pUSD",
+                "direction": "OUT",
+                "atoms": "672000"
+              },
+              {
+                "logIndex": 310,
+                "subIndex": 0,
+                "kind": "ctf",
+                "direction": "IN",
+                "atoms": "8000000"
+              }
+            ],
+            "consistent": true
+          },
+          {
+            "row": 3,
+            "reason": null,
+            "block": 99836048,
+            "timestamp": 1798459605,
+            "timeMatches": true,
+            "logDigest": "641ddc305a15de55cb3275cabb84dcbbd4bb5ced74ae5e74938f470c2d5458be",
+            "legDigest": "de7faaef992c399355d672fd673ecf09fd56bea90cce301ac0fb5c9aafc1cb9e",
+            "unknownTransfers": 0,
+            "positionLegs": 1,
+            "exactIncoming": 1,
+            "legCount": 2,
+            "omitted": 0,
+            "legs": [
+              {
+                "logIndex": 100,
+                "subIndex": 0,
+                "kind": "ctf",
+                "direction": "IN",
+                "atoms": "420000"
+              },
+              {
+                "logIndex": 101,
+                "subIndex": 0,
+                "kind": "pUSD",
+                "direction": "OUT",
+                "atoms": "359100"
+              }
+            ],
+            "consistent": true
+          }
+        ]
+      }
+    ]
+  },
+  "cash": {
+    "ancestryProofVerified": false,
+    "archiveReceipt": "0022af044a8f7b3f8c727d67e4c675531bb3a470d74242cfb0bdb51eb322157e",
+    "boundaryHeadersAgree": true,
+    "chainId": 137,
+    "closingBoundary": {
+      "at": 1798459723,
+      "block": 99836127,
+      "parentChecked": true,
+      "successor": 99836128,
+      "successorAt": 1798459725
+    },
+    "completePortfolio": false,
+    "contractReviewed": false,
+    "dRPC": {
+      "change": "29922.174483",
+      "changeMicro": "29922174483",
+      "closing": {
+        "balanceMicro": "40994501843",
+        "balanceOfArgumentsChecked": true,
+        "codeBytes": 61,
+        "codeSha256": "c5731b62fc7c36236463af8d362688e37c08823abcda35d71ad7d1220eebf578",
+        "decimals": 6,
+        "headersRechecked": true
+      },
+      "closingAmount": "40994.501843",
+      "matchesReportedBalances": true,
+      "opening": {
+        "balanceMicro": "11072327360",
+        "balanceOfArgumentsChecked": true,
+        "codeBytes": 61,
+        "codeSha256": "c5731b62fc7c36236463af8d362688e37c08823abcda35d71ad7d1220eebf578",
+        "decimals": 6,
+        "headersRechecked": true
+      },
+      "openingAmount": "11072.327360",
+      "responses": 16,
+      "sameRuntime": true,
+      "scope": "SINGLE_SOURCE_DIAGNOSTIC"
+    },
+    "decision": "D",
+    "dualStateVerified": false,
+    "eligible": false,
+    "finalizedHeadersAgree": true,
+    "finalizedHeights": [
+      99889235,
+      99889235
+    ],
+    "networkRequests": 0,
+    "observation": null,
+    "openingBoundary": {
+      "at": 1795867724,
+      "block": 98108164,
+      "parentChecked": true,
+      "successor": 98108165,
+      "successorAt": 1795867726
+    },
+    "profit": null,
+    "publicNode": {
+      "archiveMentioned": true,
+      "failedRequest": 7,
+      "furtherRequests": 0,
+      "httpStatus": 403,
+      "method": "eth_getCode",
+      "personalTokenMentioned": true,
+      "reason": "HTTP_403",
+      "stateAvailable": false
+    },
+    "rawReferencesChecked": 23,
+    "receiptSha256": "ec2360f162ba2465b248fdfd4da70d0f74968e5a48dcfcfa716f45fc4cea6794",
+    "scope": "INCIDENT_CANDIDATE_PUSD_ONLY",
+    "status": "INCOMPLETE",
+    "storageProofVerified": false
+  },
+  "replays": [
+    {
+      "mode": "capture",
+      "exit": 2,
+      "requests": 0,
+      "keys": [
+        "budget",
+        "requests"
+      ],
+      "sameReceipt": true,
+      "summary": true
+    },
+    {
+      "mode": "incident-activity",
+      "exit": 0,
+      "requests": 0,
+      "keys": [
+        "requests"
+      ],
+      "sameReceipt": true
+    },
+    {
+      "mode": "incident-cash",
+      "exit": 2,
+      "requests": 0,
+      "keys": [
+        "nodes"
+      ],
+      "sameReceipt": true
+    },
+    {
+      "mode": "incident-fills",
+      "exit": 0,
+      "requests": 0,
+      "keys": [
+        "nodes"
+      ],
+      "sameReceipt": true
+    }
+  ],
+  "protectedBackup": {
+    "kind": "evidence",
+    "sha256": "0713bfc0daaf25b98d3de037c1c2752a2608d9cc2ee3205fa78ba146781ca8a5",
+    "bytes": 172331008,
+    "integrity": "ok",
+    "foreignKeys": "ok",
+    "packedSha256": "db797dfd622cdbcc6967f22c2aff7096f45efdf882265f8cb42a25d56dca3b02",
+    "compressedBytes": 31671516,
+    "checkedAfterExpansion": true
+  }
+}

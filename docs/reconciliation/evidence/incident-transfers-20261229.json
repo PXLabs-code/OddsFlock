@@ -1,0 +1,2555 @@
+{
+  "blocksWithLogs": 90190,
+  "canonicalEmptyBatches": {
+    "byIssuer": {
+      "ctf": 140
+    },
+    "formalParser": "REJECTS_EMPTY_BATCH_ABI",
+    "identitySetSha256": "f9e999433a23139428a4bf479113867b41c0d42237b5c8725bcc66862231cf68",
+    "logs": 140,
+    "transferLegs": 0
+  },
+  "canonicalHeadersVerified": false,
+  "chainIdVerified": false,
+  "cost": null,
+  "counterpartyControl": null,
+  "coverage": "ALL_PLANNED_FILTERS",
+  "coveredFirstBlock": 98108165,
+  "coveredLastBlock": 99836127,
+  "decision": "D",
+  "decompressedDigestsVerified": true,
+  "distinctTransactions": 108516,
+  "endpointBalances": null,
+  "excludedAttempts": {
+    "beyondCommonPrefix": 0,
+    "otherAttempt": 5,
+    "overlappingPilot": 1
+  },
+  "expectedChainId": 137,
+  "expectedEndInclusive": 1798459724,
+  "expectedFirstBlock": 98108165,
+  "expectedLastBlock": 99836127,
+  "expectedStartExclusive": 1795867724,
+  "filterHits": 702544,
+  "filtersChecked": 519,
+  "historicalDeploymentsVerified": false,
+  "identicalCrossFilterHits": 0,
+  "indexPrefixLines": 525,
+  "indexPrefixSha256": "f7d2c25004b0215efed0b2b2d7fcaf79bcd2a236564e30c4878b1345bdc5ce82",
+  "logsCompleteIndependentlyVerified": false,
+  "logsWithoutTimestamp": 0,
+  "networkRequests": 0,
+  "observedNewestLogSecond": 1798459713,
+  "observedOldestLogSecond": 1795867747,
+  "packedDigestExternallyPinned": false,
+  "packedManifestSha256": "339768e501917cf39d32a415f11449ce05d19945d37eb2be0cfd7eb9909a184f",
+  "paymentAttribution": null,
+  "profit": null,
+  "publicRedaction": {
+    "omittedSourceRows": 19,
+    "scope": "Omit individual breakdowns under results.unclassifiedDirect. Both digests cover the complete report before redaction, with a trailing LF. The compact digest matches transferReportSha256 in the counterparty evidence.",
+    "unredactedCompactJsonSha256": "225beb25a984b01ee514c650b9178f52b37090e6d852428fbdfa908a76e34a1a",
+    "unredactedPrettyJsonSha256": "fc931a46eb8e73b654c619592f1538c17790b8da2d2aa9469a66eaea133f989c"
+  },
+  "results": {
+    "all": {
+      "addressOverlap": {
+        "bothPositionDirections": 2,
+        "bothPusdDirections": 13,
+        "netInOnAnyToken": 4433,
+        "netInOnAnyTokenAndNetPusdPaid": 1284,
+        "netPaidPusdWithoutWalletOrder": 13,
+        "netPaidPusdWithoutWalletOrderOrPositivePosition": 13,
+        "netPusdPaid": 1285,
+        "netPusdReceived": 16,
+        "netPusdZero": 3148,
+        "nonPusdCashOnly": 2,
+        "positionIn": 4433,
+        "positionInAndNetPusdPaid": 1284,
+        "positionOut": 6,
+        "pusdReceived": 29,
+        "pusdSent": 1285,
+        "withoutPositivePusd": 3148
+      },
+      "byToken": {
+        "numericIdsOnBothIssuers": 0,
+        "peerTokenNetInPairs": 229372,
+        "peerTokenNetInSharesMicro": "40929623852188",
+        "peerTokenNetOutPairs": 55436,
+        "peerTokenNetOutSharesMicro": "10920235186655",
+        "peerTokenPairs": 286739,
+        "pooledNetInSharesMicro": "30712917170098",
+        "pooledNetInTokens": 104543,
+        "pooledNetOutSharesMicro": "703528504565",
+        "pooledNetOutTokens": 6762,
+        "uniqueIssuerTokens": 143590
+      },
+      "cash": {
+        "USDC": {
+          "fromWalletMicro": "0",
+          "inLegs": 0,
+          "netToWalletMicro": "0",
+          "outLegs": 0,
+          "toWalletMicro": "0",
+          "zeroLegs": 0
+        },
+        "USDC.e": {
+          "fromWalletMicro": "1058913079890",
+          "inLegs": 17522,
+          "netToWalletMicro": "0",
+          "outLegs": 1844,
+          "toWalletMicro": "1058913079890",
+          "zeroLegs": 0
+        },
+        "pUSD": {
+          "fromWalletMicro": "6826527597983",
+          "inLegs": 97358,
+          "netToWalletMicro": "29922174483",
+          "outLegs": 109427,
+          "toWalletMicro": "6856449772466",
+          "zeroLegs": 557
+        }
+      },
+      "counterparties": 4449,
+      "directPusdRoutes": {
+        "sameTxAsPositivePositionInFromPeer": {
+          "fromWalletMicro": "1649888753794",
+          "inLegs": 52805,
+          "netToWalletMicro": "1055834859015",
+          "outLegs": 72581,
+          "toWalletMicro": "2705723612809",
+          "zeroLegs": 0
+        },
+        "withWalletOrder": {
+          "fromWalletMicro": "1873004199334",
+          "inLegs": 0,
+          "netToWalletMicro": "-1873004199334",
+          "outLegs": 93709,
+          "toWalletMicro": "0",
+          "zeroLegs": 0
+        },
+        "withoutWalletOrder": {
+          "fromWalletMicro": "4953523398649",
+          "inLegs": 97358,
+          "netToWalletMicro": "1902926373817",
+          "outLegs": 15718,
+          "toWalletMicro": "6856449772466",
+          "zeroLegs": 557
+        },
+        "withoutWalletOrderOrPositivePosition": {
+          "fromWalletMicro": "4953523398649",
+          "inLegs": 1629,
+          "netToWalletMicro": "-4195990170653",
+          "outLegs": 15718,
+          "toWalletMicro": "757533227996",
+          "zeroLegs": 0
+        }
+      },
+      "positions": {
+        "ctf": {
+          "fromWalletMicro": "7970301489234",
+          "inLegs": 207189,
+          "netToWalletMicro": "11524979828414",
+          "outLegs": 110300,
+          "toWalletMicro": "19495281317648",
+          "zeroLegs": 1735
+        },
+        "manager": {
+          "fromWalletMicro": "4113890326264",
+          "inLegs": 448935,
+          "netToWalletMicro": "18484408837119",
+          "outLegs": 123713,
+          "toWalletMicro": "22598299163383",
+          "zeroLegs": 0
+        },
+        "shares": {
+          "fromWalletMicro": "12084191815498",
+          "inLegs": 656124,
+          "netToWalletMicro": "30009388665533",
+          "outLegs": 234013,
+          "toWalletMicro": "42093580481031",
+          "zeroLegs": 1735
+        }
+      },
+      "pusdNetPaidByWalletMicro": "-29922174483",
+      "pusdNetPaidToNetRecipientsMicro": "6093568511517",
+      "pusdNetReceivedFromNetSendersMicro": "6123490686000",
+      "samePeerTransactionCounts": {
+        "alsoPusdReceived": 938,
+        "alsoPusdSent": 68354,
+        "positionInTransactions": 101251
+      }
+    },
+    "byCounterpartyClass": {
+      "projectCandidates": {
+        "addressOverlap": {
+          "bothPositionDirections": 1,
+          "bothPusdDirections": 0,
+          "netInOnAnyToken": 4,
+          "netInOnAnyTokenAndNetPusdPaid": 3,
+          "netPaidPusdWithoutWalletOrder": 0,
+          "netPaidPusdWithoutWalletOrderOrPositivePosition": 0,
+          "netPusdPaid": 3,
+          "netPusdReceived": 1,
+          "netPusdZero": 6,
+          "nonPusdCashOnly": 2,
+          "positionIn": 4,
+          "positionInAndNetPusdPaid": 3,
+          "positionOut": 4,
+          "pusdReceived": 1,
+          "pusdSent": 3,
+          "withoutPositivePusd": 6
+        },
+        "byToken": {
+          "numericIdsOnBothIssuers": 0,
+          "peerTokenNetInPairs": 37891,
+          "peerTokenNetInSharesMicro": "13886409053481",
+          "peerTokenNetOutPairs": 47111,
+          "peerTokenNetOutSharesMicro": "8843802688067",
+          "peerTokenPairs": 86933,
+          "pooledNetInSharesMicro": "12251925215097",
+          "pooledNetInTokens": 27139,
+          "pooledNetOutSharesMicro": "7209318849683",
+          "pooledNetOutTokens": 42573,
+          "uniqueIssuerTokens": 74005
+        },
+        "cash": {
+          "USDC": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "USDC.e": {
+            "fromWalletMicro": "1058913079890",
+            "inLegs": 17522,
+            "netToWalletMicro": "0",
+            "outLegs": 1844,
+            "toWalletMicro": "1058913079890",
+            "zeroLegs": 0
+          },
+          "pUSD": {
+            "fromWalletMicro": "1778358713964",
+            "inLegs": 3048,
+            "netToWalletMicro": "-1568187324433",
+            "outLegs": 85073,
+            "toWalletMicro": "210171389531",
+            "zeroLegs": 0
+          }
+        },
+        "counterparties": 10,
+        "directPusdRoutes": {
+          "sameTxAsPositivePositionInFromPeer": {
+            "fromWalletMicro": "1556038851169",
+            "inLegs": 0,
+            "netToWalletMicro": "-1556038851169",
+            "outLegs": 67456,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withWalletOrder": {
+            "fromWalletMicro": "1778358713964",
+            "inLegs": 0,
+            "netToWalletMicro": "-1778358713964",
+            "outLegs": 85073,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrder": {
+            "fromWalletMicro": "0",
+            "inLegs": 3048,
+            "netToWalletMicro": "210171389531",
+            "outLegs": 0,
+            "toWalletMicro": "210171389531",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrderOrPositivePosition": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          }
+        },
+        "positions": {
+          "ctf": {
+            "fromWalletMicro": "5927307423034",
+            "inLegs": 123342,
+            "netToWalletMicro": "8232428696080",
+            "outLegs": 76127,
+            "toWalletMicro": "14159736119114",
+            "zeroLegs": 1735
+          },
+          "manager": {
+            "fromWalletMicro": "4080451893876",
+            "inLegs": 25868,
+            "netToWalletMicro": "-3189822330666",
+            "outLegs": 123179,
+            "toWalletMicro": "890629563210",
+            "zeroLegs": 0
+          },
+          "shares": {
+            "fromWalletMicro": "10007759316910",
+            "inLegs": 149210,
+            "netToWalletMicro": "5042606365414",
+            "outLegs": 199306,
+            "toWalletMicro": "15050365682324",
+            "zeroLegs": 1735
+          }
+        },
+        "pusdNetPaidByWalletMicro": "1568187324433",
+        "pusdNetPaidToNetRecipientsMicro": "1778358713964",
+        "pusdNetReceivedFromNetSendersMicro": "210171389531",
+        "samePeerTransactionCounts": {
+          "alsoPusdReceived": 0,
+          "alsoPusdSent": 63378,
+          "positionInTransactions": 64721
+        }
+      },
+      "self": {
+        "addressOverlap": {},
+        "byToken": {
+          "numericIdsOnBothIssuers": 0,
+          "peerTokenNetInPairs": 0,
+          "peerTokenNetInSharesMicro": "0",
+          "peerTokenNetOutPairs": 0,
+          "peerTokenNetOutSharesMicro": "0",
+          "peerTokenPairs": 0,
+          "pooledNetInSharesMicro": "0",
+          "pooledNetInTokens": 0,
+          "pooledNetOutSharesMicro": "0",
+          "pooledNetOutTokens": 0,
+          "uniqueIssuerTokens": 0
+        },
+        "cash": {
+          "USDC": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "USDC.e": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "pUSD": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          }
+        },
+        "counterparties": 0,
+        "directPusdRoutes": {
+          "sameTxAsPositivePositionInFromPeer": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withWalletOrder": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrder": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrderOrPositivePosition": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          }
+        },
+        "positions": {
+          "ctf": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "manager": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "shares": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          }
+        },
+        "pusdNetPaidByWalletMicro": "0",
+        "pusdNetPaidToNetRecipientsMicro": "0",
+        "pusdNetReceivedFromNetSendersMicro": "0",
+        "samePeerTransactionCounts": {
+          "alsoPusdReceived": 0,
+          "alsoPusdSent": 0,
+          "positionInTransactions": 0
+        }
+      },
+      "unclassified": {
+        "addressOverlap": {
+          "bothPositionDirections": 0,
+          "bothPusdDirections": 13,
+          "netInOnAnyToken": 4428,
+          "netInOnAnyTokenAndNetPusdPaid": 1281,
+          "netPaidPusdWithoutWalletOrder": 13,
+          "netPaidPusdWithoutWalletOrderOrPositivePosition": 13,
+          "netPusdPaid": 1282,
+          "netPusdReceived": 14,
+          "netPusdZero": 3142,
+          "nonPusdCashOnly": 0,
+          "positionIn": 4428,
+          "positionInAndNetPusdPaid": 1281,
+          "positionOut": 1,
+          "pusdReceived": 27,
+          "pusdSent": 1282,
+          "withoutPositivePusd": 3142
+        },
+        "byToken": {
+          "numericIdsOnBothIssuers": 0,
+          "peerTokenNetInPairs": 119421,
+          "peerTokenNetInSharesMicro": "9848156445186",
+          "peerTokenNetOutPairs": 91,
+          "peerTokenNetOutSharesMicro": "33438432388",
+          "peerTokenPairs": 119512,
+          "pooledNetInSharesMicro": "9826942561145",
+          "pooledNetInTokens": 44201,
+          "pooledNetOutSharesMicro": "12224548347",
+          "pooledNetOutTokens": 51,
+          "uniqueIssuerTokens": 44266
+        },
+        "cash": {
+          "USDC": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "USDC.e": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "pUSD": {
+            "fromWalletMicro": "5048168884019",
+            "inLegs": 1629,
+            "netToWalletMicro": "-4290635656023",
+            "outLegs": 24354,
+            "toWalletMicro": "757533227996",
+            "zeroLegs": 0
+          }
+        },
+        "counterparties": 4438,
+        "directPusdRoutes": {
+          "sameTxAsPositivePositionInFromPeer": {
+            "fromWalletMicro": "93849902625",
+            "inLegs": 0,
+            "netToWalletMicro": "-93849902625",
+            "outLegs": 5125,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withWalletOrder": {
+            "fromWalletMicro": "94645485370",
+            "inLegs": 0,
+            "netToWalletMicro": "-94645485370",
+            "outLegs": 8636,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrder": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1629,
+            "netToWalletMicro": "-4195990170653",
+            "outLegs": 15718,
+            "toWalletMicro": "757533227996",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrderOrPositivePosition": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1629,
+            "netToWalletMicro": "-4195990170653",
+            "outLegs": 15718,
+            "toWalletMicro": "757533227996",
+            "zeroLegs": 0
+          }
+        },
+        "positions": {
+          "ctf": {
+            "fromWalletMicro": "0",
+            "inLegs": 83847,
+            "netToWalletMicro": "5335545198534",
+            "outLegs": 0,
+            "toWalletMicro": "5335545198534",
+            "zeroLegs": 0
+          },
+          "manager": {
+            "fromWalletMicro": "33438432388",
+            "inLegs": 87188,
+            "netToWalletMicro": "4479172814264",
+            "outLegs": 534,
+            "toWalletMicro": "4512611246652",
+            "zeroLegs": 0
+          },
+          "shares": {
+            "fromWalletMicro": "33438432388",
+            "inLegs": 171035,
+            "netToWalletMicro": "9814718012798",
+            "outLegs": 534,
+            "toWalletMicro": "9848156445186",
+            "zeroLegs": 0
+          }
+        },
+        "pusdNetPaidByWalletMicro": "4290635656023",
+        "pusdNetPaidToNetRecipientsMicro": "4315209797553",
+        "pusdNetReceivedFromNetSendersMicro": "24574141530",
+        "samePeerTransactionCounts": {
+          "alsoPusdReceived": 0,
+          "alsoPusdSent": 4976,
+          "positionInTransactions": 35592
+        }
+      },
+      "zero": {
+        "addressOverlap": {
+          "bothPositionDirections": 1,
+          "bothPusdDirections": 0,
+          "netInOnAnyToken": 1,
+          "netInOnAnyTokenAndNetPusdPaid": 0,
+          "netPaidPusdWithoutWalletOrder": 0,
+          "netPaidPusdWithoutWalletOrderOrPositivePosition": 0,
+          "netPusdPaid": 0,
+          "netPusdReceived": 1,
+          "netPusdZero": 0,
+          "nonPusdCashOnly": 0,
+          "positionIn": 1,
+          "positionInAndNetPusdPaid": 0,
+          "positionOut": 1,
+          "pusdReceived": 1,
+          "pusdSent": 0,
+          "withoutPositivePusd": 0
+        },
+        "byToken": {
+          "numericIdsOnBothIssuers": 0,
+          "peerTokenNetInPairs": 72060,
+          "peerTokenNetInSharesMicro": "17195058353521",
+          "peerTokenNetOutPairs": 8234,
+          "peerTokenNetOutSharesMicro": "2042994066200",
+          "peerTokenPairs": 80294,
+          "pooledNetInSharesMicro": "17195058353521",
+          "pooledNetInTokens": 72060,
+          "pooledNetOutSharesMicro": "2042994066200",
+          "pooledNetOutTokens": 8234,
+          "uniqueIssuerTokens": 80294
+        },
+        "cash": {
+          "USDC": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "USDC.e": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "pUSD": {
+            "fromWalletMicro": "0",
+            "inLegs": 92681,
+            "netToWalletMicro": "5888745154939",
+            "outLegs": 0,
+            "toWalletMicro": "5888745154939",
+            "zeroLegs": 557
+          }
+        },
+        "counterparties": 1,
+        "directPusdRoutes": {
+          "sameTxAsPositivePositionInFromPeer": {
+            "fromWalletMicro": "0",
+            "inLegs": 52805,
+            "netToWalletMicro": "2705723612809",
+            "outLegs": 0,
+            "toWalletMicro": "2705723612809",
+            "zeroLegs": 0
+          },
+          "withWalletOrder": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrder": {
+            "fromWalletMicro": "0",
+            "inLegs": 92681,
+            "netToWalletMicro": "5888745154939",
+            "outLegs": 0,
+            "toWalletMicro": "5888745154939",
+            "zeroLegs": 557
+          },
+          "withoutWalletOrderOrPositivePosition": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          }
+        },
+        "positions": {
+          "ctf": {
+            "fromWalletMicro": "2042994066200",
+            "inLegs": 0,
+            "netToWalletMicro": "-2042994066200",
+            "outLegs": 34173,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "manager": {
+            "fromWalletMicro": "0",
+            "inLegs": 335879,
+            "netToWalletMicro": "17195058353521",
+            "outLegs": 0,
+            "toWalletMicro": "17195058353521",
+            "zeroLegs": 0
+          },
+          "shares": {
+            "fromWalletMicro": "2042994066200",
+            "inLegs": 335879,
+            "netToWalletMicro": "15152064287321",
+            "outLegs": 34173,
+            "toWalletMicro": "17195058353521",
+            "zeroLegs": 0
+          }
+        },
+        "pusdNetPaidByWalletMicro": "-5888745154939",
+        "pusdNetPaidToNetRecipientsMicro": "0",
+        "pusdNetReceivedFromNetSendersMicro": "5888745154939",
+        "samePeerTransactionCounts": {
+          "alsoPusdReceived": 938,
+          "alsoPusdSent": 0,
+          "positionInTransactions": 938
+        }
+      }
+    },
+    "inboundByIssuerPeerOperatorAndOrder": [
+      {
+        "addresses": 1,
+        "issuer": "ctf",
+        "legs": 81754,
+        "logs": 4830,
+        "operatorCandidate": "currentNegCollateralAdapter",
+        "operatorRelation": "source",
+        "operators": 1,
+        "peerClass": "projectCandidates",
+        "peersAlsoNetPaidPusd": 0,
+        "sameTxSharesMicro": {
+          "alsoCashOut": "9767854022271",
+          "alsoPusdOut": "0",
+          "alsoPusdToPeer": "0",
+          "noTracedAssetOut": "0"
+        },
+        "sharesMicro": "11838443092147",
+        "tokens": 19058,
+        "walletOrderFilledInTx": false,
+        "zeroLegs": 0
+      },
+      {
+        "addresses": 1,
+        "issuer": "ctf",
+        "legs": 21453,
+        "logs": 21453,
+        "operatorCandidate": "negV2",
+        "operatorRelation": "source",
+        "operators": 1,
+        "peerClass": "projectCandidates",
+        "peersAlsoNetPaidPusd": 1,
+        "sameTxSharesMicro": {
+          "alsoCashOut": "1118025124182",
+          "alsoPusdOut": "1118025124182",
+          "alsoPusdToPeer": "1118025124182",
+          "noTracedAssetOut": "0"
+        },
+        "sharesMicro": "1118025124182",
+        "tokens": 5965,
+        "walletOrderFilledInTx": true,
+        "zeroLegs": 0
+      },
+      {
+        "addresses": 1,
+        "issuer": "ctf",
+        "legs": 20135,
+        "logs": 20135,
+        "operatorCandidate": "v2",
+        "operatorRelation": "source",
+        "operators": 1,
+        "peerClass": "projectCandidates",
+        "peersAlsoNetPaidPusd": 1,
+        "sameTxSharesMicro": {
+          "alsoCashOut": "1203267902785",
+          "alsoPusdOut": "1203267902785",
+          "alsoPusdToPeer": "1203267902785",
+          "noTracedAssetOut": "0"
+        },
+        "sharesMicro": "1203267902785",
+        "tokens": 5904,
+        "walletOrderFilledInTx": true,
+        "zeroLegs": 0
+      },
+      {
+        "addresses": 1820,
+        "issuer": "ctf",
+        "legs": 7157,
+        "logs": 7157,
+        "operatorCandidate": "negV2",
+        "operatorRelation": "project",
+        "operators": 1,
+        "peerClass": "unclassified",
+        "peersAlsoNetPaidPusd": 793,
+        "sameTxSharesMicro": {
+          "alsoCashOut": "237514743483",
+          "alsoPusdOut": "237514743483",
+          "alsoPusdToPeer": "71581516031",
+          "noTracedAssetOut": "0"
+        },
+        "sharesMicro": "237514743483",
+        "tokens": 2578,
+        "walletOrderFilledInTx": true,
+        "zeroLegs": 0
+      },
+      {
+        "addresses": 2340,
+        "issuer": "ctf",
+        "legs": 8271,
+        "logs": 8271,
+        "operatorCandidate": "v2",
+        "operatorRelation": "project",
+        "operators": 1,
+        "peerClass": "unclassified",
+        "peersAlsoNetPaidPusd": 687,
+        "sameTxSharesMicro": {
+          "alsoCashOut": "272728203390",
+          "alsoPusdOut": "272728203390",
+          "alsoPusdToPeer": "49862541577",
+          "noTracedAssetOut": "0"
+        },
+        "sharesMicro": "272728203390",
+        "tokens": 3521,
+        "walletOrderFilledInTx": true,
+        "zeroLegs": 0
+      },
+      {
+        "addresses": 19,
+        "issuer": "ctf",
+        "legs": 68419,
+        "logs": 9683,
+        "operatorCandidate": null,
+        "operatorRelation": "source",
+        "operators": 19,
+        "peerClass": "unclassified",
+        "peersAlsoNetPaidPusd": 13,
+        "sameTxSharesMicro": {
+          "alsoCashOut": "0",
+          "alsoPusdOut": "0",
+          "alsoPusdToPeer": "0",
+          "noTracedAssetOut": "4825302251661"
+        },
+        "sharesMicro": "4825302251661",
+        "tokens": 16299,
+        "walletOrderFilledInTx": false,
+        "zeroLegs": 0
+      },
+      {
+        "addresses": 1,
+        "issuer": "manager",
+        "legs": 25868,
+        "logs": 25868,
+        "operatorCandidate": "v3",
+        "operatorRelation": "source",
+        "operators": 1,
+        "peerClass": "projectCandidates",
+        "peersAlsoNetPaidPusd": 1,
+        "sameTxSharesMicro": {
+          "alsoCashOut": "890629563210",
+          "alsoPusdOut": "890629563210",
+          "alsoPusdToPeer": "890629563210",
+          "noTracedAssetOut": "0"
+        },
+        "sharesMicro": "890629563210",
+        "tokens": 8624,
+        "walletOrderFilledInTx": true,
+        "zeroLegs": 0
+      },
+      {
+        "addresses": 1577,
+        "issuer": "manager",
+        "legs": 7314,
+        "logs": 7314,
+        "operatorCandidate": "v3",
+        "operatorRelation": "project",
+        "operators": 1,
+        "peerClass": "unclassified",
+        "peersAlsoNetPaidPusd": 572,
+        "sameTxSharesMicro": {
+          "alsoCashOut": "230613293715",
+          "alsoPusdOut": "230613293715",
+          "alsoPusdToPeer": "60776787765",
+          "noTracedAssetOut": "0"
+        },
+        "sharesMicro": "230613293715",
+        "tokens": 3350,
+        "walletOrderFilledInTx": true,
+        "zeroLegs": 0
+      },
+      {
+        "addresses": 19,
+        "issuer": "manager",
+        "legs": 79874,
+        "logs": 10669,
+        "operatorCandidate": null,
+        "operatorRelation": "source",
+        "operators": 19,
+        "peerClass": "unclassified",
+        "peersAlsoNetPaidPusd": 13,
+        "sameTxSharesMicro": {
+          "alsoCashOut": "0",
+          "alsoPusdOut": "0",
+          "alsoPusdToPeer": "0",
+          "noTracedAssetOut": "4281997952937"
+        },
+        "sharesMicro": "4281997952937",
+        "tokens": 24475,
+        "walletOrderFilledInTx": false,
+        "zeroLegs": 0
+      },
+      {
+        "addresses": 1,
+        "issuer": "manager",
+        "legs": 183,
+        "logs": 31,
+        "operatorCandidate": null,
+        "operatorRelation": "other",
+        "operators": 1,
+        "peerClass": "zero",
+        "peersAlsoNetPaidPusd": 0,
+        "sameTxSharesMicro": {
+          "alsoCashOut": "8513750498",
+          "alsoPusdOut": "0",
+          "alsoPusdToPeer": "0",
+          "noTracedAssetOut": "0"
+        },
+        "sharesMicro": "8571795483",
+        "tokens": 68,
+        "walletOrderFilledInTx": false,
+        "zeroLegs": 0
+      },
+      {
+        "addresses": 1,
+        "issuer": "manager",
+        "legs": 335696,
+        "logs": 68699,
+        "operatorCandidate": "negRiskModule",
+        "operatorRelation": "project",
+        "operators": 1,
+        "peerClass": "zero",
+        "peersAlsoNetPaidPusd": 0,
+        "sameTxSharesMicro": {
+          "alsoCashOut": "15938164030888",
+          "alsoPusdOut": "0",
+          "alsoPusdToPeer": "0",
+          "noTracedAssetOut": "0"
+        },
+        "sharesMicro": "17186486558038",
+        "tokens": 71992,
+        "walletOrderFilledInTx": false,
+        "zeroLegs": 0
+      }
+    ],
+    "projectCandidateRoles": {
+      "autoRedeemer": {
+        "ctfInSharesMicro": "0",
+        "issuerTokens": 0,
+        "managerInSharesMicro": "0",
+        "netInSharesByTokenMicro": "0",
+        "netInTokens": 0,
+        "netOutSharesByTokenMicro": "0",
+        "netOutTokens": 0,
+        "pusdFromWalletMicro": "0",
+        "pusdNetPaidByWalletMicro": "-210171389531",
+        "pusdNetPaidOutsideOrdersAndPositionsMicro": "0",
+        "pusdNetPaidOutsideOrdersMicro": "-210171389531",
+        "pusdToWalletMicro": "210171389531",
+        "sameTransactionAndPeerPusdSentCount": 0,
+        "sharesFromWalletMicro": "0",
+        "sharesNetToWalletMicro": "0",
+        "sharesToWalletMicro": "0"
+      },
+      "binaryModule": {
+        "ctfInSharesMicro": "0",
+        "issuerTokens": 4682,
+        "managerInSharesMicro": "0",
+        "netInSharesByTokenMicro": "0",
+        "netInTokens": 0,
+        "netOutSharesByTokenMicro": "654852556771",
+        "netOutTokens": 4682,
+        "pusdFromWalletMicro": "0",
+        "pusdNetPaidByWalletMicro": "0",
+        "pusdNetPaidOutsideOrdersAndPositionsMicro": "0",
+        "pusdNetPaidOutsideOrdersMicro": "0",
+        "pusdToWalletMicro": "0",
+        "sameTransactionAndPeerPusdSentCount": 0,
+        "sharesFromWalletMicro": "654852556771",
+        "sharesNetToWalletMicro": "-654852556771",
+        "sharesToWalletMicro": "0"
+      },
+      "comboModule": {
+        "ctfInSharesMicro": "0",
+        "issuerTokens": 186,
+        "managerInSharesMicro": "0",
+        "netInSharesByTokenMicro": "0",
+        "netInTokens": 0,
+        "netOutSharesByTokenMicro": "255971803",
+        "netOutTokens": 186,
+        "pusdFromWalletMicro": "0",
+        "pusdNetPaidByWalletMicro": "0",
+        "pusdNetPaidOutsideOrdersAndPositionsMicro": "0",
+        "pusdNetPaidOutsideOrdersMicro": "0",
+        "pusdToWalletMicro": "0",
+        "sameTransactionAndPeerPusdSentCount": 0,
+        "sharesFromWalletMicro": "255971803",
+        "sharesNetToWalletMicro": "-255971803",
+        "sharesToWalletMicro": "0"
+      },
+      "ctf": {
+        "ctfInSharesMicro": "0",
+        "issuerTokens": 0,
+        "managerInSharesMicro": "0",
+        "netInSharesByTokenMicro": "0",
+        "netInTokens": 0,
+        "netOutSharesByTokenMicro": "0",
+        "netOutTokens": 0,
+        "pusdFromWalletMicro": "0",
+        "pusdNetPaidByWalletMicro": "0",
+        "pusdNetPaidOutsideOrdersAndPositionsMicro": "0",
+        "pusdNetPaidOutsideOrdersMicro": "0",
+        "pusdToWalletMicro": "0",
+        "sameTransactionAndPeerPusdSentCount": 0,
+        "sharesFromWalletMicro": "0",
+        "sharesNetToWalletMicro": "0",
+        "sharesToWalletMicro": "0"
+      },
+      "currentNegCollateralAdapter": {
+        "ctfInSharesMicro": "11838443092147",
+        "issuerTokens": 33615,
+        "managerInSharesMicro": "0",
+        "netInSharesByTokenMicro": "10674486463304",
+        "netInTokens": 17398,
+        "netOutSharesByTokenMicro": "4763350794191",
+        "netOutTokens": 14286,
+        "pusdFromWalletMicro": "0",
+        "pusdNetPaidByWalletMicro": "0",
+        "pusdNetPaidOutsideOrdersAndPositionsMicro": "0",
+        "pusdNetPaidOutsideOrdersMicro": "0",
+        "pusdToWalletMicro": "0",
+        "sameTransactionAndPeerPusdSentCount": 0,
+        "sharesFromWalletMicro": "5927307423034",
+        "sharesNetToWalletMicro": "5911135669113",
+        "sharesToWalletMicro": "11838443092147"
+      },
+      "negRiskModule": {
+        "ctfInSharesMicro": "0",
+        "issuerTokens": 27957,
+        "managerInSharesMicro": "0",
+        "netInSharesByTokenMicro": "0",
+        "netInTokens": 0,
+        "netOutSharesByTokenMicro": "3425343365302",
+        "netOutTokens": 27957,
+        "pusdFromWalletMicro": "0",
+        "pusdNetPaidByWalletMicro": "0",
+        "pusdNetPaidOutsideOrdersAndPositionsMicro": "0",
+        "pusdNetPaidOutsideOrdersMicro": "0",
+        "pusdToWalletMicro": "0",
+        "sameTransactionAndPeerPusdSentCount": 0,
+        "sharesFromWalletMicro": "3425343365302",
+        "sharesNetToWalletMicro": "-3425343365302",
+        "sharesToWalletMicro": "0"
+      },
+      "negV2": {
+        "ctfInSharesMicro": "1118025124182",
+        "issuerTokens": 5965,
+        "managerInSharesMicro": "0",
+        "netInSharesByTokenMicro": "1118025124182",
+        "netInTokens": 5965,
+        "netOutSharesByTokenMicro": "0",
+        "netOutTokens": 0,
+        "pusdFromWalletMicro": "707705616580",
+        "pusdNetPaidByWalletMicro": "707705616580",
+        "pusdNetPaidOutsideOrdersAndPositionsMicro": "0",
+        "pusdNetPaidOutsideOrdersMicro": "0",
+        "pusdToWalletMicro": "0",
+        "sameTransactionAndPeerPusdSentCount": 20444,
+        "sharesFromWalletMicro": "0",
+        "sharesNetToWalletMicro": "1118025124182",
+        "sharesToWalletMicro": "1118025124182"
+      },
+      "pUSD": {
+        "ctfInSharesMicro": "0",
+        "issuerTokens": 0,
+        "managerInSharesMicro": "0",
+        "netInSharesByTokenMicro": "0",
+        "netInTokens": 0,
+        "netOutSharesByTokenMicro": "0",
+        "netOutTokens": 0,
+        "pusdFromWalletMicro": "0",
+        "pusdNetPaidByWalletMicro": "0",
+        "pusdNetPaidOutsideOrdersAndPositionsMicro": "0",
+        "pusdNetPaidOutsideOrdersMicro": "0",
+        "pusdToWalletMicro": "0",
+        "sameTransactionAndPeerPusdSentCount": 0,
+        "sharesFromWalletMicro": "0",
+        "sharesNetToWalletMicro": "0",
+        "sharesToWalletMicro": "0"
+      },
+      "v2": {
+        "ctfInSharesMicro": "1203267902785",
+        "issuerTokens": 5904,
+        "managerInSharesMicro": "0",
+        "netInSharesByTokenMicro": "1203267902785",
+        "netInTokens": 5904,
+        "netOutSharesByTokenMicro": "0",
+        "netOutTokens": 0,
+        "pusdFromWalletMicro": "642754701561",
+        "pusdNetPaidByWalletMicro": "642754701561",
+        "pusdNetPaidOutsideOrdersAndPositionsMicro": "0",
+        "pusdNetPaidOutsideOrdersMicro": "0",
+        "pusdToWalletMicro": "0",
+        "sameTransactionAndPeerPusdSentCount": 18357,
+        "sharesFromWalletMicro": "0",
+        "sharesNetToWalletMicro": "1203267902785",
+        "sharesToWalletMicro": "1203267902785"
+      },
+      "v3": {
+        "ctfInSharesMicro": "0",
+        "issuerTokens": 8624,
+        "managerInSharesMicro": "890629563210",
+        "netInSharesByTokenMicro": "890629563210",
+        "netInTokens": 8624,
+        "netOutSharesByTokenMicro": "0",
+        "netOutTokens": 0,
+        "pusdFromWalletMicro": "427898395823",
+        "pusdNetPaidByWalletMicro": "427898395823",
+        "pusdNetPaidOutsideOrdersAndPositionsMicro": "0",
+        "pusdNetPaidOutsideOrdersMicro": "0",
+        "pusdToWalletMicro": "0",
+        "sameTransactionAndPeerPusdSentCount": 24577,
+        "sharesFromWalletMicro": "0",
+        "sharesNetToWalletMicro": "890629563210",
+        "sharesToWalletMicro": "890629563210"
+      }
+    },
+    "unclassifiedDirect": {
+      "bothIssuers": 19,
+      "ctfOnly": 0,
+      "ctfSources": 19,
+      "managerOnly": 0,
+      "managerSources": 19,
+      "netInOnAtLeastOneIssuerToken": {
+        "addressOverlap": {
+          "bothPositionDirections": 0,
+          "bothPusdDirections": 13,
+          "netInOnAnyToken": 19,
+          "netInOnAnyTokenAndNetPusdPaid": 13,
+          "netPaidPusdWithoutWalletOrder": 13,
+          "netPaidPusdWithoutWalletOrderOrPositivePosition": 13,
+          "netPusdPaid": 13,
+          "netPusdReceived": 6,
+          "netPusdZero": 0,
+          "nonPusdCashOnly": 0,
+          "positionIn": 19,
+          "positionInAndNetPusdPaid": 13,
+          "positionOut": 0,
+          "pusdReceived": 19,
+          "pusdSent": 13,
+          "withoutPositivePusd": 0
+        },
+        "byToken": {
+          "numericIdsOnBothIssuers": 0,
+          "peerTokenNetInPairs": 100824,
+          "peerTokenNetInSharesMicro": "9107300204598",
+          "peerTokenNetOutPairs": 0,
+          "peerTokenNetOutSharesMicro": "0",
+          "peerTokenPairs": 100824,
+          "pooledNetInSharesMicro": "9107300204598",
+          "pooledNetInTokens": 40774,
+          "pooledNetOutSharesMicro": "0",
+          "pooledNetOutTokens": 0,
+          "uniqueIssuerTokens": 40774
+        },
+        "cash": {
+          "USDC": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "USDC.e": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "pUSD": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          }
+        },
+        "counterparties": 19,
+        "directPusdRoutes": {
+          "sameTxAsPositivePositionInFromPeer": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withWalletOrder": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrder": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrderOrPositivePosition": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          }
+        },
+        "positions": {
+          "ctf": {
+            "fromWalletMicro": "0",
+            "inLegs": 68419,
+            "netToWalletMicro": "4825302251661",
+            "outLegs": 0,
+            "toWalletMicro": "4825302251661",
+            "zeroLegs": 0
+          },
+          "manager": {
+            "fromWalletMicro": "0",
+            "inLegs": 79874,
+            "netToWalletMicro": "4281997952937",
+            "outLegs": 0,
+            "toWalletMicro": "4281997952937",
+            "zeroLegs": 0
+          },
+          "shares": {
+            "fromWalletMicro": "0",
+            "inLegs": 148293,
+            "netToWalletMicro": "9107300204598",
+            "outLegs": 0,
+            "toWalletMicro": "9107300204598",
+            "zeroLegs": 0
+          }
+        },
+        "pusdNetPaidByWalletMicro": "4220368484253",
+        "pusdNetPaidToNetRecipientsMicro": "4220564312183",
+        "pusdNetReceivedFromNetSendersMicro": "195827930",
+        "samePeerTransactionCounts": {
+          "alsoPusdReceived": 0,
+          "alsoPusdSent": 0,
+          "positionInTransactions": 13904
+        }
+      },
+      "netInOnAtLeastOneIssuerTokenAndNetPusdPaid": {
+        "addressOverlap": {
+          "bothPositionDirections": 0,
+          "bothPusdDirections": 13,
+          "netInOnAnyToken": 13,
+          "netInOnAnyTokenAndNetPusdPaid": 13,
+          "netPaidPusdWithoutWalletOrder": 13,
+          "netPaidPusdWithoutWalletOrderOrPositivePosition": 13,
+          "netPusdPaid": 13,
+          "netPusdReceived": 0,
+          "netPusdZero": 0,
+          "nonPusdCashOnly": 0,
+          "positionIn": 13,
+          "positionInAndNetPusdPaid": 13,
+          "positionOut": 0,
+          "pusdReceived": 13,
+          "pusdSent": 13,
+          "withoutPositivePusd": 0
+        },
+        "byToken": {
+          "numericIdsOnBothIssuers": 0,
+          "peerTokenNetInPairs": 97659,
+          "peerTokenNetInSharesMicro": "8678646254871",
+          "peerTokenNetOutPairs": 0,
+          "peerTokenNetOutSharesMicro": "0",
+          "peerTokenPairs": 97659,
+          "pooledNetInSharesMicro": "8678646254871",
+          "pooledNetInTokens": 39728,
+          "pooledNetOutSharesMicro": "0",
+          "pooledNetOutTokens": 0,
+          "uniqueIssuerTokens": 39728
+        },
+        "cash": {
+          "USDC": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "USDC.e": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "pUSD": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1467,
+            "netToWalletMicro": "-4220564312183",
+            "outLegs": 15718,
+            "toWalletMicro": "732959086466",
+            "zeroLegs": 0
+          }
+        },
+        "counterparties": 13,
+        "directPusdRoutes": {
+          "sameTxAsPositivePositionInFromPeer": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withWalletOrder": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrder": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1467,
+            "netToWalletMicro": "-4220564312183",
+            "outLegs": 15718,
+            "toWalletMicro": "732959086466",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrderOrPositivePosition": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1467,
+            "netToWalletMicro": "-4220564312183",
+            "outLegs": 15718,
+            "toWalletMicro": "732959086466",
+            "zeroLegs": 0
+          }
+        },
+        "positions": {
+          "ctf": {
+            "fromWalletMicro": "0",
+            "inLegs": 64655,
+            "netToWalletMicro": "4538542030189",
+            "outLegs": 0,
+            "toWalletMicro": "4538542030189",
+            "zeroLegs": 0
+          },
+          "manager": {
+            "fromWalletMicro": "0",
+            "inLegs": 76778,
+            "netToWalletMicro": "4140104224682",
+            "outLegs": 0,
+            "toWalletMicro": "4140104224682",
+            "zeroLegs": 0
+          },
+          "shares": {
+            "fromWalletMicro": "0",
+            "inLegs": 141433,
+            "netToWalletMicro": "8678646254871",
+            "outLegs": 0,
+            "toWalletMicro": "8678646254871",
+            "zeroLegs": 0
+          }
+        },
+        "pusdNetPaidByWalletMicro": "4220564312183",
+        "pusdNetPaidToNetRecipientsMicro": "4220564312183",
+        "pusdNetReceivedFromNetSendersMicro": "0",
+        "samePeerTransactionCounts": {
+          "alsoPusdReceived": 0,
+          "alsoPusdSent": 0,
+          "positionInTransactions": 11841
+        }
+      },
+      "noWalletOrderInboundPeers": {
+        "addressOverlap": {
+          "bothPositionDirections": 0,
+          "bothPusdDirections": 13,
+          "netInOnAnyToken": 19,
+          "netInOnAnyTokenAndNetPusdPaid": 13,
+          "netPaidPusdWithoutWalletOrder": 13,
+          "netPaidPusdWithoutWalletOrderOrPositivePosition": 13,
+          "netPusdPaid": 13,
+          "netPusdReceived": 6,
+          "netPusdZero": 0,
+          "nonPusdCashOnly": 0,
+          "positionIn": 19,
+          "positionInAndNetPusdPaid": 13,
+          "positionOut": 0,
+          "pusdReceived": 19,
+          "pusdSent": 13,
+          "withoutPositivePusd": 0
+        },
+        "byToken": {
+          "numericIdsOnBothIssuers": 0,
+          "peerTokenNetInPairs": 100824,
+          "peerTokenNetInSharesMicro": "9107300204598",
+          "peerTokenNetOutPairs": 0,
+          "peerTokenNetOutSharesMicro": "0",
+          "peerTokenPairs": 100824,
+          "pooledNetInSharesMicro": "9107300204598",
+          "pooledNetInTokens": 40774,
+          "pooledNetOutSharesMicro": "0",
+          "pooledNetOutTokens": 0,
+          "uniqueIssuerTokens": 40774
+        },
+        "cash": {
+          "USDC": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "USDC.e": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "pUSD": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          }
+        },
+        "counterparties": 19,
+        "directPusdRoutes": {
+          "sameTxAsPositivePositionInFromPeer": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withWalletOrder": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrder": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrderOrPositivePosition": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          }
+        },
+        "positions": {
+          "ctf": {
+            "fromWalletMicro": "0",
+            "inLegs": 68419,
+            "netToWalletMicro": "4825302251661",
+            "outLegs": 0,
+            "toWalletMicro": "4825302251661",
+            "zeroLegs": 0
+          },
+          "manager": {
+            "fromWalletMicro": "0",
+            "inLegs": 79874,
+            "netToWalletMicro": "4281997952937",
+            "outLegs": 0,
+            "toWalletMicro": "4281997952937",
+            "zeroLegs": 0
+          },
+          "shares": {
+            "fromWalletMicro": "0",
+            "inLegs": 148293,
+            "netToWalletMicro": "9107300204598",
+            "outLegs": 0,
+            "toWalletMicro": "9107300204598",
+            "zeroLegs": 0
+          }
+        },
+        "pusdNetPaidByWalletMicro": "4220368484253",
+        "pusdNetPaidToNetRecipientsMicro": "4220564312183",
+        "pusdNetReceivedFromNetSendersMicro": "195827930",
+        "samePeerTransactionCounts": {
+          "alsoPusdReceived": 0,
+          "alsoPusdSent": 0,
+          "positionInTransactions": 13904
+        }
+      },
+      "peerClass": "unclassified",
+      "positionScope": "NO_WALLET_ORDER_FILLED_IN_SAME_TX",
+      "sourceUnion": 19,
+      "strictReceiptOnly": {
+        "addressOverlap": {
+          "bothPositionDirections": 0,
+          "bothPusdDirections": 13,
+          "netInOnAnyToken": 19,
+          "netInOnAnyTokenAndNetPusdPaid": 13,
+          "netPaidPusdWithoutWalletOrder": 13,
+          "netPaidPusdWithoutWalletOrderOrPositivePosition": 13,
+          "netPusdPaid": 13,
+          "netPusdReceived": 6,
+          "netPusdZero": 0,
+          "nonPusdCashOnly": 0,
+          "positionIn": 19,
+          "positionInAndNetPusdPaid": 13,
+          "positionOut": 0,
+          "pusdReceived": 19,
+          "pusdSent": 13,
+          "withoutPositivePusd": 0
+        },
+        "byToken": {
+          "numericIdsOnBothIssuers": 0,
+          "peerTokenNetInPairs": 100824,
+          "peerTokenNetInSharesMicro": "9107300204598",
+          "peerTokenNetOutPairs": 0,
+          "peerTokenNetOutSharesMicro": "0",
+          "peerTokenPairs": 100824,
+          "pooledNetInSharesMicro": "9107300204598",
+          "pooledNetInTokens": 40774,
+          "pooledNetOutSharesMicro": "0",
+          "pooledNetOutTokens": 0,
+          "uniqueIssuerTokens": 40774
+        },
+        "cash": {
+          "USDC": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "USDC.e": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "pUSD": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          }
+        },
+        "counterparties": 19,
+        "directPusdRoutes": {
+          "sameTxAsPositivePositionInFromPeer": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withWalletOrder": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrder": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrderOrPositivePosition": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          }
+        },
+        "positions": {
+          "ctf": {
+            "fromWalletMicro": "0",
+            "inLegs": 68419,
+            "netToWalletMicro": "4825302251661",
+            "outLegs": 0,
+            "toWalletMicro": "4825302251661",
+            "zeroLegs": 0
+          },
+          "manager": {
+            "fromWalletMicro": "0",
+            "inLegs": 79874,
+            "netToWalletMicro": "4281997952937",
+            "outLegs": 0,
+            "toWalletMicro": "4281997952937",
+            "zeroLegs": 0
+          },
+          "shares": {
+            "fromWalletMicro": "0",
+            "inLegs": 148293,
+            "netToWalletMicro": "9107300204598",
+            "outLegs": 0,
+            "toWalletMicro": "9107300204598",
+            "zeroLegs": 0
+          }
+        },
+        "pusdNetPaidByWalletMicro": "4220368484253",
+        "pusdNetPaidToNetRecipientsMicro": "4220564312183",
+        "pusdNetReceivedFromNetSendersMicro": "195827930",
+        "samePeerTransactionCounts": {
+          "alsoPusdReceived": 0,
+          "alsoPusdSent": 0,
+          "positionInTransactions": 13904
+        }
+      },
+      "strictSourcePeersAllTransactionTypes": {
+        "addressOverlap": {
+          "bothPositionDirections": 0,
+          "bothPusdDirections": 13,
+          "netInOnAnyToken": 19,
+          "netInOnAnyTokenAndNetPusdPaid": 13,
+          "netPaidPusdWithoutWalletOrder": 13,
+          "netPaidPusdWithoutWalletOrderOrPositivePosition": 13,
+          "netPusdPaid": 13,
+          "netPusdReceived": 6,
+          "netPusdZero": 0,
+          "nonPusdCashOnly": 0,
+          "positionIn": 19,
+          "positionInAndNetPusdPaid": 13,
+          "positionOut": 0,
+          "pusdReceived": 19,
+          "pusdSent": 13,
+          "withoutPositivePusd": 0
+        },
+        "byToken": {
+          "numericIdsOnBothIssuers": 0,
+          "peerTokenNetInPairs": 100824,
+          "peerTokenNetInSharesMicro": "9107300204598",
+          "peerTokenNetOutPairs": 0,
+          "peerTokenNetOutSharesMicro": "0",
+          "peerTokenPairs": 100824,
+          "pooledNetInSharesMicro": "9107300204598",
+          "pooledNetInTokens": 40774,
+          "pooledNetOutSharesMicro": "0",
+          "pooledNetOutTokens": 0,
+          "uniqueIssuerTokens": 40774
+        },
+        "cash": {
+          "USDC": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "USDC.e": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "pUSD": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          }
+        },
+        "counterparties": 19,
+        "directPusdRoutes": {
+          "sameTxAsPositivePositionInFromPeer": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withWalletOrder": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrder": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrderOrPositivePosition": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          }
+        },
+        "positions": {
+          "ctf": {
+            "fromWalletMicro": "0",
+            "inLegs": 68419,
+            "netToWalletMicro": "4825302251661",
+            "outLegs": 0,
+            "toWalletMicro": "4825302251661",
+            "zeroLegs": 0
+          },
+          "manager": {
+            "fromWalletMicro": "0",
+            "inLegs": 79874,
+            "netToWalletMicro": "4281997952937",
+            "outLegs": 0,
+            "toWalletMicro": "4281997952937",
+            "zeroLegs": 0
+          },
+          "shares": {
+            "fromWalletMicro": "0",
+            "inLegs": 148293,
+            "netToWalletMicro": "9107300204598",
+            "outLegs": 0,
+            "toWalletMicro": "9107300204598",
+            "zeroLegs": 0
+          }
+        },
+        "pusdNetPaidByWalletMicro": "4220368484253",
+        "pusdNetPaidToNetRecipientsMicro": "4220564312183",
+        "pusdNetReceivedFromNetSendersMicro": "195827930",
+        "samePeerTransactionCounts": {
+          "alsoPusdReceived": 0,
+          "alsoPusdSent": 0,
+          "positionInTransactions": 13904
+        }
+      },
+      "strictSourcePeersBothPositionDirections": {
+        "addressOverlap": {
+          "bothPositionDirections": 0,
+          "bothPusdDirections": 13,
+          "netInOnAnyToken": 19,
+          "netInOnAnyTokenAndNetPusdPaid": 13,
+          "netPaidPusdWithoutWalletOrder": 13,
+          "netPaidPusdWithoutWalletOrderOrPositivePosition": 13,
+          "netPusdPaid": 13,
+          "netPusdReceived": 6,
+          "netPusdZero": 0,
+          "nonPusdCashOnly": 0,
+          "positionIn": 19,
+          "positionInAndNetPusdPaid": 13,
+          "positionOut": 0,
+          "pusdReceived": 19,
+          "pusdSent": 13,
+          "withoutPositivePusd": 0
+        },
+        "byToken": {
+          "numericIdsOnBothIssuers": 0,
+          "peerTokenNetInPairs": 100824,
+          "peerTokenNetInSharesMicro": "9107300204598",
+          "peerTokenNetOutPairs": 0,
+          "peerTokenNetOutSharesMicro": "0",
+          "peerTokenPairs": 100824,
+          "pooledNetInSharesMicro": "9107300204598",
+          "pooledNetInTokens": 40774,
+          "pooledNetOutSharesMicro": "0",
+          "pooledNetOutTokens": 0,
+          "uniqueIssuerTokens": 40774
+        },
+        "cash": {
+          "USDC": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "USDC.e": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "pUSD": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          }
+        },
+        "counterparties": 19,
+        "directPusdRoutes": {
+          "sameTxAsPositivePositionInFromPeer": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withWalletOrder": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrder": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrderOrPositivePosition": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          }
+        },
+        "positions": {
+          "ctf": {
+            "fromWalletMicro": "0",
+            "inLegs": 68419,
+            "netToWalletMicro": "4825302251661",
+            "outLegs": 0,
+            "toWalletMicro": "4825302251661",
+            "zeroLegs": 0
+          },
+          "manager": {
+            "fromWalletMicro": "0",
+            "inLegs": 79874,
+            "netToWalletMicro": "4281997952937",
+            "outLegs": 0,
+            "toWalletMicro": "4281997952937",
+            "zeroLegs": 0
+          },
+          "shares": {
+            "fromWalletMicro": "0",
+            "inLegs": 148293,
+            "netToWalletMicro": "9107300204598",
+            "outLegs": 0,
+            "toWalletMicro": "9107300204598",
+            "zeroLegs": 0
+          }
+        },
+        "pusdNetPaidByWalletMicro": "4220368484253",
+        "pusdNetPaidToNetRecipientsMicro": "4220564312183",
+        "pusdNetReceivedFromNetSendersMicro": "195827930",
+        "samePeerTransactionCounts": {
+          "alsoPusdReceived": 0,
+          "alsoPusdSent": 0,
+          "positionInTransactions": 13904
+        }
+      },
+      "strictSourcesAlsoNetInByToken": 19,
+      "strictSourcesAlsoNetPaidPusd": 13,
+      "summedShareUnitsNetIn": {
+        "addressOverlap": {
+          "bothPositionDirections": 0,
+          "bothPusdDirections": 13,
+          "netInOnAnyToken": 19,
+          "netInOnAnyTokenAndNetPusdPaid": 13,
+          "netPaidPusdWithoutWalletOrder": 13,
+          "netPaidPusdWithoutWalletOrderOrPositivePosition": 13,
+          "netPusdPaid": 13,
+          "netPusdReceived": 6,
+          "netPusdZero": 0,
+          "nonPusdCashOnly": 0,
+          "positionIn": 19,
+          "positionInAndNetPusdPaid": 13,
+          "positionOut": 0,
+          "pusdReceived": 19,
+          "pusdSent": 13,
+          "withoutPositivePusd": 0
+        },
+        "byToken": {
+          "numericIdsOnBothIssuers": 0,
+          "peerTokenNetInPairs": 100824,
+          "peerTokenNetInSharesMicro": "9107300204598",
+          "peerTokenNetOutPairs": 0,
+          "peerTokenNetOutSharesMicro": "0",
+          "peerTokenPairs": 100824,
+          "pooledNetInSharesMicro": "9107300204598",
+          "pooledNetInTokens": 40774,
+          "pooledNetOutSharesMicro": "0",
+          "pooledNetOutTokens": 0,
+          "uniqueIssuerTokens": 40774
+        },
+        "cash": {
+          "USDC": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "USDC.e": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "pUSD": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          }
+        },
+        "counterparties": 19,
+        "directPusdRoutes": {
+          "sameTxAsPositivePositionInFromPeer": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withWalletOrder": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrder": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrderOrPositivePosition": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          }
+        },
+        "positions": {
+          "ctf": {
+            "fromWalletMicro": "0",
+            "inLegs": 68419,
+            "netToWalletMicro": "4825302251661",
+            "outLegs": 0,
+            "toWalletMicro": "4825302251661",
+            "zeroLegs": 0
+          },
+          "manager": {
+            "fromWalletMicro": "0",
+            "inLegs": 79874,
+            "netToWalletMicro": "4281997952937",
+            "outLegs": 0,
+            "toWalletMicro": "4281997952937",
+            "zeroLegs": 0
+          },
+          "shares": {
+            "fromWalletMicro": "0",
+            "inLegs": 148293,
+            "netToWalletMicro": "9107300204598",
+            "outLegs": 0,
+            "toWalletMicro": "9107300204598",
+            "zeroLegs": 0
+          }
+        },
+        "pusdNetPaidByWalletMicro": "4220368484253",
+        "pusdNetPaidToNetRecipientsMicro": "4220564312183",
+        "pusdNetReceivedFromNetSendersMicro": "195827930",
+        "samePeerTransactionCounts": {
+          "alsoPusdReceived": 0,
+          "alsoPusdSent": 0,
+          "positionInTransactions": 13904
+        }
+      }
+    },
+    "unclassifiedSources": {
+      "anyPositivePositionReceipt": {
+        "addressOverlap": {
+          "bothPositionDirections": 0,
+          "bothPusdDirections": 13,
+          "netInOnAnyToken": 4428,
+          "netInOnAnyTokenAndNetPusdPaid": 1281,
+          "netPaidPusdWithoutWalletOrder": 13,
+          "netPaidPusdWithoutWalletOrderOrPositivePosition": 13,
+          "netPusdPaid": 1281,
+          "netPusdReceived": 6,
+          "netPusdZero": 3141,
+          "nonPusdCashOnly": 0,
+          "positionIn": 4428,
+          "positionInAndNetPusdPaid": 1281,
+          "positionOut": 0,
+          "pusdReceived": 19,
+          "pusdSent": 1281,
+          "withoutPositivePusd": 3141
+        },
+        "byToken": {
+          "numericIdsOnBothIssuers": 0,
+          "peerTokenNetInPairs": 119421,
+          "peerTokenNetInSharesMicro": "9848156445186",
+          "peerTokenNetOutPairs": 0,
+          "peerTokenNetOutSharesMicro": "0",
+          "peerTokenPairs": 119421,
+          "pooledNetInSharesMicro": "9848156445186",
+          "pooledNetInTokens": 44252,
+          "pooledNetOutSharesMicro": "0",
+          "pooledNetOutTokens": 0,
+          "uniqueIssuerTokens": 44252
+        },
+        "cash": {
+          "USDC": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "USDC.e": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "pUSD": {
+            "fromWalletMicro": "5047373301274",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4314218386878",
+            "outLegs": 20843,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          }
+        },
+        "counterparties": 4428,
+        "directPusdRoutes": {
+          "sameTxAsPositivePositionInFromPeer": {
+            "fromWalletMicro": "93849902625",
+            "inLegs": 0,
+            "netToWalletMicro": "-93849902625",
+            "outLegs": 5125,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withWalletOrder": {
+            "fromWalletMicro": "93849902625",
+            "inLegs": 0,
+            "netToWalletMicro": "-93849902625",
+            "outLegs": 5125,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrder": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrderOrPositivePosition": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          }
+        },
+        "positions": {
+          "ctf": {
+            "fromWalletMicro": "0",
+            "inLegs": 83847,
+            "netToWalletMicro": "5335545198534",
+            "outLegs": 0,
+            "toWalletMicro": "5335545198534",
+            "zeroLegs": 0
+          },
+          "manager": {
+            "fromWalletMicro": "0",
+            "inLegs": 87188,
+            "netToWalletMicro": "4512611246652",
+            "outLegs": 0,
+            "toWalletMicro": "4512611246652",
+            "zeroLegs": 0
+          },
+          "shares": {
+            "fromWalletMicro": "0",
+            "inLegs": 171035,
+            "netToWalletMicro": "9848156445186",
+            "outLegs": 0,
+            "toWalletMicro": "9848156445186",
+            "zeroLegs": 0
+          }
+        },
+        "pusdNetPaidByWalletMicro": "4314218386878",
+        "pusdNetPaidToNetRecipientsMicro": "4314414214808",
+        "pusdNetReceivedFromNetSendersMicro": "195827930",
+        "samePeerTransactionCounts": {
+          "alsoPusdReceived": 0,
+          "alsoPusdSent": 4976,
+          "positionInTransactions": 35592
+        }
+      },
+      "historicalCodeUnknown": 4438,
+      "netInOnAtLeastOneIssuerToken": {
+        "addressOverlap": {
+          "bothPositionDirections": 0,
+          "bothPusdDirections": 13,
+          "netInOnAnyToken": 4428,
+          "netInOnAnyTokenAndNetPusdPaid": 1281,
+          "netPaidPusdWithoutWalletOrder": 13,
+          "netPaidPusdWithoutWalletOrderOrPositivePosition": 13,
+          "netPusdPaid": 1281,
+          "netPusdReceived": 6,
+          "netPusdZero": 3141,
+          "nonPusdCashOnly": 0,
+          "positionIn": 4428,
+          "positionInAndNetPusdPaid": 1281,
+          "positionOut": 0,
+          "pusdReceived": 19,
+          "pusdSent": 1281,
+          "withoutPositivePusd": 3141
+        },
+        "byToken": {
+          "numericIdsOnBothIssuers": 0,
+          "peerTokenNetInPairs": 119421,
+          "peerTokenNetInSharesMicro": "9848156445186",
+          "peerTokenNetOutPairs": 0,
+          "peerTokenNetOutSharesMicro": "0",
+          "peerTokenPairs": 119421,
+          "pooledNetInSharesMicro": "9848156445186",
+          "pooledNetInTokens": 44252,
+          "pooledNetOutSharesMicro": "0",
+          "pooledNetOutTokens": 0,
+          "uniqueIssuerTokens": 44252
+        },
+        "cash": {
+          "USDC": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "USDC.e": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "pUSD": {
+            "fromWalletMicro": "5047373301274",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4314218386878",
+            "outLegs": 20843,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          }
+        },
+        "counterparties": 4428,
+        "directPusdRoutes": {
+          "sameTxAsPositivePositionInFromPeer": {
+            "fromWalletMicro": "93849902625",
+            "inLegs": 0,
+            "netToWalletMicro": "-93849902625",
+            "outLegs": 5125,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withWalletOrder": {
+            "fromWalletMicro": "93849902625",
+            "inLegs": 0,
+            "netToWalletMicro": "-93849902625",
+            "outLegs": 5125,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrder": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrderOrPositivePosition": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          }
+        },
+        "positions": {
+          "ctf": {
+            "fromWalletMicro": "0",
+            "inLegs": 83847,
+            "netToWalletMicro": "5335545198534",
+            "outLegs": 0,
+            "toWalletMicro": "5335545198534",
+            "zeroLegs": 0
+          },
+          "manager": {
+            "fromWalletMicro": "0",
+            "inLegs": 87188,
+            "netToWalletMicro": "4512611246652",
+            "outLegs": 0,
+            "toWalletMicro": "4512611246652",
+            "zeroLegs": 0
+          },
+          "shares": {
+            "fromWalletMicro": "0",
+            "inLegs": 171035,
+            "netToWalletMicro": "9848156445186",
+            "outLegs": 0,
+            "toWalletMicro": "9848156445186",
+            "zeroLegs": 0
+          }
+        },
+        "pusdNetPaidByWalletMicro": "4314218386878",
+        "pusdNetPaidToNetRecipientsMicro": "4314414214808",
+        "pusdNetReceivedFromNetSendersMicro": "195827930",
+        "samePeerTransactionCounts": {
+          "alsoPusdReceived": 0,
+          "alsoPusdSent": 4976,
+          "positionInTransactions": 35592
+        }
+      },
+      "netInOnAtLeastOneIssuerTokenAndNetPusdPaid": {
+        "addressOverlap": {
+          "bothPositionDirections": 0,
+          "bothPusdDirections": 13,
+          "netInOnAnyToken": 1281,
+          "netInOnAnyTokenAndNetPusdPaid": 1281,
+          "netPaidPusdWithoutWalletOrder": 13,
+          "netPaidPusdWithoutWalletOrderOrPositivePosition": 13,
+          "netPusdPaid": 1281,
+          "netPusdReceived": 0,
+          "netPusdZero": 0,
+          "nonPusdCashOnly": 0,
+          "positionIn": 1281,
+          "positionInAndNetPusdPaid": 1281,
+          "positionOut": 0,
+          "pusdReceived": 13,
+          "pusdSent": 1281,
+          "withoutPositivePusd": 0
+        },
+        "byToken": {
+          "numericIdsOnBothIssuers": 0,
+          "peerTokenNetInPairs": 110563,
+          "peerTokenNetInSharesMicro": "9135747166726",
+          "peerTokenNetOutPairs": 0,
+          "peerTokenNetOutSharesMicro": "0",
+          "peerTokenPairs": 110563,
+          "pooledNetInSharesMicro": "9135747166726",
+          "pooledNetInTokens": 42457,
+          "pooledNetOutSharesMicro": "0",
+          "pooledNetOutTokens": 0,
+          "uniqueIssuerTokens": 42457
+        },
+        "cash": {
+          "USDC": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "USDC.e": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "pUSD": {
+            "fromWalletMicro": "5047373301274",
+            "inLegs": 1467,
+            "netToWalletMicro": "-4314414214808",
+            "outLegs": 20843,
+            "toWalletMicro": "732959086466",
+            "zeroLegs": 0
+          }
+        },
+        "counterparties": 1281,
+        "directPusdRoutes": {
+          "sameTxAsPositivePositionInFromPeer": {
+            "fromWalletMicro": "93849902625",
+            "inLegs": 0,
+            "netToWalletMicro": "-93849902625",
+            "outLegs": 5125,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withWalletOrder": {
+            "fromWalletMicro": "93849902625",
+            "inLegs": 0,
+            "netToWalletMicro": "-93849902625",
+            "outLegs": 5125,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrder": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1467,
+            "netToWalletMicro": "-4220564312183",
+            "outLegs": 15718,
+            "toWalletMicro": "732959086466",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrderOrPositivePosition": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1467,
+            "netToWalletMicro": "-4220564312183",
+            "outLegs": 15718,
+            "toWalletMicro": "732959086466",
+            "zeroLegs": 0
+          }
+        },
+        "positions": {
+          "ctf": {
+            "fromWalletMicro": "0",
+            "inLegs": 75145,
+            "netToWalletMicro": "4838639439602",
+            "outLegs": 0,
+            "toWalletMicro": "4838639439602",
+            "zeroLegs": 0
+          },
+          "manager": {
+            "fromWalletMicro": "0",
+            "inLegs": 81769,
+            "netToWalletMicro": "4297107727124",
+            "outLegs": 0,
+            "toWalletMicro": "4297107727124",
+            "zeroLegs": 0
+          },
+          "shares": {
+            "fromWalletMicro": "0",
+            "inLegs": 156914,
+            "netToWalletMicro": "9135747166726",
+            "outLegs": 0,
+            "toWalletMicro": "9135747166726",
+            "zeroLegs": 0
+          }
+        },
+        "pusdNetPaidByWalletMicro": "4314414214808",
+        "pusdNetPaidToNetRecipientsMicro": "4314414214808",
+        "pusdNetReceivedFromNetSendersMicro": "0",
+        "samePeerTransactionCounts": {
+          "alsoPusdReceived": 0,
+          "alsoPusdSent": 4976,
+          "positionInTransactions": 26797
+        }
+      },
+      "sourceCodeUnknown": 4428,
+      "summedShareUnitsNetIn": {
+        "addressOverlap": {
+          "bothPositionDirections": 0,
+          "bothPusdDirections": 13,
+          "netInOnAnyToken": 4428,
+          "netInOnAnyTokenAndNetPusdPaid": 1281,
+          "netPaidPusdWithoutWalletOrder": 13,
+          "netPaidPusdWithoutWalletOrderOrPositivePosition": 13,
+          "netPusdPaid": 1281,
+          "netPusdReceived": 6,
+          "netPusdZero": 3141,
+          "nonPusdCashOnly": 0,
+          "positionIn": 4428,
+          "positionInAndNetPusdPaid": 1281,
+          "positionOut": 0,
+          "pusdReceived": 19,
+          "pusdSent": 1281,
+          "withoutPositivePusd": 3141
+        },
+        "byToken": {
+          "numericIdsOnBothIssuers": 0,
+          "peerTokenNetInPairs": 119421,
+          "peerTokenNetInSharesMicro": "9848156445186",
+          "peerTokenNetOutPairs": 0,
+          "peerTokenNetOutSharesMicro": "0",
+          "peerTokenPairs": 119421,
+          "pooledNetInSharesMicro": "9848156445186",
+          "pooledNetInTokens": 44252,
+          "pooledNetOutSharesMicro": "0",
+          "pooledNetOutTokens": 0,
+          "uniqueIssuerTokens": 44252
+        },
+        "cash": {
+          "USDC": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "USDC.e": {
+            "fromWalletMicro": "0",
+            "inLegs": 0,
+            "netToWalletMicro": "0",
+            "outLegs": 0,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "pUSD": {
+            "fromWalletMicro": "5047373301274",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4314218386878",
+            "outLegs": 20843,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          }
+        },
+        "counterparties": 4428,
+        "directPusdRoutes": {
+          "sameTxAsPositivePositionInFromPeer": {
+            "fromWalletMicro": "93849902625",
+            "inLegs": 0,
+            "netToWalletMicro": "-93849902625",
+            "outLegs": 5125,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withWalletOrder": {
+            "fromWalletMicro": "93849902625",
+            "inLegs": 0,
+            "netToWalletMicro": "-93849902625",
+            "outLegs": 5125,
+            "toWalletMicro": "0",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrder": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          },
+          "withoutWalletOrderOrPositivePosition": {
+            "fromWalletMicro": "4953523398649",
+            "inLegs": 1482,
+            "netToWalletMicro": "-4220368484253",
+            "outLegs": 15718,
+            "toWalletMicro": "733154914396",
+            "zeroLegs": 0
+          }
+        },
+        "positions": {
+          "ctf": {
+            "fromWalletMicro": "0",
+            "inLegs": 83847,
+            "netToWalletMicro": "5335545198534",
+            "outLegs": 0,
+            "toWalletMicro": "5335545198534",
+            "zeroLegs": 0
+          },
+          "manager": {
+            "fromWalletMicro": "0",
+            "inLegs": 87188,
+            "netToWalletMicro": "4512611246652",
+            "outLegs": 0,
+            "toWalletMicro": "4512611246652",
+            "zeroLegs": 0
+          },
+          "shares": {
+            "fromWalletMicro": "0",
+            "inLegs": 171035,
+            "netToWalletMicro": "9848156445186",
+            "outLegs": 0,
+            "toWalletMicro": "9848156445186",
+            "zeroLegs": 0
+          }
+        },
+        "pusdNetPaidByWalletMicro": "4314218386878",
+        "pusdNetPaidToNetRecipientsMicro": "4314414214808",
+        "pusdNetReceivedFromNetSendersMicro": "195827930",
+        "samePeerTransactionCounts": {
+          "alsoPusdReceived": 0,
+          "alsoPusdSent": 4976,
+          "positionInTransactions": 35592
+        }
+      },
+      "verifiedContractSources": null,
+      "verifiedEOASources": null
+    }
+  },
+  "rules": {
+    "differentPositionsFungible": false,
+    "directPusdRoutesOverlap": true,
+    "issuerTokenKey": true,
+    "operatorCanBeWalletSourceOrOtherUnclassified": true,
+    "ordersCountedAsTransfers": false,
+    "selfIncludedInBothDirections": true,
+    "sourceExclusions": [
+      "zero",
+      "self",
+      "26_PROJECT_CANDIDATE_ADDRESSES"
+    ],
+    "sourcePusd": "ALL_DIRECT_BOTH_DIRECTIONS_IN_COVERAGE",
+    "sourceSetsOverlap": true,
+    "strictReceipt": "UNCLASSIFIED_SOURCE_NO_WALLET_ORDER_NO_KNOWN_OR_ZERO_OPERATOR_NO_TRACED_OUT",
+    "unclassifiedMayIncludeContracts": true,
+    "zeroLegsDoNotSelectSources": true
+  },
+  "scope": "SINGLE_PROVIDER_FILTERED_POLYGON_LOGS",
+  "status": "INCOMPLETE",
+  "transferLegsIncludingBatchItems": 1116288,
+  "tripletsChecked": 173,
+  "tripletsExpected": 173,
+  "tripletsInPinnedPrefix": 173,
+  "uniqueEvents": {
+    "batch": 82157,
+    "order2": 116088,
+    "other": 19366,
+    "pusd": 206785,
+    "single": 278148
+  },
+  "uniqueLogs": 702544,
+  "units": "INTEGER_MICRO_ASSUMING_SIX_DECIMALS"
+}

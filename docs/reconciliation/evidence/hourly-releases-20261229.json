@@ -1,0 +1,534 @@
+{
+  "scope": "PUBLIC_READ_ONLY",
+  "realWalletLogin": "BLOCKED",
+  "previous": {
+    "scope": "PUBLIC_READ_AND_EXISTING_HOURLY_TASK_ONLY",
+    "app": "2303fcfd43213e42d8856851c09cf0b42fda46f5",
+    "prevHost": "3ac3b5f491ba05b9d6513a144ae24584f27d9557",
+    "origin": "https://predictx-sim-26381.bubblymyrtle512.chatgpt.site",
+    "releaseInputs": 85,
+    "previous": "7e91afddfa4ca7ddfa500d8c29b0e8630d1dff3256036bae92c842ca2ca68c23",
+    "files": {
+      ".openai/hosting.json": "fd40f19130d2178d7195671ecec97f913d5bc4f770c0273ddc59c817741783d4",
+      "dist/server/index.js": "c810a0b101fa5cea36256af73f643a5e8fc4bb970a0eb39b5266799dddbb20b3",
+      "drizzle/0000_wallet.sql": "58d6ecbea62ff78d94d40e5cd99cd0ae2d9b217aa210535c074cb2a5dfa878ad",
+      "drizzle/0001_observations.sql": "11f45e3711fb0749507f10562304c31bc9786dd80a21a93504a4188004dc3bc4",
+      "drizzle/0002_agent_forecasts.sql": "5f66211fec9b88aa8f0e7a76e9e9384c8b983b7f2af850a261786d3a0602d1a0",
+      "drizzle/0003_discovery_cache.sql": "953c3d2cb6cbabaa7e2817e60a1b7e912cd1d3532e07ea44e4c888a979100c34",
+      "drizzle/0004_paper_accounts.sql": "f66e6defcc24da1aa1a23e999f897fd93f6f472bea4d7515c459cbe9d79643a9",
+      "drizzle/0005_email_login.sql": "01a1079e4b76781baa3b435af6e60e014c58e667a59ffdaf67257bd840c2f4e3",
+      "drizzle/0006_reconciliation.sql": "976aae897637a7bf4d459c6261af508a7fa65f02427f87d0cf2823fc8250d7c0",
+      "drizzle/meta/_journal.json": "85a71bf74ada524e6ec88579dea2379b711d3a9160a8857a4acd3f2c3abd2562"
+    },
+    "scheduler": {
+      "scripts/refresh-discovery.mjs": "bf847972e9886e534ddb22cfc84a98a4a9d1560d33ae0dfc4751e7c2e44a811c",
+      "scripts/task-origin.mjs": "04e1d551834904a2b059cffa39831e13853151df3b8da701848955890bf454d2",
+      "scripts/discovery-round.mjs": "f4c4db7e7c82e0e06536ad1d7bab9455259ae7ad1b2128cc3bc5bf8b42d0599e"
+    },
+    "appTar": "ae057e6875fe1401c744b525b4632fe00faa514fa32ba9b946b07aedbbf319b1",
+    "archive": "81685429eea04561f71e68f283cbef152da8b9c409d8f30b840de8a69174d558",
+    "ustar": {
+      "uid": 1000,
+      "gid": 1000,
+      "appOwner": "agent",
+      "siteOwner": "node",
+      "matchedFiles": 10,
+      "bytesAfterOwnerAndHeaderChecksumMatch": true
+    },
+    "workerReceipt": "08f73a98e2e68fc0f5821dfc5d4aa3137cb82ef0ca62a4987c56dc6734e8246a",
+    "siteCommit": "a9c058bc5bb3a3021a2d86324771e8281bb2478a",
+    "deployedAt": "2026-12-29T08:47:47.135889+00:00",
+    "status": "succeeded",
+    "project": "appgprj_6b2fe410c3bc819198981c301cffa909",
+    "deployment": "appgdep_6b3373a96f208191ba5a2bace658ecbf",
+    "number": 43,
+    "version": "appgprj_6b2fe410c3bc819198981c301cffa909~appgver_5d8039a4238c81918d541ccf8869d5a2",
+    "tarBytes": 1638400,
+    "tarFiles": 10,
+    "platformContentHash": "sha256:2d6bd5201d0bb3a2945a8c5e2e347ec35384dd39a0372ad602cc935c883aa0c5",
+    "access": "public",
+    "db": {
+      "binding": "DB",
+      "tables": 15,
+      "changedMigrations": 0,
+      "productionBackupVerified": false
+    },
+    "entry": {
+      "scope": "GUEST_ENTRY_DIAGNOSTICS",
+      "strictRelease": false,
+      "walletLogin": "BLOCKED",
+      "at": "2026-12-29T08:57:36.268Z",
+      "requests": [
+        {
+          "step": "home",
+          "status": 200,
+          "expected": true,
+          "redirected": false,
+          "cookieCount": 1,
+          "edgeOnly": true,
+          "applicationCookie": false,
+          "sameBody": true,
+          "walletCode": false,
+          "csp": true,
+          "document": true,
+          "coop": true,
+          "corp": true,
+          "referrer": true
+        },
+        {
+          "step": "old-tab",
+          "status": 308,
+          "expected": true,
+          "redirected": false,
+          "cookieCount": 1,
+          "edgeOnly": true,
+          "applicationCookie": false,
+          "destination": true
+        },
+        {
+          "step": "form",
+          "status": 404,
+          "expected": true,
+          "redirected": false,
+          "cookieCount": 1,
+          "edgeOnly": true,
+          "applicationCookie": false
+        },
+        {
+          "step": "wallet",
+          "status": 404,
+          "expected": true,
+          "redirected": false,
+          "cookieCount": 1,
+          "edgeOnly": true,
+          "applicationCookie": false
+        },
+        {
+          "step": "sdk",
+          "status": 404,
+          "expected": true,
+          "redirected": false,
+          "cookieCount": 1,
+          "edgeOnly": true,
+          "applicationCookie": false
+        },
+        {
+          "step": "mcp",
+          "status": 404,
+          "expected": true,
+          "redirected": false,
+          "cookieCount": 1,
+          "edgeOnly": true,
+          "applicationCookie": false
+        }
+      ]
+    },
+    "static": {
+      "scope": "STATIC_CONTENT_ONLY",
+      "releaseEligible": false,
+      "at": "2026-12-29T08:48:28.916Z",
+      "assets": [
+        {
+          "kind": "JS",
+          "status": 200,
+          "pin": "97366d1b96e533dafb79b2490b5da1d01750f8cf515d13810aa11934a4de9f8a",
+          "edgeCookie": true,
+          "anyCookie": true,
+          "match": true,
+          "walletCode": false
+        },
+        {
+          "kind": "JS",
+          "status": 200,
+          "pin": "a3bb8821458c9004f63e81e87e08b926ca2e472f9462052f0f331dd2487c82da",
+          "edgeCookie": true,
+          "anyCookie": true,
+          "match": true,
+          "walletCode": false
+        },
+        {
+          "kind": "JS",
+          "status": 200,
+          "pin": "c752f6d460719e64d92d00c9972727bf3ce5e13ffab5deda3d9522c2805de331",
+          "edgeCookie": true,
+          "anyCookie": true,
+          "match": true,
+          "walletCode": false
+        },
+        {
+          "kind": "JS",
+          "status": 200,
+          "pin": "add6ade9d7bb5c15cad67bd5602161540f9bbdb7ccdaac66e5c7f54c6a9f71a7",
+          "edgeCookie": true,
+          "anyCookie": true,
+          "match": true,
+          "walletCode": false
+        },
+        {
+          "kind": "JS",
+          "status": 200,
+          "pin": "7c6728f83912c1589c33d2b0d6792d5c5d0ea59b15a2fba5689ccc63c61bff23",
+          "edgeCookie": true,
+          "anyCookie": true,
+          "match": true,
+          "walletCode": false
+        },
+        {
+          "kind": "JS",
+          "status": 200,
+          "pin": "0973c1d64c88adc8e3c950410cb58b288f72118d5965b78049438deb8f2f9683",
+          "edgeCookie": true,
+          "anyCookie": true,
+          "match": true,
+          "walletCode": false
+        },
+        {
+          "kind": "JS",
+          "status": 200,
+          "pin": "2b8edbd235d2794845210333ff255aabfd3a163febeb7f6bcd10392fd905a01b",
+          "edgeCookie": true,
+          "anyCookie": true,
+          "match": true,
+          "walletCode": false
+        },
+        {
+          "kind": "CSS",
+          "status": 200,
+          "pin": "491ce34bba6bd8f7aff9e9deafad3b4470eeac0412f4e4a5b5d17933f5050555",
+          "edgeCookie": true,
+          "anyCookie": true,
+          "match": true,
+          "walletCode": false
+        },
+        {
+          "kind": "CSS",
+          "status": 200,
+          "pin": "cb48e78b78abf34e710dfb5c3c4ae0a7b0a78247c3048c393a2f2d5f8d14d552",
+          "edgeCookie": true,
+          "anyCookie": true,
+          "match": true,
+          "walletCode": false
+        }
+      ],
+      "offlineWorkerMatch": true,
+      "match": true
+    },
+    "publicHome": {
+      "scope": "ANONYMOUS_PRODUCTION_OBSERVATION",
+      "origin": "https://predictx-sim-26381.bubblymyrtle512.chatgpt.site",
+      "at": "2026-12-29T08:48:02.151Z",
+      "eligibleToRelease": false,
+      "requests": [
+        {
+          "action": "home",
+          "status": 200,
+          "utc": "2026-12-29T08:48:02.648Z",
+          "cookieCount": 1,
+          "edgeMarker": true,
+          "applicationCookie": false,
+          "strictCookieFree": false,
+          "bytes": 12648,
+          "bodySha256": "3c9ab1ab79789d9c4a5ab955bd9d80a30dada6e2e9871146fd042db30ef53465"
+        }
+      ],
+      "home": {
+        "baselineMatch": true,
+        "js": 7,
+        "unknownJs": 0,
+        "inline": 5,
+        "unknownInline": 0,
+        "cspMissing": 0,
+        "walletCode": false
+      }
+    },
+    "strict": {
+      "origin": "https://predictx-sim-26381.bubblymyrtle512.chatgpt.site",
+      "startedAt": "2026-12-29T08:48:33.588Z",
+      "expectedWorkerSha256": "c810a0b101fa5cea36256af73f643a5e8fc4bb970a0eb39b5266799dddbb20b3",
+      "scope": "GUEST_HTTP",
+      "outcome": "FAIL",
+      "guest": "FAIL",
+      "walletLogin": "BLOCKED",
+      "checks": {
+        "html": false,
+        "policy": false,
+        "js": 0,
+        "css": 0,
+        "retired": 0,
+        "legacy": false,
+        "unexpectedScriptSources": 0,
+        "unexpectedInlineScripts": 0
+      },
+      "boards": [],
+      "projections": [],
+      "fail": [
+        "UNEXPECTED_COOKIE"
+      ],
+      "gaps": [
+        "VERIFIED_COVERAGE"
+      ],
+      "calls": [
+        {
+          "step": "home",
+          "ms": 250,
+          "status": 200
+        }
+      ]
+    },
+    "walletLogin": "BLOCKED",
+    "extension": "BLOCKED",
+    "ios": "BLOCKED",
+    "android": "BLOCKED"
+  },
+  "current": {
+    "scope": "EXISTING_HOURLY_SCRIPT_ONLY",
+    "number": 44,
+    "origin": "https://predictx-sim-26381.bubblymyrtle512.chatgpt.site",
+    "deployedAt": "2026-12-29T09:58:16.514229+00:00",
+    "app": "f9509cc70c311956dd685a5e353243368eb9dc30",
+    "siteCommit": "613b1dbd852371937eb06b82f777c609685dd7a8",
+    "prevHost": "a9c058bc5bb3a3021a2d86324771e8281bb2478a",
+    "previousAppForWorker": "2303fcfd43213e42d8856851c09cf0b42fda46f5",
+    "status": "succeeded",
+    "version": "appgprj_6b2fe410c3bc819198981c301cffa909~appgver_de7d42441eb08191b149ad64000dd82a",
+    "deployment": "appgdep_6b33843022b881919987030de41a46a2",
+    "access": "public",
+    "scheduler": {
+      "scripts/refresh-discovery.mjs": "b777e6deef8b9f035e52877de8de46f4a084cbf405d424f5f6e1f6342bbccab7",
+      "scripts/task-origin.mjs": "04e1d551834904a2b059cffa39831e13853151df3b8da701848955890bf454d2",
+      "scripts/discovery-round.mjs": "879095c251a4705e4f0061d209527d0ac72755ddde9cac0daf0001184dd91daf"
+    },
+    "worker": "c810a0b101fa5cea36256af73f643a5e8fc4bb970a0eb39b5266799dddbb20b3",
+    "archive": "81685429eea04561f71e68f283cbef152da8b9c409d8f30b840de8a69174d558",
+    "platformContentHash": "sha256:2d6bd5201d0bb3a2945a8c5e2e347ec35384dd39a0372ad602cc935c883aa0c5",
+    "tarBytes": 1638400,
+    "tarFiles": 10,
+    "unchangedArchive": true,
+    "publicHome": {
+      "scope": "ANONYMOUS_PRODUCTION_OBSERVATION",
+      "origin": "https://predictx-sim-26381.bubblymyrtle512.chatgpt.site",
+      "at": "2026-12-29T09:58:40.075Z",
+      "eligibleToRelease": false,
+      "requests": [
+        {
+          "action": "home",
+          "status": 200,
+          "utc": "2026-12-29T09:58:40.341Z",
+          "cookieCount": 1,
+          "edgeMarker": true,
+          "applicationCookie": false,
+          "strictCookieFree": false,
+          "bytes": 12648,
+          "bodySha256": "3c9ab1ab79789d9c4a5ab955bd9d80a30dada6e2e9871146fd042db30ef53465"
+        }
+      ],
+      "home": {
+        "baselineMatch": true,
+        "js": 7,
+        "unknownJs": 0,
+        "inline": 5,
+        "unknownInline": 0,
+        "cspMissing": 0,
+        "walletCode": false
+      }
+    },
+    "strict": {
+      "origin": "https://predictx-sim-26381.bubblymyrtle512.chatgpt.site",
+      "startedAt": "2026-12-29T09:58:26.884Z",
+      "expectedWorkerSha256": "c810a0b101fa5cea36256af73f643a5e8fc4bb970a0eb39b5266799dddbb20b3",
+      "scope": "GUEST_HTTP",
+      "outcome": "FAIL",
+      "guest": "FAIL",
+      "walletLogin": "BLOCKED",
+      "checks": {
+        "html": false,
+        "policy": false,
+        "js": 0,
+        "css": 0,
+        "retired": 0,
+        "legacy": false,
+        "unexpectedScriptSources": 0,
+        "unexpectedInlineScripts": 0
+      },
+      "boards": [],
+      "projections": [],
+      "fail": [
+        "UNEXPECTED_COOKIE"
+      ],
+      "gaps": [
+        "VERIFIED_COVERAGE"
+      ],
+      "calls": [
+        {
+          "step": "home",
+          "ms": 319,
+          "status": 200
+        }
+      ]
+    },
+    "entry": {
+      "scope": "GUEST_ENTRY_DIAGNOSTICS",
+      "strictRelease": false,
+      "walletLogin": "BLOCKED",
+      "at": "2026-12-29T09:58:30.315Z",
+      "requests": [
+        {
+          "step": "home",
+          "status": 200,
+          "expected": true,
+          "redirected": false,
+          "cookieCount": 1,
+          "edgeOnly": true,
+          "applicationCookie": false,
+          "sameBody": true,
+          "walletCode": false,
+          "csp": true,
+          "document": true,
+          "coop": true,
+          "corp": true,
+          "referrer": true
+        },
+        {
+          "step": "old-tab",
+          "status": 308,
+          "expected": true,
+          "redirected": false,
+          "cookieCount": 1,
+          "edgeOnly": true,
+          "applicationCookie": false,
+          "destination": true
+        },
+        {
+          "step": "form",
+          "status": 404,
+          "expected": true,
+          "redirected": false,
+          "cookieCount": 1,
+          "edgeOnly": true,
+          "applicationCookie": false
+        },
+        {
+          "step": "wallet",
+          "status": 404,
+          "expected": true,
+          "redirected": false,
+          "cookieCount": 1,
+          "edgeOnly": true,
+          "applicationCookie": false
+        },
+        {
+          "step": "sdk",
+          "status": 404,
+          "expected": true,
+          "redirected": false,
+          "cookieCount": 1,
+          "edgeOnly": true,
+          "applicationCookie": false
+        },
+        {
+          "step": "mcp",
+          "status": 404,
+          "expected": true,
+          "redirected": false,
+          "cookieCount": 1,
+          "edgeOnly": true,
+          "applicationCookie": false
+        }
+      ]
+    },
+    "static": {
+      "scope": "STATIC_CONTENT_ONLY",
+      "releaseEligible": false,
+      "at": "2026-12-29T09:58:35.270Z",
+      "assets": [
+        {
+          "kind": "JS",
+          "status": 200,
+          "pin": "97366d1b96e533dafb79b2490b5da1d01750f8cf515d13810aa11934a4de9f8a",
+          "edgeCookie": true,
+          "anyCookie": true,
+          "match": true,
+          "walletCode": false
+        },
+        {
+          "kind": "JS",
+          "status": 200,
+          "pin": "a3bb8821458c9004f63e81e87e08b926ca2e472f9462052f0f331dd2487c82da",
+          "edgeCookie": true,
+          "anyCookie": true,
+          "match": true,
+          "walletCode": false
+        },
+        {
+          "kind": "JS",
+          "status": 200,
+          "pin": "c752f6d460719e64d92d00c9972727bf3ce5e13ffab5deda3d9522c2805de331",
+          "edgeCookie": true,
+          "anyCookie": true,
+          "match": true,
+          "walletCode": false
+        },
+        {
+          "kind": "JS",
+          "status": 200,
+          "pin": "add6ade9d7bb5c15cad67bd5602161540f9bbdb7ccdaac66e5c7f54c6a9f71a7",
+          "edgeCookie": true,
+          "anyCookie": true,
+          "match": true,
+          "walletCode": false
+        },
+        {
+          "kind": "JS",
+          "status": 200,
+          "pin": "7c6728f83912c1589c33d2b0d6792d5c5d0ea59b15a2fba5689ccc63c61bff23",
+          "edgeCookie": true,
+          "anyCookie": true,
+          "match": true,
+          "walletCode": false
+        },
+        {
+          "kind": "JS",
+          "status": 200,
+          "pin": "0973c1d64c88adc8e3c950410cb58b288f72118d5965b78049438deb8f2f9683",
+          "edgeCookie": true,
+          "anyCookie": true,
+          "match": true,
+          "walletCode": false
+        },
+        {
+          "kind": "JS",
+          "status": 200,
+          "pin": "2b8edbd235d2794845210333ff255aabfd3a163febeb7f6bcd10392fd905a01b",
+          "edgeCookie": true,
+          "anyCookie": true,
+          "match": true,
+          "walletCode": false
+        },
+        {
+          "kind": "CSS",
+          "status": 200,
+          "pin": "491ce34bba6bd8f7aff9e9deafad3b4470eeac0412f4e4a5b5d17933f5050555",
+          "edgeCookie": true,
+          "anyCookie": true,
+          "match": true,
+          "walletCode": false
+        },
+        {
+          "kind": "CSS",
+          "status": 200,
+          "pin": "cb48e78b78abf34e710dfb5c3c4ae0a7b0a78247c3048c393a2f2d5f8d14d552",
+          "edgeCookie": true,
+          "anyCookie": true,
+          "match": true,
+          "walletCode": false
+        }
+      ],
+      "offlineWorkerMatch": true,
+      "match": true
+    },
+    "ios": "BLOCKED",
+    "extension": "BLOCKED",
+    "android": "BLOCKED",
+    "walletLogin": "BLOCKED"
+  }
+}

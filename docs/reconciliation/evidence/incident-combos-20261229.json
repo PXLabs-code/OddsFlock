@@ -1,0 +1,246 @@
+{
+  "activity": {
+    "allBuysAndControls": {
+      "fullFlaggedCombo": 0,
+      "fullRows": 89400,
+      "fullToken03WithClearedTokenEqualCondition": 0,
+      "fullWithConditionHighByte03": 231,
+      "fullWithTokenHighByte03": 215,
+      "rows": 89636,
+      "usdcSizeMicro": 1873004199334
+    },
+    "bySlotAndLabel": {
+      "0_yes": 52,
+      "1_no": 184
+    },
+    "byteComparisonsAndAmounts": {
+      "explicitModuleField": 0,
+      "isComboFalse": 0,
+      "isComboMissing": 0,
+      "isComboTrue": 236,
+      "leftPaddedRawEqualsClearedToken": 0,
+      "quantityMicro": 315969220,
+      "rawHighByte03": 236,
+      "rawPlusSlotEqualsToken": 236,
+      "rawPlusZeroEqualsClearedToken": 236,
+      "tokenFirst31EqualRaw": 236,
+      "tokenHighByte03": 236,
+      "tokenLastByteEqualSlot": 236,
+      "unknownSlot": 0,
+      "usdcSizeMicro": 224100576
+    },
+    "conditionsWithSeveralTokens": 0,
+    "overlapWithFullConditionPlusZero": 0,
+    "pairsWithSeveralTokens": 0,
+    "raw31Conditions": 236,
+    "raw31Pairs": 236,
+    "raw31Rows": 236,
+    "raw31Tokens": 236,
+    "raw31Transactions": 236,
+    "tokensAlsoOnFullConditionRows": 0,
+    "tokensWithSeveralConditionSlotPairs": 0
+  },
+  "activityConsistentWithStructuralComboLayout": true,
+  "byDay": {
+    "2026-11-27": {
+      "comboAndControlCounts": {
+        "conditionMatchesShortBuy": 0,
+        "module3Positions": 563,
+        "otherModuleCondition31Bytes": 0,
+        "otherModuleConditionHighByte03": 229,
+        "otherModuleTokenHighByte03": 160,
+        "shortConditionOtherTokenOnly": 0,
+        "tokenHighByte03": 563
+      },
+      "exactRowsAtOrAfterCut": 0,
+      "exactRowsBeforeCut": 0,
+      "exclusiveCut": 1795824000,
+      "matchedPositionModules": {},
+      "missingConditionControls": {},
+      "module3ByTokenLastByteAndSnapshotLabel": {
+        "1_no": 563
+      },
+      "module3ConditionVersusTokenPrefix": {
+        "same31": 563
+      },
+      "positionConditionVersusRawBuy": {},
+      "positions": 50291,
+      "sharedByTokenLastByteAndSnapshotLabel": {},
+      "sharedShortTokens": 0,
+      "sharedTokensOnSeveralModules": 0,
+      "shortBuyRowsAtOrAfterCut": 236,
+      "shortBuyRowsBeforeCut": 0,
+      "shortTokensAbsent": 236,
+      "uniqueModule3ExactBuyRows": 0,
+      "uniqueModule3ExactTokens": 0
+    },
+    "2026-11-28": {
+      "comboAndControlCounts": {
+        "conditionMatchesShortBuy": 0,
+        "module3Positions": 563,
+        "otherModuleCondition31Bytes": 0,
+        "otherModuleConditionHighByte03": 232,
+        "otherModuleTokenHighByte03": 162,
+        "shortConditionOtherTokenOnly": 0,
+        "tokenHighByte03": 563
+      },
+      "exactRowsAtOrAfterCut": 0,
+      "exactRowsBeforeCut": 0,
+      "exclusiveCut": 1795910400,
+      "matchedPositionModules": {},
+      "missingConditionControls": {},
+      "module3ByTokenLastByteAndSnapshotLabel": {
+        "1_no": 563
+      },
+      "module3ConditionVersusTokenPrefix": {
+        "same31": 563
+      },
+      "positionConditionVersusRawBuy": {},
+      "positions": 51592,
+      "sharedByTokenLastByteAndSnapshotLabel": {},
+      "sharedShortTokens": 0,
+      "sharedTokensOnSeveralModules": 0,
+      "shortBuyRowsAtOrAfterCut": 236,
+      "shortBuyRowsBeforeCut": 0,
+      "shortTokensAbsent": 236,
+      "uniqueModule3ExactBuyRows": 0,
+      "uniqueModule3ExactTokens": 0
+    },
+    "2026-12-27": {
+      "comboAndControlCounts": {
+        "conditionMatchesShortBuy": 49,
+        "module3Positions": 611,
+        "otherModuleCondition31Bytes": 0,
+        "otherModuleConditionHighByte03": 252,
+        "otherModuleTokenHighByte03": 187,
+        "sameTokenActivityAndSnapshotLabelAgree": 49,
+        "sameTokenBuySlotEqualsLowByte": 49,
+        "shortConditionOtherTokenOnly": 0,
+        "tokenHighByte03": 611
+      },
+      "exactRowsAtOrAfterCut": 0,
+      "exactRowsBeforeCut": 49,
+      "exclusiveCut": 1798416000,
+      "matchedPositionModules": {
+        "3": 49
+      },
+      "missingConditionControls": {
+        "0": {
+          "basisPricing": 53899,
+          "displayValue": "21130.838243",
+          "rows": 53899,
+          "zeroCost": 52507
+        }
+      },
+      "module3ByTokenLastByteAndSnapshotLabel": {
+        "0_yes": 2,
+        "1_no": 609
+      },
+      "module3ConditionVersusTokenPrefix": {
+        "same31": 611
+      },
+      "positionConditionVersusRawBuy": {
+        "same31": 49
+      },
+      "positions": 134967,
+      "sharedByTokenLastByteAndSnapshotLabel": {
+        "0_yes": 2,
+        "1_no": 47
+      },
+      "sharedShortTokens": 49,
+      "sharedTokensOnSeveralModules": 0,
+      "shortBuyRowsAtOrAfterCut": 6,
+      "shortBuyRowsBeforeCut": 230,
+      "shortTokensAbsent": 187,
+      "uniqueModule3ExactBuyRows": 49,
+      "uniqueModule3ExactTokens": 49
+    },
+    "2026-12-28": {
+      "comboAndControlCounts": {
+        "conditionMatchesShortBuy": 50,
+        "module3Positions": 612,
+        "otherModuleCondition31Bytes": 0,
+        "otherModuleConditionHighByte03": 252,
+        "otherModuleTokenHighByte03": 187,
+        "sameTokenActivityAndSnapshotLabelAgree": 50,
+        "sameTokenBuySlotEqualsLowByte": 50,
+        "shortConditionOtherTokenOnly": 0,
+        "tokenHighByte03": 612
+      },
+      "exactRowsAtOrAfterCut": 0,
+      "exactRowsBeforeCut": 50,
+      "exclusiveCut": 1798502400,
+      "matchedPositionModules": {
+        "3": 50
+      },
+      "missingConditionControls": {
+        "0": {
+          "basisPricing": 54754,
+          "displayValue": "21266.406962",
+          "rows": 54754,
+          "zeroCost": 53328
+        }
+      },
+      "module3ByTokenLastByteAndSnapshotLabel": {
+        "0_yes": 2,
+        "1_no": 610
+      },
+      "module3ConditionVersusTokenPrefix": {
+        "same31": 612
+      },
+      "positionConditionVersusRawBuy": {
+        "same31": 50
+      },
+      "positions": 136782,
+      "sharedByTokenLastByteAndSnapshotLabel": {
+        "0_yes": 2,
+        "1_no": 48
+      },
+      "sharedShortTokens": 50,
+      "sharedTokensOnSeveralModules": 0,
+      "shortBuyRowsAtOrAfterCut": 0,
+      "shortBuyRowsBeforeCut": 236,
+      "shortTokensAbsent": 186,
+      "uniqueModule3ExactBuyRows": 50,
+      "uniqueModule3ExactTokens": 50
+    }
+  },
+  "changedRows": 0,
+  "descendingPages": 180,
+  "eligible": false,
+  "externalRequests": 0,
+  "grade": "D",
+  "independent": false,
+  "ledgerCredit": 0,
+  "limits": [
+    "Activity.is_combo is a flag. The activity schema does not declare module.",
+    "ComboActivity and ComboPosition specify a structural 03 prefix.",
+    "TokenRef distinguishes market condition from structural condition plus a 00 byte.",
+    "The tokens route accepts both 62 and 64 hex digits as selectors, not proof of aliases.",
+    "A matching byte layout is not a token reference lookup or proof of issuer.",
+    "No raw condition was padded, replaced or accepted into accounting.",
+    "Snapshot module 3 is an API observation at a different cutoff, not independent chain proof.",
+    "SnapshotPosition supplies an outcome label, not a separate numeric outcome index.",
+    "Small balances and positions absent at the cut do not appear in snapshots.",
+    "No combo legs, payouts, ownership, fills, costs or profit are inferred."
+  ],
+  "onChainIssuerChecked": false,
+  "orderedReceiptDigest": "c8b81428964a4ac48d99062e4f4fb4fee3c8083f08adb768858add19e16c96ff",
+  "profit": null,
+  "snapshotBinding": {
+    "externallyPinned": "48db888471a10d2b1600b6043dc5ce5180ddcc889bb7ac50e53a273cb37f2a6c",
+    "manifestSha256": "48db888471a10d2b1600b6043dc5ce5180ddcc889bb7ac50e53a273cb37f2a6c",
+    "scope": "snapshots"
+  },
+  "snapshotUnion": {
+    "days": 4,
+    "notSeenTokens": 186,
+    "notUniquelyMatchedTokens": 0,
+    "seenTokens": 50,
+    "uniqueModule3RawExactBuyRows": 50,
+    "uniqueModule3RawExactTokens": 50
+  },
+  "specSha256": "e904923f771956bc8e8e8c688279f999d1d7b7ffee04acdeb47e5f81faaf4c01",
+  "status": "INCOMPLETE",
+  "tokenReferenceLookup": false
+}

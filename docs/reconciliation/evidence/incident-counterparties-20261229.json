@@ -1,0 +1,64 @@
+{
+  "byRole": {
+    "ctf": {
+      "fromWallet": {
+        "amountMicro": "0",
+        "count": 0,
+        "counterparties": 0,
+        "zeroLegs": 0
+      },
+      "toWallet": {
+        "amountMicro": "4825302251661",
+        "count": 68419,
+        "counterparties": 19,
+        "zeroLegs": 0
+      }
+    },
+    "manager": {
+      "fromWallet": {
+        "amountMicro": "0",
+        "count": 0,
+        "counterparties": 0,
+        "zeroLegs": 0
+      },
+      "toWallet": {
+        "amountMicro": "4281997952937",
+        "count": 79874,
+        "counterparties": 19,
+        "zeroLegs": 0
+      }
+    },
+    "pUSD": {
+      "fromWallet": {
+        "amountMicro": "4953523398649",
+        "count": 15718,
+        "counterparties": 13,
+        "zeroLegs": 0
+      },
+      "toWallet": {
+        "amountMicro": "733154914396",
+        "count": 1482,
+        "counterparties": 19,
+        "zeroLegs": 0
+      }
+    }
+  },
+  "chainIndexLines": 525,
+  "chainIndexSha256": "f7d2c25004b0215efed0b2b2d7fcaf79bcd2a236564e30c4878b1345bdc5ce82",
+  "count": 165493,
+  "counterparties": 19,
+  "coverage": "ALL_PLANNED_FILTERS",
+  "decision": "D",
+  "emptyBatchLogs": 140,
+  "emptyBatchesGenerateLegs": false,
+  "firstBlock": 98108165,
+  "independentCostVerified": false,
+  "lastBlock": 99836127,
+  "networkRequests": 0,
+  "profit": null,
+  "readerSha256": "94728da27a48cc9dc21a1a1c5d467082ecfdbcfb9d9aa158f20002b707c450bc",
+  "sha256": "4996378de2b7d1d0de7f13f66b49a36fd53cb949084446d4683362cac7442b83",
+  "sourceSetSha256": "5d8d1ecf18f0221e9c2b28d840873dd0536eacfafc80958185c8c33d1b04ea9c",
+  "transferReportSha256": "225beb25a984b01ee514c650b9178f52b37090e6d852428fbdfa908a76e34a1a",
+  "zeroAmountLegsIncluded": true
+}

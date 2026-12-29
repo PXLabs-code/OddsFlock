@@ -1,0 +1,246 @@
+{
+  "adjacentUtcMidnightWindow": {
+    "byTransactionAndPeer": {
+      "noOrder/projectCandidates": {
+        "inMicro": 205924273428,
+        "logs": 3011,
+        "outMicro": 0
+      },
+      "noOrder/unclassified": {
+        "inMicro": 740659943868,
+        "logs": 17170,
+        "outMicro": 4977689395650
+      },
+      "noOrder/zero": {
+        "inMicro": 5963699469525,
+        "logs": 93138,
+        "outMicro": 0
+      },
+      "order/projectCandidates": {
+        "inMicro": 0,
+        "logs": 85883,
+        "outMicro": 1793585398760
+      },
+      "order/unclassified": {
+        "inMicro": 0,
+        "logs": 9089,
+        "outMicro": 97230284758
+      }
+    },
+    "changeMicro": "41778607653",
+    "inMicro": "6910283686821",
+    "logs": 208291,
+    "maxCumulativeMicro": "42145564562",
+    "minCumulativeMicro": "-9141826975",
+    "outMicro": "6868505079168",
+    "positiveValueLogs": 207734,
+    "selfTransfers": 0
+  },
+  "allEmittersDiscovered": false,
+  "backwardMatchesAllDirectBalances": true,
+  "boundaryReceipt": "0022af044a8f7b3f8c727d67e4c675531bb3a470d74242cfb0bdb51eb322157e",
+  "cashLogs": 216693,
+  "caveats": [
+    "Balance projection requires complete transfer logs and no unlogged changes.",
+    "Matching headers and proxy bytecode do not prove ancestry or the implementation.",
+    "Asset receipts and payments on different transactions are not presumed related."
+  ],
+  "closingDirectMicro": "40994501843",
+  "computedHighestMicro": "52917949057",
+  "computedLowestMicro": "11758",
+  "coverage": {
+    "chain": {
+      "excluded": {
+        "beyondCommonPrefix": 0,
+        "otherAttempt": 5,
+        "overlappingPilot": 1
+      },
+      "lines": 525,
+      "requestTriples": 173,
+      "sha256": "f7d2c25004b0215efed0b2b2d7fcaf79bcd2a236564e30c4878b1345bdc5ce82"
+    },
+    "edges": {
+      "excluded": {
+        "beyondCommonPrefix": 0
+      },
+      "lines": 18,
+      "requestTriples": 6,
+      "sha256": "127e7d5f6dadd522f15369d561d77c82620a7b7bba04e323b5ce9628c2020da3"
+    },
+    "tail": {
+      "excluded": {
+        "beyondCommonPrefix": 0
+      },
+      "lines": 9,
+      "requestTriples": 3,
+      "sha256": "d45f41b369e861ee9601444cc80999f89016a35ab15df73fd590712b1d9cc9e0"
+    }
+  },
+  "currentPublicNodeAnchor": {
+    "at": 1798543358,
+    "balanceMicro": "19557603623",
+    "code": "c5731b62fc7c36236463af8d362688e37c08823abcda35d71ad7d1220eebf578",
+    "decimals": 6,
+    "height": 99891883,
+    "rechecked": true
+  },
+  "decision": "D",
+  "directDualHistoricalState": false,
+  "directMinusLogsMicro": "0",
+  "directObservations": [
+    {
+      "backwardFromPublicNodeMicro": "9141838733",
+      "directMicro": "9141838733",
+      "directMinusBackwardMicro": "0",
+      "fromOpeningMicro": "9141838733",
+      "height": 98079014,
+      "residualMicro": "0",
+      "timestamp": 1795823999
+    },
+    {
+      "backwardFromPublicNodeMicro": "3941323835",
+      "directMicro": "3941323835",
+      "directMinusBackwardMicro": "0",
+      "fromOpeningMicro": "3941323835",
+      "height": 98107745,
+      "residualMicro": "0",
+      "timestamp": 1795867096
+    },
+    {
+      "backwardFromPublicNodeMicro": "11072327360",
+      "directMicro": "11072327360",
+      "directMinusBackwardMicro": "0",
+      "fromOpeningMicro": "11072327360",
+      "height": 98108164,
+      "residualMicro": "0",
+      "timestamp": 1795867724
+    },
+    {
+      "backwardFromPublicNodeMicro": "5727622274",
+      "directMicro": "5727622274",
+      "directMinusBackwardMicro": "0",
+      "fromOpeningMicro": "5727622274",
+      "height": 98110145,
+      "residualMicro": "0",
+      "timestamp": 1795870696
+    },
+    {
+      "backwardFromPublicNodeMicro": "22228937160",
+      "directMicro": "22228937160",
+      "directMinusBackwardMicro": "0",
+      "fromOpeningMicro": "22228937160",
+      "height": 98136613,
+      "residualMicro": "0",
+      "timestamp": 1795910399
+    },
+    {
+      "backwardFromPublicNodeMicro": "50920446386",
+      "directMicro": "50920446386",
+      "directMinusBackwardMicro": "0",
+      "fromOpeningMicro": "50920446386",
+      "height": 99806978,
+      "residualMicro": "0",
+      "timestamp": 1798415999
+    },
+    {
+      "backwardFromPublicNodeMicro": "43027385946",
+      "directMicro": "43027385946",
+      "directMinusBackwardMicro": "0",
+      "fromOpeningMicro": "43027385946",
+      "height": 99833948,
+      "residualMicro": "0",
+      "timestamp": 1798456455
+    },
+    {
+      "backwardFromPublicNodeMicro": "40994501843",
+      "directMicro": "40994501843",
+      "directMinusBackwardMicro": "0",
+      "fromOpeningMicro": "40994501843",
+      "height": 99836127,
+      "residualMicro": "0",
+      "timestamp": 1798459723
+    },
+    {
+      "backwardFromPublicNodeMicro": "40224120177",
+      "directMicro": "40224120177",
+      "directMinusBackwardMicro": "0",
+      "fromOpeningMicro": "40224120177",
+      "height": 99836348,
+      "residualMicro": "0",
+      "timestamp": 1798460055
+    },
+    {
+      "backwardFromPublicNodeMicro": "43494833599",
+      "directMicro": "43494833599",
+      "directMinusBackwardMicro": "0",
+      "fromOpeningMicro": "43494833599",
+      "height": 99864577,
+      "residualMicro": "0",
+      "timestamp": 1798502398
+    }
+  ],
+  "eligible": false,
+  "externalCounterpartiesProven": false,
+  "fullTraceMinBalanceFromOpenMicro": "11758",
+  "logDeltasMatchAllObservedBalances": true,
+  "logs": 732372,
+  "networkRequests": 0,
+  "observations": 10,
+  "openingDirectMicro": "11072327360",
+  "otherCandidateCoinActivityDuringIncident": {
+    "USDC.e": {
+      "inMicro": 1058913079890,
+      "outMicro": 1058913079890,
+      "rows": 19366
+    }
+  },
+  "packedSha256": "76c03e141878fe3177176cf78823f2ebbf6505263cf70dae0ee0140bff84b18d",
+  "perEventReceiptsVerified": false,
+  "profit": null,
+  "scope": "PUSD_TRANSFER_CROSS_CHECK",
+  "status": "INCOMPLETE",
+  "storageProof": false,
+  "supplementalRefs": {
+    "curve": "283e9bc6eaab8205c09322722f5e696dc2364a15bd89ed49670383d6ede75c25",
+    "edges": "ebce22b98fb62c5725a78fc361d3c877452aa9506be93f5d413b7aed8e8f53c5",
+    "head": "9a41c5f6da67ea90f2f8f7357cd4d8a8796c027042088e8d48a0a24fc9b41024",
+    "snaps": "84cf7a5b381439651614e4fb603b3bd3e5cad4f12cb0a2e750db9791baff7c24"
+  },
+  "target": {
+    "byTransactionAndPeer": {
+      "noOrder/projectCandidates": {
+        "inMicro": 210171389531,
+        "logs": 3048,
+        "outMicro": 0
+      },
+      "noOrder/unclassified": {
+        "inMicro": 757533227996,
+        "logs": 17347,
+        "outMicro": 4953523398649
+      },
+      "noOrder/zero": {
+        "inMicro": 5888745154939,
+        "logs": 92681,
+        "outMicro": 0
+      },
+      "order/projectCandidates": {
+        "inMicro": 0,
+        "logs": 85073,
+        "outMicro": 1778358713964
+      },
+      "order/unclassified": {
+        "inMicro": 0,
+        "logs": 8636,
+        "outMicro": 94645485370
+      }
+    },
+    "changeMicro": "29922174483",
+    "inMicro": "6856449772466",
+    "logs": 206785,
+    "maxCumulativeMicro": "41845621697",
+    "minCumulativeMicro": "-11072315602",
+    "outMicro": "6826527597983",
+    "positiveValueLogs": 206228,
+    "selfTransfers": 0
+  }
+}

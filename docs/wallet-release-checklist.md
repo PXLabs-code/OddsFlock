@@ -1,6 +1,6 @@
 # OddsFlock 钱包登录发布验收单
 
-当前记录见 [Sites 42 公开站与钱包验收单](incidents/2026-12-29-independent-public.md)。独立核算的[首次隔离验收单](reconciliation/acceptance.md)按检查时的事实保留。AUTH-01、AUTH-02 及正式来源人工验收仍阻断。
+当前记录见 [Sites 44 每小时任务验收单](incidents/2026-12-29-hourly-progress.md)和 [Sites 43 公开数据修复验收单](incidents/2026-12-29-hourly-recovery.md)。钱包登录仍阻断。此前见 [Sites 42 公开站与钱包验收单](incidents/2026-12-29-independent-public.md)。独立核算的[首次隔离验收单](reconciliation/acceptance.md)按检查时的事实保留。AUTH-01、AUTH-02 及正式来源人工验收仍阻断。
 
 上版发布见 [Sites 41 周期成交与排序验收](incidents/2026-12-28-period41.md)，此前见 [Sites 39 详情筛选与首页对齐验收](incidents/2026-12-28-local-time-ui.md)，此前记录见 [Sites 38 钱包双榜扩容验收](incidents/2026-12-28-wide38.md)，上版记录见 [Sites 36 榜单预取验收](incidents/2026-12-28-fast36.md)。真实钱包仍阻断。
 
