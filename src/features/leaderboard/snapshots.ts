@@ -124,7 +124,14 @@ async function calculate(
       covered >= previous.rows.length + 10 ||
       (previous.rows.length === 0 && covered > 0)
     const work = complete ? undefined : JSON.stringify(draft)
-    if (!complete && !checkpoint) return { work, retry: !!retryAfter() }
+    if (
+      !complete &&
+      (!checkpoint ||
+        (previous &&
+          !previous.partial &&
+          (previous.rows.length >= target || !previous.excluded?.['尚未核验'])))
+    )
+      return { work, retry: !!retryAfter() }
     const pending = new Set(queue)
     const data = ranked({
       ...board,
@@ -138,10 +145,11 @@ async function calculate(
     draft.queue = retries
     draft.retries = []
     draft.attempts++
-    // Keep the last complete version during transient errors. If one feed
-    // stays down, explicitly publish only covered rows and revisit soon.
+    // A retry budget is not permission to replace a complete generation.
+    // Only a cold start may present a visibly partial reference.
     const partial = result.rows.length ? { ...result, partial: true } : undefined
-    if (draft.attempts >= 3 && partial && !retryAfter()) return { data: partial }
+    if (draft.attempts >= 3 && partial && !retryAfter() && (!previous || previous.partial))
+      return { data: partial }
     return { data: partial, work: JSON.stringify(draft), retry: true }
   }
   return { data: result }
@@ -216,7 +224,7 @@ export async function periodPage(
   const id = await fingerprint([address, window, end, cursor, prior, preview])
   return cached(
     { db: runtime.db },
-    'detail:' + source + ':period:' + id,
+    'detail:' + source + ':period-v2:' + id,
     900,
     3600,
     async () => {
@@ -245,7 +253,7 @@ export async function periodPage(
 export function tradeSnapshot(runtime: Runtime, source: Source, address: string, cursor: string) {
   return cached(
     runtime,
-    ['detail', source, address, cursor].join(':'),
+    ['detail', source, 'history-v2', address, cursor].join(':'),
     cursor ? 900 : 120,
     cursor ? 43200 : 5400,
     async () => ({
@@ -270,11 +278,15 @@ export function positionSnapshot(runtime: Runtime, address: string) {
 async function openActivity(address: string, conditions: string[]) {
   const rows: Fill[] = []
   const queue: { ids: string[]; cursor: string }[] = []
+  const visited = new Set<string>()
   for (let i = 0; i < conditions.length; i += 20)
     queue.push({ ids: conditions.slice(i, i + 20), cursor: '' })
   const deadline = Date.now() + 14000
   for (let n = 0; queue.length && n < 13 && rows.length < 500 && Date.now() < deadline; n++) {
     const { ids, cursor } = queue.shift()!
+    const step = ids.join(',') + '/' + cursor
+    if (visited.has(step)) throw Error('REPEAT')
+    visited.add(step)
     const page = await walletPage(address, cursor, false, ids)
     rows.push(...page.rows)
     if (page.next && page.next !== cursor) queue.push({ ids, cursor: page.next })
@@ -292,7 +304,7 @@ export async function pendingSnapshot(runtime: Runtime, address: string): Promis
   if (!ids.length) return { ...current, value: { positions, rows: [] } }
   const trades = await cached(
     runtime,
-    'detail:pending:' + address,
+    'detail:pending-v2:' + (await fingerprint([address, ids])),
     180,
     1800,
     async () => ({ data: await openActivity(address, ids) }),

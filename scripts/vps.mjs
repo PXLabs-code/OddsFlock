@@ -6,6 +6,30 @@ import { isIP } from 'node:net'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
+import { gzip } from 'node:zlib'
+import { promisify } from 'node:util'
+
+const compress = promisify(gzip)
+// Keep private, personalized or credential-dependent responses outside this
+// optimization. Both representations continue to use the Worker cache policy.
+function compressible(request, response) {
+  if (
+    request.method !== 'GET' ||
+    ![200, 304].includes(response.status) ||
+    response.headers.has('set-cookie') ||
+    response.headers.has('content-encoding')
+  )
+    return false
+  const { pathname, searchParams } = new URL(request.url)
+  if (pathname === '/api/v4/discover/')
+    return ['verification', 'operations'].includes(searchParams.get('action'))
+  return (
+    (pathname === '/' || pathname.startsWith('/_next/static/')) &&
+    /^(?:text\/(?:html|css|javascript)|application\/javascript)\b/.test(
+      response.headers.get('content-type') ?? '',
+    )
+  )
+}
 
 const artifact = (file) => new URL('../dist/' + file, import.meta.url)
 const release = JSON.parse(readFileSync(artifact('release.json'), 'utf8'))
@@ -100,6 +124,21 @@ export async function createApp({ origin, filename, mailUrl, mailSecret }) {
     worker.fetch(request, env, {
       waitUntil: (job) => void job.catch(() => console.warn('Background task failed')),
     })
+  // Only reuse compression work for identical public bytes *after* the
+  // Worker has rechecked its database head. Never cache response headers.
+  // Each entry is at most one MB before compression.
+  const encodings = new Map()
+  function encode(bytes) {
+    if (bytes.length > 1000000) return compress(bytes, { level: 3 })
+    const key = createHash('sha256').update(bytes).digest('hex')
+    const hit = encodings.get(key)
+    if (hit) return hit
+    if (encodings.size >= 24) encodings.delete(encodings.keys().next().value)
+    const pending = compress(bytes, { level: 3 })
+    encodings.set(key, pending)
+    pending.catch(() => encodings.delete(key))
+    return pending
+  }
   const server = createServer(async (req, res) => {
     try {
       if (
@@ -144,7 +183,21 @@ export async function createApp({ origin, filename, mailUrl, mailSecret }) {
       const response = await dispatch(request)
       const result = Object.fromEntries(response.headers)
       if (response.headers.has('set-cookie')) result['set-cookie'] = response.headers.getSetCookie()
-      const bytes = Buffer.from(await response.arrayBuffer())
+      let bytes = Buffer.from(await response.arrayBuffer())
+      if (compressible(request, response)) {
+        result.vary = result.vary ? result.vary + ', Accept-Encoding' : 'Accept-Encoding'
+        // Only bare gzip tokens are negotiated. In particular, never treat
+        // a gzip;q=0 exclusion as consent to compression.
+        const accepts = req.headers['accept-encoding']
+          ?.split(',')
+          .some((v) => v.trim().toLowerCase() === 'gzip')
+        if (accepts && bytes.length >= 1024) {
+          bytes = await encode(bytes)
+          result['content-encoding'] = 'gzip'
+          delete result['content-length']
+          if (result.etag?.startsWith('"')) result.etag = 'W/' + result.etag
+        }
+      }
       res.writeHead(response.status, result).end(bytes)
     } catch {
       res.writeHead(500, { 'Cache-Control': 'no-store' }).end()

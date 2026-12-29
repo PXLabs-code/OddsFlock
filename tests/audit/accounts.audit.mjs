@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { publishOrder } from '../unit/reconciliation-orders.ts'
 import test from 'node:test'
 import { randomBytes } from 'node:crypto'
 import { openStore } from '../../scripts/vps.mjs'
@@ -302,6 +303,7 @@ test('A9: changing an order size should not silently apply the new size to a pre
   })
   assert.equal(update.status, 200)
   now = end
+  await publishOrder(db, subject.address, end, '1', 300)
   await tick(db)
   const after = await owner.read()
   assert.equal(after.revision, 3)
@@ -463,4 +465,70 @@ test('A16: a corrupt balance, duplicate lot or missing plan is never displayed, 
   await db.prepare('UPDATE paper_accounts SET portfolio=?').bind(JSON.stringify(good)).all()
   assert.equal((await close()).status, 200)
   assert.equal(quotes, 1)
+})
+
+test('A18: a withdrawal or replacement of a signal between pricing and commit cannot spend or advance the account', async (t) => {
+  let now = Math.floor(Date.now() / 1000)
+  t.mock.method(Date, 'now', () => now * 1000)
+  let books = 0,
+    expire = false
+  const { db } = setup(t, {
+    quote: () => {
+      books++
+      if (expire) now += 2
+      return [depth()]
+    },
+  })
+  for (const [i, change] of ['revoke', 'replace', 'expire'].entries()) {
+    const plan = strategy(4201 + i, now - 180)
+    plan.signalVersion = 'orders-v1'
+    const owner = 'race-' + change
+    const json = JSON.stringify(account(plan))
+    const key = 'orders/' + plan.target.address
+    await db
+      .prepare('INSERT INTO paper_accounts(owner,email_tag,created,portfolio,due) VALUES(?,?,?,?,?)')
+      .bind(owner, owner, now - 180, json, now)
+      .all()
+    await publishOrder(db, plan.target.address, change === 'expire' ? now - 119 : now, '1', 5)
+    const count = async () =>
+      (await db.prepare('SELECT count(*) n FROM paper_history WHERE owner=?').bind(owner).first()).n
+    const row = () =>
+      db
+        .prepare('SELECT portfolio,revision,failures,lease FROM paper_accounts WHERE owner=?')
+        .bind(owner)
+        .first()
+    const before = books
+    expire = change === 'expire'
+    let changes = 0
+    const racing = {
+      prepare: db.prepare,
+      async batch(statements) {
+        changes++
+        if (!expire) now += 2
+        if (change === 'revoke')
+          await db.prepare('UPDATE pnl_publications SET revoked=? WHERE stream=?').bind(now, key).all()
+        if (change === 'replace') await publishOrder(db, plan.target.address, now, '1', 7)
+        return db.batch(statements)
+      },
+    }
+    await tick(racing)
+    expire = false
+    assert.equal(changes, 1)
+    assert.equal(books, before + 1)
+    const failed = await row()
+    assert.equal(failed.revision, 0, change)
+    assert.equal(failed.portfolio, json)
+    assert.equal(failed.lease, 0)
+    assert.equal(failed.failures, 1)
+    assert.equal(await count(), 0)
+    now += 60
+    await publishOrder(db, plan.target.address, now, '1', 67)
+    await tick(db)
+    const saved = await row()
+    assert.equal(saved.revision, 1)
+    assert.equal(saved.failures, 0)
+    assert.equal(JSON.parse(saved.portfolio).cash, 975e6)
+    assert.equal(await count(), 1)
+    await db.prepare('UPDATE paper_accounts SET due=0 WHERE owner=?').bind(owner).all()
+  }
 })

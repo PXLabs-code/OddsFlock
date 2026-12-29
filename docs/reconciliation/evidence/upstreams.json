@@ -1,0 +1,551 @@
+{
+  "repositories": [
+    {
+      "repo": "https://github.com/Polymarket/clob-client-v2",
+      "revision": "7e4d142c1bfb0b76704cf9b3b403761c07dcfae3",
+      "files": [
+        {
+          "path": "src/config.ts",
+          "url": "https://github.com/Polymarket/clob-client-v2/blob/7e4d142c1bfb0b76704cf9b3b403761c07dcfae3/src/config.ts",
+          "sha256": "0d91dda288097aeeb4bd936ca5993235c92e56842066475cba7217acf4c1bef6",
+          "bytes": 1709
+        }
+      ]
+    },
+    {
+      "repo": "https://github.com/Polymarket/conditional-tokens-contracts",
+      "revision": "a927b5a52cf9ace712bf1b5fe1d92bf76399e692",
+      "files": [
+        {
+          "path": "contracts/ConditionalTokens.sol",
+          "url": "https://github.com/Polymarket/conditional-tokens-contracts/blob/a927b5a52cf9ace712bf1b5fe1d92bf76399e692/contracts/ConditionalTokens.sol",
+          "sha256": "89f8ca9fd646044e22036c96fe04f7c5e78b7c4a628aa0bbf2abccacfcc84a08",
+          "bytes": 15762
+        }
+      ]
+    },
+    {
+      "repo": "https://github.com/Polymarket/ctf-exchange",
+      "revision": "ed5c7708b7be3aa98bf5f0c6602b57cc498e2ef4",
+      "files": [
+        {
+          "path": "src/exchange/interfaces/ITrading.sol",
+          "url": "https://github.com/Polymarket/ctf-exchange/blob/ed5c7708b7be3aa98bf5f0c6602b57cc498e2ef4/src/exchange/interfaces/ITrading.sol",
+          "sha256": "824c83567c65102b2d1cbbcfbaa3e5712ab90a3f675bd3afe6ba9bca9edb0cf2",
+          "bytes": 1176
+        }
+      ]
+    },
+    {
+      "repo": "https://github.com/Polymarket/ctf-exchange-v2",
+      "revision": "ccc0596074f4dfd62c944fbca4de252893b82b4b",
+      "files": [
+        {
+          "path": "README.md",
+          "url": "https://github.com/Polymarket/ctf-exchange-v2/blob/ccc0596074f4dfd62c944fbca4de252893b82b4b/README.md",
+          "sha256": "41def0727a8adbaccefb3c25bce4e50166915f98ea3e9588323304c2851fac7c",
+          "bytes": 14235
+        },
+        {
+          "path": "src/exchange/interfaces/ITrading.sol",
+          "url": "https://github.com/Polymarket/ctf-exchange-v2/blob/ccc0596074f4dfd62c944fbca4de252893b82b4b/src/exchange/interfaces/ITrading.sol",
+          "sha256": "df0a14ff32cfdfe38feb6f469d1cf5012df4fd2f658d1f1a6ce765a5a7dc8954",
+          "bytes": 1167
+        },
+        {
+          "path": "src/exchange/mixins/Events.sol",
+          "url": "https://github.com/Polymarket/ctf-exchange-v2/blob/ccc0596074f4dfd62c944fbca4de252893b82b4b/src/exchange/mixins/Events.sol",
+          "sha256": "50ec1ce60573fa46cf7776a9207aacbefa8881a899df706da2ce7275692c5f3b",
+          "bytes": 3736
+        },
+        {
+          "path": "src/exchange/mixins/Trading.sol",
+          "url": "https://github.com/Polymarket/ctf-exchange-v2/blob/ccc0596074f4dfd62c944fbca4de252893b82b4b/src/exchange/mixins/Trading.sol",
+          "sha256": "dd8d18fca897e664583a93944b379435e6f70e84f4190c39d669b2be62596012",
+          "bytes": 29162
+        },
+        {
+          "path": "src/collateral/CollateralToken.sol",
+          "url": "https://github.com/Polymarket/ctf-exchange-v2/blob/ccc0596074f4dfd62c944fbca4de252893b82b4b/src/collateral/CollateralToken.sol",
+          "sha256": "03cc9570c16b591c7329447b6f95d4d44f8362fec0054d53ee679e89ab30807e",
+          "bytes": 9844
+        }
+      ]
+    },
+    {
+      "repo": "https://github.com/Polymarket/exchange-fee-module",
+      "revision": "1a3c31c48275a9adceb039a05cfcf15aba4629bc",
+      "files": [
+        {
+          "path": "src/interfaces/IFeeModule.sol",
+          "url": "https://github.com/Polymarket/exchange-fee-module/blob/1a3c31c48275a9adceb039a05cfcf15aba4629bc/src/interfaces/IFeeModule.sol",
+          "sha256": "252d88a16315d3e21b8b56e870ff47baf1c0ba39578b77e0282a2dd6c86fdec2",
+          "bytes": 902
+        }
+      ]
+    },
+    {
+      "repo": "https://github.com/Polymarket/neg-risk-ctf-adapter",
+      "revision": "f78b35b0863b4308a431ca307d06f49b2ea65e78",
+      "files": [
+        {
+          "path": "addresses.json",
+          "url": "https://github.com/Polymarket/neg-risk-ctf-adapter/blob/f78b35b0863b4308a431ca307d06f49b2ea65e78/addresses.json",
+          "sha256": "e5f0031146f7376f02dc106111ea3183dba4e6b0b336a92cdb3cbaa47835b163",
+          "bytes": 1259
+        },
+        {
+          "path": "src/interfaces/IFeeModule.sol",
+          "url": "https://github.com/Polymarket/neg-risk-ctf-adapter/blob/f78b35b0863b4308a431ca307d06f49b2ea65e78/src/interfaces/IFeeModule.sol",
+          "sha256": "802dcc3218e75dbdeb11a4b349cc6ff3e38f9e6e97740d9d51a986ecaf539fe3",
+          "bytes": 1448
+        },
+        {
+          "path": "src/interfaces/IConditionalTokens.sol",
+          "url": "https://github.com/Polymarket/neg-risk-ctf-adapter/blob/f78b35b0863b4308a431ca307d06f49b2ea65e78/src/interfaces/IConditionalTokens.sol",
+          "sha256": "1d9a90c87f0d5dcd3f2f8627488b9a05228eb2de8ae1790d12197d2141137759",
+          "bytes": 7886
+        },
+        {
+          "path": "src/interfaces/INegRiskAdapter.sol",
+          "url": "https://github.com/Polymarket/neg-risk-ctf-adapter/blob/f78b35b0863b4308a431ca307d06f49b2ea65e78/src/interfaces/INegRiskAdapter.sol",
+          "sha256": "11af4edc034239ea0de68b55281a54b7fa752daff0470b93859b19aa66bdf630",
+          "bytes": 4164
+        }
+      ]
+    },
+    {
+      "repo": "https://github.com/Polymarket/polymarket-subgraph",
+      "revision": "7a92ba026a9466c07381e0d245a323ba23ee8701",
+      "files": [
+        {
+          "path": "networks.yaml",
+          "url": "https://github.com/Polymarket/polymarket-subgraph/blob/7a92ba026a9466c07381e0d245a323ba23ee8701/networks.yaml",
+          "sha256": "1519626cd4a1d96008c3a01a99f9539bfc80dff5fef73223114ee0ad0d0187a0",
+          "bytes": 4452
+        },
+        {
+          "path": "pnl-subgraph/subgraph.template.yaml",
+          "url": "https://github.com/Polymarket/polymarket-subgraph/blob/7a92ba026a9466c07381e0d245a323ba23ee8701/pnl-subgraph/subgraph.template.yaml",
+          "sha256": "643f30371d76c960195dcc3cc520f950aa942dccc4fb4e515dfde6d95d5c5c64",
+          "bytes": 5877
+        },
+        {
+          "path": "pnl-subgraph/src/utils/updateUserPositionWithSell.ts",
+          "url": "https://github.com/Polymarket/polymarket-subgraph/blob/7a92ba026a9466c07381e0d245a323ba23ee8701/pnl-subgraph/src/utils/updateUserPositionWithSell.ts",
+          "sha256": "da5975f0c06a8a53a909197431606c141c4e4c4c3023faba26b1633558986575",
+          "bytes": 1160
+        },
+        {
+          "path": "pnl-subgraph/src/NegRiskAdapterMapping.ts",
+          "url": "https://github.com/Polymarket/polymarket-subgraph/blob/7a92ba026a9466c07381e0d245a323ba23ee8701/pnl-subgraph/src/NegRiskAdapterMapping.ts",
+          "sha256": "3d2b13f25abe7b7c9834d685bc52d82faf05394cc333e3fe8d17a11a6de3741d",
+          "bytes": 6287
+        }
+      ]
+    },
+    {
+      "repo": "https://github.com/Polymarket/polymarket-v2-external",
+      "revision": "741f8bbe88c3f29a1c55d1248a3dd411f622f111",
+      "files": [
+        {
+          "path": "README.md",
+          "url": "https://github.com/Polymarket/polymarket-v2-external/blob/741f8bbe88c3f29a1c55d1248a3dd411f622f111/README.md",
+          "sha256": "3bd6c3bef8d28c6086eae3b190b9636d00cc178e11dcf4f139e3c01ead862324",
+          "bytes": 14330
+        },
+        {
+          "path": "src/positionManager/PositionManager.sol",
+          "url": "https://github.com/Polymarket/polymarket-v2-external/blob/741f8bbe88c3f29a1c55d1248a3dd411f622f111/src/positionManager/PositionManager.sol",
+          "sha256": "365c7fcda09cbb4777ebfbb6b41d1c938e3af2eb13c1aaa13e5f30c3f78bbbeb",
+          "bytes": 22383
+        },
+        {
+          "path": "src/libraries/Ids.sol",
+          "url": "https://github.com/Polymarket/polymarket-v2-external/blob/741f8bbe88c3f29a1c55d1248a3dd411f622f111/src/libraries/Ids.sol",
+          "sha256": "7d60ec78c16b2b64ffb46c3be2b6bafa885d7470f2f83c364e36da9d6033aefb",
+          "bytes": 21963
+        },
+        {
+          "path": "src/exchange/Exchange.sol",
+          "url": "https://github.com/Polymarket/polymarket-v2-external/blob/741f8bbe88c3f29a1c55d1248a3dd411f622f111/src/exchange/Exchange.sol",
+          "sha256": "698f29ff5c659e7f54cb98bfe206bddd19d62e7dfbe9bddfe3f06e6d5cfadcd0",
+          "bytes": 63341
+        },
+        {
+          "path": "src/modules/abstract/BaseModule.sol",
+          "url": "https://github.com/Polymarket/polymarket-v2-external/blob/741f8bbe88c3f29a1c55d1248a3dd411f622f111/src/modules/abstract/BaseModule.sol",
+          "sha256": "f2c098892ecf3a522d1e54aac546218080b968b1a1b5696d14cf19f09d2c0a9c",
+          "bytes": 14885
+        },
+        {
+          "path": "src/modules/migration/BaseMigrationMixin.sol",
+          "url": "https://github.com/Polymarket/polymarket-v2-external/blob/741f8bbe88c3f29a1c55d1248a3dd411f622f111/src/modules/migration/BaseMigrationMixin.sol",
+          "sha256": "1f2d2d9c8efd0916eaefeb4929074c13e2e074b8d2ee311c2b43def3585d8475",
+          "bytes": 17258
+        },
+        {
+          "path": "src/modules/NegRiskModule.sol",
+          "url": "https://github.com/Polymarket/polymarket-v2-external/blob/741f8bbe88c3f29a1c55d1248a3dd411f622f111/src/modules/NegRiskModule.sol",
+          "sha256": "21c487c2cf9263333616c602e19523f183dfed37975d0759955df713199282d5",
+          "bytes": 23196
+        },
+        {
+          "path": "src/modules/CombinatorialModule.sol",
+          "url": "https://github.com/Polymarket/polymarket-v2-external/blob/741f8bbe88c3f29a1c55d1248a3dd411f622f111/src/modules/CombinatorialModule.sol",
+          "sha256": "82e3447019986c9713ebafd6e90d4d3f1651ab6917fd9a57271f4d9e8e472ff3",
+          "bytes": 62008
+        },
+        {
+          "path": "src/routers/Router.sol",
+          "url": "https://github.com/Polymarket/polymarket-v2-external/blob/741f8bbe88c3f29a1c55d1248a3dd411f622f111/src/routers/Router.sol",
+          "sha256": "02cc7055b3d7cfce30d8e2cf59de1e646348a4e21d11982a826e11ab3f3e5ccc",
+          "bytes": 25985
+        },
+        {
+          "path": "src/utils/AutoRedeemer.sol",
+          "url": "https://github.com/Polymarket/polymarket-v2-external/blob/741f8bbe88c3f29a1c55d1248a3dd411f622f111/src/utils/AutoRedeemer.sol",
+          "sha256": "4fe0aa316f03c444f0f5d6e8dfd185d8ba7e3519156368610fc68517def1aa6b",
+          "bytes": 12387
+        }
+      ]
+    },
+    {
+      "repo": "https://github.com/Polymarket/py-sdk",
+      "revision": "8d7f6a75524375a5fcbf08cea9d137c0d262021a",
+      "files": [
+        {
+          "path": "src/polymarket/environments.py",
+          "url": "https://github.com/Polymarket/py-sdk/blob/8d7f6a75524375a5fcbf08cea9d137c0d262021a/src/polymarket/environments.py",
+          "sha256": "6b1486650235f1e27d268a20e5af6f8b2cfac1e0b81744eaae6ef47f6e12c51a",
+          "bytes": 4924
+        }
+      ]
+    },
+    {
+      "repo": "https://github.com/Polymarket/rs-clob-client-v2",
+      "revision": "2a608dbbc5884be7076e2b33635318ceec2c5975",
+      "files": [
+        {
+          "path": "src/data/client.rs",
+          "url": "https://github.com/Polymarket/rs-clob-client-v2/blob/2a608dbbc5884be7076e2b33635318ceec2c5975/src/data/client.rs",
+          "sha256": "1c985601487aa0e95ba4bc5d5b0908ad5bc3453ac509159e5d986f3f03662efe",
+          "bytes": 8957
+        }
+      ]
+    },
+    {
+      "repo": "https://github.com/Polymarket/ts-sdk",
+      "revision": "4e6c363532876956054865efe5648f4b5e4e2f93",
+      "files": [
+        {
+          "path": "packages/client/src/environments.ts",
+          "url": "https://github.com/Polymarket/ts-sdk/blob/4e6c363532876956054865efe5648f4b5e4e2f93/packages/client/src/environments.ts",
+          "sha256": "cd0967c8a78cc52c6353ea89f322bcbc061c54fff0056e690285696b1c98311e",
+          "bytes": 10046
+        },
+        {
+          "path": "packages/client/src/actions/portfolio.ts",
+          "url": "https://github.com/Polymarket/ts-sdk/blob/4e6c363532876956054865efe5648f4b5e4e2f93/packages/client/src/actions/portfolio.ts",
+          "sha256": "e8fd063461149b4ac864389606fe8b41c7a5c970c61aa043c5438174aff5bfdc",
+          "bytes": 21537
+        },
+        {
+          "path": "packages/client/src/actions/leaderboards.ts",
+          "url": "https://github.com/Polymarket/ts-sdk/blob/4e6c363532876956054865efe5648f4b5e4e2f93/packages/client/src/actions/leaderboards.ts",
+          "sha256": "1edca9192c9d2149fffc04151503fb1caa3b46d2797fcad6a63dd488f66506a4",
+          "bytes": 13206
+        },
+        {
+          "path": "packages/bindings/src/data/portfolio.ts",
+          "url": "https://github.com/Polymarket/ts-sdk/blob/4e6c363532876956054865efe5648f4b5e4e2f93/packages/bindings/src/data/portfolio.ts",
+          "sha256": "9988de9d51ba7eceba88dcb668a43481ccbd73a2a26d4e861b7e96c01b58c221",
+          "bytes": 25233
+        },
+        {
+          "path": "packages/bindings/src/data/activity.ts",
+          "url": "https://github.com/Polymarket/ts-sdk/blob/4e6c363532876956054865efe5648f4b5e4e2f93/packages/bindings/src/data/activity.ts",
+          "sha256": "1187a1f9db327811480e36f369f887aef51bd2921cbd311cc6cfba071f91b765",
+          "bytes": 31149
+        },
+        {
+          "path": "packages/bindings/src/data/leaderboard.ts",
+          "url": "https://github.com/Polymarket/ts-sdk/blob/4e6c363532876956054865efe5648f4b5e4e2f93/packages/bindings/src/data/leaderboard.ts",
+          "sha256": "f2790f09f2c33b10a361dc2e941751b96656a85b83778169bd9f747e17066bc9",
+          "bytes": 11170
+        },
+        {
+          "path": "packages/bindings/src/data/tokens.ts",
+          "url": "https://github.com/Polymarket/ts-sdk/blob/4e6c363532876956054865efe5648f4b5e4e2f93/packages/bindings/src/data/tokens.ts",
+          "sha256": "528c44e14dafcdbfbe1b2dea87c34cd41aa5a1aec2a7c8053e2a6e9a786d451d",
+          "bytes": 4171
+        },
+        {
+          "path": "packages/bindings/src/data/resolutions.ts",
+          "url": "https://github.com/Polymarket/ts-sdk/blob/4e6c363532876956054865efe5648f4b5e4e2f93/packages/bindings/src/data/resolutions.ts",
+          "sha256": "0021fe0048f02c71ddcc76caad33715dc725d96e1b1436c7b7bf47510bc6aafe",
+          "bytes": 7530
+        }
+      ]
+    }
+  ],
+  "circle": {
+    "pkg": "@circle-fin/bridge-kit@1.17.7",
+    "bundle": "6a1470ff92fdf1a3ab3ff0b4078b3ec06a37e0532aaf57cbef293269225d502a",
+    "path": "package/chains.mjs",
+    "sha256": "e6c306176487ac1e30f10287807a925560a052ea220ad9732de7f1e909882900",
+    "bytes": 151779
+  },
+  "contracts": [
+    {
+      "kind": "pUSD",
+      "address": "0xc011a7e12a19f7b1f670d46f03b03f3342e82dfb",
+      "mentions": [
+        "clob-client-v2/src/config.ts#L17,28",
+        "ctf-exchange-v2/README.md#L12,26",
+        "polymarket-v2-external/README.md#L48,83",
+        "py-sdk/src/polymarket/environments.py#L93",
+        "ts-sdk/packages/client/src/environments.ts#L155"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "USDC.e",
+      "address": "0x2791bca1f2de4661ed88a30c99a7a9449aa84174",
+      "mentions": [
+        "neg-risk-ctf-adapter/addresses.json#L22",
+        "polymarket-subgraph/networks.yaml#L55"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "USDC",
+      "address": "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359",
+      "mentions": [
+        "circle/package/chains.mjs#L3059"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "ctf",
+      "address": "0x4d97dcd97ec945f40cf65f87097ace5ea0476045",
+      "mentions": [
+        "clob-client-v2/src/config.ts#L29",
+        "neg-risk-ctf-adapter/addresses.json#L14",
+        "polymarket-subgraph/networks.yaml#L27",
+        "py-sdk/src/polymarket/environments.py#L94",
+        "ts-sdk/packages/client/src/environments.ts#L158"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "v1",
+      "address": "0x4bfb41d5b3570defd03c39a9a4d8de6bd8b8982e",
+      "mentions": [
+        "clob-client-v2/src/config.ts#L25",
+        "polymarket-subgraph/networks.yaml#L35,94"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "negV1",
+      "address": "0xc5d563a36ae78145c45a50134d48a1215220f80a",
+      "mentions": [
+        "clob-client-v2/src/config.ts#L16,27",
+        "neg-risk-ctf-adapter/addresses.json#L16",
+        "polymarket-subgraph/networks.yaml#L39"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "v2",
+      "address": "0xe111180000d2663c0091e4f400237545b87b996b",
+      "mentions": [
+        "clob-client-v2/src/config.ts#L19,30",
+        "ctf-exchange-v2/README.md#L18,32",
+        "py-sdk/src/polymarket/environments.py#L98",
+        "ts-sdk/packages/client/src/environments.ts#L170"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "negV2",
+      "address": "0xe2222d279d744050d28e00520010520000310f59",
+      "mentions": [
+        "clob-client-v2/src/config.ts#L20,31",
+        "ctf-exchange-v2/README.md#L19,33",
+        "py-sdk/src/polymarket/environments.py#L99",
+        "ts-sdk/packages/client/src/environments.ts#L173"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "v3",
+      "address": "0xe3333700ca9d93003f00f0f71f8515005f6c00aa",
+      "mentions": [
+        "clob-client-v2/src/config.ts#L21,32",
+        "polymarket-v2-external/README.md#L36,71",
+        "py-sdk/src/polymarket/environments.py#L40",
+        "ts-sdk/packages/client/src/environments.ts#L175"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "manager",
+      "address": "0x006f54f7f9a22e0000cc2ab60031000000ae9fef",
+      "mentions": [
+        "polymarket-v2-external/README.md#L34,69",
+        "py-sdk/src/polymarket/environments.py#L45",
+        "ts-sdk/packages/client/src/environments.ts#L189"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "router",
+      "address": "0x12121212006e4cd160d18e3f00711da5c3372600",
+      "mentions": [
+        "polymarket-v2-external/README.md#L38,73",
+        "py-sdk/src/polymarket/environments.py#L41",
+        "ts-sdk/packages/client/src/environments.ts#L177"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "binaryModule",
+      "address": "0x1000008dd9001b968442c1000017eae6e0da00ba",
+      "mentions": [
+        "polymarket-v2-external/README.md#L42,77",
+        "py-sdk/src/polymarket/environments.py#L42",
+        "ts-sdk/packages/client/src/environments.ts#L180"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "negRiskModule",
+      "address": "0x200000900045e3b6259600682756002200028933",
+      "mentions": [
+        "polymarket-v2-external/README.md#L44,79",
+        "py-sdk/src/polymarket/environments.py#L43",
+        "ts-sdk/packages/client/src/environments.ts#L183"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "comboModule",
+      "address": "0x30000034706c7d8e12009dab006be20000c031a8",
+      "mentions": [
+        "polymarket-v2-external/README.md#L46,81",
+        "py-sdk/src/polymarket/environments.py#L44",
+        "ts-sdk/packages/client/src/environments.ts#L186"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "autoRedeemer",
+      "address": "0xa1200000d0002264c9a1698e001292d00e1b00af",
+      "mentions": [
+        "polymarket-v2-external/README.md#L40,75",
+        "py-sdk/src/polymarket/environments.py#L100",
+        "ts-sdk/packages/client/src/environments.ts#L192"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "onramp",
+      "address": "0x93070a847efef7f70739046a929d47a521f5b8ee",
+      "mentions": [
+        "ctf-exchange-v2/README.md#L13,27",
+        "polymarket-v2-external/README.md#L50,85"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "offramp",
+      "address": "0x2957922eb93258b93368531d39facca3b4dc5854",
+      "mentions": [
+        "ctf-exchange-v2/README.md#L14,28",
+        "polymarket-v2-external/README.md#L51,86"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "permissionedRamp",
+      "address": "0xebc2459ec962869ca4c0bd1e06368272732bcb08",
+      "mentions": [
+        "ctf-exchange-v2/README.md#L15,29",
+        "polymarket-v2-external/README.md#L52,87"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "currentCollateralAdapter",
+      "address": "0xada100db00ca00073811820692005400218fce1f",
+      "mentions": [
+        "py-sdk/src/polymarket/environments.py#L96",
+        "ts-sdk/packages/client/src/environments.ts#L164"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "currentNegCollateralAdapter",
+      "address": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+      "mentions": [
+        "py-sdk/src/polymarket/environments.py#L97",
+        "ts-sdk/packages/client/src/environments.ts#L167"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "feeModule",
+      "address": "0xe3f18acc55091e2c48d883fc8c8413319d4ab7b0",
+      "mentions": [
+        "polymarket-subgraph/networks.yaml#L75"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "negFeeModule",
+      "address": "0xb768891e3130f6df18214ac804d4db76c2c37730",
+      "mentions": [
+        "polymarket-subgraph/networks.yaml#L79"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "legacyNegFeeModule",
+      "address": "0x78769d50be1763ed1ca0d5e878d93f05aabff29e",
+      "mentions": [
+        "neg-risk-ctf-adapter/addresses.json#L17"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "adapter",
+      "address": "0xd91e80cf2e7be2e162c6513ced06f1dd0da35296",
+      "mentions": [
+        "clob-client-v2/src/config.ts#L15,26",
+        "neg-risk-ctf-adapter/addresses.json#L15",
+        "polymarket-subgraph/networks.yaml#L43",
+        "py-sdk/src/polymarket/environments.py#L95",
+        "ts-sdk/packages/client/src/environments.ts#L161"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "collateralAdapter",
+      "address": "0xada100874d00e3331d00f2007a9c336a65009718",
+      "mentions": [
+        "ctf-exchange-v2/README.md#L16,30"
+      ],
+      "deploymentConfirmed": false
+    },
+    {
+      "kind": "negCollateralAdapter",
+      "address": "0xada200001000ef00d07553cee7006808f895c6f1",
+      "mentions": [
+        "ctf-exchange-v2/README.md#L17,31"
+      ],
+      "deploymentConfirmed": false
+    }
+  ]
+}

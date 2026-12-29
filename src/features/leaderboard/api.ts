@@ -3,6 +3,10 @@ import { windows, boardMaxAge, boardRefreshAt, type Board, type Source } from '@
 import { validSnapshot } from './integrity'
 import { seconds } from '@/services/cache/store'
 import { retryAfter } from '@/services/markets/sources'
+import { load } from '@/features/reconciliation/publications'
+import { periods, streamFor, validRankings } from '@/features/reconciliation/ranking'
+import { ticket, validTape } from '@/features/reconciliation/signals'
+import { operationStream, validOperations } from '@/features/reconciliation/operations'
 import {
   archivedBoard,
   boardSnapshot,
@@ -67,6 +71,28 @@ export async function discover(
     window = q.get('window') ?? '',
     address = q.get('address') ?? '',
     cursor = q.get('cursor') ?? ''
+  if (action === 'verification') {
+    if (q.size !== 1 || request.headers.has('authorization')) return denied(403)
+    return response(await load(options.db, periods.map(streamFor), seconds(), validRankings))
+  }
+  if (action === 'signals') {
+    if (
+      q.size !== 2 ||
+      !/^0x[0-9a-f]{40}$/.test(address) ||
+      /^0x0{40}$/.test(address) ||
+      request.headers.has('authorization')
+    )
+      return denied(403)
+    const [wire] = await load(options.db, [ticket(address)], seconds(), validTape)
+    return response(wire)
+  }
+  if (action === 'operations') {
+    const id = q.get('audit') ?? ''
+    if (q.size !== 2 || !/^[a-f0-9]{64}$/.test(id) || request.headers.has('authorization'))
+      return denied(403)
+    const [wire] = await load(options.db, [operationStream(id)], seconds(), validOperations)
+    return response(wire)
+  }
   // One read for all previously published periods. Never start eight upstream
   // refreshes on page load, and never expose work-in-progress or detail keys.
   if (action === 'preload' && q.size === 1 && !request.headers.has('authorization')) {

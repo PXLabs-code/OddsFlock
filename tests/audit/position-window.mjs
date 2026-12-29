@@ -55,7 +55,7 @@ async function compare() {
     // This is a targeted test of mutability, not an estimate for all wallets.
     const scores = []
     for (const user of users) {
-      const fills = await get('activity', { user, type: 'TRADE', limit: '100', full_history: 'true' })
+      const fills = await get('activity', { user, type: 'TRADE', limit: '100', start: '1' })
       scores.push({
         user,
         recent: fills.data.filter((x) => x.timestamp > Date.now() / 1000 - 600).length,

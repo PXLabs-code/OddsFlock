@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { createHash } from 'node:crypto'
+import { orderFixture } from '../unit/reconciliation-orders'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 test('equal digit counts align amounts and fixed star columns', async ({ page }) => {
@@ -46,7 +47,8 @@ test.describe('local trade timestamps', () => {
       const data = await response.json()
       if (!new URL(route.request().url()).searchParams.has('window'))
         data.rows[0].at = Date.parse('2026-12-31T16:02:03Z') / 1000
-      await route.fulfill({ response, json: data })
+      // A rewritten body must not inherit the compressed body's length or encoding.
+      await route.fulfill({ status: response.status(), json: data })
     })
     await page.goto('/')
     await button(page, '查看 Birch 详情').click()
@@ -191,7 +193,7 @@ test('mobile trade details show open returns, partial sales and separate settled
         fill.mark = 200000
       }
     }
-    await route.fulfill({ response, json: p })
+    await route.fulfill({ status: response.status(), json: p })
   })
   await page.goto('/')
   await button(page, '查看 Birch 详情').click()
@@ -299,7 +301,7 @@ test('alerts require a server pass, carry only fresh operations and forget the c
     const p = await response.json()
     const at = Math.floor(Date.now() / 1000) + 2
     await route.fulfill({
-      response,
+      status: response.status(),
       json: { ...p, at, rows: [{ ...p.rows[0], id: 'new', title: 'New trade', at }, ...p.rows] },
     })
   })
@@ -314,23 +316,28 @@ test('alerts require a server pass, carry only fresh operations and forget the c
 test('wallet paper account ignores backfill, deduplicates refreshes and retains records offline', async ({
   page,
 }) => {
+  await page.clock.setFixedTime(new Date())
   await page.goto('/')
   await button(page, '模拟跟单 Birch').click()
   const at = Math.floor(Date.now() / 1000) + 10
   let n = 0
-  await page.route(/discover\/\?.*action=trades/, async (route) => {
+  await page.route(/discover\/\?.*action=signals/, async (route) => {
     n++
     if (n === 3) return route.fulfill({ status: 502, json: { error: 'SOURCE_UNAVAILABLE' } })
-    const response = await route.fetch()
-    const p = await response.json()
-    const fill = { ...p.rows[0], id: 'fresh', title: 'New weather report', at }
-    await route.fulfill({ response, json: { ...p, at, rows: [fill, fill, ...p.rows] } })
+    if (n === 1) await page.clock.setFixedTime(new Date(at * 1000))
+    const frame = orderFixture(new URL(route.request().url()).searchParams.get('address')!, at)
+    const digest = createHash('sha256').update(JSON.stringify(frame)).digest('hex')
+    await route.fulfill({ json: { status: 'VERIFIED', frame, digest } })
   })
   await button(page, '开始模拟跟单').click()
   const entries = page.locator('.journal tbody tr')
   await expect(entries).toHaveCount(1)
   await expect(entries).toContainText('New weather report')
-  await expect(page.locator('.assets')).toContainText('$975.00')
+  await expect(entries).toContainText('10¢')
+  await expect(entries).toContainText('50¢')
+  await expect(page.locator('.numbers.tint')).toContainText('现金余额$975.00')
+  // $25 bought 50 shares at the simulated ask. The bid marks them at $20.
+  await expect(page.locator('.assets')).toContainText('$995.00')
   await button(page, '刷新跟单').click()
   await expect.poll(() => n).toBe(2)
   await expect(entries).toHaveCount(1)
@@ -395,13 +402,13 @@ test('detail button opens activity and older trades have a full size button', as
     const response = await route.fetch()
     const data = await response.json()
     const q = new URL(route.request().url()).searchParams
-    if (q.has('prior')) return route.fulfill({ response, json: data })
+    if (q.has('prior')) return route.fulfill({ status: response.status(), json: data })
     expect(q.get('window')).toBe('month')
     const older = q.has('cursor')
     if (!older) firstReads++
     if (older && ++olderReads === 1) return route.fulfill({ status: 502 })
     await route.fulfill({
-      response,
+      status: response.status(),
       json: {
         ...data,
         rows: older ? data.rows.slice(1) : data.rows.slice(0, 1),

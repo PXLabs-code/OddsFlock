@@ -1,5 +1,6 @@
 import { mulFloor } from '@/lib/accounting'
 import { isOpen, unit, type Fill, type Pending } from '@/types/model'
+import { lineKey, observations } from './observations'
 
 export type TradeResult = {
   action: string
@@ -18,7 +19,7 @@ export function tradeResults(rows: Fill[]) {
     if (f.side === 'BUY') {
       const result = { action: head < lots.length ? '加仓' : '买入' }
       lots.push({ result, size: f.size, cost: f.amount })
-      results.set(f.id, result)
+      results.set(lineKey(f), result)
       continue
     }
     let size = f.size,
@@ -39,7 +40,7 @@ export function tradeResults(rows: Fill[]) {
       lot.size -= matched
       if (!lot.size) head++
     }
-    results.set(f.id, {
+    results.set(lineKey(f), {
       action: '卖出',
       ...(size ? { missing: true } : { realized: { pnl: f.amount - basis, cost: basis } }),
     })
@@ -61,14 +62,21 @@ export function tradeResults(rows: Fill[]) {
 // Loaded history wins on duplicates, and resolved holdings never enter pending.
 export function pendingActivity(history: Fill[], snapshot: Pending) {
   const held = new Map(snapshot.positions.filter((p) => p.token).map((p) => [p.token, p]))
-  const fills = new Map(history.map((f) => [f.id, f]))
+  const fills = [...history]
+  // The two feeds may overlap. Preserve the maximum observed multiplicity,
+  // without adding both copies or collapsing an entire group to one.
+  const counts = new Map<string, number>()
+  for (const f of history) counts.set(f.id, 1 + (counts.get(f.id) ?? 0))
   for (const f of snapshot.rows) {
     const p = held.get(f.token)
-    if (p && isOpen(p) && p.condition === f.condition && !fills.has(f.id)) fills.set(f.id, f)
+    if (!p || !isOpen(p) || p.condition !== f.condition) continue
+    const left = counts.get(f.id) ?? 0
+    if (left) counts.set(f.id, left - 1)
+    else fills.push(f)
   }
   const rows: Fill[] = []
   const matched = new Set<string>()
-  for (const f of fills.values()) {
+  for (const f of observations(fills)) {
     const p = held.get(f.token)
     if (!p) rows.push(f)
     else if (isOpen(p) && f.payout === null) {
@@ -97,8 +105,8 @@ export function tradeLines(rows: Fill[]): TradeLine[] {
   return rows
     .filter((f) => !f.opening)
     .map((fill) => {
-      const { action, missing, realized, open } = results.get(fill.id)!
-      if (fill.unverified)
+      const { action, missing, realized, open } = results.get(lineKey(fill))!
+      if (fill.unverified || fill.ambiguous)
         return {
           fill,
           action: fill.side === 'BUY' ? '买入' : '卖出',

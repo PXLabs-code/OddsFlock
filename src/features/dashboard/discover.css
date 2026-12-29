@@ -18,6 +18,26 @@
     width: min(93.4%, 1480px);
     margin-inline: auto;
   }
+  & .verification-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    margin-block: 8px;
+    color: var(--secondary);
+    background: var(--soft);
+    border-radius: 10px;
+    font-size: 13px;
+  }
+  & .verification-strip small {
+    display: block;
+    font-size: 12px;
+  }
+  & .verification-strip button {
+    flex: none;
+    min-height: 40px;
+  }
   & header {
     background: var(--panel);
     border-bottom: 1px solid var(--line);
@@ -1857,5 +1877,60 @@
     & .playback input {
       min-width: 0;
     }
+  }
+}
+.discovery .verified-operations {
+  & ol {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  & li {
+    border-top: 1px solid var(--line);
+    padding: 14px 2px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    justify-content: space-between;
+    font-variant-numeric: tabular-nums;
+  }
+  & li > div {
+    display: grid;
+    gap: 4px;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+  }
+  & li span {
+    color: var(--secondary);
+  }
+  & li a {
+    color: var(--blue);
+  }
+}
+.discovery .profile .hint samp {
+  overflow-wrap: anywhere;
+}
+.discovery .unranked-research {
+  margin: 8px 0 12px;
+  line-height: 1.65;
+  font-size: 13px;
+  color: var(--secondary);
+  & summary {
+    cursor: pointer;
+  }
+  & section {
+    padding-block: 10px;
+  }
+  & section > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 4px 16px;
+    border-top: 1px solid var(--line);
+    padding-block: 6px;
+    flex-wrap: wrap;
+  }
+  & samp {
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
 }

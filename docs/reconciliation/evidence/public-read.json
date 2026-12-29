@@ -1,0 +1,451 @@
+{
+  "evidenceType": "PUBLIC_WEB_OBSERVATIONS_NOT_RAW_RESPONSES",
+  "observedDayUTC": "2026-12-28",
+  "subject": "0xad5353afe30c2da57709e2704ef3ccdcf67eef24",
+  "exactTargetWindowConfirmed": false,
+  "officialDocs": {
+    "spec": "https://data-api.polymarket.com/v2/openapi.json",
+    "version": "0.1.0",
+    "openapi": "3.1.0",
+    "routes": {
+      "/v2/activity": {
+        "parameters": [
+          "user",
+          "limit",
+          "cursor",
+          "type",
+          "condition",
+          "event_id",
+          "side",
+          "start",
+          "end",
+          "sort_by",
+          "sort_direction",
+          "exclude_deposits_withdrawals"
+        ],
+        "max": 1000
+      },
+      "/v2/activity/combos": {
+        "parameters": [
+          "user",
+          "limit",
+          "cursor",
+          "condition"
+        ],
+        "max": 1000
+      },
+      "/v2/biggest-winners": {
+        "parameters": [
+          "time_period",
+          "category",
+          "limit",
+          "cursor"
+        ],
+        "max": 1000
+      },
+      "/v2/leaderboard": {
+        "parameters": [
+          "time_period",
+          "category",
+          "sort_by",
+          "user",
+          "limit",
+          "cursor"
+        ],
+        "max": 1000
+      },
+      "/v2/live-volume": {
+        "parameters": [
+          "event_id"
+        ]
+      },
+      "/v2/oi": {
+        "parameters": [
+          "condition"
+        ]
+      },
+      "/v2/positions": {
+        "parameters": [
+          "user",
+          "condition",
+          "limit",
+          "cursor",
+          "status",
+          "event_id",
+          "title",
+          "filter_type",
+          "filter_amount",
+          "include_archived",
+          "sort_by",
+          "start",
+          "end",
+          "sort_direction"
+        ],
+        "max": 1000
+      },
+      "/v2/positions/combos": {
+        "parameters": [
+          "user",
+          "limit",
+          "cursor",
+          "condition",
+          "status",
+          "sort_by",
+          "sort_direction",
+          "updated_after",
+          "updated_before"
+        ],
+        "max": 1000
+      },
+      "/v2/positions/snapshot": {
+        "parameters": [
+          "user",
+          "date",
+          "limit",
+          "cursor"
+        ],
+        "max": 1000
+      },
+      "/v2/prices-history": {
+        "parameters": [
+          "token_id",
+          "start",
+          "end",
+          "interval",
+          "bucket_seconds",
+          "as_of",
+          "limit",
+          "cursor"
+        ],
+        "max": 10000
+      },
+      "/v2/resolutions": {
+        "parameters": [
+          "question_id",
+          "condition",
+          "event_id"
+        ]
+      },
+      "/v2/status": {
+        "parameters": []
+      },
+      "/v2/tokens": {
+        "parameters": [
+          "token_id",
+          "condition"
+        ]
+      },
+      "/v2/trades": {
+        "parameters": [
+          "user",
+          "limit",
+          "cursor",
+          "taker_only",
+          "filter_type",
+          "filter_amount",
+          "start",
+          "end",
+          "condition",
+          "event_id",
+          "side"
+        ],
+        "max": 1000
+      },
+      "/v2/user-pnl": {
+        "parameters": [
+          "user",
+          "interval",
+          "fidelity"
+        ]
+      },
+      "/v2/user-stats": {
+        "parameters": [
+          "user"
+        ]
+      },
+      "/v2/user-volume": {
+        "parameters": [
+          "user",
+          "start",
+          "end"
+        ]
+      },
+      "/v2/value": {
+        "parameters": [
+          "user",
+          "condition"
+        ]
+      }
+    },
+    "schemaKeys": {
+      "Activity": [
+        "bio",
+        "condition_id",
+        "event_slug",
+        "icon",
+        "is_combo",
+        "name",
+        "outcome",
+        "outcome_index",
+        "price",
+        "profile_image",
+        "profile_image_optimized",
+        "proxy_wallet",
+        "pseudonym",
+        "side",
+        "size",
+        "slug",
+        "timestamp",
+        "title",
+        "token_id",
+        "transaction_hash",
+        "type",
+        "usdc_size"
+      ],
+      "Trade": [
+        "bio",
+        "condition_id",
+        "event_slug",
+        "icon",
+        "name",
+        "outcome",
+        "outcome_index",
+        "price",
+        "profile_image",
+        "profile_image_optimized",
+        "proxy_wallet",
+        "pseudonym",
+        "side",
+        "size",
+        "slug",
+        "timestamp",
+        "title",
+        "token_id",
+        "transaction_hash"
+      ],
+      "LeaderboardEntry": [
+        "pnl",
+        "profile_image",
+        "rank",
+        "user_id",
+        "user_name",
+        "verified",
+        "volume",
+        "x_username"
+      ],
+      "LeaderboardUserEntry": [
+        "pnl",
+        "profile_image",
+        "rank_pnl",
+        "rank_volume",
+        "user_id",
+        "user_name",
+        "verified",
+        "volume",
+        "x_username"
+      ],
+      "UserPnlSeries": [
+        "fidelity",
+        "interval",
+        "points",
+        "proxy_wallet",
+        "source_fidelity"
+      ],
+      "UserPnlPoint": [
+        "cashflow_net",
+        "deposits",
+        "economic_pnl",
+        "fees",
+        "fees_paid",
+        "fees_refunded",
+        "maker_rebate",
+        "position_pnl",
+        "realized_combo_pnl",
+        "realized_lp_pnl",
+        "realized_market_pnl",
+        "realized_pnl",
+        "referral_income",
+        "reward_income",
+        "settled_pnl",
+        "source_block",
+        "sponsored_income",
+        "taker_rebate",
+        "timestamp",
+        "trade_count",
+        "trade_pnl",
+        "unrealized_pnl",
+        "volume",
+        "volume_usdc",
+        "wallet_income",
+        "withdrawals",
+        "yield_income"
+      ],
+      "ServiceStatus": [
+        "age_seconds",
+        "computed_at",
+        "ingestion",
+        "serving"
+      ],
+      "SnapshotSummary": [
+        "closed_block",
+        "cost_basis",
+        "cut",
+        "date",
+        "positions",
+        "value",
+        "value_by_source"
+      ],
+      "SnapshotPosition": [
+        "asset",
+        "avg_price",
+        "condition_id",
+        "cost_basis",
+        "event_slug",
+        "module",
+        "outcome",
+        "price",
+        "price_source",
+        "size",
+        "slug",
+        "title",
+        "value"
+      ],
+      "PricePoint": [
+        "price",
+        "resolution_seconds",
+        "timestamp"
+      ],
+      "TokenRef": [
+        "clob_index",
+        "closed",
+        "condition_id",
+        "event_id",
+        "event_slug",
+        "final_price",
+        "market_slug",
+        "module",
+        "neg_risk",
+        "neg_risk_market_id",
+        "opposite_token_id",
+        "outcome",
+        "outcome_index",
+        "question_index",
+        "resolved",
+        "structural_condition_id",
+        "title",
+        "token_id"
+      ],
+      "Resolution": [
+        "condition_id",
+        "expected_settlement_time",
+        "extended_review",
+        "last_update_timestamp",
+        "log_index",
+        "market_type",
+        "new_version_q",
+        "payouts",
+        "price",
+        "proposed_price",
+        "question_id",
+        "reporter",
+        "reproposed_price",
+        "resolution_source",
+        "resolved_at",
+        "resolved_block",
+        "settlement_time_basis",
+        "status",
+        "transaction_hash",
+        "uma",
+        "was_arbitrated",
+        "was_disputed"
+      ]
+    }
+  },
+  "publicPages": [
+    {
+      "url": "https://polymarket.com/profile/0xad5353afe30c2da57709e2704ef3ccdcf67eef24",
+      "label": "xtxpleasecallme",
+      "displayedTotalPnl": "+$150.8K",
+      "scope": "PROFILE_NO_TARGET_CUTOFF"
+    },
+    {
+      "url": "https://polymarket.com/@xtxpleasecallme",
+      "displayedTotalPnl": "+$153.4K",
+      "scope": "PROFILE_OTHER_CRAWL"
+    },
+    {
+      "url": "https://polymarket.com/leaderboard?dub_id=722Ae2FNUcE61bgV&modal=signup%3Ftd%3D1",
+      "kind": "SEARCH_INDEX_SNAPSHOT",
+      "monthlyOverallRank": 1,
+      "name": "xtxpleasecallme",
+      "displayedPnl": "+$4,119,329",
+      "exactCutoff": null
+    },
+    {
+      "url": "https://polymarket.com/leaderboard?dub_id=ltB2G01bDBvTWqTl&modal=signup&td=9",
+      "kind": "SEARCH_INDEX_SNAPSHOT",
+      "monthlyOverallRank": 1,
+      "name": "xtxpleasecallme",
+      "displayedPnl": "+$4,119,329",
+      "exactCutoff": null,
+      "lineage": "same publisher, not independent"
+    },
+    {
+      "url": "https://polymarket.com/leaderboard",
+      "kind": "WEB_PAGE",
+      "monthlyOverallRank": 1,
+      "name": "xtxpleasecallme",
+      "displayedPnl": "+$4,116,127",
+      "exactCutoff": null
+    },
+    {
+      "url": "https://polymarket.com/leaderboard/overall/monthly/profit",
+      "kind": "WEB_PAGE",
+      "monthlyOverallRank": 1,
+      "name": "xtxpleasecallme",
+      "displayedPnl": "+$4,158,460",
+      "exactCutoff": null
+    },
+    {
+      "url": "https://polygonscan.com/address/0xad5353afe30c2da57709e2704ef3ccdcf67eef24",
+      "kind": "OLDER_INDEXED_PAGE",
+      "accountType": "contract",
+      "usableForAnchors": false
+    },
+    {
+      "url": "https://basisdesk.news/polymarket/wallet-tracker?wallet=0xad5353afe30c2da57709e2704ef3ccdcf67eef24",
+      "kind": "THIRD_PARTY_UNKNOWN_LINEAGE",
+      "reportedTime": "2026-12-28T16:20:00Z",
+      "displayedAllTimePnl": "+$419K",
+      "sameWindow": false
+    }
+  ],
+  "unavailableViaSearch": [
+    "https://data-api.polymarket.com/v2/activity?limit=1&user=0xad5353afe30c2da57709e2704ef3ccdcf67eef24",
+    "https://data-api.polymarket.com/v2/leaderboard?timePeriod=MONTH&user=0xad5353afe30c2da57709e2704ef3ccdcf67eef24",
+    "https://polygon.blockscout.com/api/v2/addresses/0xad5353afe30c2da57709e2704ef3ccdcf67eef24",
+    "https://polygonscan.com/block/98108164",
+    "https://polygonscan.com/block/99836127",
+    "https://data-api.polymarket.com/v2/user-pnl?fidelity=1h&interval=all&user=0xad5353afe30c2da57709e2704ef3ccdcf67eef24",
+    "https://data-api.polymarket.com/v2/leaderboard?limit=1000&time_period=month",
+    "https://polygonscan.com/token/0xC011a7E12a19f7B1f670d46F03B03f3342E82DFB?a=0xad5353afe30c2da57709e2704ef3ccdcf67eef24",
+    "https://data-api.polymarket.com/v2/status",
+    "https://data-api.polymarket.com/v2/leaderboard?time_period=month",
+    "https://data-api.polymarket.com/v2/leaderboard?time_period=month&user=0xad5353afe30c2da57709e2704ef3ccdcf67eef24",
+    "https://data-api.polymarket.com/v2/positions/snapshot?date=2026-11-27&user=0xad5353afe30c2da57709e2704ef3ccdcf67eef24",
+    "https://data-api.polymarket.com/v2/user-pnl?user=0xad5353afe30c2da57709e2704ef3ccdcf67eef24",
+    "https://data-api.polymarket.com/v2/positions?user=0xad5353afe30c2da57709e2704ef3ccdcf67eef24",
+    "https://data-api.polymarket.com/v2/trades?user=0xad5353afe30c2da57709e2704ef3ccdcf67eef24",
+    "https://data-api.polymarket.com/v2/activity?user=0xad5353afe30c2da57709e2704ef3ccdcf67eef24",
+    "https://basisdesk.news/api/v1/polymarket/wallet.csv?wallet=0xad5353afe30c2da57709e2704ef3ccdcf67eef24",
+    "https://polygonscan.com/tx/0x206b76e9f8d35ed444d40167a9642c9e1a86335688628820ab1a5fade7b48d7b"
+  ],
+  "readAccess": {
+    "workspace": "RESTRICTED_PACKAGE_MANAGERS",
+    "officialCurlConnect": 403,
+    "search": "INDEXED_DOCUMENTS_AND_EXCERPTS_ONLY",
+    "rawArchiveRPC": false,
+    "inWindowOrdersCompared": 0,
+    "exactOfficialMonthlyPnl": null
+  }
+}

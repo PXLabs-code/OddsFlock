@@ -66,6 +66,7 @@ export function retireGroups(plan: Strategy, oldest: number) {
 }
 
 export type Strategy = {
+  signalVersion?: 'orders-v1'
   target: Target
   rules: Rules
   since: number
@@ -155,6 +156,14 @@ export function assertLedger(a: Account) {
   )
     bad()
   const plans = new Set(a.plans.map((p) => key(p.target)))
+  if (
+    a.plans.some(
+      (p) =>
+        p.signalVersion !== undefined &&
+        (p.signalVersion !== 'orders-v1' || p.target.source !== 'wallet'),
+    )
+  )
+    bad()
   if (plans.size !== a.plans.length) bad()
   const lots = new Set<string>()
   const markets = new Map<string, string>()
@@ -371,16 +380,22 @@ export function applyScan(
     // Another lot in this account may already have consumed the best bid.
     lot.bid = q?.bids.find((level) => level.size > 0)?.price ?? null
     lot.marked = q ? (q.observedAt ?? at) : 0
-    const roi =
-      lot.bid === null ? null : (100 * (mulFloor(lot.shares, lot.bid, unit) - lot.cost)) / lot.cost
+    const gain =
+      lot.bid === null || lot.cost === 0
+        ? null
+        : 100n * BigInt(unit) * (BigInt(mulFloor(lot.shares, lot.bid, unit)) - BigInt(lot.cost))
     const reason =
       q?.payout != null
         ? '结算'
         : manual
           ? '手动平仓'
-          : roi !== null && plan.rules.stop && roi <= -plan.rules.stop
+          : gain !== null &&
+              plan.rules.stop &&
+              gain <= -BigInt(toMicro(plan.rules.stop)) * BigInt(lot.cost)
             ? '止损'
-            : roi !== null && plan.rules.take && roi >= plan.rules.take
+            : gain !== null &&
+                plan.rules.take &&
+                gain >= BigInt(toMicro(plan.rules.take)) * BigInt(lot.cost)
               ? '止盈'
               : ''
     if (reason) {
@@ -390,7 +405,9 @@ export function applyScan(
       blocked.add(lot.target + ':' + lot.asset)
     }
   }
-  for (const { plan, fill, before } of events.sort((x, y) => x.fill.at - y.fill.at)) {
+  for (const { plan, fill, before } of events.sort(
+    (x, y) => x.fill.at - y.fill.at || (x.fill.sequence ?? 0) - (y.fill.sequence ?? 0),
+  )) {
     const target = key(plan.target)
     if (plan.paused || fill.at <= plan.since) continue
     signal = fill

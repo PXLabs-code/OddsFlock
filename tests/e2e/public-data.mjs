@@ -41,7 +41,7 @@ export function fixture(url, asOf) {
           event(2600, '1', 'BUY', 100, 0.25),
         ].filter(
           (x) =>
-            q.get('full_history') === 'true' ||
+            (q.get('start') === '1' && !q.has('end')) ||
             (Number(q.get('start')) <= x.timestamp && x.timestamp <= Number(q.get('end'))),
         )
       : [

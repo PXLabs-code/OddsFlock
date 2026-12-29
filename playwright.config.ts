@@ -1,5 +1,6 @@
 import { defineConfig } from '@playwright/test'
 import { existsSync } from 'node:fs'
+import { browserLaunch } from './tests/browser-launch.mjs'
 
 process.env.PLAYWRIGHT_NO_COPY_PROMPT = '1'
 const executablePath = process.env.CHROMIUM_PATH || '/usr/bin/chromium'
@@ -20,7 +21,10 @@ export default defineConfig({
     name: browserName,
     use: {
       browserName,
-      launchOptions: browserName === 'chromium' && existsSync(executablePath) ? { executablePath } : {},
+      launchOptions:
+        browserName === 'chromium' && existsSync(executablePath)
+          ? { executablePath }
+          : browserLaunch(browserName),
     },
   })),
   use: {

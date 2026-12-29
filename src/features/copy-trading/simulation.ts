@@ -3,6 +3,7 @@ import { toMicro } from '@/lib/metrics'
 import { type Fill, type Rules, type Target, unit } from '@/types/model'
 
 export type Book = {
+  signalVersion?: 'orders-v1'
   target: Target
   rules: Rules
   revisions?: { until: number; rules: Rules }[]
@@ -37,14 +38,29 @@ export function valid(r: Rules) {
   )
 }
 export function unique(rows: Fill[]) {
-  return [...new Map(rows.map((f) => [f.id, f])).values()].sort((a, b) => b.at - a.at)
+  return [...new Map(rows.map((f) => [f.id, f])).values()].sort(
+    (a, b) => b.at - a.at || (b.sequence ?? 0) - (a.sequence ?? 0),
+  )
 }
-export function absorb(book: Book, page: Fill[], updated: number): Book {
+export function absorb(
+  book: Book,
+  page: Fill[],
+  updated: number,
+  marks?: Map<string, { payout: number | null; bid: { price: number } | null }>,
+): Book {
   if (book.paused || updated < book.updated) return book
   const known = new Set(book.fills.map((t) => t.id))
   // A later observation can update the mark or settlement, but must not
   // retroactively change the economic terms of an executed trade.
-  const fresh = page.filter((t) => !known.has(t.id) && t.at > book.since && t.at <= updated)
+  const fresh = page.filter(
+    (t) =>
+      !known.has(t.id) &&
+      t.at > book.since &&
+      t.at <= updated &&
+      !t.ambiguous &&
+      !t.unverified &&
+      (!book.signalVersion || (t.at > book.updated && t.execution && t.payout === null)),
+  )
   const rows = unique([...book.fills, ...fresh])
   // Re-read marks and final outcomes even when there are no new buys.
   const quotes = new Map(
@@ -63,6 +79,8 @@ export function absorb(book: Book, page: Fill[], updated: number): Book {
     if (t.payout != null && !final.has(t.token)) final.set(t.token, t.payout)
   }
   for (const t of rows) {
+    const payout = marks?.get(t.token)?.payout
+    if (payout != null && !final.has(t.token)) final.set(t.token, payout)
     if (final.has(t.token)) settledAt[t.token] ??= updated
   }
   return {
@@ -71,7 +89,11 @@ export function absorb(book: Book, page: Fill[], updated: number): Book {
     updated,
     fills: rows.map((t) => {
       const q = quotes.get(t.token)
-      return { ...t, mark: q?.mark ?? null, payout: final.get(t.token) ?? null }
+      return {
+        ...t,
+        mark: marks?.get(t.token)?.bid?.price ?? q?.mark ?? null,
+        payout: final.get(t.token) ?? null,
+      }
     }),
   }
 }
@@ -93,6 +115,15 @@ export function simulate(
     received = 0,
     realized = 0
   const holdings = new Map<string, Holding>()
+  const available = new Map<string, number>()
+  function consume(fill: Fill, n: number) {
+    if (!fill.execution) return true
+    const key = [fill.token, fill.side, fill.execution.at].join('/')
+    const depth = Math.min(available.get(key) ?? fill.execution.depth, fill.execution.depth)
+    if (n > depth) return false
+    available.set(key, depth - n)
+    return true
+  }
   const entries: Entry[] = []
   const settlements: { holding: Holding; value: number; gain: number }[] = []
   function settle(h: Holding, payout: number) {
@@ -114,7 +145,8 @@ export function simulate(
         holdings.delete(id)
       }
     }
-    const { token, side, price, size } = fill
+    const { token, side, size } = fill
+    const price = fill.execution?.price ?? fill.price
     const config = revisions.find((r) => fill.at <= r.until)?.rules ?? rules,
       cap = toMicro(config.cap)
     const h = holdings.get(token) ?? { token, size: 0, basis: 0, original: 0, last: fill }
@@ -149,6 +181,10 @@ export function simulate(
         failed('低于模拟精度')
         continue
       }
+      if (!consume(fill, shares)) {
+        failed('盘口深度不足')
+        continue
+      }
       totalShares += shares
       entry.size = shares
       entry.amount = budget
@@ -167,12 +203,17 @@ export function simulate(
         failed('无可卖持仓')
         continue
       }
-      const sold = mulFloor(h.size, Math.min(size, original), original)
+      const before = fill.sourceBefore ?? original
+      const sold = mulFloor(h.size, Math.min(size, before), before)
       if (!sold) {
         failed('低于模拟精度')
         continue
       }
       const basis = mulFloor(h.basis, sold, h.size)
+      if (!consume(fill, sold)) {
+        failed('盘口深度不足')
+        continue
+      }
       entry.amount = mulFloor(sold, price, unit)
       entry.size = sold
       entry.realized = entry.amount - basis
@@ -196,7 +237,11 @@ export function simulate(
         open === null || h.last.mark === null ? null : safe(open + mulFloor(h.size, h.last.mark, unit))
     }
   }
-  if (cash + positions.reduce((v, h) => v + h.basis, 0) !== initial + realized) throw Error('UNBALANCED')
+  if (
+    BigInt(cash) + positions.reduce((v, h) => v + BigInt(h.basis), 0n) !==
+    BigInt(initial) + BigInt(realized)
+  )
+    throw Error('UNBALANCED')
   const equity = open === null ? null : safe(cash + open)
   return {
     initial,

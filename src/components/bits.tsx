@@ -6,6 +6,7 @@ import { Avatar, Flight } from '@/components/art'
 import { key, type Target, type Rules, unit, type Row } from '@/types/model'
 import { valid } from '@/features/copy-trading/simulation'
 import type { Accounts } from '@/features/dashboard/data'
+import { exactMoney } from '@/features/reconciliation/public-view'
 
 export const short = (address: string) => address.slice(0, 6) + '…' + address.slice(-4)
 export const name = (t: Target) => (/^0x[\da-f]{40}$/i.test(t.name) ? short(t.name) : t.name)
@@ -161,24 +162,42 @@ export function Modal({
     </Dialog.Root>
   )
 }
+export function RowGain({ row, rate = false }: { row: Row; rate?: boolean }) {
+  const verified = row.audit
+  if (!verified) return <Gain value={rate ? row.roi : row.pnl} rate={rate} />
+  if (rate && !verified.denominator) return <strong>—</strong>
+  const amount = BigInt(verified.economic)
+  return (
+    <strong className={amount > 0n ? 'gain' : amount < 0n ? 'loss' : ''}>
+      {amount > 0n ? '+' : ''}
+      {exactMoney(verified.economic, rate ? verified.denominator! : undefined)}
+    </strong>
+  )
+}
 export function Stats({ row, period }: { row: Row; period: string }) {
   return (
     <div className="numbers">
       <div>
         {period}收益额
-        <Gain value={row.pnl} />
+        <RowGain row={row} />
       </div>
       <div>
         {period}收益率
-        <Gain value={row.roi} rate />
+        <RowGain row={row} rate />
       </div>
       <div>
-        {row.source === 'wallet' ? '已结束头寸' : '买入笔数'}
+        {row.audit ? '已核对成交' : row.source === 'wallet' ? '已结束头寸' : '买入笔数'}
         <strong>{row.count ?? '—'}</strong>
       </div>
       <div>
-        {row.source === 'wallet' ? '盈利占比' : '准确率'}
-        <strong>{row.accuracy === null ? '—' : (row.accuracy * 100).toFixed(2) + '%'}</strong>
+        {row.audit ? '纯交易收益' : row.source === 'wallet' ? '盈利占比' : '准确率'}
+        <strong>
+          {row.audit
+            ? exactMoney(row.audit.trading)
+            : row.accuracy === null
+              ? '—'
+              : (row.accuracy * 100).toFixed(2) + '%'}
+        </strong>
         {row.wins !== undefined && !!row.count && (
           <small>
             {row.wins} / {row.count} 盈利
@@ -251,6 +270,9 @@ export function Form({
             </button>
           )}
         </Identity>
+        {t.source === 'wallet' && !existing && !adjusting && (
+          <small>新计划只跟随已核对的订单。缺少成交凭证或盘口时等待，不按榜单收益下单。</small>
+        )}
         {field(hosted ? '账户共用本金' : '模拟本金', 'capital')}
         <div>
           跟单方式
@@ -297,9 +319,11 @@ export function Form({
             </button>
           </div>
           <small>
-            {hosted
-              ? '只跟随开启后的新交易，按发现时的盘口模拟。比例按原成交价与份额的乘积计算，不计额外费用。'
-              : '只跟随开启后的新交易，按原成交价模拟'}
+            {t.source === 'wallet' && !existing && !adjusting
+              ? '按模拟账户余额和可用盘口计算成交，不计额外费用。转账、拆分、合并和奖励不触发买卖。'
+              : hosted
+                ? '只跟随开启后的新交易，按发现时的盘口模拟。比例按原成交金额计算，不计额外费用。'
+                : '原策略按公开原单价格模拟，不计额外费用。'}
           </small>
         </div>
         {!valid(r) && <small className="loss">金额范围 0.01 至 1,000,000，比例不超过 100%。</small>}

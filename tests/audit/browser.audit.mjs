@@ -8,6 +8,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, firefox, webkit } from '@playwright/test'
+import { browserLaunch } from '../browser-launch.mjs'
 import { openStore } from '../../scripts/vps.mjs'
 import worker from '../../dist/server/index.js'
 import { account, depth, intercept, lot, strategy, target } from './fixtures.mjs'
@@ -43,6 +44,10 @@ async function setup(t, engine, width = 1440) {
       .all()
   }
   const dir = mkdtempSync(join(tmpdir(), 'oddsflock-qa-tls-'))
+  t.after(() => {
+    db.close()
+    rmSync(dir, { recursive: true, force: true })
+  })
   const privateKey = join(dir, 'test.key')
   const cert = join(dir, 'test.pem')
   execFileSync(
@@ -64,7 +69,8 @@ async function setup(t, engine, width = 1440) {
     ],
     { stdio: 'ignore' },
   )
-  const browser = await engine.launch()
+  const browser = await engine.launch(browserLaunch(engine.name()))
+  t.after(() => browser.close())
   const context = await browser.newContext({
     viewport: { width, height: 860 },
     serviceWorkers: 'block',
@@ -149,12 +155,9 @@ async function setup(t, engine, width = 1440) {
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   local = 'https://127.0.0.1:' + server.address().port
-  t.after(async () => {
-    await browser.close()
+  t.after(() => {
     server.close()
     server.closeAllConnections()
-    db.close()
-    rmSync(dir, { recursive: true, force: true })
   })
   intercept(t, (url, init) => {
     if (url.href === mail.ODDSFLOCK_MAIL_URL && init.method === 'POST') {
@@ -429,6 +432,8 @@ for (const engine of [chromium, firefox, webkit]) {
       }
       const late = a.waitForResponse(
         (r) => r.url().endsWith('/api/paper/') && r.request().method() === 'POST',
+        // This reply is deliberately held through logout and an entire second login.
+        { timeout: 30000 },
       )
       await button(a, '取消收藏 Sample 11').click()
       await Promise.race([started.promise, late.then(() => assert.fail('expected a held response'))])

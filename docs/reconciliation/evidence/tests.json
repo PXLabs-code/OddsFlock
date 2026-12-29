@@ -1,0 +1,581 @@
+{
+  "scope": "isolated candidate only",
+  "baseline": "a668fe9a98f5b6a3ee3df449af98423b04b9fcbb",
+  "branch": "audit/independent-wallet-pnl",
+  "deployed": false,
+  "realWalletLogin": false,
+  "realIncidentGate": false,
+  "environment": {
+    "network": "none, loopback only",
+    "node": "24.24.0",
+    "next": "16.5.3",
+    "chromium": "156.0.8078.159",
+    "playwright": "1.66.1",
+    "firefoxESR": "153.9",
+    "firefoxDriverPlaywright": "1.58.2",
+    "webKit": "WebKitGTK MiniBrowser with WebDriver"
+  },
+  "candidate": {
+    "origin": "https://oddsflock.invalid",
+    "files": 39,
+    "bytes": 1615034,
+    "gzip": 623330,
+    "sha256": {
+      "dist/release.json": "a588877021ac82da411dc110b72057882078135fd4d560ae5ccbc2d96f4bb356",
+      "dist/server/index.js": "d1619cf813ef655f4229f16e307c25fe5bf6543c76e6311a42494f0596795d2f",
+      "dist/drizzle/0006_reconciliation.sql": "976aae897637a7bf4d459c6261af508a7fa65f02427f87d0cf2823fc8250d7c0"
+    }
+  },
+  "suites": {
+    "isolatedCheck": {
+      "pass": 116,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "elapsedMs": 7911.28577
+    },
+    "composeCheckWithSecretCA": {
+      "pass": 116,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "elapsedMs": 12102.32661
+    },
+    "worker": {
+      "pass": 4,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "elapsedMs": 5401.607396
+    },
+    "workerdD1": {
+      "pass": 2,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "elapsedMs": 4317.293061
+    },
+    "upgradeAndVpsChromium": {
+      "pass": 2,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "elapsedMs": 6481.716779
+    },
+    "vpsFirefox": {
+      "pass": 1,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "elapsedMs": 12963.094099
+    },
+    "auditNonBrowser": {
+      "pass": 87,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "elapsedMs": 74562.388339
+    },
+    "auditChromium": {
+      "pass": 11,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "elapsedMs": 43549.322635
+    },
+    "auditFirefox": {
+      "pass": 4,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "elapsedMs": 53352.691964
+    }
+  },
+  "browser": {
+    "devChromium": {
+      "pass": 2,
+      "elapsedSeconds": 22.1,
+      "elapsedReported": "22.1s"
+    },
+    "nextChromium": {
+      "pass": 12,
+      "elapsedSeconds": 49.5,
+      "elapsedReported": "49.5s"
+    },
+    "nextFirefox": {
+      "pass": 12,
+      "elapsedSeconds": 72.0,
+      "elapsedReported": "1.2m"
+    }
+  },
+  "webKitSmoke": {
+    "engine": "MiniBrowser",
+    "version": "2.50.6",
+    "sizes": [
+      1200,
+      447
+    ],
+    "zone": "Asia/Shanghai",
+    "signals": 1,
+    "unexpected": 0,
+    "synthetic": true,
+    "scope": "guest,reference,verified,detail,positions,history,favorite,simulation,pause,reload,theme,8 switches"
+  },
+  "cli": {
+    "synthetic": true,
+    "artifacts": 31,
+    "reviewRequired": true,
+    "denominator": "100000000",
+    "economic": "50000000",
+    "repeatable": true,
+    "operationRows": 1,
+    "signals": 1,
+    "singleMemberBoardRefused": true,
+    "incidentRefused": true,
+    "networkJobs": 0
+  },
+  "backup": {
+    "synthetic": true,
+    "accounts": {
+      "liveWAL": true,
+      "beforeAndAfter": true,
+      "upgrade": "0005 to 0006",
+      "restored": true,
+      "paperUnchanged": true,
+      "tombstoneSurvivesRestart": true
+    },
+    "evidence": {
+      "liveWAL": true,
+      "rawPreserved": true,
+      "immutable": true,
+      "leaseFenced": true
+    },
+    "wrongDatabaseRejected": true,
+    "symlinksRejected": true,
+    "tamperRejected": true
+  },
+  "cadence": {
+    "gaps": [
+      1,
+      60,
+      89,
+      90,
+      91
+    ],
+    "intervals": [
+      0,
+      60,
+      120,
+      239,
+      240,
+      241,
+      600,
+      3600,
+      36000
+    ],
+    "total": 180,
+    "incorrect": 0
+  },
+  "walCutpoints": [
+    {
+      "stage": "claim",
+      "walBytes": 267832,
+      "initial": {
+        "revision": 1,
+        "lease": 1800000090,
+        "buys": 1,
+        "cash": 975
+      },
+      "before": {
+        "revision": 1,
+        "lease": 1800000090,
+        "buys": 1,
+        "cash": 975
+      },
+      "recovered": {
+        "revision": 2,
+        "lease": 0,
+        "buys": 2,
+        "cash": 950
+      },
+      "final": {
+        "revision": 3,
+        "lease": 0,
+        "buys": 2,
+        "cash": 950
+      }
+    },
+    {
+      "stage": "portfolio",
+      "walBytes": 267832,
+      "initial": {
+        "revision": 1,
+        "lease": 1800000090,
+        "buys": 1,
+        "cash": 975
+      },
+      "before": {
+        "revision": 1,
+        "lease": 1800000090,
+        "buys": 1,
+        "cash": 975
+      },
+      "recovered": {
+        "revision": 2,
+        "lease": 0,
+        "buys": 2,
+        "cash": 950
+      },
+      "final": {
+        "revision": 3,
+        "lease": 0,
+        "buys": 2,
+        "cash": 950
+      }
+    },
+    {
+      "stage": "history",
+      "walBytes": 267832,
+      "initial": {
+        "revision": 1,
+        "lease": 1800000090,
+        "buys": 1,
+        "cash": 975
+      },
+      "before": {
+        "revision": 1,
+        "lease": 1800000090,
+        "buys": 1,
+        "cash": 975
+      },
+      "recovered": {
+        "revision": 2,
+        "lease": 0,
+        "buys": 2,
+        "cash": 950
+      },
+      "final": {
+        "revision": 3,
+        "lease": 0,
+        "buys": 2,
+        "cash": 950
+      }
+    },
+    {
+      "stage": "commit",
+      "walBytes": 288432,
+      "initial": {
+        "revision": 2,
+        "lease": 0,
+        "buys": 2,
+        "cash": 950
+      },
+      "before": {
+        "revision": 3,
+        "lease": 0,
+        "buys": 2,
+        "cash": 950
+      },
+      "recovered": {
+        "revision": 3,
+        "lease": 0,
+        "buys": 2,
+        "cash": 950
+      },
+      "final": {
+        "revision": 4,
+        "lease": 0,
+        "buys": 2,
+        "cash": 950
+      }
+    }
+  ],
+  "accountTransfer": {
+    "copied": [
+      2,
+      2,
+      2
+    ],
+    "excludedTables": 3,
+    "oldCookiesRejected": 2,
+    "recovered": 2,
+    "historyAfter": 3,
+    "integrity": "ok"
+  },
+  "blocked": {
+    "standardComposeCheck": "npm TLS untrusted chain, alternate passed with CA as BuildKit secret",
+    "standardComposeQA": "npm TLS then browser CDN 403 with CA",
+    "bundledBrowserSuites": "not fully runnable",
+    "audit:xtx": 2,
+    "check:wallet-release": 1,
+    "incidents": [
+      "AUTH-01",
+      "AUTH-02"
+    ],
+    "officialOrigin": "not tested",
+    "liveDataReconciliation": "insufficient evidence",
+    "productionDatabase": "untouched"
+  },
+  "unitBreakdown": {
+    "reconciliation": 74,
+    "other": 42
+  },
+  "isolatedReapplication": {
+    "passed": 116,
+    "explorerMatches": true,
+    "incidentExit": 2,
+    "cliCompared": true,
+    "baseTrackedFiles": 178,
+    "changedFiles": 127
+  },
+  "notRunWithPlaywright": {
+    "webkitE2E": 12,
+    "webkitVPS": 1,
+    "webkitBrowserAudit": 4,
+    "reason": "browser distribution unavailable, supplementary WebKitGTK smoke only"
+  },
+  "firstAuditAttempt": {
+    "logType": "audit:initial",
+    "tests": 102,
+    "passed": 93,
+    "failed": 9,
+    "failureCategories": {
+      "browserStartup": 8,
+      "accountSwitchTimeout": 1
+    },
+    "note": "structural counts predate A18 and D4 and other new cases"
+  },
+  "sourceReferences": {
+    "repositories": 11,
+    "upstreamFiles": 37,
+    "candidateContracts": 26,
+    "confirmedInWindow": 0,
+    "circle": "1.17.7",
+    "sha256Manifest": "f546aa091e47d36d8a7bdd5faf6c10a4e405b2297bb38264d75915a440cf6d88"
+  },
+  "evidenceDayUTC": "2026-12-28",
+  "safetyScan": {
+    "scope": "Known wallet entry identifiers, source and built JS/TS only",
+    "terms": [
+      "eth_requestAccounts",
+      "personal_sign",
+      "eth_sendTransaction",
+      "window.ethereum",
+      "wallet_switchEthereumChain",
+      "eth_signTypedData",
+      "requestPermissions",
+      "ethereum",
+      "wallet_addEthereumChain",
+      "walletconnect",
+      "wagmi",
+      "viem",
+      "permit2"
+    ],
+    "groups": {
+      "dist/server": {
+        "files": 1,
+        "hits": 0
+      },
+      "out": {
+        "files": 19,
+        "hits": 0
+      },
+      "src": {
+        "files": 62,
+        "hits": 0
+      },
+      "worker": {
+        "files": 1,
+        "hits": 0
+      },
+      "scripts": {
+        "files": 27,
+        "hits": 0
+      }
+    },
+    "migrationDigest": {
+      "0000_wallet.sql": "58d6ecbea62ff78d94d40e5cd99cd0ae2d9b217aa210535c074cb2a5dfa878ad",
+      "0001_observations.sql": "11f45e3711fb0749507f10562304c31bc9786dd80a21a93504a4188004dc3bc4",
+      "0002_agent_forecasts.sql": "5f66211fec9b88aa8f0e7a76e9e9384c8b983b7f2af850a261786d3a0602d1a0",
+      "0003_discovery_cache.sql": "953c3d2cb6cbabaa7e2817e60a1b7e912cd1d3532e07ea44e4c888a979100c34",
+      "0004_paper_accounts.sql": "f66e6defcc24da1aa1a23e999f897fd93f6f472bea4d7515c459cbe9d79643a9",
+      "0005_email_login.sql": "01a1079e4b76781baa3b435af6e60e014c58e667a59ffdaf67257bd840c2f4e3",
+      "0006_reconciliation.sql": "976aae897637a7bf4d459c6261af508a7fa65f02427f87d0cf2823fc8250d7c0"
+    },
+    "worker": "d1619cf813ef655f4229f16e307c25fe5bf6543c76e6311a42494f0596795d2f"
+  },
+  "verifiedRotation": {
+    "synthetic": true,
+    "signal": "orders-v1",
+    "owners": 100,
+    "sourceOrders": 40,
+    "virtualMinutes": 130,
+    "concurrentTicks": 2,
+    "restarts": 2,
+    "checkpoints": 13000,
+    "commits": 1320,
+    "warnings": 30,
+    "peakLag": 1140,
+    "books": 1300,
+    "unexpected": 0,
+    "history": 4000,
+    "each": {
+      "cash": 960,
+      "cost": 40,
+      "shares": 80
+    },
+    "integrity": "ok"
+  },
+  "wallClockScope": "Pre-final legacy paper strategy on separate isolated build, 100 simulated accounts. No orders-v1. No external calls.",
+  "wallClock": [
+    {
+      "start": "2026-12-28T18:07:29.195Z",
+      "minutes": 1,
+      "users": 100,
+      "expectedEnd": "2026-12-28T18:08:29.195Z"
+    },
+    {
+      "final": true,
+      "checks": 3,
+      "worstLag": 71,
+      "at": "2026-12-28T18:08:31.740Z",
+      "elapsedSec": 63,
+      "messages": 2,
+      "activityReads": 20,
+      "books": 20,
+      "accounts": 100,
+      "minRev": 0,
+      "maxRev": 1,
+      "commits": 20,
+      "history": 20,
+      "mismatches": 0,
+      "failed": 0,
+      "leased": 0,
+      "maxLag": 73,
+      "dbBytes": 237568,
+      "walBytes": 642752,
+      "minRss": 96899072,
+      "maxRss": 103018496,
+      "rss": 96899072,
+      "maxGapMs": 59994,
+      "unexpected": 0,
+      "stderr": 0
+    },
+    {
+      "result": "pass",
+      "integrity": "ok",
+      "foreignKeyErrors": 0
+    },
+    {
+      "start": "2026-12-28T18:08:32.136Z",
+      "minutes": 31,
+      "users": 100,
+      "expectedEnd": "2026-12-28T18:39:32.136Z"
+    },
+    {
+      "final": true,
+      "checks": 63,
+      "worstLag": 599,
+      "at": "2026-12-28T18:39:34.690Z",
+      "elapsedSec": 1863,
+      "messages": 32,
+      "activityReads": 320,
+      "books": 320,
+      "accounts": 100,
+      "minRev": 3,
+      "maxRev": 4,
+      "commits": 320,
+      "history": 320,
+      "mismatches": 0,
+      "failed": 0,
+      "leased": 0,
+      "maxLag": 541,
+      "dbBytes": 532480,
+      "walBytes": 4140632,
+      "minRss": 95907840,
+      "maxRss": 103002112,
+      "rss": 98938880,
+      "maxGapMs": 60361,
+      "unexpected": 0,
+      "stderr": 0
+    },
+    {
+      "result": "pass",
+      "integrity": "ok",
+      "foreignKeyErrors": 0
+    }
+  ],
+  "finalWallClock": [
+    {
+      "start": "2026-12-28T18:39:45.661Z",
+      "minutes": 3,
+      "users": 100,
+      "expectedEnd": "2026-12-28T18:42:45.661Z"
+    },
+    {
+      "at": "2026-12-28T18:39:49.676Z",
+      "elapsedSec": 4,
+      "messages": 1,
+      "activityReads": 10,
+      "books": 10,
+      "accounts": 100,
+      "minRev": 0,
+      "maxRev": 1,
+      "commits": 10,
+      "history": 10,
+      "mismatches": 0,
+      "failed": 0,
+      "leased": 0,
+      "maxLag": 15,
+      "dbBytes": 241664,
+      "walBytes": 329632,
+      "minRss": 101752832,
+      "maxRss": 101752832,
+      "rss": 101752832,
+      "maxGapMs": 0,
+      "unexpected": 0,
+      "stderr": 0
+    },
+    {
+      "final": true,
+      "checks": 7,
+      "worstLag": 191,
+      "at": "2026-12-28T18:42:48.221Z",
+      "elapsedSec": 183,
+      "messages": 4,
+      "activityReads": 40,
+      "books": 40,
+      "accounts": 100,
+      "minRev": 0,
+      "maxRev": 1,
+      "commits": 40,
+      "history": 40,
+      "mismatches": 0,
+      "failed": 0,
+      "leased": 0,
+      "maxLag": 194,
+      "dbBytes": 241664,
+      "walBytes": 1314312,
+      "minRss": 95682560,
+      "maxRss": 101752832,
+      "rss": 96468992,
+      "maxGapMs": 60060,
+      "unexpected": 0,
+      "stderr": 0
+    },
+    {
+      "result": "pass",
+      "integrity": "ok",
+      "foreignKeyErrors": 0
+    }
+  ]
+}

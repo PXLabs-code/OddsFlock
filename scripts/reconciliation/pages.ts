@@ -1,0 +1,225 @@
+import { createHash } from 'node:crypto'
+import {
+  address,
+  atoms,
+  canonical,
+  decimal,
+  hash,
+  integer,
+  requireFact,
+  SCALE,
+} from '@/features/reconciliation/amount'
+import { isToken, type BuyObservation } from '@/features/reconciliation/model'
+import { observationKey } from '@/features/reconciliation/transactions'
+
+export const digest = (text: string | Uint8Array) => createHash('sha256').update(text).digest('hex')
+export type Window = { wallet: string; start: number; end: number }
+export type Direction = 'ASC' | 'DESC'
+export type Page = { cursor: string | null; raw: string; ref: string }
+export function validateWindow(w: Window) {
+  address(w.wallet)
+  integer(w.start)
+  integer(w.end, w.start + 1)
+}
+// JSON.parse by itself lets the last member silently replace an earlier
+// amount, cursor, or wallet. In a syntactically valid document the number of
+// colons outside strings equals the number of object members. Compare it
+// with the reviver count after parsing, including escaped key aliases.
+function decodeJson(body: string, numericTokens: boolean): unknown {
+  let members = -1 // the reviver is called once for a wrapper around the root
+  const result = JSON.parse(
+    body,
+    function (this: unknown, _key: string, value: unknown, ctx?: { source?: string }) {
+      if (!Array.isArray(this)) members++
+      if (typeof value !== 'number') return value
+      requireFact(ctx?.source, 'LOSSLESS_PARSER_REQUIRED')
+      if (numericTokens) return ctx.source
+      // Local manifests use integers for indices, times and heights. Financial
+      // values must remain canonical decimal strings and never pass through JS.
+      requireFact(Number.isSafeInteger(value) && ctx.source === String(value), 'MANIFEST_INTEGER')
+      return value
+    },
+  )
+  let quoted = false
+  for (let i = 0; i < body.length; i++) {
+    const ch = body.charCodeAt(i)
+    if (ch === 34) quoted = !quoted
+    else if (quoted && ch === 92) i++
+    else if (!quoted && ch === 58) members--
+  }
+  requireFact(members === 0, 'DUPLICATE_JSON_KEY')
+  return result
+}
+export const lossless = (body: string) => decodeJson(body, true)
+export const manifestJson = (body: string) => decodeJson(body, false)
+export function object(v: unknown) {
+  requireFact(v && typeof v === 'object' && !Array.isArray(v), 'OBJECT_REQUIRED')
+  return v as Record<string, unknown>
+}
+export function field(v: unknown) {
+  requireFact(typeof v === 'string' && v.length > 0 && v.length <= 4096, 'FIELD_CHANGE')
+  return v
+}
+export function natural(v: unknown) {
+  const value = field(v)
+  requireFact(/^(0|[1-9]\d{0,15})$/.test(value), 'INTEGER_FIELD')
+  return integer(Number(value))
+}
+export function decodePage(raw: string, w: Window, limit = 500, side?: 'BUY' | 'SELL') {
+  validateWindow(w)
+  const body = object(lossless(raw)),
+    page = object(body.pagination)
+  const next = page.next_cursor === null ? null : field(page.next_cursor)
+  const max = page.limit === undefined ? limit : natural(page.limit)
+  requireFact(
+    Array.isArray(body.data) &&
+      body.data.length <= max &&
+      max > 0 &&
+      max <= limit &&
+      page.has_more === !!next &&
+      (!next || body.data.length > 0),
+    'PAGE_SHAPE',
+  )
+  const rows = body.data.map((v): BuyObservation => {
+    const r = object(v)
+    const at = natural(r.timestamp)
+    const token = field(r.token_id)
+    const tx = hash(field(r.transaction_hash).toLowerCase())
+    const condition = hash(field(r.condition_id).toLowerCase())
+    const quantity = decimal(field(r.size)),
+      price = decimal(field(r.price))
+    const amount = r.usdc_size == null ? null : decimal(field(r.usdc_size))
+    requireFact(
+      address(field(r.proxy_wallet).toLowerCase()) === w.wallet &&
+        r.type === 'TRADE' &&
+        (r.side === 'BUY' || r.side === 'SELL') &&
+        (!side || r.side === side) &&
+        isToken(token) &&
+        atoms(token, false) > 0n &&
+        quantity > 0n &&
+        price >= 0n &&
+        price <= SCALE &&
+        (amount === null || amount >= 0n),
+      'ACTIVITY_SCHEMA',
+    )
+    requireFact(at > w.start && at <= w.end, 'OUT_OF_PERIOD')
+    return {
+      tx,
+      token,
+      condition,
+      at,
+      side: r.side,
+      quantity: String(quantity),
+      price: String(price),
+      amount: amount === null ? null : String(amount),
+    }
+  })
+  return { rows, next }
+}
+
+export function walk(pages: Page[], w: Window, direction: Direction, limit = 500, side?: 'BUY' | 'SELL') {
+  let next: string | null = null,
+    previous = direction === 'ASC' ? w.start : w.end,
+    done = false,
+    retries = 0
+  const seen = new Map<string | null, string>()
+  const rows: BuyObservation[] = []
+  const refs: string[] = []
+  const locations: { ref: string; index: number }[] = []
+  for (const page of pages) {
+    requireFact(page.ref, 'PAGE_SOURCE')
+    const checksum = digest(page.raw)
+    if (seen.has(page.cursor)) {
+      requireFact(seen.get(page.cursor) === checksum, 'CHANGED_PAGE')
+      retries++
+      continue
+    }
+    requireFact(!done && page.cursor === next, 'CURSOR_GAP')
+    seen.set(page.cursor, checksum)
+    const result = decodePage(page.raw, w, limit, side)
+    next = result.next
+    requireFact(!next || !seen.has(next), 'CURSOR_CYCLE')
+    requireFact(result.rows.length || seen.size === 1, 'EMPTY_TAIL')
+    for (const [index, row] of result.rows.entries()) {
+      requireFact(direction === 'ASC' ? row.at >= previous : row.at <= previous, 'DIRECTION_VIOLATION')
+      previous = row.at
+      rows.push(row)
+      locations.push({ ref: page.ref, index })
+    }
+    refs.push(page.ref)
+    done = next === null
+  }
+  requireFact(done, 'PAGE_TRUNCATED')
+  return { rows, locations, retries, refs }
+}
+export function comparePages(desc: Page[], asc: Page[], w: Window, limit = 500, side?: 'BUY' | 'SELL') {
+  const left = walk(desc, w, 'DESC', limit, side),
+    right = walk(asc, w, 'ASC', limit, side)
+  const counts = new Map<string, number>()
+  for (const row of left.rows) {
+    const id = observationKey(row)
+    counts.set(id, (counts.get(id) ?? 0) + 1)
+  }
+  const collisions = [...counts].filter(([, n]) => n > 1).map(([key, count]) => ({ key, count }))
+  for (const row of right.rows) {
+    const id = observationKey(row)
+    const n = counts.get(id)
+    requireFact(n, 'PAGE_MISMATCH')
+    if (n === 1) counts.delete(id)
+    else counts.set(id, n - 1)
+  }
+  requireFact(!counts.size, 'PAGE_MISMATCH')
+  return {
+    rows: left.rows,
+    locations: left.locations,
+    retries: left.retries + right.retries,
+    collisions,
+    refs: [...left.refs, ...right.refs],
+    enumeration: digest(canonical(left.rows.map(observationKey).sort())),
+  }
+}
+
+// This is a counterfactual of the legacy map. It cannot identify which
+// observations were fills, retries or overlapping upstream pages.
+export function legacyImpact(rows: BuyObservation[]) {
+  const keys = new Map<string, { token: string; count: number; lost: bigint }>()
+  let raw = 0n,
+    retained = 0n,
+    unknown = 0,
+    buyCount = 0
+  const totalByToken = new Map<string, number>()
+  for (const row of rows) {
+    if (row.side !== 'BUY') continue
+    const key = [row.tx, row.token, row.side, row.at, row.quantity, row.price].join('/')
+    const cost = row.amount === null ? null : atoms(row.amount, false)
+    if (cost === null) unknown++
+    buyCount++
+    totalByToken.set(row.token, (totalByToken.get(row.token) ?? 0) + 1)
+    raw += cost ?? 0n
+    const item = keys.get(key)
+    if (item) {
+      item.count++
+      item.lost += cost ?? 0n
+    } else {
+      retained += cost ?? 0n
+      keys.set(key, { token: row.token, count: 1, lost: 0n })
+    }
+  }
+  const groups = [...keys].filter(([, item]) => item.count > 1)
+  const affected = new Set(groups.map(([, r]) => r.token))
+  const lost = buyCount - keys.size
+  const related = [...affected].reduce((sum, k) => sum + totalByToken.get(k)!, 0)
+  return {
+    buyCount,
+    distinctLegacyKeys: keys.size,
+    lost,
+    groups: groups.length,
+    tokens: affected.size,
+    related,
+    legacyFlagged: related - lost,
+    publicNotional: unknown ? null : raw,
+    legacyLostNotional: unknown ? null : raw - retained,
+    missingAmounts: unknown,
+    collisionKeys: groups,
+  }
+}

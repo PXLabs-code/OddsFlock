@@ -151,6 +151,11 @@ export function Unified({ a, home }: { a: Accounts; home: () => void }) {
                   {r.mode === 'fixed' ? '$' + r.value + ' / 笔' : r.value + '% · 上限 $' + r.cap} · 止盈{' '}
                   {r.take ? r.take + '%' : '关闭'} · 止损 {r.stop ? r.stop + '%' : '关闭'}
                 </small>
+                {p.target.source === 'wallet' && (
+                  <small>
+                    {p.signalVersion ? '仅跟随已核验订单' : '原策略 · 公开成交参考，未逐单核验'}
+                  </small>
+                )}
                 {p.warning && <p className="loss">{p.warning}</p>}
               </div>
               <div className="inline">

@@ -114,8 +114,10 @@ export function Portfolio({
       <div className="panel history">
         <Ledger result={result} />
         <p className="hint">
-          本机虚拟账户 ·
-          打开页面时每分钟同步，重新打开时尝试补读。暂停期间不追单。模拟按公开原单价格计算，未计延迟、滑点和额外费用。
+          本机虚拟账户 · 打开页面时每分钟同步，重新打开时尝试补读。暂停期间不追单。
+          {b.signalVersion
+            ? '仅跟随已核验订单，按最新盘口一档深度模拟，未计额外费用。'
+            : '原策略按公开原单价格计算，未逐单核验，未计延迟、滑点和额外费用。'}
         </p>
       </div>
       {confirm && (

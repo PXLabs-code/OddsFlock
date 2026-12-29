@@ -3,7 +3,7 @@ import test from 'node:test'
 import { openStore } from '../../scripts/vps.mjs'
 import { activity, history, intercept, page, user } from './fixtures.mjs'
 
-test('R15: one unavailable candidate cannot mask the published time, stop valid peers forever or enter either ranking', async (t) => {
+test('R15: an unavailable candidate must not replace the last complete ranking, recovery publishes both peers', async (t) => {
   const initial = 20000 * 86400
   let now = initial + 360
   t.mock.method(Date, 'now', () => now * 1000)
@@ -65,13 +65,11 @@ test('R15: one unavailable candidate cannot mask the published time, stop valid 
   const partial = await get()
   assert.equal(failedCalls, 3)
   assert.equal(partial.state, 'stale')
-  assert.equal(partial.partial, true)
-  assert.equal(partial.cutoff, initial + 3600)
-  assert.equal(partial.rows.length, 1)
-  assert.equal(partial.rows[0].rank, 1)
-  assert.equal(partial.rows[0].roiRank, 1)
-  assert.equal(partial.rows[0].pnl, 15)
-  assert.deepEqual(partial.excluded, { 读取未完成: 1 })
+  assert.equal(partial.snapshot, first.snapshot)
+  assert.equal(partial.cutoff, initial)
+  assert.deepEqual(partial.rows, first.rows)
+  assert.deepEqual(partial.excluded, first.excluded)
+  assert.ok(!partial.partial)
   unavailable = false
   now += 61
   const complete = await get()
@@ -80,6 +78,7 @@ test('R15: one unavailable candidate cannot mask the published time, stop valid 
   assert.deepEqual(complete.excluded, {})
   assert.equal(complete.rows[0].pnl, 99)
   assert.equal(complete.rows[1].pnl, 15)
-  assert.equal((await get(partial.snapshot)).rows.length, 1)
+  assert.equal((await get(partial.snapshot)).rows.length, 2)
+  assert.notEqual(complete.snapshot, first.snapshot)
   assert.equal((await get(first.snapshot)).rows[1].pnl, 12)
 })

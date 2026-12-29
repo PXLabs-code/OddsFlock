@@ -1,4 +1,5 @@
 import type { Fill, Page, Target } from '@/types/model'
+import { observations } from './observations'
 
 export type Range = { window: string; end: number }
 export type FetchPage = (cursor: string, prior: string) => Promise<Page>
@@ -15,6 +16,50 @@ export function periodStart({ window, end }: Range) {
     '1y': 365,
   }
   return window === 'all' ? 0 : end - days[window] * 86400
+}
+
+// Track the *dependency* on uncertain lots. A missing cash amount with known
+// quantity affects only its direct matches. Uncertain multiplicity can move
+// the FIFO boundary for every subsequent sale, but can never reopen a lot
+// already consumed, or change the cost of a buy after the final sale.
+function protectAllocation(rows: Fill[], sold: Set<string>) {
+  type Lot = { buy: Fill; left: number; unknownCost: boolean }
+  type Queue = { lots: Lot[]; head: number; uncertain: boolean; lastSale: number }
+  const assets = new Map<string, Queue>()
+  for (const r of rows)
+    if (r.side === 'SELL' && !assets.has(r.token))
+      assets.set(r.token, { lots: [], head: 0, uncertain: false, lastSale: r.at })
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const r = rows[i]
+    if (!sold.has(r.token)) continue
+    const queue = assets.get(r.token)!
+    if (r.at > queue.lastSale) continue
+    if (queue.uncertain) {
+      r.unverified = true
+      continue
+    }
+    if (r.side === 'BUY') {
+      queue.lots.push({ buy: r, left: r.size, unknownCost: !!r.unverified })
+      continue
+    }
+    const missingProceeds = r.unverified
+    let need = r.size
+    while (need > 0 && queue.head < queue.lots.length) {
+      const lot = queue.lots[queue.head]
+      if (r.ambiguous || lot.buy.ambiguous) {
+        queue.uncertain = true
+        r.unverified = true
+        for (let k = queue.head; k < queue.lots.length; k++) queue.lots[k].buy.unverified = true
+        break
+      }
+      if (missingProceeds) lot.buy.unverified = true
+      if (lot.unknownCost) r.unverified = true
+      const matched = Math.min(need, lot.left)
+      lot.left -= matched
+      need -= matched
+      if (!lot.left) queue.head++
+    }
+  }
 }
 
 // A cursor is only meaningful for its original address, range and condition set.
@@ -56,10 +101,9 @@ export async function scanPeriod(
           throw Error('TIME_ORDER')
         before = f.at
         if (prior && !sold.has(f.token)) continue
-        if (seen.has(f.id)) {
-          bad.add(f.token)
-          continue
-        }
+        // Agent IDs already contain a log index. Polymarket rows without
+        // that evidence can collide even within one real transaction.
+        if (source === 'agent' && seen.has(f.id)) throw Error('REPEATED_LOG')
         seen.add(f.id)
         if (!prior) {
           count++
@@ -67,8 +111,13 @@ export async function scanPeriod(
           if (!prices.has(f.token)) prices.set(f.token, f)
         }
         const amount = source === 'wallet' ? f.reportedAmount : f.amount
-        if (!Number.isSafeInteger(amount) || !amount || amount < 0) bad.add(f.token)
-        rows.push({ ...f, amount: amount ?? f.amount, opening: !!prior })
+        const unknown = !Number.isSafeInteger(amount) || !amount || amount < 0
+        rows.push({
+          ...f,
+          ...(unknown && { unverified: true }),
+          amount: amount ?? f.amount,
+          opening: !!prior,
+        })
       }
       if (!p.next) return null
       if (!p.rows.length || cursors.has(p.next)) throw Error('REPEATED_CURSOR')
@@ -95,22 +144,24 @@ export async function scanPeriod(
     }
   }
   // A sale with missing inventory makes the lot allocation ambiguous for its outcome.
+  const all = source === 'wallet' ? observations(rows) : rows
+  protectAllocation(all, sold)
   const balances = new Map<string, number>()
-  for (let i = rows.length - 1; i >= 0; i--) {
-    const r = rows[i]
+  for (let i = all.length - 1; i >= 0; i--) {
+    const r = all[i]
     const balance = (balances.get(r.token) ?? 0) + (r.side === 'BUY' ? r.size : -r.size)
     if (balance < 0 || !Number.isSafeInteger(balance)) bad.add(r.token)
     balances.set(r.token, balance)
   }
   let uncertain = 0
-  for (const r of rows) {
+  for (const r of all) {
     const price = prices.get(r.token)!
     r.mark = price.mark
     r.payout = price.payout
-    if (next || bad.has(r.token)) {
+    if (next || bad.has(r.token) || r.ambiguous || r.unverified) {
       r.unverified = true
       if (!r.opening) uncertain++
     }
   }
-  return { rows, count, next, missing, at, uncertain, incomplete: !!next }
+  return { rows: all, count, next, missing, at, uncertain, incomplete: !!next }
 }

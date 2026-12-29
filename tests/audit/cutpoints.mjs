@@ -24,7 +24,10 @@ globalThis.fetch = async (input) => {
   assert.equal(url.hostname, 'data-api.polymarket.com')
   assert.equal(url.pathname, '/v2/activity')
   if (stopAt === 'claim' && now === epoch) process.exit(81)
-  const trades = [epoch - 10, epoch - 190].filter((at) => at <= now)
+  const start = Number(url.searchParams.get('start'))
+  const end = Number(url.searchParams.get('end'))
+  assert.ok(start >= plan.since && start <= end && end <= now)
+  const trades = [epoch - 10, epoch - 190].filter((at) => at >= start && at <= end)
   return Response.json(page(trades.map((at) => activity(plan.target.address, at))))
 }
 const { default: worker } = await import('../../dist/server/index.js')

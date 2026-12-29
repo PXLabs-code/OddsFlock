@@ -1,5 +1,6 @@
 import { loadBacklog, saveBacklog, maxReplayPages } from '@/features/copy-trading/backlog'
-import { unit, key, type Fill } from '@/types/model'
+import { type Depth, bookTime, side } from './depth'
+import { key, type Fill } from '@/types/model'
 import {
   type Account,
   type Signal,
@@ -17,6 +18,9 @@ import { json } from '@/services/polymarket/source'
 import { toMicro } from '@/lib/metrics'
 import { unique } from '@/features/copy-trading/simulation'
 import { seconds } from '@/services/cache/store'
+import type { Database } from '@/database/store'
+import { load, type Stored } from '@/features/reconciliation/publications'
+import { ticket, validTape, tapeAfter } from '@/features/reconciliation/signals'
 
 async function publicData(url: string, body?: string) {
   const response = await fetch(url, {
@@ -72,32 +76,8 @@ async function inventory(user: string, checkpoint?: Checkpoint) {
   throw Error('INCOMPLETE')
 }
 
-type BookLevel = { price: string; size: string }
-type Depth = { asset_id: string; timestamp: string | number; asks: BookLevel[]; bids: BookLevel[] }
 export { quoteLifetime }
-function bookTime(value: unknown) {
-  if (typeof value !== 'string' && typeof value !== 'number') return null
-  if (!/^\d{10}(\d{3})?$/.test(String(value))) return null
-  const at = Math.floor(Number(value) / (String(value).length === 13 ? 1000 : 1))
-  return fresh(at) ? at : null
-}
 const fresh = (at: number) => at >= seconds() - quoteLifetime && at <= seconds() + 15
-function side(rows: BookLevel[], buy: boolean) {
-  const seen = new Set<number>()
-  const decimal = (v: string) => {
-    if (typeof v !== 'string' || !/^\d+(?:\.\d{1,6}0*)?$/.test(v)) throw Error('BOOK_LEVEL')
-    return toMicro(Number(v))
-  }
-  return rows
-    .map((r) => {
-      const price = decimal(r.price),
-        size = decimal(r.size)
-      if (price <= 0 || price > unit || size <= 0 || seen.has(price)) throw Error('BOOK_LEVEL')
-      seen.add(price)
-      return { price, size }
-    })
-    .sort((a, b) => (buy ? a.price - b.price : b.price - a.price))
-}
 export async function marketQuotes(ids: string[], checkpoint?: Checkpoint) {
   const assets = [...new Set(ids)]
   const result = new Map<string, Quote>()
@@ -115,7 +95,7 @@ export async function marketQuotes(ids: string[], checkpoint?: Checkpoint) {
         if (!r || !batch.includes(r.asset_id) || !Array.isArray(r.asks) || !Array.isArray(r.bids))
           continue
         const observedAt = bookTime(r.timestamp)
-        if (observedAt === null) continue
+        if (observedAt === null || !fresh(observedAt)) continue
         if (observed.has(r.asset_id)) {
           result.delete(r.asset_id)
           continue
@@ -182,7 +162,30 @@ async function admitted(plan: Strategy, recentRows: Fill[], until: number) {
 }
 
 const signalPages = 10
-async function recent(plan: Strategy, checkpoint?: Checkpoint) {
+export type SignalHead = Pick<Stored, 'stream' | 'generation' | 'cutoff' | 'expires' | 'digest'>
+async function recent(
+  plan: Strategy,
+  checkpoint?: Checkpoint,
+  db?: Database,
+  remember?: (head: SignalHead) => void,
+) {
+  if (plan.signalVersion === 'orders-v1') {
+    const wallet = plan.target.address
+    const [wire] = await load(db, [ticket(wallet)], seconds(), validTape)
+    if (wire.status !== 'VERIFIED') throw Error('SIGNALS_PENDING')
+    const rows = tapeAfter(wire.frame, wallet, plan.since, plan.checked, seconds())
+    const { incoming } = await admitted(
+      plan,
+      wire.frame.body.rows.filter((r) => r.at > plan.since && r.at >= plan.checked - overlap).reverse(),
+      wire.frame.cutoff,
+    )
+    plan.checked = wire.frame.cutoff
+    const { stream, generation, cutoff, expires } = wire.frame
+    remember?.({ stream, generation, cutoff, expires, digest: wire.digest })
+    return rows
+      .filter((f) => incoming.has(f.id))
+      .map((fill) => ({ fill, plan, before: fill.sourceBefore }))
+  }
   const tape = await loadBacklog(plan)
   const cutoff = Math.max(plan.since, plan.checked - overlap)
   const list = tape.rows
@@ -213,6 +216,11 @@ async function recent(plan: Strategy, checkpoint?: Checkpoint) {
     }
   }
   if (until < plan.checked) throw Error('CLOCK')
+  if (
+    plan.target.source === 'wallet' &&
+    (list.some((f) => f.ambiguous || f.unverified) || new Set(list.map((f) => f.id)).size !== list.length)
+  )
+    throw Error('AMBIGUOUS')
   const rows = unique(list).filter((f) => f.at > plan.since && f.at >= cutoff && f.at <= until)
   for (const f of rows) {
     if (plan.target.source === 'wallet') f.asset = f.token
@@ -234,8 +242,15 @@ async function recent(plan: Strategy, checkpoint?: Checkpoint) {
   return result
 }
 
-export async function scan(a: Account, manual?: Lot, checkpoint?: Checkpoint) {
+export async function scan(
+  a: Account,
+  manual?: Lot,
+  checkpoint?: Checkpoint,
+  db?: Database,
+  guards?: SignalHead[],
+) {
   const pending = new Map<Strategy, Strategy>()
+  const used = new Map<Strategy, SignalHead>()
   const events: Signal[] = []
   if (!manual) {
     for (const plan of a.plans) {
@@ -243,7 +258,7 @@ export async function scan(a: Account, manual?: Lot, checkpoint?: Checkpoint) {
       await checkpoint?.()
       const next = structuredClone(plan)
       try {
-        const incoming = await recent(next, checkpoint)
+        const incoming = await recent(next, checkpoint, db, (head) => used.set(next, head))
         if (next.backlog) {
           const previous = plan.backlog
           plan.backlog = next.backlog
@@ -258,10 +273,13 @@ export async function scan(a: Account, manual?: Lot, checkpoint?: Checkpoint) {
         pending.set(plan, next)
         for (const e of incoming) events.push({ ...e, plan })
       } catch (error) {
-        plan.warning =
-          error instanceof Error && error.message === 'DENSE'
-            ? '成交过密，已保留同步位置'
-            : '行情暂不可用，稍后重试'
+        plan.warning = plan.signalVersion
+          ? '已核验成交暂不可用，保留同步位置'
+          : error instanceof Error && error.message === 'AMBIGUOUS'
+            ? '成交标识冲突，保留同步位置'
+            : error instanceof Error && error.message === 'DENSE'
+              ? '成交过密，已保留同步位置'
+              : '行情暂不可用，稍后重试'
       }
     }
   }
@@ -280,7 +298,11 @@ export async function scan(a: Account, manual?: Lot, checkpoint?: Checkpoint) {
     if (events.some((e) => e.plan === plan && !book.has(e.fill.asset!))) {
       plan.warning = '盘口暂不可用，稍后重试'
       pending.delete(plan)
-    } else Object.assign(plan, next, { warning: undefined, backlog: undefined })
+    } else {
+      const head = used.get(next)
+      if (head) guards?.push(head)
+      Object.assign(plan, next, { warning: undefined, backlog: undefined })
+    }
   }
   const entries = applyScan(
     a,

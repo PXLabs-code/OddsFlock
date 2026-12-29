@@ -22,6 +22,10 @@
     "test:d1": "node --import tsx --test tests/integration/d1.integration.ts",
     "test:vps": "node --test tests/integration/vps.integration.mjs tests/integration/upgrade.test.mjs",
     "check:wallet-release": "node scripts/check-wallet-release.mjs",
+    "reconcile": "node --import tsx scripts/reconciliation/cli.ts",
+    "audit:xtx": "npm run --silent reconcile -- xtx",
+    "test:reconciliation": "node --import tsx --test tests/unit/reconciliation*.test.ts",
+    "test:reconciliation-scale": "node --import tsx tests/audit/reconciliation-scale.mjs --isolated",
     "test:dev": "playwright test --config=tests/dev.config.ts",
     "qa": "npm run test:dev && npm run build && npm run e2e && npm run build:worker && npm run test:worker && npm run test:d1 && npm run test:vps"
   },

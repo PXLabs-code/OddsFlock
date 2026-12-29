@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, SlidersHorizontal } from 'lucide-react'
 import { type Source, type Row, windows, type Board, key } from '@/types/model'
-import { Identity, StarButton, Gain, Spark, time, name } from '@/components/bits'
+import { Identity, StarButton, RowGain, Spark, time, name } from '@/components/bits'
+import { exactMoney, type Verification } from '@/features/reconciliation/public-view'
 import type { Accounts } from '@/features/dashboard/data'
 
 export type Filters = { min: number; cost: number; positive: boolean }
@@ -13,20 +14,22 @@ function eligible(r: Row) {
 export function filterRows(data: Board | undefined, metric: Metric, filters: Filters, query: string) {
   const q = query.trim().toLowerCase()
   const profit = metric === 'pnl' ? data?.profitRows : undefined
-  const verified = new Map(data?.rows.map((r) => [r.address, r]))
+  const independent = data?.formula === 'ledger-v1'
   const ranked = (profit ?? data?.rows ?? [])
     .filter((r) => (profit ? Number.isFinite(r.pnl) : eligible(r)))
     .sort((x, y) =>
-      metric === 'roi' && x.roiRank !== undefined && y.roiRank !== undefined
-        ? x.roiRank - y.roiRank || x.rank - y.rank
-        : y[metric]! - x[metric]! || x.rank - y.rank,
+      independent
+        ? x.rank - y.rank
+        : metric === 'roi' && x.roiRank !== undefined && y.roiRank !== undefined
+          ? x.roiRank - y.roiRank || x.rank - y.rank
+          : y[metric]! - x[metric]! || x.rank - y.rank,
     )
   return ranked
     .map((r) => ({
       ...r,
-      ...(profit && verified.get(r.address)?.pnl === r.pnl ? verified.get(r.address) : {}),
-      rank:
-        r.roiRank === undefined
+      rank: independent
+        ? r.rank
+        : r.roiRank === undefined
           ? ranked.findIndex((t) => t[metric] === r[metric]) + 1
           : metric === 'roi'
             ? r.roiRank
@@ -42,6 +45,8 @@ export function filterRows(data: Board | undefined, metric: Metric, filters: Fil
 }
 
 type Props = {
+  verification: Verification
+  reference: (on: boolean) => void
   a: Accounts
   data?: Board
   failed?: boolean
@@ -63,6 +68,8 @@ type Props = {
   retry: () => void
 }
 export function Ranking({
+  verification,
+  reference,
   a,
   data,
   failed,
@@ -92,6 +99,18 @@ export function Ranking({
   const loading = data?.refreshing
   const count = Math.ceil(rows.length / 7)
   const active = Object.values(filters).filter(Boolean).length
+  const trusted = data?.formula === 'ledger-v1'
+  const ready = verification.status === 'VERIFIED'
+  const breakdown = trusted && verification.status === 'VERIFIED' ? verification.frame.body : undefined
+  const state = ready
+    ? '独立核算已完成'
+    : verification.status === 'STALE'
+      ? '独立核算已过期' + (verification.cutoff ? ' · ' + time(verification.cutoff) : '')
+      : verification.status === 'INVALID'
+        ? '核算快照未通过校验'
+        : verification.status === 'INCOMPLETE'
+          ? '暂时无法读取核算快照'
+          : '暂无独立核算结果'
   return (
     <section className="panel ranking">
       <div className="controls split">
@@ -116,10 +135,66 @@ export function Ranking({
           </button>
         </div>
       </div>
+      {!agent && (
+        <div className="verification-strip">
+          <div>
+            <b>{trusted ? '可信榜 · 已独立验证' : '官方参考 · 未经独立验证'}</b>
+            <small>
+              {trusted ? '按账户净资产变化扣除外部净流入，包含奖励等收入。' : state + '。'}
+              {roi && '买入成交额收益率以同期公开买入成交额为分母，不能代表本金回报。'}
+            </small>
+          </div>
+          {ready && (
+            <button className="link" onClick={() => reference(trusted)}>
+              {trusted ? '查看官方参考' : '返回可信榜'}
+            </button>
+          )}
+        </div>
+      )}
+      {breakdown && breakdown.completed > (breakdown.counts.VERIFIED ?? 0) && (
+        <details className="unranked-research">
+          <summary>
+            未进入可信榜的核算结果 · {breakdown.completed - (breakdown.counts.VERIFIED ?? 0)} 个
+          </summary>
+          <p>
+            数据不完整 {breakdown.counts.INCOMPLETE ?? 0}，来源冲突 {breakdown.counts.CONFLICT ?? 0}，无效{' '}
+            {breakdown.counts.INVALID ?? 0}，仅官方参考 {breakdown.counts.OFFICIAL_ONLY ?? 0}。
+          </p>
+          {(['BOUNDED', 'ESTIMATED'] as const).map(
+            (status) =>
+              breakdown.counts[status] && (
+                <section key={status}>
+                  <b>
+                    {status === 'BOUNDED' ? '收益范围' : '估算收益'} · {breakdown.counts[status]} 个
+                  </b>
+                  <p>
+                    按地址展示前 20 个，不参与排名或跟单推荐。
+                    {status === 'ESTIMATED'
+                      ? '估算依赖价格假设，不能确认实际盈利。'
+                      : '只列可证明的上下界。'}
+                  </p>
+                  {breakdown.unranked
+                    .filter((r) => r.status === status)
+                    .map((r) => (
+                      <div key={r.wallet}>
+                        <samp>{r.wallet}</samp>
+                        <span>
+                          {r.status === 'BOUNDED'
+                            ? exactMoney(r.low, undefined, 6) + ' 至 ' + exactMoney(r.high, undefined, 6)
+                            : '估算 ' + exactMoney(r.estimate, undefined, 6)}
+                        </span>
+                        <small>缺少独立价格 {r.unpriced} 项</small>
+                      </div>
+                    ))}
+                </section>
+              ),
+          )}
+        </details>
+      )}
       {(open || active > 0) && (
         <div className="filters">
           <label>
-            {agent ? '买入笔数' : '已结束头寸'} ≥{' '}
+            {trusted ? '已核对成交' : agent ? '买入笔数' : '已结束头寸'} ≥{' '}
             <input
               type="number"
               min="0"
@@ -163,7 +238,7 @@ export function Ranking({
         <div className="summary-line split">
           <details>
             <summary>
-              {agent ? 'Olas 收益额前 100' : 'Polymarket'} · 入榜{' '}
+              {trusted ? 'OddsFlock 核算' : agent ? 'Olas 收益额前 100' : 'Polymarket'} · 入榜{' '}
               {roi ? data.rows.length : (data.profitRows?.length ?? data.rows.length)}/
               {data.sample ?? data.total}
               {agent && (
@@ -177,9 +252,19 @@ export function Ranking({
               )}
             </summary>
             <div>
-              {agent
-                ? '来源共 ' + data.total + ' 个 Agent，按入榜样本重排。'
-                : '收益额榜展示平台同期收益额前 100。收益率榜仅在已核验样本中排名，按同一时间窗的公开买入额计算收益率。两种收益额截止时刻可能不同，无法匹配时显示 —。收益率未入榜原因如下。'}
+              {trusted && verification.status === 'VERIFIED' ? (
+                <>
+                  仅列出时间、成本、现金、仓位与估值均已对账的结果。收益率还要求同期公开买入成交额核对通过。资产转移和收入构成见钱包详情。历史表现不构成跟单推荐。
+                  <span>
+                    收益额合格 {verification.frame.body.counts.VERIFIED ?? 0} 个，收益率合格{' '}
+                    {verification.frame.body.rateCount} 个。
+                  </span>
+                </>
+              ) : agent ? (
+                '来源共 ' + data.total + ' 个 Agent，按入榜样本重排。'
+              ) : (
+                '收益额榜展示平台同期收益额前 100。收益率榜使用平台账户曲线，按同一时间窗的公开买入额计算收益率。两种收益额截止时刻可能不同，因此分别展示。收益率未入榜原因如下。'
+              )}
               {Object.entries(data.excluded ?? {}).map(([reason, count]) => (
                 <span key={reason}>
                   {reason} {count}。{' '}
@@ -200,7 +285,7 @@ export function Ranking({
                 : data.stale
                   ? '数据延迟 · '
                   : ''}
-            {!roi && data.profitRows
+            {!trusted && !roi && data.profitRows
               ? '平台采集截至 ' + time(data.at)
               : '截至 ' + time(data.cutoff ?? data.at)}{' '}
             本地时间
@@ -212,8 +297,8 @@ export function Ranking({
         <span>{agent ? 'Agent' : '钱包'}</span>
         <span className="link">{roi ? rate : amount} ↓</span>
         <span>{roi ? amount : rate}</span>
-        <span>{agent ? '买入笔数' : '盈利占比'}</span>
-        <span>{agent ? '准确率' : roi ? '已结束' : '收益走势'}</span>
+        <span>{trusted ? '成交笔数' : agent ? '买入笔数' : '盈利占比'}</span>
+        <span>{trusted ? '纯交易收益' : agent ? '准确率' : roi ? '已结束' : '收益走势'}</span>
         <span>操作</span>
       </div>
       {!data && !failed && (
@@ -246,8 +331,8 @@ export function Ranking({
       )}
       {rows.slice((page - 1) * 7, page * 7).map((r) => {
         const active = selected && key(r) === key(selected)
-        const gain = <Gain value={r.pnl} />
-        const percent = r.roi === null ? <small>—</small> : <Gain value={r.roi} rate />
+        const gain = <RowGain row={r} />
+        const percent = r.roi === null ? <small>—</small> : <RowGain row={r} rate />
         const accuracy = r.accuracy === null ? <small>—</small> : (r.accuracy * 100).toFixed(2) + '%'
         return (
           <div
@@ -267,9 +352,19 @@ export function Ranking({
             </div>
             <div>{roi ? percent : gain}</div>
             <div>{roi ? gain : percent}</div>
-            <span>{agent ? r.count : accuracy}</span>
+            <span>{trusted || agent ? r.count : accuracy}</span>
             <div>
-              {agent ? accuracy : roi ? r.count : r.trend.length ? <Spark values={r.trend} /> : '—'}
+              {r.audit ? (
+                exactMoney(r.audit.trading)
+              ) : agent ? (
+                accuracy
+              ) : roi ? (
+                r.count
+              ) : r.trend.length ? (
+                <Spark values={r.trend} />
+              ) : (
+                '—'
+              )}
             </div>
             <div className="rank-actions">
               <button className="link" onClick={() => detail(r)} aria-label={'操作详细 ' + name(r)}>

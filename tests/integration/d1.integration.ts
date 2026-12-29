@@ -15,6 +15,10 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import type { Database } from '@/database/store'
+import { publishOrder } from '../unit/reconciliation-orders'
+import { syntheticFrame } from '../unit/reconciliation-boards'
+import { publish } from '@/features/reconciliation/publications'
+import { validRankings } from '@/features/reconciliation/ranking'
 
 export async function localWorkerSource(origin: string) {
   assert(new URL(origin).hostname === '127.0.0.1')
@@ -132,6 +136,17 @@ test('public discovery works inside workerd, keeps credentials local and refuses
     })
   const db = await mf.getD1Database('DB')
   await migrate(db)
+  const current = Math.floor(Date.now() / 1000)
+  const verified = syntheticFrame('month', current - 5)
+  await publish(db, verified, validRankings, current)
+  const check = await mf.dispatchFetch(origin + '/api/v4/discover/?action=verification', {
+    headers: { 'X-OddsFlock': 'discover' },
+  })
+  const projections = (await check.json()) as { status: string; frame?: typeof verified }[]
+  assert.equal(projections[2].status, 'VERIFIED')
+  assert.deepEqual(projections[2].frame, verified)
+  assert.equal(projections[0].status, 'PENDING')
+  assert.deepEqual(hosts, [])
   async function ready(source: string, period: string) {
     for (let i = 0; i < 120; i++) {
       const r = await read(source, period)
@@ -330,6 +345,8 @@ test('cloud registration, account isolation, atomic strategies and scheduled sim
   // Simulate the passage of time without leaving a browser or account page open.
   const stored = await db.prepare('SELECT portfolio FROM paper_accounts').first<{ portfolio: string }>()
   const state = JSON.parse(stored!.portfolio)
+  assert.equal(state.plans[0].signalVersion, 'orders-v1')
+  await publishOrder(db, user, Math.floor(Date.now() / 1000), '12')
   state.plans[0].since -= 10
   state.plans[0].checked -= 10
   await db.prepare('UPDATE paper_accounts SET due=1,portfolio=?').bind(JSON.stringify(state)).all()

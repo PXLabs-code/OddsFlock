@@ -11,7 +11,7 @@ import {
 } from '@/features/copy-trading/engine'
 import { toMicro } from '@/lib/metrics'
 import { seconds } from '@/services/cache/store'
-import { scan, quoteLifetime } from '@/features/copy-trading/execution'
+import { scan, quoteLifetime, type SignalHead } from '@/features/copy-trading/execution'
 
 type Stored = { owner: string; revision: number; portfolio: string; failures: number; lease: number }
 const encoder = new TextEncoder()
@@ -82,7 +82,32 @@ function historyChunks(lines: RecordLine[]) {
   return groups
 }
 
-async function store(db: Database, row: Stored, a: Account, entries: RecordLine[], session?: Session) {
+// Validate every consumed order stream in the account UPDATE itself. Even a
+// generation with no new orders may advance a cursor. Guard that advance as
+// strictly as a trade, including while waiting on an independent book.
+// One JSON argument keeps the maximum 20-plan case below D1's bind limit.
+const currentSignals = ` AND NOT EXISTS (
+  SELECT 1 FROM json_each(?) AS g
+  WHERE NOT EXISTS (
+    SELECT 1 FROM pnl_publications AS p
+    WHERE p.stream=json_extract(g.value,'$.stream')
+      AND p.generation=json_extract(g.value,'$.generation')
+      AND p.digest=json_extract(g.value,'$.digest')
+      AND p.cutoff=json_extract(g.value,'$.cutoff')
+      AND p.expires=json_extract(g.value,'$.expires')
+      AND p.revoked IS NULL AND p.expires>max(?,unixepoch())
+      AND NOT EXISTS (SELECT 1 FROM pnl_publications AS later
+        WHERE later.stream=p.stream AND later.generation>p.generation)
+  )
+)`
+async function store(
+  db: Database,
+  row: Stored,
+  a: Account,
+  entries: RecordLine[],
+  session?: Session,
+  guards: SignalHead[] = [],
+) {
   assertLedger(a)
   const id = crypto.randomUUID(),
     now = seconds()
@@ -95,6 +120,7 @@ async function store(db: Database, row: Stored, a: Account, entries: RecordLine[
         `UPDATE paper_accounts SET portfolio=?,revision=revision+1,batch_id=?,due=?,lease=0,failures=0
          WHERE owner=? AND revision=?` +
           (session ? ' AND ' + activeSession : ' AND lease=? AND lease>?') +
+          (guards.length ? currentSignals : '') +
           ' RETURNING revision',
       )
       .bind(
@@ -104,6 +130,7 @@ async function store(db: Database, row: Stored, a: Account, entries: RecordLine[
         row.owner,
         row.revision,
         ...(session ? credentials(session) : [row.lease, now]),
+        ...(guards.length ? [JSON.stringify(guards), now] : []),
       ),
   ]
   for (const lines of historyChunks(entries))
@@ -168,9 +195,11 @@ async function scanDue(db: Database) {
       try {
         const a: Account = JSON.parse(row.portfolio)
         assertLedger(a)
-        const entries = await scan(a, undefined, renew)
+        const guards: SignalHead[] = []
+        const entries = await scan(a, undefined, renew, db, guards)
         await renew()
-        const committed = await store(db, row, a, entries)
+        const committed = await store(db, row, a, entries, undefined, guards)
+        if (!committed && guards.length) throw Error('SIGNAL_OR_ACCOUNT_CHANGED')
         if (committed && a.plans.some((p) => p.warning)) delayed++
       } catch {
         const released = await db
@@ -321,6 +350,7 @@ export async function accountApi(request: Request, env: AccountEnv, site: string
         if (a.plans.some((p) => key(p.target) === key(t))) return error('已跟随该账户')
         if (a.plans.length >= 20) return error('当前最多可跟随 20 个账户')
         a.plans.push({
+          ...(t.source === 'wallet' && { signalVersion: 'orders-v1' as const }),
           target: { name: t.name, address: t.address, source: t.source },
           since: at,
           checked: at,

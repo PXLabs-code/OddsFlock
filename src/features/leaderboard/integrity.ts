@@ -147,6 +147,7 @@ export async function validSnapshot(board: Board, source: Source, window: string
         (r, i) =>
           !r ||
           r.source !== 'wallet' ||
+          r.audit !== undefined ||
           typeof r.name !== 'string' ||
           typeof r.address !== 'string' ||
           !/^0x[0-9a-f]{40}$/.test(r.address) ||
@@ -178,6 +179,7 @@ export async function validSnapshot(board: Board, source: Source, window: string
   for (const r of body.rows) {
     if (
       !r ||
+      r.audit !== undefined ||
       !verified(body, r) ||
       seen.has(r.address) ||
       typeof r.address !== 'string' ||

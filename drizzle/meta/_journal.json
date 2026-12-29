@@ -43,6 +43,13 @@
       "when": 1798440000000,
       "tag": "0005_email_login",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798473600000,
+      "tag": "0006_reconciliation",
+      "breakpoints": true
     }
   ]
 }

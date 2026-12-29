@@ -1,13 +1,17 @@
 // Run the packaged Worker against workerd + disposable D1. Same loopback origin
 // substitution as tests/integration/d1.integration.ts, with no live bindings.
 import assert from 'node:assert/strict'
+import { publishOrder } from '../unit/reconciliation-orders.ts'
+import { syntheticFrame } from '../unit/reconciliation-boards.ts'
+import { load, publish, revoke } from '../../src/features/reconciliation/publications.ts'
+import { periods, streamFor, validRankings } from '../../src/features/reconciliation/ranking.ts'
 import test from 'node:test'
 import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { key } from '../../src/types/model.ts'
-import { target, rules, page, activity, depth, historyFeed } from './fixtures.mjs'
+import { account, strategy, target, rules, page, activity, depth, historyFeed } from './fixtures.mjs'
 
 async function fixture(t, feed) {
   const base = process.env.PX_D1_TOOLS
@@ -108,6 +112,8 @@ test('D1: two registered owners, repeated clocks, isolated fills, restart of a p
   assert.equal(records.length, 2)
   for (const row of records) {
     const saved = JSON.parse(row.portfolio)
+    assert.equal(saved.plans[0].signalVersion, 'orders-v1')
+    await publishOrder(db, saved.plans[0].target.address, at)
     saved.plans[0].since = saved.plans[0].checked = at - 120
     await db
       .prepare('UPDATE paper_accounts SET portfolio=?,due=1 WHERE owner=?')
@@ -181,6 +187,9 @@ test('D2: workerd stores compressed staging privately, resumes at page 11 and co
   const get = async () =>
     JSON.parse((await db.prepare('SELECT portfolio FROM paper_accounts').first()).portfolio)
   const saved = await get()
+  // Restored pre-migration plan. New orders use the verified feed tested in D1.
+  assert.equal(saved.plans[0].signalVersion, 'orders-v1')
+  delete saved.plans[0].signalVersion
   saved.plans[0].rules.sync = false
   saved.plans[0].checked = saved.plans[0].since = at - 1800
   await db.prepare('UPDATE paper_accounts SET portfolio=?').bind(JSON.stringify(saved)).run()
@@ -220,6 +229,9 @@ test('D3: D1 history splits by UTF-8 bytes and returns only the 150 newest lines
   const owner = await login(7)
   const saved = JSON.parse((await db.prepare('SELECT portfolio FROM paper_accounts').first()).portfolio)
   const p = saved.plans[0]
+  // Exercise existing, unmigrated high-frequency plan history and byte limits.
+  assert.equal(p.signalVersion, 'orders-v1')
+  delete p.signalVersion
   p.rules.value = 1
   p.checked = p.since = at - 36000
   await db.prepare('UPDATE paper_accounts SET portfolio=?,due=1').bind(JSON.stringify(saved)).run()
@@ -246,4 +258,159 @@ test('D3: D1 history splits by UTF-8 bytes and returns only the 150 newest lines
     ),
   )
   assert.equal(forwarded(), 0)
+})
+
+test(
+  'D1: all twenty order heads are pinned through commit and replay exactly once after revocation',
+  { timeout: 40000 },
+  async (t) => {
+    const size = 20
+    const plans = Array.from({ length: size }, (_, i) => strategy(800 + i))
+    const signal = Promise.withResolvers()
+    const resume = Promise.withResolvers()
+    let calls = 0
+    const { db, at, mf, origin } = await fixture(t, async (url) => {
+      assert.equal(url.host, 'clob.polymarket.com')
+      calls++
+      signal.resolve()
+      await resume.promise
+      return plans.map((_, i) => depth(String(i + 1)))
+    })
+    for (const [i, p] of plans.entries()) {
+      p.since = p.checked = at - 120
+      p.signalVersion = 'orders-v1'
+      await publishOrder(db, p.target.address, at, String(i + 1))
+    }
+    const input = JSON.stringify(account(...plans))
+    await db
+      .prepare(
+        "INSERT INTO paper_accounts(owner,email_tag,created,portfolio,due) VALUES('batch','sample',?,?,1)",
+      )
+      .bind(at - 120, input)
+      .run()
+    const wake = () => mf.dispatchFetch(origin + '/api/paper-clock/')
+    const state = () =>
+      db
+        .prepare("SELECT revision,portfolio,lease,failures FROM paper_accounts WHERE owner='batch'")
+        .first()
+    const entries = () =>
+      db
+        .prepare(
+          "SELECT coalesce(sum(json_array_length(entries)),0) n FROM paper_history WHERE owner='batch'",
+        )
+        .first()
+    const flight = wake()
+    try {
+      await Promise.race([
+        signal.promise,
+        flight.then(() => {
+          throw Error('Pricing did not start')
+        }),
+      ])
+      await db
+        .prepare('UPDATE pnl_publications SET revoked=? WHERE stream=?')
+        .bind(at + 1, 'orders/' + plans.at(-1).target.address)
+        .run()
+    } finally {
+      resume.resolve()
+    }
+    assert.equal((await flight).status, 204)
+    const stopped = await state()
+    assert.equal(stopped.portfolio, input)
+    assert.equal(stopped.revision, 0)
+    assert.equal(stopped.failures, 1)
+    assert.equal(stopped.lease, 0)
+    assert.equal((await entries()).n, 0)
+    const reissue = at + 1
+    await publishOrder(db, plans.at(-1).target.address, reissue, String(size), 2)
+    for (let i = 0; i < 2; i++) {
+      await db.prepare("UPDATE paper_accounts SET due=1 WHERE owner='batch'").run()
+      assert.equal((await wake()).status, 204)
+      const after = await state()
+      const saved = JSON.parse(after.portfolio)
+      assert.equal(after.revision, 1 + i)
+      assert.equal(after.failures, 0)
+      assert.equal(after.lease, 0)
+      assert.equal(saved.cash, 500e6)
+      assert.equal(saved.lots.length, size)
+      assert.equal((await entries()).n, size)
+      assert.equal(saved.plans.at(-1).checked, reissue)
+      assert.ok(saved.plans.every((p) => !p.warning))
+    }
+    assert.equal(calls, 3)
+  },
+)
+
+test('D4: latest-only lookup remains bounded over archived generations without skipping tombstones', async (t) => {
+  const { db, mf, origin, at } = await fixture(t)
+  const streams = periods.map(streamFor)
+  // Archived rows only need to occupy the real compound index. Each stream
+  // will have a valid head before we revoke, damage or expire that head.
+  await db
+    .prepare(
+      `WITH RECURSIVE archive(n) AS
+    (VALUES(1) UNION ALL SELECT n+1 FROM archive WHERE n<2500),
+    streams(name) AS (VALUES(?),(?),(?),(?))
+    INSERT INTO pnl_publications
+    SELECT name,n,n,n+1,printf('%064d',n),'{}',n+1 FROM archive CROSS JOIN streams`,
+    )
+    .bind(...streams)
+    .run()
+  const now = at + 5
+  const inserts = []
+  function probe(calls) {
+    return {
+      prepare(sql) {
+        if (sql.startsWith('SELECT digest')) return db.prepare(sql)
+        return {
+          bind: (...keys) => ({
+            async all() {
+              const reply = await db
+                .prepare(sql)
+                .bind(...keys)
+                .all()
+              calls.push({ rows: reply.results.length, read: reply.meta.rows_read })
+              return reply
+            },
+          }),
+        }
+      },
+    }
+  }
+  for (const period of periods) {
+    const frame = syntheticFrame(period, period === 'month' ? at - 4100 : at, 1)
+    await publish(probe(inserts), frame, validRankings, frame.generation)
+    if (period === 'day') {
+      const older = { ...syntheticFrame(period, at - 10, 1), generation: now + 1 }
+      await assert.rejects(publish(db, older, validRankings, now + 1), /STALE_OR_CONFLICTING/)
+    }
+    if (period === 'week') {
+      const next = { ...frame, generation: now + 1 }
+      await publish(db, next, validRankings, now + 1)
+      await revoke(db, next.stream, next.generation, now + 2)
+    }
+    if (period === 'all')
+      await db
+        .prepare("UPDATE pnl_publications SET payload='{}' WHERE stream=? AND generation=?")
+        .bind(frame.stream, frame.generation)
+        .run()
+  }
+  const calls = []
+  const list = await load(probe(calls), streams, now + 2, validRankings)
+  assert.deepEqual(
+    list.map((w) => w.status),
+    ['VERIFIED', 'INVALID', 'STALE', 'INVALID'],
+  )
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].rows, 4)
+  const res = await mf.dispatchFetch(origin + '/api/v4/discover/?action=verification', {
+    headers: { 'X-OddsFlock': 'discover' },
+  })
+  assert.equal(res.status, 200)
+  assert.deepEqual(await res.json(), list)
+  const maxInsertReads = Math.max(...inserts.map((i) => i.read))
+  console.log('HEAD_READ', JSON.stringify({ archived: 10000, ...calls[0], maxInsertReads }))
+  assert.equal(inserts.length, 4)
+  assert.ok(maxInsertReads <= 32, 'publishing a new generation must not scan the archive')
+  assert.ok(calls[0].read <= 32, 'reading the latest four heads must not scan the archive')
 })

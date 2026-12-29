@@ -1,4 +1,5 @@
 import type { Position } from '@/types/markets'
+import type { PublicResult } from '@/features/reconciliation/ranking'
 
 export type Source = 'wallet' | 'agent'
 export type Target = { source: Source; address: string; name: string }
@@ -10,6 +11,7 @@ export const windows = {
   agent: { '7d': '7天', '30d': '30天', '90d': '90天', '1y': '1年' },
 }
 export type Row = Target & {
+  audit?: PublicResult
   rank: number
   roiRank?: number
   pnl: number | null
@@ -44,7 +46,7 @@ export type Board = {
   partial?: boolean
   refreshing?: boolean
   cutoff?: number
-  formula?: 'buys-v1' | 'olas-v1'
+  formula?: 'buys-v1' | 'olas-v1' | 'ledger-v1'
   snapshot?: string
   excluded?: Record<string, number>
 }
@@ -53,6 +55,11 @@ export function boardRefreshAt(source: Source, data: Board) {
 }
 export const boardMaxAge = 6 * 3600
 export type Fill = {
+  sequence?: number
+  sourceBefore?: number
+  execution?: { at: number; depth: number; price: number }
+  observation?: number
+  ambiguous?: boolean
   opening?: boolean
   unverified?: boolean
   id: string

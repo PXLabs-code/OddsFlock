@@ -23,6 +23,8 @@ import { Mark } from '@/components/art'
 import { Form, Modal, Identity, StarButton } from '@/components/bits'
 import { filterRows, Ranking, clear, type Metric } from '@/features/leaderboard/board'
 import { useAccounts, useBoard, now } from '@/features/dashboard/data'
+import { useVerification } from './verification'
+import { publicView } from '@/features/reconciliation/public-view'
 import { Detail, type View } from '@/features/trading/detail'
 import { Portfolio, AlertPanel } from '@/features/portfolio/portfolio'
 import '@/features/dashboard/discover.css'
@@ -89,7 +91,15 @@ function Dashboard({
   const windowName = periods[source]
   const labels: Record<string, string> = windows[source]
   const main = tab === 'agent' || tab === 'wallet'
-  const { data, failed, retry: retrySeconds } = useBoard(source, windowName, reload, main || !!opened)
+  const [official, preferOfficial] = useState(false)
+  const enabled = main || !!opened
+  const snapshot = useVerification(enabled && !isAgent, reload, windowName)
+  const verification = snapshot ?? { status: 'PENDING' as const }
+  const verified = official ? undefined : publicView(verification)
+  const legacy = useBoard(source, windowName, reload, enabled && !verified && (!!snapshot || official))
+  const data = verified ?? legacy.data
+  const failed = !verified && legacy.failed
+  const retrySeconds = verified ? undefined : legacy.retry
   const rows = filterRows(data, metric, filters, q)
   const n = Math.min(page, Math.max(1, Math.ceil(rows.length / 7)))
   const slice = rows.slice((n - 1) * 7, n * 7)
@@ -157,6 +167,7 @@ function Dashboard({
     if (!a.saved.books.some((b) => key(b.target) === id)) {
       if (!valid(rules)) return
       const newBook: Book = {
+        ...(t.source === 'wallet' && { signalVersion: 'orders-v1' as const }),
         target: simple(t),
         rules,
         started: at,
@@ -328,6 +339,14 @@ function Dashboard({
           <div className="layout">
             {opened ? (
               <Detail
+                referenceProof={
+                  !verified && !isAgent
+                    ? data?.rows.find((r) => r.address === opened.address)?.proof
+                    : undefined
+                }
+                verifiedStart={
+                  verified && verification.status === 'VERIFIED' ? verification.frame.start : undefined
+                }
                 end={Math.floor((metric === 'roi' ? row?.proof?.cutoff : undefined) ?? data?.at ?? 0)}
                 key={key(opened)}
                 t={opened}
@@ -340,6 +359,12 @@ function Dashboard({
               />
             ) : (
               <Ranking
+                verification={verification}
+                reference={(on) => {
+                  reset()
+                  filter(clear)
+                  preferOfficial(on)
+                }}
                 a={a}
                 data={data}
                 failed={failed}
@@ -485,9 +510,15 @@ function Dashboard({
           ) : (
             <>
               <p>
-                从 Polymarket 同期榜单取最多 1,000 个钱包。收益额榜按平台公布的同期盈亏独立排序，展示前
-                100。收益率榜跨名次分批核验，目标为 100
-                个有效样本，仅在已核验样本内排序。两榜截止时间可能不同。收益率榜的周期收益额为期末累计已实现盈亏与浮盈亏之和，减去期初同一数值。24
+                可信榜按独立核算的账户经济净收益和买入成交额收益率分别排名。净收益扣除外部资产净流入，包含非交易收入。每期目标至少
+                1,000 个候选，每榜最多展示 100 个通过核验的钱包。未完成核验时单独展示官方参考。
+              </p>
+              <p>
+                官方参考的收益额取自 Polymarket
+                榜单。日、周、月榜按扣除资金流影响后的权益变化计分，包含持仓价格变化。全部周期仅计已实现盈亏。
+              </p>
+              <p>
+                参考收益率由本站用账户曲线和公开买入额计算，曲线可能合并多个钱包，两榜截止时间和范围可能不同。收益率榜的周期收益额为期末累计已实现盈亏与浮盈亏之和，减去期初同一数值。24
                 小时、7 天和 30 天取整点，全部周期取 UTC 零点的日线，期初按零计算。
               </p>
               <p>

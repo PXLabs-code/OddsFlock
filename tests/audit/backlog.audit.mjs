@@ -19,9 +19,14 @@ test('S8: active paper plans must keep up even after the first full rotation of 
     const who = url.searchParams.get('user')
     const every = periods.get(who)
     const offset = Number(url.searchParams.get('cursor') ?? '0')
-    const available = Math.floor((now - epoch) / every) - offset
+    const start = Number(url.searchParams.get('start'))
+    const end = Number(url.searchParams.get('end'))
+    assert.ok(start >= epoch && start <= end && end <= now)
+    const first = Math.max(1, Math.ceil((start - epoch) / every))
+    const last = Math.floor((end - epoch) / every) - offset
+    const available = Math.max(0, last - first + 1)
     const rows = Array.from({ length: Math.min(100, available) }, (_, i) =>
-      activity(who, epoch + (available - i) * every),
+      activity(who, epoch + (last - i) * every),
     )
     return page(rows, available > 100 ? String(offset + 100) : null)
   })
@@ -82,4 +87,30 @@ test('S8: active paper plans must keep up even after the first full rotation of 
   assert.equal(minutely.dense, 0)
   assert.ok(minutely.maxFastLag < 600 && minutely.maxSlowLag < 600)
   assert.equal(hourly.dense, 0, 'High-activity plans cannot resume within a 5-page replay budget')
+})
+
+test('S8b: a source ignoring either time boundary must not advance the plan, buy or spend', async (t) => {
+  const now = 1800000000
+  t.mock.method(Date, 'now', () => now * 1000)
+  const { scan } = await import('../../src/features/copy-trading/execution.ts')
+  let attempts = 0
+  intercept(t, (url) => {
+    const p = url.searchParams
+    assert.equal(url.pathname, '/v2/activity')
+    assert.equal(p.get('start'), String(now - 300))
+    assert.equal(p.get('end'), String(now))
+    const who = p.get('user')
+    const times = attempts++ === 0 ? [now - 15, now - 301] : [now + 1, now - 15]
+    return page(times.map((at) => activity(who, at)))
+  })
+  for (const n of [3301, 3302]) {
+    const plan = strategy(n, now - 300)
+    const a = account(plan),
+      before = structuredClone(a)
+    assert.deepEqual(await scan(a), [])
+    assert.ok(plan.warning)
+    delete plan.warning
+    assert.deepEqual(a, before)
+  }
+  assert.equal(attempts, 2)
 })

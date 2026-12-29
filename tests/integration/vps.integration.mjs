@@ -8,6 +8,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, firefox, webkit } from '@playwright/test'
+import { browserLaunch } from '../browser-launch.mjs'
 import { createApp, openStore } from '../../scripts/vps.mjs'
 
 const { origin } = JSON.parse(readFileSync('dist/release.json', 'utf8'))
@@ -29,8 +30,18 @@ for (const browserType of [chromium, firefox, webkit])
         await once(server, 'listening')
         return server
       }
-      let server = await start()
-      const browser = await browserType.launch()
+      let server, browser, proxy
+      t.after(async () => {
+        await browser?.close()
+        proxy?.close()
+        if (server?.listening) {
+          server.close()
+          await once(server, 'close')
+        }
+        rmSync(dir, { recursive: true, force: true })
+      })
+      browser = await browserType.launch(browserLaunch(browserType.name()))
+      server = await start()
       const key = join(dir, 'test.key'),
         cert = join(dir, 'test.pem')
       execFileSync(
@@ -54,7 +65,7 @@ for (const browserType of [chromium, firefox, webkit])
       )
       // Real TLS transport lets both browser engines manage Secure cookies natively.
       let local
-      const proxy = https({ cert: readFileSync(cert), key: readFileSync(key) }, (req, res) => {
+      proxy = https({ cert: readFileSync(cert), key: readFileSync(key) }, (req, res) => {
         if (req.url.startsWith('/api/v4/')) return res.writeHead(503).end()
         const headers = { ...req.headers, host }
         if (headers.origin === local) headers.origin = origin
@@ -77,13 +88,6 @@ for (const browserType of [chromium, firefox, webkit])
       proxy.listen(0, '127.0.0.1')
       await once(proxy, 'listening')
       local = 'https://127.0.0.1:' + proxy.address().port
-      t.after(async () => {
-        await browser.close()
-        proxy.close()
-        server.close()
-        await once(server, 'close')
-        rmSync(dir, { recursive: true, force: true })
-      })
       let otp = '',
         recipient = ''
       t.mock.method(globalThis, 'fetch', async (url, init) => {

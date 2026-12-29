@@ -34,6 +34,15 @@ function isFill(t: Fill) {
     typeof t.outcome === 'string' &&
     (t.side === 'BUY' || t.side === 'SELL') &&
     [t.price, t.size, t.amount].every((n) => Number.isSafeInteger(n) && n >= 0) &&
+    (t.sourceBefore === undefined ||
+      (Number.isSafeInteger(t.sourceBefore) && t.sourceBefore >= t.size)) &&
+    (t.sequence === undefined || (Number.isSafeInteger(t.sequence) && t.sequence >= 0)) &&
+    (t.execution === undefined ||
+      (time(t.execution.at) &&
+        Number.isSafeInteger(t.execution.depth) &&
+        t.execution.depth > 0 &&
+        price(t.execution.price) &&
+        t.execution.price > 0)) &&
     t.size > 0 &&
     time(t.at) &&
     price(t.payout) &&
@@ -43,6 +52,8 @@ function isFill(t: Fill) {
 function isBook(b: Book) {
   if (
     !isTarget(b.target) ||
+    (b.signalVersion !== undefined &&
+      (b.signalVersion !== 'orders-v1' || b.target.source !== 'wallet')) ||
     !valid(b.rules) ||
     typeof b.paused !== 'boolean' ||
     ![b.started, b.since, b.updated].every(time) ||

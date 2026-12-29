@@ -1,0 +1,266 @@
+// Offline acquisition only. No application binding, account key, signing SDK,
+// arbitrary URL, custom headers or general-purpose JSON-RPC transport.
+import { setTimeout as pause } from 'node:timers/promises'
+import { address, canonical, hash, integer, requireFact } from '@/features/reconciliation/amount'
+import { isToken } from '@/features/reconciliation/model'
+import { Archive, seconds, type Evidence } from './archive'
+import { field, lossless, object } from './pages'
+
+const data = 'https://data-api.polymarket.com/v2/'
+const clob = 'https://clob.polymarket.com/'
+const publicReads = {
+  docs: 'https://docs.polymarket.com/llms.txt',
+  schema: data + 'openapi.json',
+  status: data + 'status',
+  snapshot: data + 'positions/snapshot',
+  prices: data + 'prices-history',
+  tokens: data + 'tokens',
+  resolutions: data + 'resolutions',
+  comboActivity: data + 'activity/combos',
+  comboPositions: data + 'positions/combos',
+  activity: data + 'activity',
+  trades: data + 'trades',
+  positions: data + 'positions',
+  leaderboard: data + 'leaderboard',
+  pnl: data + 'user-pnl',
+  market: 'https://gamma-api.polymarket.com/markets',
+  history: clob + 'prices-history',
+  book: clob + 'book',
+  fee: clob + 'fee-rate',
+  rewards: clob + 'rewards/markets/current',
+}
+type Route = keyof typeof publicReads
+export type RpcHost = 'polygon-bor-rpc.publicnode.com' | 'polygon.drpc.org'
+export type Call =
+  | ['eth_chainId', []]
+  | ['eth_getBlockByNumber', [string, false]]
+  | ['eth_getTransactionReceipt', [string]]
+  | ['eth_getCode', [string, string]]
+  | ['eth_call', [{ to: string; data: string }, string]]
+  | [
+      'eth_getLogs',
+      [{ fromBlock: string; toBlock: string; address?: string; topics: (string | string[] | null)[] }],
+    ]
+export type Captured = { ref: string; body: string }
+const limit = 16 * 1024 * 1024
+async function readBounded(r: Response) {
+  requireFact(r.body && Number(r.headers.get('content-length')) <= limit, 'BODY_SIZE')
+  const reader = r.body.getReader(),
+    parts: Uint8Array[] = []
+  let n = 0
+  try {
+    for (;;) {
+      const result = await reader.read()
+      if (result.done) break
+      n += result.value.byteLength
+      requireFact(n <= limit, 'BODY_SIZE')
+      parts.push(result.value)
+    }
+  } finally {
+    await reader.cancel().catch(() => {})
+  }
+  return Buffer.concat(parts, n)
+}
+export class SourceFailure extends Error {
+  constructor(
+    message: string,
+    readonly retryAfter = 0,
+    readonly ref?: string,
+  ) {
+    super(message)
+  }
+}
+export type Options = {
+  budget: number
+  fetcher?: typeof fetch
+  minDelayMs?: number
+  timeoutMs?: number
+  wait?: (ms: number) => Promise<unknown>
+}
+export class Reader {
+  private left: number
+  private next = 0
+  private fetcher: typeof fetch
+  private wait: (ms: number) => Promise<unknown>
+  constructor(
+    readonly archive: Archive,
+    private options: Options,
+  ) {
+    this.left = integer(options.budget)
+    this.fetcher = options.fetcher ?? fetch
+    this.wait = options.wait ?? pause
+  }
+  get remaining() {
+    return this.left
+  }
+  private async receive(source: Evidence['source'], url: URL, body?: string): Promise<Captured> {
+    const request = body ?? url.pathname + url.search
+    for (let attempt = 1; ; attempt++) {
+      if (this.left === 0) throw new SourceFailure('REQUEST_BUDGET')
+      const time = Date.now(),
+        start = Math.max(time, this.next)
+      this.next = start + integer(this.options.minDelayMs ?? 500)
+      this.left--
+      if (start > time) await this.wait(start - time)
+      const signal = AbortSignal.timeout(integer(this.options.timeoutMs ?? 12000, 1))
+      let response: Response, bytes: Uint8Array
+      try {
+        response = await this.fetcher(url, {
+          method: body ? 'POST' : 'GET',
+          body,
+          headers: body ? { 'Content-Type': 'application/json' } : { 'Accept-Encoding': 'gzip' },
+          credentials: 'omit',
+          referrerPolicy: 'no-referrer',
+          redirect: 'error',
+          cache: 'no-store',
+          signal,
+        })
+        bytes = await readBounded(response)
+      } catch (e) {
+        const code = signal.aborted
+          ? 'TIMEOUT'
+          : e instanceof Error && e.message === 'BODY_SIZE'
+            ? 'BODY_SIZE'
+            : 'UNAVAILABLE'
+        const ref = this.archive.put({
+          source,
+          upstream: url.hostname,
+          request,
+          captured: seconds(),
+          status: 0,
+          bytes: Buffer.from(code),
+        })
+        if (code === 'BODY_SIZE' || attempt >= 3 || !this.left) throw new SourceFailure(code, 0, ref)
+        await this.wait(500 * 2 ** attempt)
+        continue
+      }
+      const ref = this.archive.put({
+        source,
+        upstream: url.hostname,
+        request,
+        captured: seconds(),
+        status: response.status,
+        bytes,
+      })
+      if (response.status !== 200) {
+        const retry = response.headers.get('retry-after') ?? ''
+        const after = /^\d+$/.test(retry)
+          ? Math.min(2147483647, Number(retry))
+          : Math.max(0, Math.ceil((Date.parse(retry) - Date.now()) / 1000)) || 0
+        if (
+          ![408, 429, 500, 502, 503, 504].includes(response.status) ||
+          attempt >= 3 ||
+          !this.left ||
+          after > 15
+        )
+          throw new SourceFailure('HTTP_' + response.status, after, ref)
+        await this.wait(Math.max(1000 * after, 500 * 2 ** attempt))
+        continue
+      }
+      if (url.hostname !== 'docs.polymarket.com')
+        requireFact(
+          response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() === 'application/json',
+          'RESPONSE_TYPE',
+        )
+      return { ref, body: new TextDecoder('utf-8', { fatal: true }).decode(bytes) }
+    }
+  }
+  official(route: Route, params: Record<string, string> = {}) {
+    requireFact(Object.hasOwn(publicReads, route), 'ROUTE')
+    const url = new URL(publicReads[route])
+    for (const [k, v] of Object.entries(params)) {
+      requireFact(
+        [
+          'user',
+          'type',
+          'side',
+          'sort_by',
+          'sort_direction',
+          'start',
+          'end',
+          'limit',
+          'cursor',
+          'offset',
+          'interval',
+          'fidelity',
+          'status',
+          'time_period',
+          'token_id',
+          'market',
+          'startTs',
+          'endTs',
+          'clob_token_ids',
+          'condition_ids',
+          'next_cursor',
+          'date',
+          'condition',
+          'as_of',
+          'bucket_seconds',
+          'exclude_deposits_withdrawals',
+          'taker_only',
+        ].includes(k),
+        'PARAMETER',
+      )
+      if (k === 'user') address(v)
+      if (k === 'market' || k === 'clob_token_ids' || k === 'token_id') requireFact(isToken(v), 'TOKEN')
+      if (k === 'condition_ids' || k === 'condition') hash(v)
+      url.searchParams.set(k, field(v))
+    }
+    return this.receive('A', url)
+  }
+  index(tx: string) {
+    return this.receive(
+      'D',
+      new URL('https://polygon.blockscout.com/api/v2/transactions/' + hash(tx) + '/token-transfers'),
+    )
+  }
+  private replayRpc(ref: string, host: RpcHost, source: 'B' | 'C', request: string) {
+    const raw = this.archive.get(ref)
+    requireFact(
+      raw.status === 200 && raw.source === source && raw.upstream === host && raw.request === request,
+      'RPC_CHECKPOINT',
+    )
+    return { ref, body: new TextDecoder('utf-8', { fatal: true }).decode(raw.bytes) }
+  }
+  async rpc(host: RpcHost, call: Call, source: 'B' | 'C' = 'B', resume?: string) {
+    requireFact(host === 'polygon-bor-rpc.publicnode.com' || host === 'polygon.drpc.org', 'RPC_HOST')
+    const [method, params] = call
+    requireFact(
+      [
+        'eth_chainId',
+        'eth_getBlockByNumber',
+        'eth_getTransactionReceipt',
+        'eth_getCode',
+        'eth_call',
+        'eth_getLogs',
+      ].includes(method),
+      'READ_ONLY',
+    )
+    if (method === 'eth_call') {
+      const [msg] = params
+      address(msg.to)
+      requireFact(
+        /^0x(?:313ce567|(?:70a08231|dd34de67|e4939c77)[a-f0-9]{64}|(?:00fdd58e|0504c814)[a-f0-9]{128})$/.test(
+          msg.data,
+        ),
+        'CALL_SELECTOR',
+      )
+    }
+    const body = canonical({ jsonrpc: '2.0', id: 1, method, params })
+    const raw =
+      resume === undefined
+        ? await this.receive(source, new URL('https://' + host + '/'), body)
+        : this.replayRpc(resume, host, source, body)
+    const json = object(lossless(raw.body))
+    requireFact(json.jsonrpc === '2.0' && json.id === '1', 'RPC_PROTOCOL')
+    if (json.error || json.result == null) {
+      const code = json.error ? object(json.error).code : null
+      throw new SourceFailure(
+        code === '-32005' ? 'RPC_RANGE' : json.error ? 'RPC_ERROR' : 'MISSING_HISTORY',
+        0,
+        raw.ref,
+      )
+    }
+    return { ref: raw.ref, value: json.result }
+  }
+}

@@ -34,7 +34,7 @@ async function main() {
     for (let n = 0; n < 5; n++) {
       const value = await get('activity', {
         user,
-        full_history: 'true',
+        start: '1',
         type: 'TRADE',
         limit: '100',
         ...(cursor && { cursor }),

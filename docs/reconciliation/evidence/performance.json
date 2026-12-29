@@ -1,0 +1,729 @@
+{
+  "scope": "isolated candidate only",
+  "baseline": "a668fe9a98f5b6a3ee3df449af98423b04b9fcbb",
+  "branch": "audit/independent-wallet-pnl",
+  "deployed": false,
+  "realWalletLogin": false,
+  "realIncidentGate": false,
+  "synthetic": true,
+  "publicationRowCost": {
+    "before": {
+      "archived": 10000,
+      "rows": 4,
+      "read": 10016
+    },
+    "readOptimized": {
+      "archived": 10000,
+      "rows": 4,
+      "read": 4,
+      "maxInsertReads": 2502
+    },
+    "final": {
+      "archived": 10000,
+      "rows": 4,
+      "read": 4,
+      "maxInsertReads": 3
+    }
+  },
+  "capacity": [
+    {
+      "cadence": 3600,
+      "duration": 259200,
+      "pages": 2711,
+      "batches": 411,
+      "last": {
+        "elapsed": 259200,
+        "dense": 0,
+        "slowerWarnings": 0,
+        "maxFastLag": 32400,
+        "maxSlowLag": 32400,
+        "failedRows": 0,
+        "stuckLeases": 0,
+        "minRevision": 7
+      }
+    },
+    {
+      "cadence": 60,
+      "duration": 259200,
+      "pages": 43200,
+      "batches": 3605,
+      "last": {
+        "elapsed": 259200,
+        "dense": 0,
+        "slowerWarnings": 0,
+        "maxFastLag": 540,
+        "maxSlowLag": 540,
+        "failedRows": 0,
+        "stuckLeases": 0,
+        "minRevision": 432
+      }
+    }
+  ],
+  "runOrder": [
+    "preload",
+    "repeat",
+    "final-indexed"
+  ],
+  "runs": [
+    {
+      "synthetic": true,
+      "network": "loopback HTTP",
+      "browser": "156.0.8078.159",
+      "units": "ms",
+      "periods": 4,
+      "samplePerPeriod": 1000,
+      "eligiblePerPeriod": 200,
+      "api": {
+        "processCold": {
+          "n": 25,
+          "p50": 166.5,
+          "p95": 359.72,
+          "max": 395.74
+        },
+        "startup": {
+          "n": 25,
+          "p50": 118.09,
+          "p95": 303.88,
+          "max": 318.05
+        },
+        "firstRequest": {
+          "n": 25,
+          "p50": 49.18,
+          "p95": 102.35,
+          "max": 118.29
+        },
+        "hot": {
+          "n": 80,
+          "p50": 6.13,
+          "p95": 19.18,
+          "max": 62.36
+        },
+        "parallel12": {
+          "n": 96,
+          "p50": 74.74,
+          "p95": 111.4,
+          "max": 119.76
+        },
+        "gzip": {
+          "n": 40,
+          "p50": 4.65,
+          "p95": 11.04,
+          "max": 16.49
+        },
+        "bytes": 484070,
+        "gzipBytes": 92096
+      },
+      "views": [
+        {
+          "condition": "loopback",
+          "apiStart": {
+            "n": 20,
+            "p50": 277,
+            "p95": 477.6,
+            "max": 548.3
+          },
+          "apiDuration": {
+            "n": 20,
+            "p50": 21.5,
+            "p95": 160.8,
+            "max": 189.4
+          },
+          "afterResponse": {
+            "n": 20,
+            "p50": 296.1,
+            "p95": 396.7,
+            "max": 453.2
+          },
+          "first": {
+            "n": 20,
+            "p50": 613.4,
+            "p95": 903.9,
+            "max": 939.5
+          },
+          "switches": {
+            "n": 80,
+            "p50": 49.8,
+            "p95": 66.1,
+            "max": 147.8
+          },
+          "detailWithIndex": {
+            "n": 20,
+            "p50": 66.9,
+            "p95": 149.5,
+            "max": 183.4
+          }
+        },
+        {
+          "condition": "30ms 30Mbps CDP",
+          "apiStart": {
+            "n": 20,
+            "p50": 393.3,
+            "p95": 795.2,
+            "max": 997.8
+          },
+          "apiDuration": {
+            "n": 20,
+            "p50": 70.5,
+            "p95": 176.1,
+            "max": 219.6
+          },
+          "afterResponse": {
+            "n": 20,
+            "p50": 258.6,
+            "p95": 1349.1,
+            "max": 1429.4
+          },
+          "first": {
+            "n": 20,
+            "p50": 807.5,
+            "p95": 2106.3,
+            "max": 2341.1
+          },
+          "switches": {
+            "n": 80,
+            "p50": 51.2,
+            "p95": 112.5,
+            "max": 182.6
+          },
+          "detailWithIndex": {
+            "n": 20,
+            "p50": 101,
+            "p95": 274.9,
+            "max": 458.3
+          }
+        },
+        {
+          "condition": "150ms 1.5Mbps CDP",
+          "apiStart": {
+            "n": 6,
+            "p50": 1925.9,
+            "p95": 1942.9,
+            "max": 1942.9
+          },
+          "apiDuration": {
+            "n": 6,
+            "p50": 654.9,
+            "p95": 657.6,
+            "max": 657.6
+          },
+          "afterResponse": {
+            "n": 6,
+            "p50": 123.4,
+            "p95": 192.4,
+            "max": 192.4
+          },
+          "first": {
+            "n": 6,
+            "p50": 2703.9,
+            "p95": 2774.1,
+            "max": 2774.1
+          },
+          "switches": {
+            "n": 24,
+            "p50": 49.6,
+            "p95": 65.4,
+            "max": 66.5
+          },
+          "detailWithIndex": {
+            "n": 6,
+            "p50": 216.9,
+            "p95": 218.7,
+            "max": 218.7
+          }
+        }
+      ],
+      "otherApiRequests": {}
+    },
+    {
+      "synthetic": true,
+      "network": "loopback HTTP",
+      "browser": "156.0.8078.159",
+      "units": "ms",
+      "periods": 4,
+      "samplePerPeriod": 1000,
+      "eligiblePerPeriod": 200,
+      "api": {
+        "processCold": {
+          "n": 25,
+          "p50": 179.13,
+          "p95": 284.17,
+          "max": 315.63
+        },
+        "startup": {
+          "n": 25,
+          "p50": 119.73,
+          "p95": 216.71,
+          "max": 222.11
+        },
+        "firstRequest": {
+          "n": 25,
+          "p50": 57.85,
+          "p95": 93.51,
+          "max": 99.06
+        },
+        "hot": {
+          "n": 80,
+          "p50": 5.16,
+          "p95": 19.12,
+          "max": 28.87
+        },
+        "parallel12": {
+          "n": 96,
+          "p50": 76.28,
+          "p95": 149.53,
+          "max": 161.31
+        },
+        "gzip": {
+          "n": 40,
+          "p50": 5.54,
+          "p95": 21.32,
+          "max": 37.17
+        },
+        "bytes": 484070,
+        "gzipBytes": 92095
+      },
+      "views": [
+        {
+          "condition": "loopback",
+          "apiStart": {
+            "n": 20,
+            "p50": 232.3,
+            "p95": 311.6,
+            "max": 340.9
+          },
+          "apiDuration": {
+            "n": 20,
+            "p50": 22.3,
+            "p95": 51.7,
+            "max": 52.8
+          },
+          "afterResponse": {
+            "n": 20,
+            "p50": 254.1,
+            "p95": 365.1,
+            "max": 474.8
+          },
+          "first": {
+            "n": 20,
+            "p50": 518.4,
+            "p95": 693.8,
+            "max": 780.5
+          },
+          "switches": {
+            "n": 80,
+            "p50": 49.6,
+            "p95": 54.3,
+            "max": 131
+          },
+          "detailWithIndex": {
+            "n": 20,
+            "p50": 83.4,
+            "p95": 129.5,
+            "max": 193.7
+          }
+        },
+        {
+          "condition": "30ms 30Mbps CDP",
+          "apiStart": {
+            "n": 20,
+            "p50": 315,
+            "p95": 560.6,
+            "max": 583
+          },
+          "apiDuration": {
+            "n": 20,
+            "p50": 69.5,
+            "p95": 85.7,
+            "max": 124.4
+          },
+          "afterResponse": {
+            "n": 20,
+            "p50": 220.2,
+            "p95": 406.7,
+            "max": 433.8
+          },
+          "first": {
+            "n": 20,
+            "p50": 640.3,
+            "p95": 831.5,
+            "max": 957.8
+          },
+          "switches": {
+            "n": 80,
+            "p50": 49.8,
+            "p95": 67.6,
+            "max": 98.5
+          },
+          "detailWithIndex": {
+            "n": 20,
+            "p50": 100.1,
+            "p95": 131.5,
+            "max": 202.8
+          }
+        },
+        {
+          "condition": "150ms 1.5Mbps CDP",
+          "apiStart": {
+            "n": 6,
+            "p50": 1928.1,
+            "p95": 1993.1,
+            "max": 1993.1
+          },
+          "apiDuration": {
+            "n": 6,
+            "p50": 652.7,
+            "p95": 664.5,
+            "max": 664.5
+          },
+          "afterResponse": {
+            "n": 6,
+            "p50": 134.5,
+            "p95": 216.2,
+            "max": 216.2
+          },
+          "first": {
+            "n": 6,
+            "p50": 2706.2,
+            "p95": 2792.1,
+            "max": 2792.1
+          },
+          "switches": {
+            "n": 24,
+            "p50": 50,
+            "p95": 80.8,
+            "max": 102.8
+          },
+          "detailWithIndex": {
+            "n": 6,
+            "p50": 216.8,
+            "p95": 233.2,
+            "max": 233.2
+          }
+        }
+      ],
+      "otherApiRequests": {}
+    },
+    {
+      "synthetic": true,
+      "network": "loopback HTTP",
+      "browser": "156.0.8078.159",
+      "units": "ms",
+      "periods": 4,
+      "samplePerPeriod": 1000,
+      "eligiblePerPeriod": 200,
+      "api": {
+        "processCold": {
+          "n": 25,
+          "p50": 279.41,
+          "p95": 490.62,
+          "max": 543.89
+        },
+        "startup": {
+          "n": 25,
+          "p50": 180.06,
+          "p95": 321.41,
+          "max": 377.99
+        },
+        "firstRequest": {
+          "n": 25,
+          "p50": 96.25,
+          "p95": 220.6,
+          "max": 222.48
+        },
+        "hot": {
+          "n": 80,
+          "p50": 7.62,
+          "p95": 27.36,
+          "max": 46.44
+        },
+        "parallel12": {
+          "n": 96,
+          "p50": 119.29,
+          "p95": 258.27,
+          "max": 278.35
+        },
+        "gzip": {
+          "n": 40,
+          "p50": 6.42,
+          "p95": 9.83,
+          "max": 18.34
+        },
+        "bytes": 484070,
+        "gzipBytes": 92085
+      },
+      "views": [
+        {
+          "condition": "loopback",
+          "apiStart": {
+            "n": 20,
+            "p50": 378.4,
+            "p95": 604,
+            "max": 1275.1
+          },
+          "apiDuration": {
+            "n": 20,
+            "p50": 31,
+            "p95": 74.8,
+            "max": 101.8
+          },
+          "afterResponse": {
+            "n": 20,
+            "p50": 396.5,
+            "p95": 1388.4,
+            "max": 2099.8
+          },
+          "first": {
+            "n": 20,
+            "p50": 858.2,
+            "p95": 2210.8,
+            "max": 2723.1
+          },
+          "switches": {
+            "n": 80,
+            "p50": 50.4,
+            "p95": 100.2,
+            "max": 132
+          },
+          "detailWithIndex": {
+            "n": 20,
+            "p50": 100,
+            "p95": 183.9,
+            "max": 218.6
+          }
+        },
+        {
+          "condition": "30ms 30Mbps CDP",
+          "apiStart": {
+            "n": 20,
+            "p50": 373.6,
+            "p95": 465.8,
+            "max": 503.5
+          },
+          "apiDuration": {
+            "n": 20,
+            "p50": 73.9,
+            "p95": 117.4,
+            "max": 129.5
+          },
+          "afterResponse": {
+            "n": 20,
+            "p50": 320.6,
+            "p95": 490,
+            "max": 530.2
+          },
+          "first": {
+            "n": 20,
+            "p50": 776.8,
+            "p95": 945.9,
+            "max": 1106.8
+          },
+          "switches": {
+            "n": 80,
+            "p50": 49.9,
+            "p95": 76.9,
+            "max": 145.5
+          },
+          "detailWithIndex": {
+            "n": 20,
+            "p50": 116.6,
+            "p95": 150.9,
+            "max": 216.7
+          }
+        },
+        {
+          "condition": "150ms 1.5Mbps CDP",
+          "apiStart": {
+            "n": 6,
+            "p50": 1956,
+            "p95": 2008.9,
+            "max": 2008.9
+          },
+          "apiDuration": {
+            "n": 6,
+            "p50": 655.6,
+            "p95": 661.9,
+            "max": 661.9
+          },
+          "afterResponse": {
+            "n": 6,
+            "p50": 157.4,
+            "p95": 253.3,
+            "max": 253.3
+          },
+          "first": {
+            "n": 6,
+            "p50": 2770.3,
+            "p95": 2838.3,
+            "max": 2838.3
+          },
+          "switches": {
+            "n": 24,
+            "p50": 49.8,
+            "p95": 62.5,
+            "max": 67.1
+          },
+          "detailWithIndex": {
+            "n": 6,
+            "p50": 233.3,
+            "p95": 234.3,
+            "max": 234.3
+          }
+        }
+      ],
+      "otherApiRequests": {}
+    }
+  ],
+  "cohort": {
+    "hostBefore": {
+      "synthetic": true,
+      "sourceArtifacts": 21012,
+      "assessmentCount": 1000,
+      "ledgerEntries": 1000,
+      "eligibleBeforeReorg": 980,
+      "withheldBeforeReorg": 20,
+      "amountRows": 100,
+      "rateRows": 100,
+      "revoked": 3,
+      "publicHead": "INVALID",
+      "milliseconds": {
+        "assess": 40619,
+        "stage": 12658,
+        "relay": 11787,
+        "total": 65160
+      },
+      "archiveBytes": 76152832,
+      "projectionBytes": 147456,
+      "maxRssKiB": 250224
+    },
+    "hostAfter": {
+      "synthetic": true,
+      "sourceArtifacts": 21012,
+      "assessmentCount": 1000,
+      "ledgerEntries": 1000,
+      "eligibleBeforeReorg": 980,
+      "withheldBeforeReorg": 20,
+      "amountRows": 100,
+      "rateRows": 100,
+      "revoked": 3,
+      "publicHead": "INVALID",
+      "milliseconds": {
+        "assess": 29183,
+        "stage": 6606,
+        "relay": 5874,
+        "total": 41764
+      },
+      "archiveBytes": 76140544,
+      "projectionBytes": 147456,
+      "maxRssKiB": 233548
+    },
+    "container": {
+      "synthetic": true,
+      "sourceArtifacts": 21012,
+      "assessmentCount": 1000,
+      "ledgerEntries": 1000,
+      "eligibleBeforeReorg": 980,
+      "withheldBeforeReorg": 20,
+      "amountRows": 100,
+      "rateRows": 100,
+      "revoked": 3,
+      "publicHead": "INVALID",
+      "milliseconds": {
+        "assess": 32702,
+        "stage": 7464,
+        "relay": 7828,
+        "total": 48168
+      },
+      "archiveBytes": 76054528,
+      "projectionBytes": 151552,
+      "maxRssKiB": 251612
+    }
+  },
+  "scale": {
+    "current": {
+      "collisionRows": 721,
+      "preserved": 89636,
+      "uncertain": 721,
+      "unrelatedFlagged": 0
+    },
+    "generatedMs": 1747,
+    "hundredThousandScanAndSortMs": 572,
+    "ledgerMs": 6990,
+    "netAtoms": "0",
+    "old": {
+      "buyCount": 89636,
+      "distinctLegacyKeys": 89255,
+      "groups": 340,
+      "legacyFlagged": 5385,
+      "legacyLostNotional": "381000000",
+      "lost": 381,
+      "missingAmounts": 0,
+      "publicNotional": "89636000000",
+      "related": 5766,
+      "tokens": 295
+    },
+    "peakRssKiB": 958468,
+    "publicNotionalAtoms": "89636000000",
+    "rawComparisonMs": 832,
+    "realIncidentGate": false,
+    "synthetic": true,
+    "verifiedOrders": 89636
+  },
+  "state": {
+    "profile": "state-cost",
+    "node": "v24.24.0",
+    "results": [
+      {
+        "batches": 50,
+        "linesPerBatch": 3,
+        "measured": 30,
+        "seededBytes": 35450,
+        "batchesRead": 50,
+        "historyInputBytes": 35450,
+        "linesReturned": 150,
+        "responseBytes": 35950,
+        "inputToOutputRows": 1,
+        "p50ms": 2.214,
+        "p95ms": 18.675
+      },
+      {
+        "batches": 50,
+        "linesPerBatch": 20,
+        "measured": 30,
+        "seededBytes": 236050,
+        "batchesRead": 8,
+        "historyInputBytes": 37768,
+        "linesReturned": 150,
+        "responseBytes": 35950,
+        "inputToOutputRows": 1.0666666666666667,
+        "p50ms": 1.754,
+        "p95ms": 4.052
+      },
+      {
+        "batches": 50,
+        "linesPerBatch": 100,
+        "measured": 30,
+        "seededBytes": 1180050,
+        "batchesRead": 2,
+        "historyInputBytes": 47202,
+        "linesReturned": 150,
+        "responseBytes": 35950,
+        "inputToOutputRows": 1.3333333333333333,
+        "p50ms": 1.928,
+        "p95ms": 6.142
+      },
+      {
+        "batches": 50,
+        "linesPerBatch": 500,
+        "measured": 30,
+        "seededBytes": 5900050,
+        "batchesRead": 1,
+        "historyInputBytes": 118001,
+        "linesReturned": 150,
+        "responseBytes": 35950,
+        "inputToOutputRows": 3.3333333333333335,
+        "p50ms": 3.115,
+        "p95ms": 7.179
+      }
+    ]
+  }
+}

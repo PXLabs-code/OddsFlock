@@ -32,13 +32,18 @@ if (process.env.ODDSFLOCK_AUDIT_FEED === 'test') {
       init.method === 'GET'
     ) {
       reads++
-      const available =
-        Math.floor((seconds() - first) / every) + 1 - Number(u.searchParams.get('cursor') || 0)
       const who = u.searchParams.get('user')
+      const start = Number(u.searchParams.get('start'))
+      const end = Number(u.searchParams.get('end'))
+      const offset = Number(u.searchParams.get('cursor') || 0)
+      assert.ok(start >= first - 1 && start <= end && end <= seconds())
+      const earliest = Math.max(0, Math.ceil((start - first) / every))
+      const latest = Math.floor((end - first) / every) - offset
+      const available = Math.max(0, latest - earliest + 1)
       const rows = Array.from({ length: Math.min(100, available) }, (_, i) =>
-        activity(who, first + (available - i - 1) * every),
+        activity(who, first + (latest - i) * every),
       )
-      return Response.json(page(rows, available > 100 ? '100' : null))
+      return Response.json(page(rows, available > 100 ? String(offset + 100) : null))
     }
     if (u.origin === 'https://clob.polymarket.com' && u.pathname === '/books' && init.method === 'POST') {
       books++

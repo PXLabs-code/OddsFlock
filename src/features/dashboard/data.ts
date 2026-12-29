@@ -1,5 +1,5 @@
 import type { useCloud } from '@/features/auth/use-cloud'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   boardMaxAge,
   boardRefreshAt,
@@ -15,6 +15,9 @@ import { absorb, type Book, unique, simulateBook } from '@/features/copy-trading
 
 import { blank, parseSaved, mergeWatch, type Saved, type Watch } from '@/features/dashboard/saved'
 import { validSnapshot } from '@/features/leaderboard/integrity'
+import { observations } from '@/features/trading/observations'
+import { validateWire, type Wire } from '@/features/reconciliation/publications'
+import { localTrades, ticket, validTape, type Tape } from '@/features/reconciliation/signals'
 
 export const now = () => Math.floor(Date.now() / 1000)
 export async function read<T>(
@@ -244,32 +247,49 @@ export function pageOf(t: Target, cursor: string, signal?: AbortSignal, pass?: s
   )
 }
 export function useHistory(t: Target, enabled = true) {
+  const path = useRef(new Set<string>())
+  const revision = useRef(0)
+  const invalidate = useCallback(() => {
+    revision.current += 1
+  }, [])
   const [page, setPage] = useState<Page>()
   const [busy, setBusy] = useState(true)
   const [failed, fail] = useState(false)
   const { address, source, name } = t
   const load = useCallback(
     async (cursor: string, signal?: AbortSignal) => {
+      const request = ++revision.current
+      if (!cursor) path.current.clear()
       setBusy(true)
       fail(false)
       try {
         let p = await pageOf({ address, source, name }, cursor, signal)
-        for (let i = 0; signal && !signal.aborted && !cursor && p.refreshing && i < 10; i++) {
+        for (
+          let i = 0;
+          signal && !signal.aborted && request === revision.current && !cursor && p.refreshing && i < 10;
+          i++
+        ) {
           setPage(p)
           await pause(signal, 1500)
           p = await pageOf({ address, source, name }, cursor, signal)
         }
-        if (signal?.aborted) return
-        if (p.next && p.next === cursor) throw Error('REPEAT')
+        if (signal?.aborted || request !== revision.current) return
+        if ((cursor && !p.rows.length) || (p.next && (p.next === cursor || path.current.has(p.next))))
+          throw Error('REPEAT')
+        if (cursor) path.current.add(cursor)
         setPage((old) =>
           cursor && old
-            ? { ...p, rows: unique([...old.rows, ...p.rows]), missing: p.missing || old.missing }
+            ? {
+                ...p,
+                rows: (source === 'wallet' ? observations : unique)([...old.rows, ...p.rows]),
+                missing: p.missing || old.missing,
+              }
             : p,
         )
       } catch {
-        if (!signal?.aborted) fail(true)
+        if (!signal?.aborted && request === revision.current) fail(true)
       } finally {
-        if (!signal?.aborted) setBusy(false)
+        if (!signal?.aborted && request === revision.current) setBusy(false)
       }
     },
     [address, source, name],
@@ -280,8 +300,11 @@ export function useHistory(t: Target, enabled = true) {
     void Promise.resolve().then(() => {
       if (!c.signal.aborted) return load('', c.signal)
     })
-    return () => c.abort()
-  }, [load, enabled])
+    return () => {
+      invalidate()
+      c.abort()
+    }
+  }, [load, enabled, invalidate])
   return { page, busy, failed, more: () => load(page?.next || ''), refresh: () => load('') }
 }
 
@@ -304,19 +327,35 @@ async function catchUp(t: Target, after: number, pass?: string, holdings: string
   const page = await latest('')
   const rows = page.rows.slice()
   let cursor = page.next
+  const visited = new Set<string>()
   const pending = new Set(holdings)
   for (const t of rows) pending.delete(t.token)
   for (let i = 0; cursor; i++) {
     const gap = !rows.length || rows.at(-1)!.at >= after
     if (!gap && (!pending.size || i >= 9)) break
-    if (i >= 9) throw Error('DENSE')
+    if (i >= 9 || visited.has(cursor)) throw Error('DENSE')
+    visited.add(cursor)
     const older = await latest(cursor)
-    if (older.next === cursor) throw Error('DENSE')
+    if (!older.rows.length || (older.next && visited.has(older.next))) throw Error('DENSE')
     for (const t of older.rows) pending.delete(t.token)
     rows.push(...older.rows)
     cursor = older.next
   }
-  return { rows, at: page.at }
+  if (
+    !pass &&
+    t.source === 'wallet' &&
+    (rows.some((f) => f.ambiguous || f.unverified) || new Set(rows.map((f) => f.id)).size !== rows.length)
+  )
+    throw Error('AMBIGUOUS')
+  return { rows, at: page.at, quotes: undefined }
+}
+
+async function confirmed(item: Book) {
+  const address = item.target.address
+  const wire = await read<Wire<Tape>>({ action: 'signals', address }, AbortSignal.timeout(8000))
+  if (wire.status !== 'VERIFIED' || !(await validateWire(wire, ticket(address), now(), validTape)))
+    throw Error('SIGNALS_PENDING')
+  return localTrades(wire.frame, address, item.since, item.updated, now())
 }
 
 export function useAccounts(cloud: ReturnType<typeof useCloud>) {
@@ -375,12 +414,15 @@ export function useAccounts(cloud: ReturnType<typeof useCloud>) {
       if (running.has(id)) return
       running.add(id)
       try {
-        const { rows, at } = await catchUp(
-          item.target,
-          Math.max(item.since, item.updated - 120),
-          isBook ? undefined : pass,
-          isBook ? simulateBook(item).positions.map((h) => h.token) : [],
-        )
+        const { rows, at, quotes } =
+          isBook && item.signalVersion
+            ? await confirmed(item)
+            : await catchUp(
+                item.target,
+                Math.max(item.since, item.updated - 120),
+                isBook ? undefined : pass,
+                isBook ? simulateBook(item).positions.map((h) => h.token) : [],
+              )
         if (disposed || at < item.since) return
         let fresh: Fill[] = []
         const ok = save((state) => {
@@ -395,7 +437,8 @@ export function useAccounts(cloud: ReturnType<typeof useCloud>) {
                   b.started !== item.started
                 )
                   return b
-                const next = absorb(b, rows, at)
+                if (b.signalVersion !== item.signalVersion) return b
+                const next = absorb(b, rows, at, quotes)
                 if (next.fills.length > 2000) throw Error('FULL')
                 return next
               }),
@@ -435,13 +478,17 @@ export function useAccounts(cloud: ReturnType<typeof useCloud>) {
         notice((prev) => ({
           ...prev,
           [id]:
-            msg === 'DENSE'
-              ? '成交过密，未跳过缺口。请暂停后重新开始。'
-              : msg === 'FULL'
-                ? '本机记录已满，请清理已停止的模拟。'
-                : msg === 'LOCKED'
-                  ? '订阅已失效'
-                  : '本次同步失败，保留上次记录。',
+            msg === 'SIGNALS_PENDING'
+              ? '已核验成交或盘口暂不可用，保留上次记录。'
+              : msg === 'AMBIGUOUS'
+                ? '成交标识冲突，保留上次记录。'
+                : msg === 'DENSE'
+                  ? '成交过密，未跳过缺口。请暂停后重新开始。'
+                  : msg === 'FULL'
+                    ? '本机记录已满，请清理已停止的模拟。'
+                    : msg === 'LOCKED'
+                      ? '订阅已失效'
+                      : '本次同步失败，保留上次记录。',
         }))
       } finally {
         running.delete(id)

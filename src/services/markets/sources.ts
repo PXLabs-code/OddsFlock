@@ -3,6 +3,7 @@ import { PublicReads, json } from '@/services/polymarket/source'
 import { periodStats } from '@/features/leaderboard/period'
 import { closingTime, walletCandidates as boardSize } from '@/features/leaderboard/integrity'
 import { tradePage } from '@/services/polymarket/trades'
+import { observations } from '@/features/trading/observations'
 import { mulFloor, safe } from '@/lib/accounting'
 import type { Period } from '@/types/markets'
 import { type Board, type Fill, type Page, type Row, type WalletPosition, unit } from '@/types/model'
@@ -420,9 +421,7 @@ export async function walletPage(
     'activity',
     {
       user,
-      ...(range
-        ? { start: String(Math.max(1, range.start)), end: String(range.end) }
-        : { full_history: 'true' }),
+      ...(range ? { start: String(Math.max(1, range.start)), end: String(range.end) } : { start: '1' }),
       ...(conditions && { condition: conditions.join(',') }),
       type: 'TRADE',
       limit: String(limit),
@@ -455,7 +454,12 @@ export async function walletPage(
   }
   let before = range?.end ?? page.at + 60
   const fills = rows.map((r): Fill => {
-    check(r.owner === user && r.at <= before && (!conditions || conditions.includes(r.condition)))
+    check(
+      r.owner === user &&
+        r.at >= Math.max(1, range?.start ?? 1) &&
+        r.at <= before &&
+        (!conditions || conditions.includes(r.condition)),
+    )
     before = r.at
     const { token, side, at, sizeMicro: size, priceMicro: price, transaction: hash } = r
     return {
@@ -481,7 +485,7 @@ export async function walletPage(
     }
   })
   return {
-    rows: periodScan ? fills : [...new Map(fills.map((f) => [f.id, f])).values()],
+    rows: observations(fills),
     next,
     at: page.at,
     missing: !(preview && next) && prices.size < tokens.length,

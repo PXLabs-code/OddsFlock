@@ -115,7 +115,14 @@ test('a populated pre-cleanup database reopens with its original session and unm
     assert.deepEqual(await guest.json(), { status: 'anonymous', configured: false })
     const current = new DatabaseSync(filename, { readOnly: true })
     try {
-      assert.deepEqual(snapshot(current), before)
+      const after = snapshot(current)
+      const added = after[0].splice(before[0].length)
+      assert.deepEqual(after, before)
+      assert.deepEqual(
+        added.map(({ tag, hash }) => [tag, hash]),
+        [['0006_reconciliation', sha(readFileSync('drizzle/0006_reconciliation.sql'))]],
+      )
+      assert.equal(current.prepare('SELECT count(*) AS n FROM pnl_publications').get().n, 0)
       assert.deepEqual(current.prepare('PRAGMA foreign_key_check').all(), [])
       assert.equal(current.prepare('PRAGMA integrity_check').get().integrity_check, 'ok')
     } finally {

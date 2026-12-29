@@ -114,7 +114,7 @@ for (const user of sample) {
   try {
     await reads.read(
       'activity',
-      { user, full_history: 'true', type: 'TRADE', limit: '100' },
+      { user, start: '1', type: 'TRADE', limit: '100' },
       reads.deadline(),
       (body) => {
         const { rows } = activityPage(body)

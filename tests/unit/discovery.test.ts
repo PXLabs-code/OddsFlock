@@ -118,8 +118,30 @@ test('duplicate observations and absent amounts stay unranked while other tokens
     next: null,
     at: range.end,
   }))
-  assert.equal(result.uncertain, 2)
+  assert.equal(result.count, 4)
+  assert.equal(result.uncertain, 3)
+  assert.deepEqual(
+    result.rows.slice(0, 2).map((f) => f.observation),
+    [1, 2],
+  )
+  assert.ok(result.rows.slice(0, 2).every((f) => f.ambiguous && f.unverified))
   assert.equal(result.rows.find((f) => f.token === '3')?.unverified, undefined)
+})
+test('identical wallet observations straddling a page are retained without tainting unrelated buys', async () => {
+  const r = buy(start + 3, { reportedAmount: unit, payout: unit })
+  const other = buy(start + 2, { reportedAmount: unit, payout: unit })
+  const result = await scan(async (cursor) => ({
+    rows: cursor ? [r, other] : [r],
+    next: cursor ? null : 'page2',
+    at: range.end,
+  }))
+  assert.equal(result.count, 3)
+  assert.equal(result.uncertain, 2)
+  assert.equal(result.rows[2].unverified, undefined)
+  assert.deepEqual(
+    sortedLines([result.rows], 'pnl', false).map((l) => l.pnl),
+    [99 * unit, null, null],
+  )
 })
 test('wallet activity only accepts trades and preserves the pagination cursor', () => {
   const entry = {
@@ -422,7 +444,8 @@ test('pending pulls older trades by live market and reuses the current holdings 
     if (pathname === '/v2/positions') return Response.json({ data: positions })
     assert.equal(pathname, '/v2/activity')
     assert.equal(searchParams.get('condition'), conditions.join(','))
-    assert.equal(searchParams.get('full_history'), 'true')
+    assert.equal(searchParams.get('start'), '1')
+    assert.equal(searchParams.has('full_history'), false)
     const i = searchParams.has('cursor') ? 1 : 0
     return Response.json({
       data: [
@@ -475,4 +498,26 @@ test('pending pulls older trades by live market and reuses the current holdings 
   assert.equal(fallback.rows.length, 1)
   assert.equal(fallback.unmatched[0].token, '2')
   assert.equal(firstPage.length, 2)
+})
+test('wallet FIFO shields completed lots and buys after the last sale from an uncertain middle quantity', async () => {
+  const row = (i: number, side: Fill['side'] = 'BUY') =>
+    buy(start + i, { side, condition: hash, reportedAmount: 50 * unit, payout: unit })
+  const colliding = row(3)
+  const rows = [row(6), row(5, 'SELL'), row(4), colliding, colliding, row(2, 'SELL'), row(1)]
+  const result = await scan(async (_, prior) => ({ at: range.end, next: null, rows: prior ? [] : rows }))
+  assert.deepEqual(
+    result.rows.map((r) => !!r.unverified),
+    [false, true, true, true, true, false, false],
+  )
+  assert.equal(result.count, 7)
+  const missing = [row(4, 'SELL'), row(3), row(2, 'SELL'), { ...row(1), reportedAmount: undefined }]
+  const separate = await scan(async (_, prior) => ({
+    at: range.end,
+    next: null,
+    rows: prior ? [] : missing,
+  }))
+  assert.deepEqual(
+    separate.rows.map((r) => !!r.unverified),
+    [false, false, true, true],
+  )
 })
