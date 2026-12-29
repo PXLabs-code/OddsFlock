@@ -11,10 +11,11 @@ import {
   fsyncSync,
 } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { DatabaseSync, backup } from 'node:sqlite'
 import assert from 'node:assert/strict'
 import { applied } from '../release-inputs.mjs'
+import { assertPublishedSchema } from './d1-schema.mjs'
 
 function checkFile(filename) {
   const path = resolve(filename)
@@ -34,8 +35,11 @@ function kindOf(database, kind) {
       .all()
       .map((r) => r.name),
   )
-  assert(['evidence', 'accounts'].includes(kind))
-  if (kind === 'evidence') {
+  assert(['evidence', 'accounts', 'd1-copy'].includes(kind))
+  if (kind === 'd1-copy') {
+    assert.equal(id, 0)
+    assertPublishedSchema(database)
+  } else if (kind === 'evidence') {
     assert.equal(id, 1347308593)
     assert(!tables.has('paper_accounts') && !tables.has('odds_migrations'))
     for (const name of ['artifacts', 'blocks', 'jobs', 'inputs', 'assessments', 'staged', 'checkpoints'])
@@ -51,7 +55,10 @@ function kindOf(database, kind) {
         .all()
         .map((r) => [r.tag, r.hash]),
     )
-    for (const [tag, hash] of applied) assert.equal(hashes.get(tag), hash)
+    // Keep supporting the pre-publication 0005 snapshot for upgrade rehearsals.
+    assert(hashes.size >= 6 && hashes.size <= applied.length)
+    assert.equal(tables.has('pnl_publications'), hashes.has('0006_reconciliation'))
+    for (const [tag, hash] of applied.slice(0, hashes.size)) assert.equal(hashes.get(tag), hash)
   }
 }
 async function checksum(file) {
@@ -68,19 +75,37 @@ function sync(file) {
   }
 }
 function standalone(path) {
-  for (const suffix of ['-journal', '-wal']) {
+  for (const suffix of ['-journal', '-wal', '-shm']) {
     const file = lstatSync(path + suffix, { throwIfNoEntry: false })
-    assert(!file || file.size === 0)
+    assert(!file)
   }
 }
-// The expected checksum must be held separately. A checksum next to a
-// snapshot alone is insufficient to establish its origin.
-export async function inspectSnapshot(kind, file, expected) {
+// Only for a quiescent, independently hashed file after checkStandalone.
+// A regular read-only open of a WAL-mode file can still create sidecars.
+// Never apply this to the live source of a SQLite backup.
+export function standaloneUri(path) {
+  const uri = pathToFileURL(path)
+  uri.searchParams.set('immutable', '1')
+  return uri.href
+}
+export function assertPrivateCopy(path) {
+  const stat = lstatSync(path)
+  if (!stat.isFile() || stat.nlink !== 1 || stat.uid !== process.getuid?.() || stat.mode & 0o077)
+    throw Error('NEED_PRIVATE_COPY')
+}
+export async function checkStandalone(file, expected) {
   const path = checkFile(file)
   standalone(path)
   assert.match(expected, /^[0-9a-f]{64}$/)
   assert.equal(await checksum(path), expected)
-  const db = new DatabaseSync(path, { readOnly: true })
+  return path
+}
+// The expected checksum must be held separately. A checksum next to a
+// snapshot alone is insufficient to establish its origin.
+export async function inspectSnapshot(kind, file, expected) {
+  const path = await checkStandalone(file, expected)
+  if (kind === 'd1-copy') assertPrivateCopy(path)
+  const db = new DatabaseSync(standaloneUri(path), { readOnly: true })
   try {
     db.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON')
     kindOf(db, kind)
@@ -90,12 +115,12 @@ export async function inspectSnapshot(kind, file, expected) {
   } finally {
     db.close()
   }
-  standalone(path)
-  assert.equal(await checksum(path), expected)
+  await checkStandalone(path, expected)
   return { kind, sha256: expected, bytes: lstatSync(path).size, integrity: 'ok', foreignKeys: 'ok' }
 }
 export async function backupSnapshot(kind, file, root) {
   const path = checkFile(file)
+  if (kind === 'd1-copy') assertPrivateCopy(path)
   assert.equal(resolve(root), realpathSync(root))
   const dir = lstatSync(root)
   assert(dir.isDirectory() && !(dir.mode & 0o077) && dir.uid === process.getuid())
@@ -127,7 +152,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     )
   } catch {
     console.error(
-      'Backup check failed. No database was replaced. Use save <evidence|accounts> <source> <private-dir> or verify <kind> <standalone-file> <independent-sha256>.',
+      'Backup check failed. No database was replaced. Use save <evidence|accounts|d1-copy> <source> <private-dir> or verify <kind> <standalone-file> <independent-sha256>.',
     )
     process.exitCode = 2
   }

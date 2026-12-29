@@ -1,6 +1,6 @@
 // Only the public Next export and the discovery and paper-account handlers are bundled.
 // Never copy the project tree or .env files.
-import { applied, releaseInputs } from './release-inputs.mjs'
+import { checkJournal, checkMigration, releaseInputs } from './release-inputs.mjs'
 import { build } from 'esbuild'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, writeFile, readdir, rename, lstat } from 'node:fs/promises'
@@ -169,20 +169,14 @@ const journalPath = 'drizzle/meta/_journal.json'
 assert((await lstat(join(root, journalPath))).isFile(), 'Expected a regular migration journal')
 const journalBytes = await readFile(join(root, journalPath))
 const journal = JSON.parse(journalBytes.toString('utf8'))
-assert.equal(journal.dialect, 'sqlite')
-for (const [idx, [tag]] of applied.entries()) assert.equal(journal.entries[idx]?.tag, tag)
+checkJournal(journal)
 for (const [index, entry] of journal.entries.entries()) {
   assert.equal(entry.idx, index)
   assert(/^\d{4}_[\w-]+$/.test(entry.tag))
   const path = 'drizzle/' + entry.tag + '.sql'
   assert(!files.has(path) && (await lstat(join(root, path))).isFile(), 'Unexpected migration: ' + path)
   const sql = await readFile(join(root, path))
-  if (index < applied.length)
-    assert.equal(
-      createHash('sha256').update(sql).digest('hex'),
-      applied[index][1],
-      'Modified applied migration: ' + path,
-    )
+  checkMigration(index, path, sql)
   files.set(path, sql)
 }
 files.set(journalPath, journalBytes)
