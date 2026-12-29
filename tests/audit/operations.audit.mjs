@@ -152,7 +152,7 @@ test('S7: a fresh HTTP flag must not make the preheater accept a previous-hour w
     const source = url.searchParams.get('source')
     const window = url.searchParams.get('window')
     const board = url.searchParams.get('action') === 'board'
-    const sample = { ...target(5), source, rank: 1, roiRank: 1, pnl: 1, roi: 0.1, cost: 10 }
+    const sample = { ...target(5), source, rank: 1, roiRank: 1, pnl: 1, roi: 0.1, cost: 10, trend: [1] }
     const wallet = source === 'wallet'
     const at = wallet && previous ? end - 3000 : end + 300
     const step = window === 'all' ? 86400 : 3600
@@ -170,6 +170,20 @@ test('S7: a fresh HTTP flag must not make the preheater accept a previous-hour w
       }
     const body = {
       rows: [sample],
+      ...(wallet && {
+        profitRows: [
+          {
+            ...target(5),
+            rank: 1,
+            pnl: 1,
+            cost: null,
+            roi: null,
+            trend: [],
+            count: null,
+            accuracy: null,
+          },
+        ],
+      }),
       at,
       cutoff,
       source,
