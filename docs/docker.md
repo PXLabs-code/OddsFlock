@@ -20,6 +20,15 @@ docker compose run --rm --build check
 docker compose run --rm --build qa
 ```
 
+若组织代理会重新签发 TLS 证书，且普通构建报告证书链不受信任，可使用经过运维核定的公开根证书。将 `ODDSFLOCK_BUILD_CA` 指向仓库外的 PEM 文件，仅限公有证书，不能包含密钥。在需要时额外加载 [构建配置](../compose.build-ca.yaml)。
+
+```sh
+docker compose -f compose.yaml -f compose.build-ca.yaml run --rm --build check
+docker compose -f compose.yaml -f compose.build-ca.yaml run --rm --build qa
+```
+
+BuildKit 只在安装 npm 依赖和 Playwright 浏览器的构建步骤中短暂挂载，运行时不配置此 CA。没有配置时沿用 Node 的默认信任链。此配置不关闭 TLS 验证，也不解决 CDN 拒绝访问，下载失败时仍须报告缺失的原版引擎测试。
+
 | 命令 | 检查范围 |
 | --- | --- |
 | `npm run check` | 类型、规范和独立单元用例 |

@@ -22,6 +22,12 @@ WALLET_ORIGIN=https://app.example.com npm run build:worker
 
 更换域名时重新构建。历史变量名 `WALLET_ORIGIN` 同时用于接口来源检查。VPS 不提供钱包登录或签名入口。所有环境都禁止借迁站绕过尚未解除的钱包安全告警。
 
+## 公开内容压缩
+
+本地集成候选的 VPS 启动器对首页、指定静态资源、无 Cookie 的公开核算榜和核算明细按 `Accept-Encoding` 权重协商。权重相同时优先 Brotli，再选 gzip。会话、授权、设置 Cookie 及禁止转换的响应不参与公开压缩。保留上游缓存约束和 `Vary: Accept-Encoding`。反向代理应保留这些响应头，避免再压缩已编码的内容。
+
+每次请求先由 Worker 检查当前版本及撤销状态。压缩结果只按原始内容摘要和编码复用，进程内至多 24 项，原文超过 1,000,000 字节时不留存。检查 [协商、重新验证及撤销用例](../tests/audit/public-compression.audit.mjs)和[本地性能结果](incidents/2026-12-29-reconciliation-ops.md)。本项只影响 VPS 进程，Sites 的外层编码由托管平台决定。
+
 ## 运行
 
 为应用建立独立的非特权系统用户 `oddsflock`，只授予读取程序和写入 `/var/lib/oddsflock` 的权限。在服务器保存 `/etc/oddsflock.env`，限制为 root 可读。用实际部署值替换下列示例。正式站单独设置发信脚本和密钥，密钥为 64 位小写十六进制。若开放注册，脚本属性不要设置测试邮箱名单。

@@ -7,6 +7,7 @@ test('1000 wallets publish independent profit immediately and checkpoint verifie
   let now = 21000 * 86400 + 300
   const cutoff = now - 300
   t.mock.method(Date, 'now', () => now * 1000)
+  const { discover } = await import('../../src/features/leaderboard/api.ts')
   const { boardSnapshot } = await import('../../src/features/leaderboard/snapshots.ts')
   const { validSnapshot, fingerprint } = await import('../../src/features/leaderboard/integrity.ts')
   const db = openStore(':memory:')
@@ -40,18 +41,56 @@ test('1000 wallets publish independent profit immediately and checkpoint verifie
     }
   })
   const read = () => boardSnapshot({ db }, 'wallet', 'day')
+  async function checkPreload(board, stale) {
+    let selects = 0
+    const readonly = {
+      prepare(sql) {
+        assert.match(sql, /^SELECT /)
+        selects++
+        return db.prepare(sql)
+      },
+    }
+    const response = await discover(
+      new Request('http://localhost/api/v4/discover/?action=preload', {
+        headers: { 'X-OddsFlock': 'discover' },
+      }),
+      { db: readonly },
+    )
+    assert.equal(selects, 1)
+    const boards = await response.json()
+    assert.equal(boards[0]?.stale, stale)
+    // Preserve the published snapshot without returning draft or lease metadata.
+    assert.deepEqual(boards, [{ ...board, stale }])
+  }
   let result = await read()
   assert.equal(result.value.sample, 1000)
   assert.equal(result.value.profitRows.length, 100)
   assert.equal(result.value.rows.length, 0)
+  await checkPreload(result.value, true)
   for (let n = 0; n < 20 && result.updating; n++) {
     now += 12
     result = await read()
     assert.ok(await validSnapshot(result.value, 'wallet', 'day'))
+    if (n === 0) {
+      assert.ok(result.value.rows.length > 0 && result.updating)
+      await checkPreload(result.value, true)
+    }
   }
   const board = result.value
   assert.equal(lists, 1)
   assert.ok(board.rows.length >= 100)
+  assert.ok(board.excluded['尚未核验'] > 0)
+  await checkPreload(board, false)
+  await db
+    .prepare(
+      "UPDATE discovery_cache SET lease=?,owner='fixture',retry_at=0 WHERE cache_key='board:wallet:day'",
+    )
+    .bind(now + 45)
+    .all()
+  assert.equal((await read()).updating, true)
+  await checkPreload(board, true)
+  now += 45
+  await checkPreload(board, false)
   assert.equal(board.profitRows[0].address, user(1))
   assert.equal(board.profitRows[0].roi, null)
   assert.ok(board.rows.every((r) => r.address !== user(1)))

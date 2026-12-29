@@ -16,8 +16,10 @@ import { absorb, type Book, unique, simulateBook } from '@/features/copy-trading
 import { blank, parseSaved, mergeWatch, type Saved, type Watch } from '@/features/dashboard/saved'
 import { validSnapshot } from '@/features/leaderboard/integrity'
 import { observations } from '@/features/trading/observations'
-import { validateWire, type Wire } from '@/features/reconciliation/publications'
-import { localTrades, ticket, validTape, type Tape } from '@/features/reconciliation/signals'
+import type { Wire } from '@/features/reconciliation/publications'
+import { localTrades, type Tape } from '@/features/reconciliation/signals'
+import { checkedOrders, orderWarning, requireCoverage } from '@/features/copy-trading/signal-readiness'
+import { requestSignal } from '@/lib/request-signal'
 
 export const now = () => Math.floor(Date.now() / 1000)
 export async function read<T>(
@@ -27,7 +29,7 @@ export async function read<T>(
 ): Promise<T> {
   const url =
     (process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/v4/discover/?' + new URLSearchParams(params)
-  const timeout = AbortSignal.any([AbortSignal.timeout(90000), ...(signal ? [signal] : [])])
+  const timeout = requestSignal(signal, 90000)
   for (let attempt = 0; ; attempt++) {
     const r = await fetch(url, {
       cache: 'no-store',
@@ -354,12 +356,20 @@ async function catchUp(t: Target, after: number, pass?: string, holdings: string
   return { rows, at: page.at, quotes: undefined }
 }
 
+export async function readOrders(address: string, signal: AbortSignal) {
+  const wire = await read<Wire<Tape>>({ action: 'signals', address }, signal)
+  return checkedOrders(wire, address, now())
+}
+
 async function confirmed(item: Book) {
   const address = item.target.address
-  const wire = await read<Wire<Tape>>({ action: 'signals', address }, AbortSignal.timeout(8000))
-  if (wire.status !== 'VERIFIED' || !(await validateWire(wire, ticket(address), now(), validTape)))
-    throw Error('SIGNALS_PENDING')
+  const wire = await readOrders(address, AbortSignal.timeout(8000))
+  requireCoverage(wire, item.updated)
   return localTrades(wire.frame, address, item.since, item.updated, now())
+}
+
+export function bookMessageId(item: Book) {
+  return 'book' + key(item.target) + (item.signalVersion ? '/' + item.since : '')
 }
 
 export function useAccounts(cloud: ReturnType<typeof useCloud>) {
@@ -414,7 +424,7 @@ export function useAccounts(cloud: ReturnType<typeof useCloud>) {
       const isBook = 'rules' in item
       if (isBook ? item.paused : !pass) return
       const k = key(item.target),
-        id = (isBook ? 'book' : 'alerts') + k
+        id = isBook ? bookMessageId(item) : 'alerts' + k
       if (running.has(id)) return
       running.add(id)
       try {
@@ -478,12 +488,12 @@ export function useAccounts(cloud: ReturnType<typeof useCloud>) {
       } catch (e) {
         if (disposed) return
         const msg = e instanceof Error ? e.message : ''
-        if (msg === 'LOCKED') authorize('')
+        if (!isBook && msg === 'LOCKED') authorize('')
         notice((prev) => ({
           ...prev,
           [id]:
-            msg === 'SIGNALS_PENDING'
-              ? '已核验成交或盘口暂不可用，保留上次记录。'
+            isBook && item.signalVersion && msg !== 'FULL'
+              ? orderWarning(msg)
               : msg === 'AMBIGUOUS'
                 ? '成交标识冲突，保留上次记录。'
                 : msg === 'DENSE'

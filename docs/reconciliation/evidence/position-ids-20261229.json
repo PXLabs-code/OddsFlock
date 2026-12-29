@@ -1,0 +1,44 @@
+{
+  "scope": "PUBLIC_ID_COMPATIBILITY_ONLY",
+  "controls": 4,
+  "helperSha256": "be19795681827c0ad352b6c93377d1c39119f86ba4cb16535025e1426e3b88d5",
+  "collateral": {
+    "standard": "0x2791bca1f2de4661ed88a30c99a7a9449aa84174",
+    "wrapped": "0x3a3bd7bb9528e159577f7c2e685cc81a765002e2"
+  },
+  "structured": {
+    "row": 1,
+    "module": 2,
+    "condition": "0x02697356c87b1719ee154e48f0f48d9517008000000000000000000000000100",
+    "event": "0x02697356c87b1719ee154e48f0f48d9517008000000000000000000000000000",
+    "arity": 128,
+    "conditionIndex": 1,
+    "outcome": 1,
+    "observedLabel": "No"
+  },
+  "legacy": [
+    {
+      "row": 2,
+      "kind": "wrapped",
+      "indexSet": 1,
+      "collection": "0x065a46c80343f6872609186b3ca846eee9f3b162e61ee44cf30253b948ef9837",
+      "id": "0x2285039c7a15017d3faa046484b736d7b7df4a45cccc90e68a09dec950d619cc",
+      "convention": "Yes",
+      "observedLabel": "Yes"
+    },
+    {
+      "row": 3,
+      "kind": "wrapped",
+      "indexSet": 2,
+      "collection": "0x0db5e5d227b506e2b211577e0189e1e0138d9aaf0bebc17ac1722bef1a6a6612",
+      "id": "0x84dc4a8d51548961706417902f419826e677cea103d47f0fb3c9f8dc296a4915",
+      "convention": "No",
+      "observedLabel": null
+    }
+  ],
+  "receipts": 0,
+  "thirdReportedMicro": null,
+  "decision": "D",
+  "eligible": false,
+  "profit": null
+}

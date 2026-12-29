@@ -319,6 +319,7 @@ test('wallet paper account ignores backfill, deduplicates refreshes and retains 
   await page.clock.setFixedTime(new Date())
   await page.goto('/')
   await button(page, '模拟跟单 Birch').click()
+  await expect(page.locator('.rail .order-readiness')).toContainText('暂无已核验订单数据')
   const at = Math.floor(Date.now() / 1000) + 10
   let n = 0
   await page.route(/discover\/\?.*action=signals/, async (route) => {
@@ -329,7 +330,7 @@ test('wallet paper account ignores backfill, deduplicates refreshes and retains 
     const digest = createHash('sha256').update(JSON.stringify(frame)).digest('hex')
     await route.fulfill({ json: { status: 'VERIFIED', frame, digest } })
   })
-  await button(page, '开始模拟跟单').click()
+  await button(page, '保存模拟计划').click()
   const entries = page.locator('.journal tbody tr')
   await expect(entries).toHaveCount(1)
   await expect(entries).toContainText('New weather report')

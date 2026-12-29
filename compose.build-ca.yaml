@@ -1,0 +1,11 @@
+# Opt-in build-only CA. Review the public trust anchor before passing it to Docker.
+services:
+  check:
+    build:
+      secrets: [build_ca]
+  qa:
+    build:
+      secrets: [build_ca]
+secrets:
+  build_ca:
+    file: ${ODDSFLOCK_BUILD_CA:?Set ODDSFLOCK_BUILD_CA to a trusted public CA file outside this repo}

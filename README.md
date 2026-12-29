@@ -2,6 +2,10 @@
 
 查看 Polymarket 钱包和 Olas Agent 的公开业绩、逐笔成交和持仓，用虚拟资金模拟跟单。账户使用独立邮箱验证码。项目不接入真实钱包，不签名或发起真实交易。
 
+## 核算与发布状态
+
+先查看[本轮运行复核与验收单](docs/incidents/2026-12-29-reconciliation-ops.md)和[独立核算交付索引](docs/reconciliation/README.md)。本地候选包含访客核查、订单状态、恢复演练及 VPS 压缩。线上版本仍见 [Sites 42 记录](docs/incidents/2026-12-29-independent-public.md)。公开参考收益与独立验证分开呈现。事故钱包证据不足，真实钱包登录仍阻断。
+
 ## 开发
 
 先读[开发注意事项](docs/development-notes.md)和[本地环境说明](docs/docker.md)。在项目根目录运行 `docker compose up --build --watch dev`，访问 [本机首页](http://127.0.0.1:3000/)。HTTP 预览使用浏览器本机记录。服务端账户、后台模拟与持久化需要 Worker 和 D1，或 [VPS 和 SQLite](docs/vps.md)。发信见 [Google Apps Script 设置](docs/google-mail.md)。

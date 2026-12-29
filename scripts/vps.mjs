@@ -6,23 +6,63 @@ import { isIP } from 'node:net'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
-import { gzip } from 'node:zlib'
+import { brotliCompress, constants, gzip } from 'node:zlib'
 import { promisify } from 'node:util'
 
-const compress = promisify(gzip)
+const zip = promisify(gzip)
+const brotli = promisify(brotliCompress)
+const compress = (bytes, coding) =>
+  coding === 'br'
+    ? brotli(bytes, {
+        params: {
+          [constants.BROTLI_PARAM_QUALITY]: 5,
+          [constants.BROTLI_PARAM_MODE]: constants.BROTLI_MODE_TEXT,
+        },
+      })
+    : zip(bytes, { level: 3 })
+
+// An explicit coding overrides '*'. A duplicate or malformed token cannot
+// undo a q=0 exclusion. On equal weights prefer br, then gzip. Identity is
+// the default fallback except when excluded by identity;q=0 or *;q=0.
+function preferences(header = '') {
+  const weights = new Map()
+  for (const part of header.toLowerCase().split(',')) {
+    const [coding, quality, ...extra] = part.split(';').map((v) => v.trim())
+    if (!['br', 'gzip', 'identity', '*'].includes(coding)) continue
+    const match = quality?.match(/^q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/)
+    const q = quality === undefined ? 1 : match && !extra.length ? Number(match[1]) : 0
+    weights.set(coding, Math.min(weights.get(coding) ?? 1, q))
+  }
+  const wildcard = weights.get('*')
+  const weight = (name) =>
+    weights.get(name) ?? (name === 'identity' ? (wildcard === 0 ? 0 : 0.0001) : (wildcard ?? 0))
+  return ['br', 'gzip', 'identity']
+    .filter((name) => weight(name) > 0)
+    .sort((a, b) => weight(b) - weight(a))
+}
 // Keep private, personalized or credential-dependent responses outside this
 // optimization. Both representations continue to use the Worker cache policy.
 function compressible(request, response) {
   if (
-    request.method !== 'GET' ||
+    !['GET', 'HEAD'].includes(request.method) ||
     ![200, 304].includes(response.status) ||
+    request.headers.has('authorization') ||
     response.headers.has('set-cookie') ||
-    response.headers.has('content-encoding')
+    response.headers.has('content-encoding') ||
+    /\bno-transform\b/i.test(response.headers.get('cache-control') ?? '')
   )
     return false
   const { pathname, searchParams } = new URL(request.url)
-  if (pathname === '/api/v4/discover/')
-    return ['verification', 'operations'].includes(searchParams.get('action'))
+  if (pathname === '/api/v4/discover/') {
+    if (request.method !== 'GET' || request.headers.has('cookie')) return false
+    const action = searchParams.get('action')
+    return (
+      (action === 'verification' && searchParams.size === 1) ||
+      (action === 'operations' &&
+        searchParams.size === 2 &&
+        /^[0-9a-f]{64}$/.test(searchParams.get('audit') ?? ''))
+    )
+  }
   return (
     (pathname === '/' || pathname.startsWith('/_next/static/')) &&
     /^(?:text\/(?:html|css|javascript)|application\/javascript)\b/.test(
@@ -128,15 +168,17 @@ export async function createApp({ origin, filename, mailUrl, mailSecret }) {
   // Worker has rechecked its database head. Never cache response headers.
   // Each entry is at most one MB before compression.
   const encodings = new Map()
-  function encode(bytes) {
-    if (bytes.length > 1000000) return compress(bytes, { level: 3 })
-    const key = createHash('sha256').update(bytes).digest('hex')
+  function encode(bytes, coding) {
+    if (bytes.length > 1000000) return compress(bytes, coding)
+    const key = coding + ':' + createHash('sha256').update(bytes).digest('hex')
     const hit = encodings.get(key)
     if (hit) return hit
     if (encodings.size >= 24) encodings.delete(encodings.keys().next().value)
-    const pending = compress(bytes, { level: 3 })
+    const pending = compress(bytes, coding)
     encodings.set(key, pending)
-    pending.catch(() => encodings.delete(key))
+    pending.catch(() => {
+      if (encodings.get(key) === pending) encodings.delete(key)
+    })
     return pending
   }
   const server = createServer(async (req, res) => {
@@ -180,22 +222,42 @@ export async function createApp({ origin, filename, mailUrl, mailSecret }) {
         headers,
         body: total ? Buffer.concat(chunks) : undefined,
       })
+      // Worker static validators are strong hashes of unencoded bytes.
+      // If-None-Match on GET and HEAD uses weak comparison across codings.
+      if (
+        ['GET', 'HEAD'].includes(request.method) &&
+        request.headers.get('if-none-match')?.startsWith('W/"')
+      )
+        request.headers.set('if-none-match', request.headers.get('if-none-match').slice(2))
       const response = await dispatch(request)
       const result = Object.fromEntries(response.headers)
       if (response.headers.has('set-cookie')) result['set-cookie'] = response.headers.getSetCookie()
       let bytes = Buffer.from(await response.arrayBuffer())
       if (compressible(request, response)) {
         result.vary = result.vary ? result.vary + ', Accept-Encoding' : 'Accept-Encoding'
-        // Only bare gzip tokens are negotiated. In particular, never treat
-        // a gzip;q=0 exclusion as consent to compression.
-        const accepts = req.headers['accept-encoding']
-          ?.split(',')
-          .some((v) => v.trim().toLowerCase() === 'gzip')
-        if (accepts && bytes.length >= 1024) {
-          bytes = await encode(bytes)
-          result['content-encoding'] = 'gzip'
-          delete result['content-length']
-          if (result.etag?.startsWith('"')) result.etag = 'W/' + result.etag
+        const options = preferences(req.headers['accept-encoding'])
+        if (!options.length) {
+          res.writeHead(406, { 'Cache-Control': 'no-store', Vary: result.vary }).end()
+          return
+        }
+        // Do not synthesize a compressed body (or length) on HEAD or 304.
+        const metadata = request.method === 'HEAD' || response.status === 304
+        if (metadata || bytes.length >= 1024 || !options.includes('identity')) {
+          for (const coding of options) {
+            if (coding === 'identity') break
+            if (!metadata) {
+              try {
+                bytes = await encode(bytes, coding)
+              } catch (error) {
+                if (coding === options.at(-1)) throw error
+                continue
+              }
+              result['content-encoding'] = coding
+            }
+            delete result['content-length']
+            if (result.etag?.startsWith('"')) result.etag = 'W/' + result.etag
+            break
+          }
         }
       }
       res.writeHead(response.status, result).end(bytes)

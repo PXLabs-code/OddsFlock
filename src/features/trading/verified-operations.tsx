@@ -9,6 +9,7 @@ import { validateWire, type Wire } from '@/features/reconciliation/publications'
 import { exactMoney } from '@/features/reconciliation/public-view'
 import { read, now } from '@/features/dashboard/data'
 import { time } from '@/components/bits'
+import { requestSignal } from '@/lib/request-signal'
 
 type Props = { audit: string; wallet: string; period: string; start: number; end: number }
 type State = { data?: Operations; message?: string }
@@ -22,7 +23,7 @@ export function VerifiedOperations({ audit, wallet, period, start, end }: Props)
       try {
         const wire = await read<Wire<Operations>>(
           { action: 'operations', audit },
-          AbortSignal.any([c.signal, AbortSignal.timeout(5000)]),
+          requestSignal(c.signal, 5000),
         )
         if (c.signal.aborted) return
         if (wire?.status === 'PENDING') {

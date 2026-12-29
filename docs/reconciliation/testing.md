@@ -1,5 +1,7 @@
 # 测试、精度与性能实测
 
+2026-12-29 的[集成回归与配对测速](../incidents/2026-12-29-reconciliation-ops.md#自动化与测试边界)和[机器可读数据](evidence/operations-20261229.json)单独存档。下列为初版的测试条件及测量记录。
+
 **判定**　已知丢行缺陷可复现并通过受控修复回归，独立核算能处理确定样本并拦截证据不足的账户。真实 89,636 条买入、完整链路、正式来源、真实设备及原版三引擎全套验收均未通过门槛。保留本地候选。详见[测试统计](evidence/tests.json)、[性能记录](evidence/performance.json)、[专项门禁](evidence/xtx-gate.json)与[验收单](acceptance.md)。
 
 ## 一 会计结果和原始证据

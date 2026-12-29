@@ -17,8 +17,9 @@ import { test } from 'node:test'
 import type { Database } from '@/database/store'
 import { publishOrder } from '../unit/reconciliation-orders'
 import { syntheticFrame } from '../unit/reconciliation-boards'
-import { publish } from '@/features/reconciliation/publications'
+import { publish, revoke } from '@/features/reconciliation/publications'
 import { validRankings } from '@/features/reconciliation/ranking'
+import { referenceCopy, seedAccount } from './d1-restore'
 
 export async function localWorkerSource(origin: string) {
   assert(new URL(origin).hostname === '127.0.0.1')
@@ -392,4 +393,44 @@ test('cloud registration, account isolation, atomic strategies and scheduled sim
   assert.equal((await api({ action: 'favorite', enabled: false, target })).status, 409)
   await db.prepare('UPDATE paper_sessions SET expires=1').all()
   assert.equal((await api()).data.status, 'anonymous')
+})
+
+test('a clean D1 restores the synthetic ledger and sequence without reviving a revoked ranking', async (t) => {
+  const source = await startWorker()
+  const now = Math.floor(Date.now() / 1000)
+  const older = syntheticFrame('month', now - 20, 3)
+  const latest = { ...older, generation: now - 1 }
+  const read = async (runtime: Runtime) => {
+    const response = await runtime.dispatchFetch(origin + '/api/v4/discover/?action=verification', {
+      headers: { 'X-OddsFlock': 'discover' },
+    })
+    assert.equal(response.status, 200)
+    return ((await response.json()) as { status: string; frame?: typeof latest }[])[2]
+  }
+  let restore
+  try {
+    const db = await source.getD1Database('DB')
+    await migrate(db)
+    await seedAccount(db)
+    await publish(db, older, validRankings, now)
+    await publish(db, latest, validRankings, now)
+    assert.deepEqual((await read(source)).frame, latest)
+    await revoke(db, latest.stream, latest.generation, now)
+    assert.deepEqual(await read(source), { status: 'INVALID' })
+    restore = await referenceCopy(t, db)
+  } finally {
+    await source.dispose()
+  }
+  const restored = await startWorker()
+  t.after(() => restored.dispose())
+  const db = await restored.getD1Database('DB')
+  await migrate(db)
+  assert.deepEqual(await read(restored), { status: 'PENDING' })
+  await restore(db)
+  assert.deepEqual(await read(restored), { status: 'INVALID' })
+  // After the comparison the next synthetic append must skip the old gap.
+  const next = await db
+    .prepare("INSERT INTO paper_history(owner,recorded,entries) VALUES('demo',50,'[]') RETURNING id")
+    .first<{ id: number }>()
+  assert.equal(next?.id, 18)
 })

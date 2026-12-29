@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { now, read } from './data'
 import { takeVerification } from './initial-verification'
+import { requestSignal } from '@/lib/request-signal'
 import { periods, streamFor, validRankings } from '@/features/reconciliation/ranking'
 import { validateWire } from '@/features/reconciliation/publications'
 import type { Verification } from '@/features/reconciliation/public-view'
@@ -35,10 +36,7 @@ export function useVerification(
         if (controller.signal.aborted) return
         const result =
           warm ??
-          (await read<Verification[]>(
-            { action: 'verification' },
-            AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
-          ))
+          (await read<Verification[]>({ action: 'verification' }, requestSignal(controller.signal, 5000)))
         if (!Array.isArray(result) || result.length !== periods.length) throw Error('BAD_PUBLICATIONS')
         const checked = await Promise.all(
           result.map(async (w, i): Promise<Verification> => {

@@ -24,6 +24,7 @@ import { Form, Modal, Identity, StarButton } from '@/components/bits'
 import { filterRows, Ranking, clear, type Metric } from '@/features/leaderboard/board'
 import { useAccounts, useBoard, now } from '@/features/dashboard/data'
 import { useVerification } from './verification'
+import { useOrderPreview } from './order-preview'
 import { publicView } from '@/features/reconciliation/public-view'
 import { Detail, type View } from '@/features/trading/detail'
 import { Portfolio, AlertPanel } from '@/features/portfolio/portfolio'
@@ -75,7 +76,7 @@ function Dashboard({
   const [filters, filter] = useState(clear)
   const [q, search] = useState('')
   const [page, paginate] = useState(1)
-  const [pin, pick] = useState('')
+  const [pin, pick] = useState<Target>()
   const [opened, open] = useState<Target | null>(null)
   const [view, show] = useState<View>('activity')
   const [dialog, modal] = useState<Overlay>(null)
@@ -107,15 +108,19 @@ function Dashboard({
     ? (rows.find((x) => x.address === opened.address) ??
       data?.rows.find((x) => x.address === opened.address) ??
       data?.profitRows?.find((x) => x.address === opened.address))
-    : (rows.find((x) => x.address === pin) ?? slice[0])
-  const current = opened ?? row
+    : pin
+      ? rows.find((x) => key(x) === key(pin))
+      : slice[0]
+  // A refresh can reorder or remove the selected row while a plan is open.
+  // Keep just its identity, never a previous snapshot's ranking or proof.
+  const current = opened ?? pin ?? row
   function go(next: Tab) {
     setTab(next)
     open(null)
     modal(null)
     search('')
     paginate(1)
-    pick('')
+    pick(undefined)
     filter(clear)
     sort('pnl')
     window.scrollTo(0, 0)
@@ -131,14 +136,14 @@ function Dashboard({
   function inspect(t: Target, v: View = 'activity') {
     if (!opened)
       window.history.pushState({ ...window.history.state, oddsDetail: true }, '', window.location.href)
-    if (main) pick(t.address)
+    if (main) pick(simple(t))
     open(simple(t))
     show(v)
     modal(null)
     window.scrollTo(0, 0)
   }
   function reset() {
-    pick('')
+    pick(undefined)
     paginate(1)
   }
   function alerts(t: Target | null) {
@@ -187,6 +192,13 @@ function Dashboard({
     go('books')
   }
   const account = a.cloud.data?.account
+  const existing =
+    current &&
+    (account?.plans.find((p) => key(p.target) === key(current)) ??
+      a.saved.books.find((b) => key(b.target) === key(current)))
+  const preview = useOrderPreview(
+    (main || opened) && !existing && current?.source === 'wallet' ? current.address : undefined,
+  )
   const chosen = config[source]
   const currentRules = a.cloud.hosted
     ? {
@@ -205,14 +217,22 @@ function Dashboard({
       disabled={a.cloud.busy}
       locked={!!account?.capital}
       change={(v) => {
-        if (!opened) pick(current.address)
+        if (!opened && !pin) pick(simple(current))
+        if (!existing && current.source === 'wallet' && !preview.checking && !preview.message)
+          preview.check(current.address)
         change({ ...config, [source]: v.mode === 'fixed' ? { ...v, cap: v.value } : v })
       }}
       inspect={opened ? undefined : () => inspect(current)}
-      existing={
-        !!account?.plans.some((p) => key(p.target) === key(current)) ||
-        a.saved.books.some((b) => key(b.target) === key(current))
-      }
+      existing={!!existing}
+      signalVersion={existing?.signalVersion}
+      orderPreview={{
+        ...preview,
+        check: () => {
+          if (!opened && !pin) pick(simple(current))
+          preview.check(current.address)
+        },
+      }}
+      loginRequired={a.cloud.hosted && !a.cloud.data}
       start={() => start(current)}
     />
   ) : null
@@ -377,7 +397,7 @@ function Dashboard({
                 filters={filters}
                 page={n}
                 paginate={(v) => {
-                  pick('')
+                  pick(undefined)
                   paginate(v)
                 }}
                 setPeriod={(v) => {
@@ -393,9 +413,10 @@ function Dashboard({
                   filter(v)
                 }}
                 detail={inspect}
-                selectRow={(t) => pick(t.address)}
+                selectRow={(t) => pick(simple(t))}
                 choose={(t) => {
-                  pick(t.address)
+                  pick(simple(t))
+                  if (t.source === 'wallet') preview.check(t.address)
                   if (window.matchMedia('(max-width: 980px)').matches) modal('setup')
                   else document.querySelector<HTMLInputElement>('.rail input')?.focus()
                 }}
@@ -454,7 +475,13 @@ function Dashboard({
       </main>
       {opened && (
         <div className="sticky-action">
-          <button className="primary" onClick={() => modal('setup')}>
+          <button
+            className="primary"
+            onClick={() => {
+              if (opened.source === 'wallet' && !existing) preview.check(opened.address)
+              modal('setup')
+            }}
+          >
             模拟跟单
           </button>
         </div>

@@ -3,7 +3,8 @@ import { Bell, Pause, Play, RefreshCw, Trash2 } from 'lucide-react'
 import { type Target, key } from '@/types/model'
 import { type Book, simulateBook } from '@/features/copy-trading/simulation'
 import { Flight } from '@/components/art'
-import { type Accounts, read, now } from '@/features/dashboard/data'
+import { type Accounts, bookMessageId, read, now } from '@/features/dashboard/data'
+import { orderStatus } from '@/features/copy-trading/signal-readiness'
 import { Identity, name, time, micro, price, Modal } from '@/components/bits'
 import { Ledger } from '@/features/trading/detail'
 
@@ -36,13 +37,32 @@ export function Portfolio({
   const id = key(b.target)
   const r = b.rules,
     result = simulateBook(b)
-  const toggle = () =>
+  const warning = !b.paused ? a.messages[bookMessageId(b)] : undefined
+  const status =
+    b.signalVersion &&
+    orderStatus({
+      paused: b.paused,
+      since: b.since,
+      checked: b.updated,
+      filled: result.entries.some(
+        (e) => !e.skip && e.size > 0 && e.fill.at > b.since && e.fill.at <= b.updated,
+      ),
+      warning,
+    })
+  const progress = status
+    ? status.through && '同步至 ' + time(status.through)
+    : b.updated > b.started
+      ? '同步至 ' + time(b.updated)
+      : '等待同步'
+  const toggle = () => {
+    const at = now()
     a.save((s) => ({
       ...s,
       books: s.books.map((x) =>
-        key(x.target) === id ? { ...x, paused: !x.paused, since: now(), updated: now() } : x,
+        key(x.target) === id ? { ...x, paused: !x.paused, since: at, updated: at } : x,
       ),
     }))
+  }
   return (
     <div className="column">
       {books.length > 1 && (
@@ -72,7 +92,7 @@ export function Portfolio({
         <div className="panel summary">
           <div className="split">
             <Identity t={b.target}>
-              <span className="badge">{b.paused ? '已暂停' : '模拟中'}</span>
+              <span className="badge">{status ? status.label : b.paused ? '已暂停' : '模拟中'}</span>
             </Identity>
             <div className="inline">
               <button className="outline" onClick={toggle}>
@@ -96,9 +116,10 @@ export function Portfolio({
             </div>
           </div>
           <p className="hint">
-            开始于 {time(b.started)} · {b.updated > b.started ? '同步至 ' + time(b.updated) : '等待同步'}{' '}
-            · {b.target.source === 'agent' ? 'Olas' : 'Polymarket'}
+            开始于 {time(b.started)} · {progress && progress + ' · '}
+            {b.target.source === 'agent' ? 'Olas' : 'Polymarket'}
           </p>
+          {status?.detail && <small>{status.detail}</small>}
           <div className="split">
             <span>
               {r.mode === 'fixed' ? '每笔 $' + r.value : '按比例 ' + r.value + '% · 上限 $' + r.cap} ·{' '}
@@ -110,7 +131,11 @@ export function Portfolio({
           </div>
         </div>
       </div>
-      {a.messages['book' + id] && <p className="loss">{a.messages['book' + id]}</p>}
+      {warning && (
+        <p role="status" className="loss">
+          {warning}
+        </p>
+      )}
       <div className="panel history">
         <Ledger result={result} />
         <p className="hint">

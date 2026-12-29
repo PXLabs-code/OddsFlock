@@ -1,0 +1,188 @@
+{
+  "scope": "LOCAL_AND_SYNTHETIC_ONLY",
+  "observedDayUTC": "2026-12-29",
+  "base": "6c96e87aff228af5d433556ad15cedf69bb298a8",
+  "candidate": {
+    "origin": "https://oddsflock.invalid",
+    "hostNode": "24.22.3",
+    "workerSha256": "e1b2d825fc2ae0a60fc75ef5670d5e9a30489f0b04fdeb763d6f522e5e21937c",
+    "manifestSha256": "6b5b1a24ea8755b625dd7a56eb5daa9e6733413b15bc96df19ac61b49374f3e1",
+    "manifestFiles": 87
+  },
+  "referenceWorkerSha256": "7af00f1376d831f7c4730364690d85aca1babdd1bb1483c1b5579f38c2dda4ca",
+  "cacheExcerptSha256": "43434d5ecfbbc4c990597bb168ab8b2fb9918ad5cd75ba312e0d7daff3247155",
+  "positionChecksSha256": "7a0020e6ef1e3304c527cd9d3afaf6bf935f3574b3220c122293a89e0ce90312",
+  "dockerCheck": {
+    "typecheck": true,
+    "lint": true,
+    "unit": 174,
+    "exit": 0
+  },
+  "dockerQa": {
+    "status": "BLOCKED",
+    "stage": "Playwright CDN",
+    "gateway": 403
+  },
+  "devChromium": 3,
+  "offlineContainer": {
+    "node": "24.24.0",
+    "network": "none",
+    "chromium": "156.0.8078.159",
+    "firefoxESR": "153.9.0",
+    "firefoxDriver": "1.58.2",
+    "chromiumE2e": 16,
+    "firefoxE2e": 16,
+    "webkitGtkSmoke": {
+      "engine": "MiniBrowser",
+      "version": "2.50.6",
+      "sizes": [
+        1200,
+        447
+      ],
+      "zone": "Asia/Shanghai",
+      "signals": 2,
+      "unexpected": 0,
+      "interactionErrors": 0,
+      "synthetic": true,
+      "scope": "guest,reference,verified,detail,positions,history,favorite,simulation,pause,reload,theme,8 switches"
+    },
+    "standardWebKit": false,
+    "passes": {
+      "worker": 4,
+      "d1": 3,
+      "upgrade": 1,
+      "chromiumVps": 1,
+      "nonBrowserAudit": 102,
+      "chromiumAudit": 11,
+      "firefoxVps": 1,
+      "firefoxAudit": 4
+    },
+    "preloadTest": {
+      "requestCount": 1,
+      "order": [
+        "wallet/month",
+        "wallet/day",
+        "wallet/week",
+        "wallet/all",
+        "agent/30d",
+        "agent/7d",
+        "agent/90d",
+        "agent/1y"
+      ],
+      "ms": {
+        "chromium": [
+          1196,
+          83,
+          144,
+          117,
+          88,
+          77,
+          174,
+          119
+        ],
+        "firefox": [
+          1351,
+          262,
+          441,
+          362,
+          311,
+          405,
+          550,
+          334
+        ]
+      },
+      "timing": "one synthetic switch sample per scope, active reads held pending"
+    }
+  },
+  "overlappingReruns": {
+    "publicAndPreheat": 23,
+    "preheatWideAndHour": 12
+  },
+  "bothIsolatedRunsSha256": "b1c28bc5c3890c51720bb8c2f5c6ee2dad0705049ae77ec41bfb63348ebc6a3c",
+  "isolatedRehearsal": {
+    "scope": "ISOLATED_WORKER",
+    "synthetic": true,
+    "external": 0,
+    "selects": 20,
+    "results": [
+      {
+        "label": "empty",
+        "exit": 2,
+        "calls": 17
+      },
+      {
+        "label": "references",
+        "exit": 2,
+        "calls": 17
+      },
+      {
+        "label": "already-warm",
+        "ready": 8,
+        "newer": 0
+      },
+      {
+        "label": "independent",
+        "exit": 0,
+        "calls": 17
+      },
+      {
+        "label": "revoked",
+        "exit": 2,
+        "calls": 17
+      }
+    ],
+    "recovery": [
+      {
+        "label": "empty",
+        "ready": 8,
+        "newer": 0,
+        "attempts": [
+          4,
+          4,
+          4,
+          4,
+          2,
+          2,
+          2,
+          2
+        ],
+        "syntheticReads": 148
+      },
+      {
+        "label": "retained",
+        "ready": 8,
+        "newer": 0,
+        "attempts": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "syntheticReads": 0
+      },
+      {
+        "label": "two-hours-later",
+        "ready": 8,
+        "newer": 8,
+        "attempts": [
+          4,
+          4,
+          4,
+          4,
+          2,
+          2,
+          2,
+          2
+        ],
+        "syntheticReads": 148
+      }
+    ]
+  },
+  "walletReleaseExit": 1,
+  "eligibleToRelease": false,
+  "productionUpdated": false
+}
