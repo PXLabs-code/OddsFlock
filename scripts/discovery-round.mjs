@@ -17,6 +17,8 @@ export function retryMs(header, now) {
 
 const minute = 60000
 const hour = 60 * minute
+const walletBudget = 45 * minute
+const tradeBudget = 8 * minute
 
 // Only the full scheduled job opts into the longer budget. A task can launch
 // several minutes early. Wait out the wallet grace period before the first GET.
@@ -24,7 +26,7 @@ export function hourlyBudget(start = Date.now()) {
   const boundary = Math.floor(start / hour) * hour
   return {
     start,
-    deadline: Math.min(start + 48 * minute, boundary + hour),
+    deadline: Math.min(start + walletBudget + tradeBudget, boundary + hour),
     resume: { wallet: Math.max(start, boundary + 4 * minute + 5000), agent: start },
   }
 }
@@ -35,9 +37,9 @@ function limits(source, trades, start, hourly) {
     const duration = wallet ? 660000 : 105000
     return { deadline: start + duration, cap: duration / 1500, pace: 1500 }
   }
-  if (trades) return { deadline: Math.min(hourly.deadline, start + 8 * minute), cap: 320, pace: 1500 }
+  if (trades) return { deadline: Math.min(hourly.deadline, start + tradeBudget), cap: 320, pace: 1500 }
   return {
-    deadline: Math.min(hourly.deadline, hourly.start + (wallet ? 40 : 5) * minute),
+    deadline: Math.min(hourly.deadline, hourly.start + (wallet ? walletBudget : 5 * minute)),
     cap: wallet ? 300 : 70,
     pace: wallet ? 8000 : 3000,
   }

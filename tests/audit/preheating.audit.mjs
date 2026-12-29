@@ -100,6 +100,37 @@ test('four cold wallet boards can finish in one budget with repeated source limi
   assert(elapsed > 660000 && elapsed < 40 * 60000, String(elapsed))
 })
 
+test('latency and intermittent limits can take over 40 minutes without consuming the trade budget', async () => {
+  const limits = new Set([
+    12, 42, 47, 56, 64, 75, 80, 87, 89, 95, 99, 102, 110, 121, 137, 142, 162, 174, 191,
+  ])
+  for (const latency of [2200, 2700, 3200]) {
+    const time = scheduled()
+    const remaining = { day: 31, week: 39, month: 45, all: 75 }
+    let calls = 0,
+      earliest = 0
+    const results = await warmFeed(
+      'wallet',
+      async ({ window }, timeout) => {
+        assert(time.now() >= earliest && timeout >= latency)
+        await time.wait(latency)
+        if (limits.has(++calls)) {
+          earliest = time.now() + 16000
+          return { status: 'THROTTLED', retry: 16000 }
+        }
+        return { status: --remaining[window] === 0 ? 'READY' : 'PENDING' }
+      },
+      time,
+    )
+    assert.equal(calls, 209)
+    assert(results.every((s) => s.status === 'READY'))
+    const elapsed = time.now() - time.hourly.start
+    assert(elapsed > 40 * 60000 && elapsed < 45 * 60000)
+    assert(time.hourly.deadline - time.now() >= 8 * 60000)
+    assert.equal(time.hourly.deadline - time.hourly.start, 53 * 60000)
+  }
+})
+
 test('an hourly source is bounded under constant waiting, rate limits, and a late launch', async () => {
   for (const source of ['wallet', 'agent']) {
     const options = scheduled()
@@ -152,13 +183,13 @@ test('trade pages resume after a late board cooldown and repeated limits, with n
     async () => {
       reads++
       if (reads <= 3) return data[reads - 1]
-      if (reads === 4) return { status: 'PENDING', retry: 40 * 60000 - 10000 }
+      if (reads === 4) return { status: 'PENDING', retry: 45 * 60000 - 10000 }
       return { status: 'THROTTLED', retry: 30000 }
     },
     options,
   )
   assert.equal(reads, 5)
-  let earliest = hourly.start + 40 * 60000 + 20000
+  let earliest = hourly.start + 45 * 60000 + 20000
   const seen = new Map()
   let calls = 0
   const pages = await warmTrades(
@@ -338,20 +369,22 @@ function isolate(t, args) {
   const original = { args: process.argv, origin: process.env.WALLET_ORIGIN, code: process.exitCode }
   const origin = 'https://boards.invalid'
   const logs = []
+  const progress = []
   process.env.WALLET_ORIGIN = origin
   process.exitCode = 0
   process.argv = [process.execPath, 'scripts/refresh-discovery.mjs', ...args]
   t.mock.method(console, 'log', (x) => logs.push(x))
+  t.mock.method(console, 'error', (x) => progress.push(JSON.parse(x)))
   t.after(() => {
     process.argv = original.args
     process.exitCode = original.code
     if (original.origin) process.env.WALLET_ORIGIN = original.origin
     else delete process.env.WALLET_ORIGIN
   })
-  return { origin, logs }
+  return { origin, logs, progress }
 }
 test('one pass reports every window and never requests history, a private resource, a redirect or a second rate-limited sibling', async (t) => {
-  const { origin, logs } = isolate(t, ['--once'])
+  const { origin, logs, progress } = isolate(t, ['--once'])
   const calls = []
   t.mock.method(globalThis, 'fetch', async (input, init) => {
     const url = new URL(input)
@@ -368,6 +401,7 @@ test('one pass reports every window and never requests history, a private resour
     return new Response('private-test-marker', { status: 403 })
   })
   await import('../../scripts/refresh-discovery.mjs?once')
+  assert.deepEqual(progress, [])
   assert.equal(calls.length, 5)
   for (const call of calls)
     assert.deepEqual(call, [origin, '/api/v4/discover/', 'board', 'omit', 'error', ['X-OddsFlock']])
@@ -512,10 +546,27 @@ function bodyTest(t, respond) {
 const fresh = { headers: { 'x-cache-status': 'fresh' } }
 
 test('the hourly CLI recovers stale, refreshing, 503 and repeated 429 responses before warming both feeds', async (t) => {
-  const { origin, logs } = isolate(t, [])
+  const { origin, logs, progress } = isolate(t, [])
   const time = scheduled()
   t.mock.method(Date, 'now', time.now)
-  t.mock.method(timers, 'setTimeout', time.wait)
+  let tick,
+    cleared = false
+  const timer = { unref: () => timer }
+  t.mock.method(globalThis, 'setInterval', (emit, ms) => {
+    assert.equal(ms, 45000)
+    tick = emit
+    return timer
+  })
+  t.mock.method(globalThis, 'clearInterval', (handle) => {
+    assert.equal(handle, timer)
+    cleared = true
+  })
+  t.mock.method(timers, 'setTimeout', async (ms) => {
+    const n = requests.length
+    await time.wait(ms)
+    tick()
+    assert.equal(requests.length, n)
+  })
   const requests = []
   let wallet = 0,
     trades = 0,
@@ -554,6 +605,21 @@ test('the hourly CLI recovers stale, refreshing, 503 and repeated 429 responses 
     )
   })
   await import('../../scripts/refresh-discovery.mjs?hourly')
+  assert.equal(cleared, true)
+  assert.deepEqual(progress[0], {
+    scope: 'PUBLIC_WARM_PROGRESS',
+    phase: 'BOARDS',
+    elapsedSeconds: 0,
+    deadlineUTC: new Date(time.hourly.deadline).toISOString(),
+    wallet: { requests: 0, boards: 0, trades: 0, throttles: 0 },
+    agent: { requests: 0, boards: 0, trades: 0, throttles: 0 },
+  })
+  assert(progress.some((p) => p.phase === 'BOARDS' && p.elapsedSeconds > 0 && p.wallet.throttles > 0))
+  const turn = progress.find((p) => p.phase === 'TRADES')
+  assert.deepEqual(turn.wallet, { requests: 10, boards: 4, trades: 0, throttles: 3 })
+  assert.deepEqual(turn.agent, { requests: 4, boards: 4, trades: 0, throttles: 0 })
+  assert(progress.some((p) => p.phase === 'TRADES' && p.wallet.throttles === 4))
+  assert.doesNotMatch(JSON.stringify(progress), /private-marker|Sample|0x|address|https:|snapshot/)
   assert.equal(process.exitCode, 0)
   assert.equal(logs.length, 2)
   assert.doesNotMatch(logs.join(''), /private-marker|Sample|0x/)
@@ -580,6 +646,47 @@ test('the hourly CLI recovers stale, refreshing, 503 and repeated 429 responses 
       ['agent', 1, 1, 0],
     ],
   )
+})
+
+test('the heartbeat stays independent of a long backoff and is cleared when a round is interrupted', async (t) => {
+  const { logs, progress } = isolate(t, [])
+  const time = scheduled()
+  t.mock.method(Date, 'now', time.now)
+  const active = new Set()
+  let walletRequests = 0
+  t.mock.method(globalThis, 'setInterval', (tick, ms) => {
+    const handle = { tick, ms, unref: () => handle }
+    active.add(handle)
+    return handle
+  })
+  t.mock.method(globalThis, 'clearInterval', (handle) => assert(active.delete(handle)))
+  t.mock.method(globalThis, 'fetch', async (input) => {
+    if (new URL(input).searchParams.get('source') === 'agent') return new Response(null, { status: 403 })
+    walletRequests++
+    return new Response('hidden upstream', { status: 429, headers: { 'retry-after': '240' } })
+  })
+  t.mock.method(timers, 'setTimeout', async (ms) => {
+    assert(ms >= 240000)
+    assert.equal(active.size, 1)
+    const [handle] = active
+    // Agent periods may still progress while the wallet feed is cooling down.
+    const before = walletRequests
+    for (let i = 0; i < 4; i++) {
+      await time.wait(handle.ms)
+      handle.tick()
+    }
+    assert.equal(walletRequests, before)
+    await new Promise((resolve) => setImmediate(resolve))
+    throw Error('INTERRUPTED')
+  })
+  await assert.rejects(import('../../scripts/refresh-discovery.mjs?abort'), /INTERRUPTED/)
+  assert.equal(active.size, 0)
+  assert.deepEqual(logs, [])
+  assert.deepEqual(
+    progress.map((x) => x.elapsedSeconds),
+    [0, 45, 90, 135, 180],
+  )
+  assert(progress.slice(1).every((p) => p.wallet.requests === 1 && p.wallet.throttles === 1))
 })
 
 test('hourly mode never reports unresolved source limits, stale pages, or rejected data as successful', async (t) => {

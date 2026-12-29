@@ -204,11 +204,53 @@ async function observe(params, timeout) {
 }
 
 const sources = ['wallet', 'agent']
-const groups = await Promise.all(sources.map((source) => warmFeed(source, observe, { once, hourly })))
-const results = groups.flat()
-const pages = hourly
-  ? await Promise.all(sources.map((source) => warmTrades(source, results, observe, { hourly })))
-  : undefined
+// Long rounds can spend several minutes waiting for a shared cooldown.
+// Keep the two final, validated reports on stdout. A heartbeat is diagnostic
+// only. It must never cause a probe, reset a timer or disclose an address.
+async function round() {
+  const counts = () => ({ requests: 0, boards: 0, trades: 0, throttles: 0 })
+  const progress = { wallet: counts(), agent: counts() }
+  let phase = 'BOARDS'
+  function heartbeat() {
+    console.error(
+      JSON.stringify({
+        scope: 'PUBLIC_WARM_PROGRESS',
+        phase,
+        elapsedSeconds: Math.floor((Date.now() - hourly.start) / 1000),
+        deadlineUTC: new Date(hourly.deadline).toISOString(),
+        ...progress,
+      }),
+    )
+  }
+  async function read(params, timeout) {
+    const count = progress[params.source]
+    count.requests++
+    const result = await observe(params, timeout)
+    if (result.status === 'THROTTLED') count.throttles++
+    if (result.status === 'READY') {
+      if (params.action === 'board') count.boards++
+      else count.trades++
+    }
+    return result
+  }
+  const timer = hourly ? setInterval(heartbeat, 45000).unref() : null
+  try {
+    if (hourly) heartbeat()
+    const groups = await Promise.all(sources.map((source) => warmFeed(source, read, { once, hourly })))
+    const results = groups.flat()
+    if (!hourly) return { results }
+    phase = 'TRADES'
+    heartbeat()
+    const pages = await Promise.all(
+      sources.map((source) => warmTrades(source, results, read, { hourly })),
+    )
+    return { results, pages }
+  } finally {
+    if (timer) clearInterval(timer)
+  }
+}
+
+const { results, pages } = await round()
 const boards = results.map(({ board, ...state }) => {
   if (!board) return state
   // A slower source or the trade pass can outlive an earlier snapshot.
