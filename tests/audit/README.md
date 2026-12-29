@@ -21,6 +21,21 @@ docker compose run --rm --build qa node tests/audit/run.mjs --isolated
 | [accounts](accounts.audit.mjs)、[d1](d1.audit.mjs)               | OTP、投递失败、额度、双用户、版本冲突、事务、读取一致性、workerd               |
 | [browser](browser.audit.mjs)                                     | 回环 HTTPS 和静态产物，三浏览器首访、回访、切号、平仓，Chromium 跨标签、收藏与榜单过期 |
 | [operations](operations.audit.mjs)、[backlog](backlog.audit.mjs) | 调度、租约、预热、容量、SQLite 恢复、模拟时间下的 30 天轮转及 72 小时对照      |
+| [preheating](preheating.audit.mjs) | 八个周期的公平轮转、来源冷却、限流与新鲜度、拒绝错误排名 |
+| [public-compression](public-compression.audit.mjs) | VPS 协商、缓存校验、撤销后重读、私有请求排除及内容一致性 |
+
+本轮另有[双库恢复演练](../../docs/reconciliation/restore.md)、[投影中断与补偿](../../docs/reconciliation/dispatch.md)和[正式站核查的隔离回放](../../docs/reconciliation/public-acceptance.md)。各自的命令和覆盖范围见对应文档。自动测试使用本地夹具，不会触发外部预热、账户操作或生产恢复。
+
+### 公开榜的压缩和首屏时间
+
+在已完成 `npm run build:worker` 的隔离 QA 容器中运行。首条按浏览器默认协商读取，第二条只对比两种编码，均使用模拟数据和回环 HTTP。
+
+```sh
+node --import tsx tests/audit/verification-performance.mjs --isolated
+node --import tsx tests/audit/verification-performance.mjs --isolated --paired
+```
+
+两种模式都核对原文、解压内容、浏览器实际响应编码及该接口的正文大小。配对模式使用相同的 VPS 进程及四周期样本。每档网络各 20 对，每次新建浏览器上下文，交替切换两组的先后次序。两个回环代理只从浏览器明确支持的编码中各选一种转发给同一服务。通过 Chromium CDP 模拟 30 ms、30 Mbps 或 150 ms、1.5 Mbps 的网络。首屏从导航开始计至首条核算记录和核算标志出现后的第二个动画帧，包含静态资源、请求和渲染。`firstGzipMinusBr` 为每对耗时相减后再取分位数，正值表示该对 Brotli 耗时较短。服务器进程和压缩结果可复用。测试结果不能代表新进程首次压缩、移动真机或线上 CDN。
 
 补充专项包括[买入金额与快照](purchases.audit.mjs)、[四周期全部候选](sample.audit.mjs)、[部分结果与恢复](partial.audit.mjs)、[乱序先后与持仓](out-of-order.audit.mjs)、[中断续读](recovery.audit.mjs)、[本机记录保护](saved.audit.mjs)、[只读账本复算](reconciliation.audit.mjs)和[发布包一致性](packaging.audit.mjs)。
 

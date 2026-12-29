@@ -17,7 +17,8 @@ import { buildOperations, validOperations } from '../../src/features/reconciliat
 import { periods, validRankings, buildRankings } from '../../src/features/reconciliation/ranking.ts'
 import { publish } from '../../src/features/reconciliation/publications.ts'
 
-assert.deepEqual(process.argv.slice(2), ['--isolated'])
+const paired = process.argv[3] === '--paired'
+assert.deepEqual(process.argv.slice(2), paired ? ['--isolated', '--paired'] : ['--isolated'])
 const dir = mkdtempSync(join(tmpdir(), 'of-bench-')),
   filename = join(dir, 'isolated.sqlite')
 const { origin } = JSON.parse(readFileSync('dist/release.json', 'utf8')),
@@ -160,9 +161,10 @@ const stop = async (server) => {
 }
 // No auth and no live public feeds. Forward the actual built static assets,
 // score endpoint and operation index. Make all other APIs unavailable.
-let proxy, app, browser
+let app, browser
+const proxies = []
 const extras = new Map()
-function gateway(port) {
+function gateway(port, coding) {
   return createServer((req, res) => {
     const u = new URL(req.url, 'http://localhost'),
       action = u.searchParams.get('action')
@@ -171,19 +173,23 @@ function gateway(port) {
       res.writeHead(404).end()
       return
     }
-    const forward = request(
-      { hostname: local, port, path: req.url, headers: { ...req.headers, host } },
-      (reply) => {
-        res.writeHead(reply.statusCode, reply.headers)
-        reply.pipe(res)
-      },
-    )
+    const headers = { ...req.headers, host }
+    if (coding !== 'auto') {
+      // Limit the upstream offer to one encoding already advertised by the browser.
+      const offered = (headers['accept-encoding'] ?? '').toLowerCase().split(/,\s*/)
+      if (!offered.includes(coding)) return res.writeHead(406).end()
+      headers['accept-encoding'] = coding
+    }
+    const forward = request({ hostname: local, port, path: req.url, headers }, (reply) => {
+      res.writeHead(reply.statusCode, reply.headers)
+      reply.pipe(res)
+    })
     forward.on('error', () => res.writeHead(503).end())
     req.pipe(forward)
   })
 }
 
-async function client(port, condition, first, switches, detail, timing) {
+async function client(port, condition, requested) {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     locale: 'zh-CN',
@@ -196,7 +202,7 @@ async function client(port, condition, first, switches, detail, timing) {
     page.on('pageerror', (e) => errors.push(e.message))
     let reads = 0,
       encoding
-    // Observe the browser's actual negotiation without adding headers.
+    // Check what the browser received after gateway and VPS negotiation.
     page.on('response', (r) => {
       if (r.url().endsWith(endpoint)) encoding = r.headers()['content-encoding'] ?? 'identity'
     })
@@ -262,16 +268,15 @@ async function client(port, condition, first, switches, detail, timing) {
         detail: performance.now() - start,
         apiStart: entry.startTime,
         apiDuration: entry.duration,
+        apiBytes: entry.encodedBodySize,
         afterResponse: first - entry.responseEnd,
       }
     })
     assert(['identity', 'gzip', 'br'].includes(encoding))
-    timing.push({ ...time, encoding })
-    first.push(time.first)
-    switches.push(...time.switches)
-    detail.push(time.detail)
+    if (requested) assert.equal(encoding, requested)
     assert.deepEqual(errors, [])
     assert.equal(reads, 1)
+    return { ...time, encoding }
   } finally {
     await context.close()
   }
@@ -307,40 +312,59 @@ try {
     brBytes,
   }
   console.log('API', JSON.stringify(api))
-  proxy = gateway(port)
-  const view = await listen(proxy)
+  const gateways = new Map()
+  for (const coding of paired ? ['gzip', 'br'] : ['auto']) {
+    const proxy = gateway(port, coding)
+    proxies.push(proxy)
+    gateways.set(coding, await listen(proxy))
+  }
   browser = await chromium.launch(browserLaunch('chromium'))
   const views = []
-  for (const condition of ['loopback', 'normal', 'weak']) {
-    const timing = []
-    const first = [],
-      switches = [],
-      detail = []
-    for (let i = 0; i < (condition === 'weak' ? 6 : 20); i++)
-      await client(view, condition, first, switches, detail, timing)
-    const data = {
-      condition:
-        condition === 'weak'
-          ? '150ms 1.5Mbps CDP'
-          : condition === 'normal'
-            ? '30ms 30Mbps CDP'
-            : 'loopback',
-      observedApiEncoding: Object.fromEntries(
-        ['identity', 'gzip', 'br'].map((c) => [c, timing.filter((t) => t.encoding === c).length]),
-      ),
-      apiStart: stats(timing.map((t) => t.apiStart)),
-      apiDuration: stats(timing.map((t) => t.apiDuration)),
-      afterResponse: stats(timing.map((t) => t.afterResponse)),
-      first: stats(first),
-      switches: stats(switches),
-      detailWithIndex: stats(detail),
+  for (const condition of paired ? ['normal', 'weak'] : ['loopback', 'normal', 'weak']) {
+    const groups = new Map([...gateways.keys()].map((name) => [name, []]))
+    // Keep both arms on the same server, process and synthetic dataset.
+    // Each run gets a new browser context. Alternate which encoding goes first.
+    const count = !paired && condition === 'weak' ? 6 : 20
+    for (let i = 0; i < count; i++) {
+      const order = [...groups.keys()]
+      if (i % 2) order.reverse()
+      for (const name of order) {
+        const t = await client(gateways.get(name), condition, paired ? name : undefined)
+        assert.equal(t.apiBytes, { identity: bytes, gzip: gzBytes, br: brBytes }[t.encoding])
+        groups.get(name).push(t)
+      }
     }
-    views.push(data)
-    console.log('BROWSER', JSON.stringify(data))
+    for (const [requested, timing] of groups) {
+      const data = {
+        requested,
+        condition:
+          condition === 'weak'
+            ? '150ms 1.5Mbps CDP'
+            : condition === 'normal'
+              ? '30ms 30Mbps CDP'
+              : 'loopback',
+        observedApiEncoding: Object.fromEntries(
+          ['identity', 'gzip', 'br'].map((c) => [c, timing.filter((t) => t.encoding === c).length]),
+        ),
+        apiStart: stats(timing.map((t) => t.apiStart)),
+        apiDuration: stats(timing.map((t) => t.apiDuration)),
+        afterResponse: stats(timing.map((t) => t.afterResponse)),
+        first: stats(timing.map((t) => t.first)),
+        switches: stats(timing.flatMap((t) => t.switches)),
+        detailWithIndex: stats(timing.map((t) => t.detail)),
+      }
+      views.push(data)
+      console.log('BROWSER', JSON.stringify(data))
+    }
+    if (paired) {
+      const diffs = groups.get('gzip').map((t, i) => t.first - groups.get('br')[i].first)
+      views.at(-1).firstGzipMinusBr = { ...stats(diffs), brFaster: diffs.filter((d) => d > 0).length }
+    }
   }
   console.log(
     JSON.stringify({
       synthetic: true,
+      paired,
       network: 'loopback HTTP',
       browser: browser.version(),
       units: 'ms',
@@ -354,7 +378,7 @@ try {
   )
 } finally {
   await browser?.close()
-  await stop(proxy)
+  await Promise.all(proxies.map(stop))
   await stop(app)
   rmSync(dir, { recursive: true, force: true })
 }
