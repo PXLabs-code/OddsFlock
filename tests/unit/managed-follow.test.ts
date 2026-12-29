@@ -348,6 +348,9 @@ test('tick distinguishes pending orders from an empty public page, then books a 
     due: f.now(),
     claimed: f.now(),
     lease: f.now() + 90,
+    wake: 'server',
+    wokenAt: f.now(),
+    batch: 1,
   })
   assert.deepEqual(empty.events[3].payload.claim, empty.events[2].payload)
   const [verified, reference] = traces(empty)

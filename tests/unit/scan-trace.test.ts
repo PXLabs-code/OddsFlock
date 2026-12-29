@@ -13,6 +13,7 @@ import {
   type Strategy,
 } from '@/features/copy-trading/engine'
 import { TraceBatch } from '@/features/copy-trading/scan-trace'
+import { encodeReceipt } from '@/features/portfolio/test-audit'
 import { scan, type ScanTrace, type SignalHead } from '@/features/copy-trading/execution'
 import { fingerprint } from '@/features/leaderboard/integrity'
 import { defaults, type Fill } from '@/types/model'
@@ -267,6 +268,68 @@ function source(changes: Partial<Fill> = {}): Fill {
     ...changes,
   }
 }
+test('dedicated receipts retain full order and activity replay bounds with no public identifiers', async () => {
+  const traces: ScanTrace[] = []
+  const batch = new TraceBatch(traces, 2)
+  const activity = plan({ signalVersion: undefined, activityVersion: 'public-activity-v1' })
+  const plans = [plan({ target: { ...activity.target, address: addr(2) } }), activity]
+  const caps = [600, 5000]
+  for (const [index, p] of plans.entries()) {
+    const trace = batch.start(p)!
+    assert.equal(trace.row.eventLimit, caps[index])
+    const fills = Array.from({ length: caps[index] }, (_, n) =>
+      source({ id: secret.repeat(6) + index + '-' + n }),
+    )
+    const keys = fills.map((f) => digest(f.id).slice(7))
+    await trace.discover(fills, keys, new Set(fills.map((f) => f.id)), async () => assert.fail())
+    for (const fill of fills) {
+      trace.quote(fill, market().get('1'), undefined, 200)
+      trace.decision(fill, 'SALE_WITHOUT_HOLDING')
+    }
+    assert.equal(trace.row.newRows, caps[index])
+    assert.equal(trace.row.events.length, caps[index])
+    assert.equal(trace.row.truncated, false)
+    assert.equal(trace.row.events.at(-1)?.sourceRef, digest(fills[0].id))
+    assert(trace.row.events.every((e) => e.result === 'SALE_WITHOUT_HOLDING'))
+  }
+  batch.finish([])
+  const payload = { revision: 3, traces, due: now + 60, entries: 0 }
+  const receipt = encodeReceipt(payload)
+  assert(Buffer.byteLength(receipt) < 1_400_000)
+  assert.deepEqual(JSON.parse(receipt), payload)
+  assert(!receipt.includes(secret))
+  const blocked = { traces, reason: 'SCAN_ERROR', retryAt: now + 30 }
+  assert.deepEqual(JSON.parse(encodeReceipt(blocked)), blocked)
+  // A later field expansion must degrade explicitly on every receipt path.
+  const oversized = traces.map((tr) => ({
+    ...tr,
+    events: tr.events.map((e) => ({ ...e, extra: '量'.repeat(40) })),
+  }))
+  for (const data of [payload, blocked]) {
+    const raw = encodeReceipt({ ...data, traces: oversized })
+    assert(Buffer.byteLength(raw) <= 1_400_000)
+    const copy = JSON.parse(raw) as { traces: ScanTrace[] }
+    assert(copy.traces[1].truncated)
+    assert.equal(copy.traces[1].newRows, 5000)
+    assert(copy.traces[1].events.length < 5000)
+    assert.equal(oversized[1].events.length, 5000)
+    assert(!oversized[1].truncated)
+  }
+})
+
+test('activity traces mark one over the replay limit and preserve the exact total', async () => {
+  const trace = new TraceBatch([], 1).start(
+    plan({ signalVersion: undefined, activityVersion: 'public-activity-v1' }),
+  )!
+  const fills = Array.from({ length: 5001 }, (_, i) => source({ id: secret.repeat(6) + i }))
+  const keys = fills.map((f) => digest(f.id).slice(7))
+  await trace.discover(fills, keys, new Set(fills.map((f) => f.id)), async () => assert.fail())
+  assert.equal(trace.row.newRows, 5001)
+  assert.equal(trace.row.events.length, 5000)
+  assert.equal(trace.row.truncated, true)
+  assert.equal(trace.row.events.at(-1)?.sourceRef, digest(fills[1].id))
+})
+
 function market() {
   return new Map<string, Quote>([
     [

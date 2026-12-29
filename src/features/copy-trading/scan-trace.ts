@@ -3,7 +3,8 @@
 import { key, type Fill, type Source } from '@/types/model'
 import { seconds } from '@/services/cache/store'
 import type { Wire } from '@/features/reconciliation/publications'
-import type { Tape } from '@/features/reconciliation/signals'
+import { maxTapeRows, type Tape } from '@/features/reconciliation/signals'
+import { maxReplayPages } from './backlog'
 import {
   silentDecisions,
   type Lot,
@@ -97,6 +98,7 @@ export type ScanTrace = {
   emptyBooks: number
   ledgerRows: number
   followFills: number
+  eventLimit: number
   events: Event[]
   planCount: number
   truncated: boolean
@@ -177,6 +179,13 @@ export class PlanTrace {
       emptyBooks: 0,
       ledgerRows: 0,
       followFills: 0,
+      // Match the source's complete replay bound. Only the dedicated
+      // activity plan can request the extended public feed diagnostics.
+      eventLimit: plan.activityVersion
+        ? maxReplayPages * 100
+        : plan.signalVersion
+          ? maxTapeRows
+          : maxEvents,
       events: [],
       planCount: count,
       truncated: count > maxPlans,
@@ -234,10 +243,7 @@ export class PlanTrace {
         continue
       }
       t.newRows++
-      if (
-        t.events.length >= (this.plan.activityVersion ? 100 : maxEvents) ||
-        (r.side !== 'BUY' && r.side !== 'SELL')
-      ) {
+      if (t.events.length >= t.eventLimit || (r.side !== 'BUY' && r.side !== 'SELL')) {
         t.truncated = true
         continue
       }

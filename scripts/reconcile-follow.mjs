@@ -52,6 +52,16 @@ const outcomes = new Map([
   ['结算', 'SETTLEMENT'],
 ])
 const fills = new Set(['FOLLOW_BUY', 'FOLLOW_SELL', 'PARTIAL_SELL'])
+const buyActions = new Set(['FOLLOW_BUY', 'NO_ASK', 'LATER_SALE', 'MARKET_LIMIT', 'INSUFFICIENT_CASH'])
+const saleActions = new Set([
+  'FOLLOW_SELL',
+  'PARTIAL_SELL',
+  'NO_BID',
+  'NO_ELIGIBLE_SHARES',
+  'UNVERIFIED_INVENTORY',
+  'BELOW_PRECISION',
+])
+const sampleGaps = new Set(['TRUNCATED_TRACE', 'UNSAMPLED_LEDGER', 'UNIDENTIFIED_EVENT'])
 // A blocked attempt can be retried. Legacy NO_LEDGER gives no evidence of
 // which rule fired. Neither is a known decision or a ledger-backed skip.
 const silent = new Set([
@@ -65,6 +75,18 @@ const silent = new Set([
   'ZERO_DESIRED',
 ])
 const claimKey = (c) => [c.revision, c.claimed, c.due, c.lease].join('/')
+const wakeFields = ['wake', 'wokenAt', 'batch']
+function validWake(claim) {
+  if (!wakeFields.some((k) => Object.hasOwn(claim, k))) return true
+  return (
+    ['paper-clock', 'account-get', 'server'].includes(claim.wake) &&
+    second(claim.wokenAt) &&
+    claim.wokenAt <= claim.claimed &&
+    natural(claim.batch) &&
+    claim.batch >= 1 &&
+    claim.batch <= 5
+  )
+}
 const check = (v) => {
   if (!v) throw Error('INVALID_EXPORT')
 }
@@ -216,9 +238,11 @@ function collect(lines) {
     run ??= p.run
     check(p.run === run)
     if (s.last && p.revision < s.last.progress.revision) s.errors.add('REVISION_REGRESSED')
+    if (Object.hasOwn(line, 'more') && typeof line.more !== 'boolean') s.errors.add('PAGE_FLAG')
     s.last = line
     for (const key of ['events', 'history']) {
       check(Array.isArray(line[key]))
+      if (line[key].length > (key === 'events' ? 40 : 2)) s.errors.add('PAGE_SIZE')
       let before = 0
       for (const row of line[key]) {
         check(natural(row.id) && row.id > 0 && second(row.recorded))
@@ -372,6 +396,10 @@ function newPlan(s, p, observer) {
       p.version > 0,
   )
   const byRef = new Map()
+  // Keep ledger-only evidence separate. It has an execution time and an action,
+  // but no sampled discovery time, book state or per-event diagnostic.
+  const historyOnly = new Map()
+  const processed = new Set()
   const reasons = {},
     books = {},
     statuses = {},
@@ -383,6 +411,7 @@ function newPlan(s, p, observer) {
   let latestRetryAt = null
   const publicFeed = p.feed === activity
   let checked = p.since,
+    coveredThrough = p.since,
     cutoff = null,
     truncated = 0,
     newRows = 0,
@@ -398,6 +427,11 @@ function newPlan(s, p, observer) {
     unexplainedNoLedger = 0,
     blockedAttempts = 0,
     settlements = 0,
+    linkedSkips = 0,
+    ledgerOnlyFills = 0,
+    ledgerOnlySkips = 0,
+    unsampledRows = 0,
+    lateKnownRows = 0,
     linkedFills = 0
   const errors = s.errors,
     gaps = s.gaps
@@ -418,6 +452,20 @@ function newPlan(s, p, observer) {
       t.feed !== (publicFeed ? 'wallet-activity' : orders)
     )
       errors.add('TRACE_PLAN')
+    // Earlier receipts have no eventLimit. Never upgrade an old sample to
+    // the larger capacity or trust an arbitrary limit supplied by the log.
+    const current = Object.hasOwn(t, 'eventLimit')
+    const limit = current ? (publicFeed ? 5000 : 600) : publicFeed ? 100 : 12
+    if (current && t.eventLimit !== limit) errors.add('TRACE_LIMIT')
+    const missing = t.newRows - t.events.length
+    const unidentified = count(t.events, (event) => event.sourceRef === null)
+    if (
+      missing < 0 ||
+      t.events.length > limit ||
+      typeof t.truncated !== 'boolean' ||
+      (missing > 0 && !t.truncated)
+    )
+      errors.add('TRACE_COUNT')
     for (const [source, value] of [
       ['activity', t.activityHttp],
       ['inventory', t.inventoryHttp],
@@ -454,7 +502,6 @@ function newPlan(s, p, observer) {
         truncated++
         gaps.add('TRUNCATED_TRACE')
       }
-      if (t.events.length > t.newRows || t.events.length > 12) errors.add('TRACE_COUNT')
       if (
         t.checkedBefore !== checked ||
         !second(t.checkedAfter) ||
@@ -473,6 +520,7 @@ function newPlan(s, p, observer) {
       if (ok) {
         scanned++
         newRows += t.newRows
+        unsampledRows += Math.max(0, missing) + unidentified
         if (
           !second(t.cutoff) ||
           t.cutoff !== t.checkedAfter ||
@@ -495,6 +543,14 @@ function newPlan(s, p, observer) {
               t.expires <= e.recorded
         )
           errors.add('SOURCE_PROVENANCE')
+        if (
+          coveredThrough === t.checkedBefore &&
+          t.checkedAfter === t.cutoff &&
+          second(t.cutoff) &&
+          t.cutoff >= coveredThrough &&
+          t.cutoff <= e.recorded
+        )
+          coveredThrough = t.cutoff
       }
       cutoff = second(t.cutoff) ? t.cutoff : null
       checked = t.checkedAfter
@@ -505,6 +561,16 @@ function newPlan(s, p, observer) {
         errors.add('TRACE_LEDGER_COUNT')
     }
     const sampled = new Set()
+    const rowByRef = new Map()
+    for (const row of rows) {
+      if (!rowByRef.has(row.sourceRef)) rowByRef.set(row.sourceRef, [])
+      rowByRef.get(row.sourceRef).push(row)
+    }
+    function admit(sourceRef, sourceAt) {
+      if (processed.has(sourceRef)) errors.add('REPROCESSED_SOURCE')
+      processed.add(sourceRef)
+      if (publicFeed && sourceAt <= t.checkedBefore) lateKnownRows++
+    }
     for (const event of t.events) {
       const { sourceRef, sourceAt, side } = event
       if (!ref(sourceRef)) {
@@ -544,7 +610,8 @@ function newPlan(s, p, observer) {
       }
       if (r.firstCommittedDiscoveryAt) repeats++
       r.firstCommittedDiscoveryAt ??= second(t.discoveredAt) ? t.discoveredAt : null
-      if (r.result && r.result !== 'PLAN_BLOCKED') errors.add('REPROCESSED_SOURCE')
+      if (t.status === 'SCANNED') admit(sourceRef, sourceAt)
+      else if (processed.has(sourceRef)) errors.add('REPROCESSED_SOURCE')
       const book = [
         'READY',
         'EMPTY',
@@ -559,7 +626,7 @@ function newPlan(s, p, observer) {
         ? event.book
         : 'UNKNOWN'
       add(books, book)
-      const linked = rows.filter((row) => row.sourceRef === sourceRef)
+      const linked = rowByRef.get(sourceRef) ?? []
       const row = linked[0]
       if (!row) {
         const decision = event.result
@@ -595,22 +662,18 @@ function newPlan(s, p, observer) {
         t.status !== 'SCANNED' ||
         row.at < t.discoveredAt ||
         row.at > t.finishedAt ||
+        (buyActions.has(action) && side !== 'BUY') ||
+        (saleActions.has(action) && side !== 'SELL') ||
         (fills.has(action) && (book !== 'READY' || (action === 'FOLLOW_BUY') !== (side === 'BUY')))
       )
         errors.add('TRACE_ENTRY')
       else if (fills.has(action) && row.shares > 0) linkedFills++
+      else if (!fills.has(action)) linkedSkips++
       r.result = action ?? 'UNMATCHED'
       r.ledgerAt = second(row.at) ? row.at : null
-      const observed = observer?.refs.get(sourceRef)
-      if (
-        publicFeed &&
-        observer?.info.complete &&
-        observed &&
-        (row.assetRef !== hash(observed.token) || row.marketRef !== hash(observed.condition))
-      )
-        errors.add('PUBLIC_ASSET')
     }
     if (!commit) return
+    let unlinked = 0
     for (const row of rows) {
       ledgerRows++
       const action = outcomes.get(row.action)
@@ -626,12 +689,37 @@ function newPlan(s, p, observer) {
         continue
       }
       if (!action) continue
+      const observed = observer?.refs.get(row.sourceRef)
+      if (publicFeed && observer?.info.complete && observed) {
+        if (row.assetRef !== hash(observed.token) || row.marketRef !== hash(observed.condition))
+          errors.add('PUBLIC_ASSET')
+        if (
+          row.sourceAt !== observed.at ||
+          (buyActions.has(action) && observed.side !== 'BUY') ||
+          (saleActions.has(action) && observed.side !== 'SELL')
+        )
+          errors.add('PUBLIC_SOURCE')
+      }
       if (!sampled.has(row.sourceRef)) {
-        if (t.truncated || t.events.some((event) => !ref(event.sourceRef))) gaps.add('UNSAMPLED_LEDGER')
-        else errors.add('MISSING_TRACE_ENTRY')
+        unlinked++
+        if (unlinked > (t.truncated ? Math.max(0, missing) : 0) + unidentified)
+          errors.add('MISSING_TRACE_ENTRY')
+        else if (t.status === 'SCANNED' && ref(row.sourceRef) && second(row.sourceAt) && second(row.at)) {
+          gaps.add('UNSAMPLED_LEDGER')
+          admit(row.sourceRef, row.sourceAt)
+          historyOnly.set(row.sourceRef, {
+            sourceRef: row.sourceRef,
+            sourceAt: row.sourceAt,
+            ledgerAt: row.at,
+            result: action,
+          })
+          if (fills.has(action) && row.shares > 0) ledgerOnlyFills++
+          else if (!fills.has(action)) ledgerOnlySkips++
+        }
       }
       if (
         t.status !== 'SCANNED' ||
+        row.at < t.discoveredAt ||
         row.sourceAt <= p.since ||
         row.sourceAt > t.checkedAfter ||
         (publicFeed ? row.sourceAt < t.coverageStart : row.sourceAt <= t.checkedBefore)
@@ -643,12 +731,16 @@ function newPlan(s, p, observer) {
       } else skipped++
     }
   }
-  function finish(end, stopped, claims) {
+  function finish(end, stopped, claims, stopKnown) {
     if (checked !== p.checked) gaps.add('UNPROVEN_CHECKPOINT')
-    const confirmedThrough = Math.min(p.checked, checked, end)
+    const confirmedThrough = Math.min(p.checked, coveredThrough, end)
     const obs = observer?.info
-    const full = !!obs?.complete && obs.from <= p.since && obs.through >= end
-    const observed = observer?.packet.rows.filter((r) => r.at > p.since && r.at <= end) ?? []
+    const full = !!obs?.complete && obs.from <= p.since && obs.through >= end && (!stopped || stopKnown)
+    const windowKnown = !stopped || stopKnown
+    const observed =
+      observer?.packet.rows.filter(
+        (r) => r.at > p.since && r.at <= (windowKnown ? end : confirmedThrough),
+      ) ?? []
     let matched = 0,
       covered = 0,
       tail = 0,
@@ -667,7 +759,8 @@ function newPlan(s, p, observer) {
       else if (row.at !== e.sourceAt || row.side !== e.side) errors.add('PUBLIC_SOURCE')
     }
     const unmatched = []
-    let attemptOnly = 0
+    let attemptOnly = 0,
+      ledgerOnly = 0
     if (obs?.complete)
       for (const row of observed) {
         if (row.at > confirmedThrough || !scanned) {
@@ -676,6 +769,12 @@ function newPlan(s, p, observer) {
         }
         covered++
         if (!publicFeed) continue
+        // A failed/blocked attempt in an earlier round does not supply the
+        // missing event for a later committed line in a truncated round.
+        if (historyOnly.has(row.sourceRef)) {
+          ledgerOnly++
+          continue
+        }
         const r = byRef.get(row.sourceRef)
         if (r) {
           if (r.firstCommittedDiscoveryAt && r.result !== 'PLAN_BLOCKED' && r.result !== 'UNMATCHED')
@@ -694,6 +793,22 @@ function newPlan(s, p, observer) {
       }
     const relevant = claims.filter((c) => c.revision >= p.version && c.claimed >= p.since)
     const first = relevant[0]
+    // Partition only plan-level SCANNED rows, never blocked attempts, retries
+    // or risk-only settlements. Do not manufacture an outcome for a gap.
+    const unclassifiedRows =
+      newRows -
+      linkedFills -
+      linkedSkips -
+      ledgerOnlyFills -
+      ledgerOnlySkips -
+      silentSkips -
+      unexplainedNoLedger
+    if (
+      unclassifiedRows < 0 ||
+      unclassifiedRows > unsampledRows ||
+      ledgerOnlyFills + ledgerOnlySkips > unsampledRows
+    )
+      errors.add('SIGNAL_COUNT')
     const delays = events
       .filter((e) => e.delaySeconds !== null)
       .sort((a, b) => a.firstDiscoveredAt - b.firstDiscoveredAt || a.sourceAt - b.sourceAt)
@@ -709,9 +824,11 @@ function newPlan(s, p, observer) {
               ? 'LEDGER_FILLS'
               : skipped
                 ? 'LEDGER_SKIPS'
-                : silentSkips && !unexplainedNoLedger
-                  ? 'SILENT_SKIPS'
-                  : 'NO_LEDGER'
+                : unclassifiedRows > 0
+                  ? 'SAMPLE_GAP'
+                  : silentSkips && !unexplainedNoLedger
+                    ? 'SILENT_SKIPS'
+                    : 'NO_LEDGER'
     return {
       slot: s.slot,
       channel: p.feed,
@@ -720,9 +837,9 @@ function newPlan(s, p, observer) {
       checked: p.checked,
       lastCutoff: cutoff,
       stopped,
-      end,
+      end: windowKnown ? end : null,
       confirmedThrough,
-      uncoveredSeconds: end - confirmedThrough,
+      uncoveredSeconds: windowKnown ? end - confirmedThrough : null,
       state,
       claims: relevant.length,
       firstDue: first?.due ?? null,
@@ -741,12 +858,19 @@ function newPlan(s, p, observer) {
       latestRetryAt,
       truncated,
       newRows,
+      unsampledRows,
+      unclassifiedRows: Math.max(0, unclassifiedRows),
+      lateKnownRows,
       distinctDiscovered: events.length,
       repeatedDiscovery: repeats,
       firstDiscoveryDelaySeconds: delays[0]?.delaySeconds ?? null,
       ledgerRows,
       followFills,
       linkedFills,
+      linkedSkips,
+      ledgerOnlyFills,
+      ledgerOnlySkips,
+      historyOnly: [...historyOnly.values()],
       skipped,
       silentSkips,
       silentReasons,
@@ -756,11 +880,12 @@ function newPlan(s, p, observer) {
       actions,
       observation: {
         complete: full,
-        publicRows: obs?.complete ? observed.length : null,
+        publicRows: obs?.complete && windowKnown ? observed.length : null,
         covered: obs?.complete ? covered : null,
-        tail: obs?.complete ? tail : null,
+        tail: obs?.complete && windowKnown ? tail : null,
+        afterStop: obs?.complete && stopKnown ? count(observer.packet.rows, (r) => r.at > end) : null,
         comparison: publicFeed
-          ? { matched, attemptOnly, notSeen, lookback, unknown, traceOnly, unmatched }
+          ? { matched, ledgerOnly, attemptOnly, notSeen, lookback, unknown, traceOnly, unmatched }
           : null,
       },
       events,
@@ -777,12 +902,16 @@ function account(s, observations) {
   const events = byId(s.events)
   const stopped = final?.stopped === true
   const stop = events.filter((e) => e.kind === 'STOPPED')
-  const end = stopped && stop.length === 1 ? stop[0].recorded : (s.last?.serverAt ?? null)
+  const stopKnown = stopped && stop.length === 1
+  const end = stopKnown ? stop[0].recorded : (s.last?.serverAt ?? null)
   if (!final) gaps.add('NO_SNAPSHOT')
   if (!stopped || !stop.length) gaps.add('NO_FINAL_STOP')
   if (stop.length > 1 || (stop.length && !stopped) || (stopped && (final.due || final.lease)))
     errors.add('STOP_STATE')
-  if (s.last?.events.length >= 40 || s.last?.history.length >= 2) gaps.add('PAGE_PENDING')
+  // Byte-limited exports provide an explicit flag. Older clients omitted it
+  // and always requested one more page after either boundary was reached.
+  if (s.last && (s.last.more ?? (s.last.events.length >= 40 || s.last.history.length >= 2)))
+    gaps.add('PAGE_PENDING')
   const enrolled = events.some((e) => e.kind === 'ENROLLED')
   const loggedIn = events.some((e) => e.kind === 'PASSWORD_LOGIN')
   if (!enrolled || !loggedIn) gaps.add('NO_ACCOUNT_RECEIPT')
@@ -809,6 +938,7 @@ function account(s, observations) {
     seenBatches = new Set()
   const failures = {}
   let revision = 0,
+    closed = false,
     due = 0,
     committed = 0,
     failed = 0,
@@ -817,12 +947,19 @@ function account(s, observations) {
     const { kind, payload: a, recorded } = e
     if (kind === 'ENROLLED' || kind === 'PASSWORD_LOGIN') continue
     if (kind === 'STOPPED') {
+      closed = true
       revision++
       due = 0
       continue
     }
+    if (
+      (closed || (stopKnown && recorded > end)) &&
+      ['FOLLOW', 'CLAIMED', 'SCANNED', 'FAILED'].includes(kind)
+    )
+      errors.add('AFTER_STOP')
     if (kind === 'CLAIMED') {
       check(natural(a.revision) && second(a.claimed) && second(a.due) && second(a.lease))
+      if (!validWake(a)) errors.add('CLAIM_TRIGGER')
       if (
         a.claimed !== recorded ||
         a.claimed < a.due ||
@@ -842,6 +979,9 @@ function account(s, observations) {
     }
     if (kind !== 'FOLLOW') {
       const k = claimKey(a.claim)
+      const original = open.get(k)
+      if (!validWake(a.claim) || (original && wakeFields.some((key) => original[key] !== a.claim[key])))
+        errors.add('CLAIM_TRIGGER')
       if (!open.delete(k)) {
         if (kind !== 'LOST') gaps.add('CLAIM_NOT_RECORDED')
       }
@@ -938,11 +1078,14 @@ function account(s, observations) {
   if (book.batches.size) errors.add('UNMATCHED_HISTORY')
   if (open.size) gaps.add('UNFINISHED_CLAIM')
   if (followed.size !== plans.size) gaps.add('MISSING_FOLLOW')
-  const list = [...plans.values()].map((plan) => plan.finish(end, stopped, claims))
+  const list = [...plans.values()].map((plan) => plan.finish(end, stopped, claims, stopKnown))
   const first = claims[0]
   const status = errors.size ? 'MISMATCH' : gaps.size ? 'INCOMPLETE' : 'CONSISTENT'
+  const onlySampleGaps = status === 'INCOMPLETE' && [...gaps].every((g) => sampleGaps.has(g))
   for (const p of list) {
     p.accountAudit = status
+    p.reconciledFills = status === 'CONSISTENT' ? p.linkedFills : 0
+    p.linkedFillsWithSampleGaps = onlySampleGaps ? p.linkedFills : 0
     if (status !== 'CONSISTENT' && p.observation.comparison) {
       const c = p.observation.comparison
       c.unknown += c.notSeen + c.lookback
@@ -962,7 +1105,7 @@ function account(s, observations) {
       plans: list.length,
       missingChannels: channels.filter((c) => !plans.has(c)),
       stopped,
-      end,
+      end: stopped && !stopKnown ? null : end,
       clientFailures: s.clientFailures,
       claims: claims.length,
       firstDue: first?.due ?? null,
@@ -978,6 +1121,8 @@ function account(s, observations) {
       duplicateSources: book.duplicates(),
       rereads: s.rereads,
       followFills: sum(list, (p) => p.followFills),
+      reconciledFills: sum(list, (p) => p.reconciledFills),
+      linkedFillsWithSampleGaps: sum(list, (p) => p.linkedFillsWithSampleGaps),
       errors: [...errors],
       gaps: [...gaps],
     },
@@ -1013,8 +1158,14 @@ function summarize(plans, channel) {
     coveredAcrossPlans: sum(plans, (p) => p.observation.covered ?? 0),
     tailAcrossPlans: sum(plans, (p) => p.observation.tail ?? 0),
     newRows: sum(plans, (p) => p.newRows),
+    unsampledRows: sum(plans, (p) => p.unsampledRows),
+    unclassifiedRows: sum(plans, (p) => p.unclassifiedRows),
+    lateKnownRows: sum(plans, (p) => p.lateKnownRows),
     followFills: sum(plans, (p) => p.followFills),
     linkedFills: sum(plans, (p) => p.linkedFills),
+    linkedSkips: sum(plans, (p) => p.linkedSkips),
+    ledgerOnlyFills: sum(plans, (p) => p.ledgerOnlyFills),
+    ledgerOnlySkips: sum(plans, (p) => p.ledgerOnlySkips),
     skipped: sum(plans, (p) => p.skipped),
     silentSkips: sum(plans, (p) => p.silentSkips),
     silentReasons,
@@ -1030,13 +1181,13 @@ function summarize(plans, channel) {
     comparison:
       channel === activity
         ? Object.fromEntries(
-            ['matched', 'attemptOnly', 'notSeen', 'unknown', 'lookback', 'traceOnly'].map((k) => [
-              k,
-              sum(plans, (p) => p.observation.comparison[k]),
-            ]),
+            ['matched', 'ledgerOnly', 'attemptOnly', 'notSeen', 'unknown', 'lookback', 'traceOnly'].map(
+              (k) => [k, sum(plans, (p) => p.observation.comparison[k])],
+            ),
           )
         : null,
-    reconciledFills: sum(plans, (p) => (p.accountAudit === 'CONSISTENT' ? p.linkedFills : 0)),
+    reconciledFills: sum(plans, (p) => p.reconciledFills),
+    linkedFillsWithSampleGaps: sum(plans, (p) => p.linkedFillsWithSampleGaps),
     states,
     reasons,
     actions,
@@ -1081,6 +1232,8 @@ export function reconcileFollow(client, observer) {
       observedWallets: count(wallets, (w) => w.complete),
       publicRows: sum(wallets, (w) => (w.complete ? w.rows : 0)),
       committedFollowFills: sum(accounts, (a) => a.followFills),
+      reconciledFills: sum(accounts, (a) => a.reconciledFills),
+      linkedFillsWithSampleGaps: sum(accounts, (a) => a.linkedFillsWithSampleGaps),
       failedClaims: sum(accounts, (a) => a.failed),
       lostClaims: sum(accounts, (a) => a.lost),
     },

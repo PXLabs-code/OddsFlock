@@ -17,6 +17,26 @@ export type Receipt = {
   kind: 'FOLLOW' | 'SCANNED' | 'PAUSE' | 'REMOVE' | 'ADJUST' | 'CLOSE' | 'STOPPED'
   payload: Record<string, unknown>
 }
+// The activity replay and order tape are both bounded. Keep a final byte
+// guard for future trace fields so diagnostics cannot overflow a D1 row,
+// including the failure path. A trimmed trace is never considered complete.
+const encoder = new TextEncoder()
+const receiptBudget = 1_400_000
+export function encodeReceipt(payload: Record<string, unknown>) {
+  const raw = JSON.stringify(payload)
+  if (encoder.encode(raw).length <= receiptBudget) return raw
+  if (!Array.isArray(payload.traces) || !payload.traces.length) throw Error('FULL')
+  const traces = payload.traces.map((t) => ({ ...t }))
+  for (;;) {
+    const longest = traces.reduce((a, b) => (b.events.length > a.events.length ? b : a))
+    if (!longest.events.length) throw Error('FULL')
+    longest.events = longest.events.slice(0, Math.floor(longest.events.length / 2))
+    longest.truncated = true
+    const shortened = JSON.stringify({ ...payload, traces })
+    if (encoder.encode(shortened).length <= receiptBudget) return shortened
+  }
+}
+
 // The batch_id check ties the receipt to the exact account mutation. An
 // optimistic-lock miss writes neither a history entry nor a success event.
 export function committedEvent(
@@ -31,7 +51,7 @@ export function committedEvent(
       `INSERT INTO paper_test_events(owner,recorded,kind,payload)
     SELECT owner,?,?,? FROM paper_accounts WHERE owner=? AND batch_id=?`,
     )
-    .bind(at, receipt.kind, JSON.stringify(receipt.payload), owner, batchId)
+    .bind(at, receipt.kind, encodeReceipt(receipt.payload), owner, batchId)
 }
 
 export function ledgerTotals(a: Account) {
@@ -89,8 +109,25 @@ type Snapshot = {
   stopped: number
   portfolio: string
 }
-type EventRow = { id: number; recorded: number; kind: string; payload: string }
-type HistoryRow = { id: number; recorded: number; entries: string }
+type EventRow = { id: number; recorded: number; kind: string; payload: string; remaining: number }
+type HistoryRow = { id: number; recorded: number; entries: string; remaining: number }
+
+// Keep the large JSON out of the window sort. Select a contiguous prefix of
+// ids before returning any payloads. Always let the first row make progress.
+const eventPage = `WITH candidates AS (
+  SELECT id,length(CAST(payload AS BLOB)) AS bytes FROM paper_test_events
+  WHERE owner=? AND id>? ORDER BY id LIMIT 40
+), bounds AS (
+  SELECT id,row_number() OVER (ORDER BY id) AS rank,
+    sum(bytes) OVER (ORDER BY id ROWS UNBOUNDED PRECEDING) AS total FROM candidates
+)
+SELECT e.id,e.recorded,e.kind,e.payload,
+  EXISTS(SELECT 1 FROM paper_test_events n WHERE n.owner=e.owner AND n.id>e.id) AS remaining
+FROM bounds b JOIN paper_test_events e ON e.id=b.id
+WHERE b.rank=1 OR b.total<=1500000 ORDER BY e.id`
+const historyPage = `SELECT h.id,h.recorded,h.entries,
+  EXISTS(SELECT 1 FROM paper_history n WHERE n.owner=h.owner AND n.id>h.id) AS remaining
+FROM paper_history h WHERE h.owner=? AND h.id>? ORDER BY h.id LIMIT 2`
 const cursor = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 // Read-only POST so observing does not wake tick(). A single read transaction
@@ -109,14 +146,8 @@ export async function readTest(db: Database, s: Session, input: Record<string, u
       WHERE a.owner=? AND t.expires>? AND ` + activeSession,
       )
       .bind(s.owner, at, ...credentials(s)),
-    db
-      .prepare(
-        'SELECT id,recorded,kind,payload FROM paper_test_events WHERE owner=? AND id>? ORDER BY id LIMIT 40',
-      )
-      .bind(s.owner, after),
-    db
-      .prepare('SELECT id,recorded,entries FROM paper_history WHERE owner=? AND id>? ORDER BY id LIMIT 2')
-      .bind(s.owner, historyAfter),
+    db.prepare(eventPage).bind(s.owner, after),
+    db.prepare(historyPage).bind(s.owner, historyAfter),
   ])) as [{ results: Snapshot[] }, { results: EventRow[] }, { results: HistoryRow[] }]
   const row = state.results[0]
   if (!row) return error('请重新登录', 401)
@@ -125,7 +156,12 @@ export async function readTest(db: Database, s: Session, input: Record<string, u
   return result({
     at,
     progress: { ...data, stopped: !!stopped, plans: planState(a), ...ledgerTotals(a) },
-    events: events.results.map((e) => ({ ...e, payload: JSON.parse(e.payload) })),
+    events: events.results.map(({ id, recorded, kind, payload }) => ({
+      id,
+      recorded,
+      kind,
+      payload: JSON.parse(payload),
+    })),
     history: history.results.map((h) => ({
       id: h.id,
       recorded: h.recorded,
@@ -167,7 +203,7 @@ export async function readTest(db: Database, s: Session, input: Record<string, u
         }),
       ),
     })),
-    more: events.results.length === 40 || history.results.length === 2,
+    more: !!(events.results.at(-1)?.remaining || history.results.at(-1)?.remaining),
   })
 }
 

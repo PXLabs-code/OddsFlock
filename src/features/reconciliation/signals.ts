@@ -10,7 +10,7 @@ import { safe } from '@/lib/accounting'
 export const feed = 'orders-v1'
 export const ticket = (wallet: string) => 'orders/' + address(wallet)
 const maxAge = 120
-const maxRows = 600
+export const maxTapeRows = 600
 type BookTop = { asset: string; at: number; ask: Level | null; bid: Level | null; payout: number | null }
 export type Tape = {
   wallet: string
@@ -26,7 +26,7 @@ export function validTape(f: Frame<Tape>) {
       Object.keys(f.body).length !== 4 ||
       !/^[a-f0-9]{64}$/.test(auditId) ||
       !Array.isArray(rows) ||
-      rows.length > maxRows ||
+      rows.length > maxTapeRows ||
       !Array.isArray(quotes) ||
       quotes.length > 1000 ||
       f.expires !== f.cutoff + maxAge ||
@@ -210,7 +210,7 @@ export function buildTape(
   requireFact(rows.length === r.coverage.uniqueOrders, 'INCOMPLETE_ORDERS')
   // Never cut a second in half. A consumer behind this boundary must wait
   // for a backfill; it must not silently jump to a newer checkpoint.
-  const start = rows.length > maxRows ? rows[rows.length - maxRows - 1].at : a.start
+  const start = rows.length > maxTapeRows ? rows[rows.length - maxTapeRows - 1].at : a.start
   requireFact(start < a.end, 'SIGNALS_TOO_DENSE')
   const quotes: BookTop[] = []
   for (const [asset, q] of book) {

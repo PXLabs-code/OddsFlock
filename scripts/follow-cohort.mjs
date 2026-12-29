@@ -338,7 +338,15 @@ async function main() {
             marketRef: market ? hash(market) : null,
           })),
         }))
-        emit('SNAPSHOT', { slot, serverAt: data.at, progress, events: data.events, history: entries })
+        secure(typeof data.more === 'boolean', 'LOG_PAGING')
+        emit('SNAPSHOT', {
+          slot,
+          serverAt: data.at,
+          progress,
+          events: data.events,
+          history: entries,
+          more: data.more,
+        })
         const event = data.events.at(-1)?.id,
           entry = entries.at(-1)?.id
         secure(!data.more || event || entry, 'LOG_CURSOR')

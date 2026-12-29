@@ -45,9 +45,8 @@ function trade(offset: number, side = 'BUY') {
     sourceRef: ref([transaction, token, side, at, size, price].join('/')),
   }
 }
-function observe(address: string, rows: ReturnType<typeof trade>[]) {
-  const from = start - 1,
-    through = start + 215
+function observe(address: string, rows: ReturnType<typeof trade>[], through = start + 215) {
+  const from = start - 1
   const query = new URLSearchParams({
     user: address,
     start: String(start),
@@ -282,6 +281,7 @@ test('paper ledger replay across history chunks, source hashes, endpoint and fir
   assert.equal(publicPlan.observation.tail, 1)
   assert.deepEqual(publicPlan.observation.comparison, {
     matched: 3,
+    ledgerOnly: 0,
     attemptOnly: 0,
     notSeen: 1,
     lookback: 1,
@@ -289,6 +289,7 @@ test('paper ledger replay across history chunks, source hashes, endpoint and fir
     traceOnly: 0,
     unmatched: [trade(30).sourceRef],
   })
+  assert.equal(publicPlan.observation.afterStop, 1)
   assert.equal(out.channels[activity].newRows, 3)
   const json = JSON.stringify(out)
   for (const privateValue of [
@@ -694,4 +695,351 @@ test('inventory not observed and shared cooldown block the plan without declarin
     assert.equal(p.skipped + p.silentSkips + p.unexplainedNoLedger, 0)
     assert.equal(p.observation.comparison?.notSeen, 0)
   }
+})
+
+function busyScan(total: number, sampleSize = 100) {
+  const f = fixture()
+  const group = Array.from({ length: 97 }, (_, i) => trade(16 + i))
+  const close = trade(113, 'SELL'),
+    skip = trade(114)
+  const rest = Array.from({ length: total - 102 }, (_, i) => trade(115 + i, 'SELL'))
+  const extra = [...group, close, skip, ...rest]
+  const template = f.trace.events[0]
+  const all = [
+    ...f.trace.events,
+    ...extra.map((r, i) => ({
+      ...template,
+      sourceRef: r.sourceRef,
+      sourceAt: r.at,
+      side: r.side,
+      book: r === skip ? 'EMPTY' : 'READY',
+      result:
+        i === 0
+          ? 'FOLLOW_BUY'
+          : i < group.length
+            ? 'FIXED_GROUP'
+            : r === close
+              ? 'FOLLOW_SELL'
+              : r === skip
+                ? 'NO_ASK'
+                : 'SALE_WITHOUT_HOLDING',
+    })),
+  ]
+  f.trace.events = all.slice(0, sampleSize)
+  f.trace.truncated = sampleSize < total
+  f.trace.newRows = total
+  f.trace.ledgerRows = f.scanned.entries = 6
+  f.trace.followFills = 4
+  f.history[1].entries.push(
+    {
+      ...f.entries[0],
+      sourceRef: group[0].sourceRef,
+      sourceAt: group[0].at,
+      cashAfter: 963e6,
+      remaining: 75e6,
+    },
+    {
+      ...f.entries[1],
+      sourceRef: close.sourceRef,
+      sourceAt: close.at,
+      action: '跟随卖出',
+      amount: 375e5,
+      price: 5e5,
+      shares: 75e6,
+      basis: 375e5,
+      gain: 0,
+      cashAfter: 10005e5,
+      remaining: 0,
+    },
+    { ...f.entries[2], sourceRef: skip.sourceRef, sourceAt: skip.at, cashAfter: 10005e5 },
+  )
+  const final = { ...empty, cash: 10005e5, realized: 5e5 }
+  Object.assign(f.scanned, final)
+  Object.assign(f.progress, final)
+  const rows = [
+    trade(213),
+    trade(212),
+    trade(203),
+    ...extra.slice().reverse(),
+    trade(15),
+    trade(9, 'SELL'),
+    trade(7),
+    trade(1),
+  ]
+  const packet = observe(second, rows)
+  packet.pages = 2
+  const first = packet.receipts[0]
+  first.rows = 100
+  first.more = true
+  packet.receipts.push({
+    ...first,
+    rows: rows.length - 100,
+    more: false,
+    querySha256: 'b'.repeat(64),
+    bodySha256: 'c'.repeat(64),
+  })
+  f.observer[1] = packet
+  return { ...f, all, close, skip }
+}
+
+test('legacy public samples keep every linked fill, separate real history-only rows and leave unknown rows unattributed', () => {
+  for (const n of [118, 120]) {
+    const f = busyScan(n)
+    const out = f.audit()
+    const p = out.plans[1]
+    assert.deepEqual(out.accounts[0].errors, [])
+    assert.equal(out.accounts[0].status, 'INCOMPLETE')
+    assert.deepEqual(out.accounts[0].gaps, ['TRUNCATED_TRACE', 'UNSAMPLED_LEDGER'])
+    for (const r of [p, out.channels[activity]]) {
+      assert.equal(r.newRows, n)
+      assert.equal(r.followFills, 4)
+      assert.equal(r.linkedFills, 3)
+      assert.equal(r.reconciledFills, 0)
+      assert.equal(r.linkedFillsWithSampleGaps, 3)
+      assert.equal(r.ledgerOnlyFills, 1)
+      assert.equal(r.ledgerOnlySkips, 1)
+      assert.equal(r.skipped, 2)
+      assert.equal(r.linkedSkips, 1)
+      assert.equal(r.unsampledRows, n - 100)
+      assert.equal(r.unclassifiedRows, n - 102)
+      assert.equal(r.unexplainedNoLedger, 0)
+      assert.deepEqual(r.silentReasons, { FIXED_GROUP: 96 })
+      assert.equal(
+        r.linkedFills +
+          r.linkedSkips +
+          r.ledgerOnlyFills +
+          r.ledgerOnlySkips +
+          r.silentSkips +
+          r.unexplainedNoLedger +
+          r.unclassifiedRows,
+        r.newRows,
+      )
+    }
+    assert.equal(out.denominators.linkedFillsWithSampleGaps, 3)
+    assert.equal(out.denominators.committedFollowFills, 4)
+    assert.equal(p.events.length, 100)
+    assert.equal(out.channels[activity].discoveryDelaySeconds.samples, 100)
+    assert.deepEqual(p.historyOnly, [
+      {
+        sourceRef: f.close.sourceRef,
+        sourceAt: f.close.at,
+        ledgerAt: start + 204,
+        result: 'FOLLOW_SELL',
+      },
+      { sourceRef: f.skip.sourceRef, sourceAt: f.skip.at, ledgerAt: start + 204, result: 'NO_ASK' },
+    ])
+    assert.equal(p.observation.covered, n)
+    assert.equal(p.observation.publicRows, n + 2)
+    assert.equal(p.observation.tail, 2)
+    assert.equal(p.observation.afterStop, 1)
+    assert.deepEqual(p.observation.comparison, {
+      matched: 100,
+      ledgerOnly: 2,
+      attemptOnly: 0,
+      unknown: n - 102,
+      notSeen: 0,
+      lookback: 0,
+      traceOnly: 0,
+      unmatched: [],
+    })
+  }
+})
+
+test('declared limits are exact and feed specific, old receipts do not silently acquire new limits', () => {
+  const f = busyScan(120, 120)
+  assert(f.audit().accounts[0].errors.includes('TRACE_COUNT'))
+  Object.assign(f.trace, { eventLimit: 5000 })
+  Object.assign(f.blocked, { eventLimit: 600 })
+  const out = f.audit()
+  assert.deepEqual(out.accounts[0].errors, [])
+  assert.equal(out.accounts[0].status, 'CONSISTENT')
+  assert.equal(out.channels[activity].reconciledFills, 4)
+  assert.equal(out.channels[activity].linkedFillsWithSampleGaps, 0)
+  assert.equal(out.channels[activity].unclassifiedRows, 0)
+  assert.equal(out.channels[activity].silentSkips, 114)
+  for (const limit of [null, 100, 600, '5000', 5001, secret]) {
+    Object.assign(f.trace, { eventLimit: limit })
+    const invalid = f.audit()
+    assert(invalid.accounts[0].errors.includes('TRACE_LIMIT'))
+    assert(!JSON.stringify(invalid).includes(secret))
+  }
+  Object.assign(f.trace, { eventLimit: 5000 })
+  Object.assign(f.blocked, { eventLimit: 5000 })
+  assert(f.audit().accounts[0].errors.includes('TRACE_LIMIT'))
+  const old = busyScan(118, 12)
+  assert.equal(old.audit().accounts[0].status, 'INCOMPLETE')
+  const ordersOnly = fixture()
+  Object.assign(ordersOnly.blocked, {
+    events: f.all.slice(0, 13).map((e) => ({ ...e, result: 'PLAN_BLOCKED' })),
+    newRows: 13,
+    cutoff: start + 202,
+    discoveredAt: start + 203,
+  })
+  assert(ordersOnly.audit().accounts[0].errors.includes('TRACE_COUNT'))
+  Object.assign(ordersOnly.blocked, { eventLimit: 600 })
+  assert.deepEqual(ordersOnly.audit().accounts[0].errors, [])
+})
+
+test('truncation cannot excuse extra ledger rows, changed token or source time, missing ledger, or other evidence gaps', () => {
+  const short = busyScan(118)
+  short.trace.newRows = 101
+  assert(short.audit().accounts[0].errors.includes('MISSING_TRACE_ENTRY'))
+  const wrong = busyScan(118)
+  const sale = wrong.history[1].entries.at(-2)!
+  sale.assetRef = ref('unknown')
+  sale.sourceAt--
+  const audit = wrong.audit()
+  assert(audit.accounts[0].errors.includes('PUBLIC_ASSET'))
+  assert(audit.accounts[0].errors.includes('PUBLIC_SOURCE'))
+  assert.equal(audit.channels[activity].linkedFillsWithSampleGaps, 0)
+  const falseFlag = busyScan(118)
+  falseFlag.trace.truncated = false
+  assert(falseFlag.audit().accounts[0].errors.includes('TRACE_COUNT'))
+  const missing = busyScan(118)
+  missing.history[0].entries[0].sourceRef = ref('not-the-sample')
+  assert(missing.audit().accounts[0].errors.includes('MISSING_LEDGER_ENTRY'))
+  const pending = busyScan(118)
+  Object.assign(pending.last, { more: true })
+  const partial = pending.audit()
+  assert(partial.accounts[0].gaps.includes('PAGE_PENDING'))
+  assert.equal(partial.channels[activity].linkedFillsWithSampleGaps, 0)
+  assert.equal(partial.channels[activity].linkedFills, 3)
+})
+
+test('byte-limited pages use explicit more, older logs still require the terminal page', () => {
+  const f = fixture()
+  const audit = (lines: unknown[]) => reconcileFollow(lines, f.observer).accounts[0]
+  assert(audit([f.snapshot]).gaps.includes('PAGE_PENDING'))
+  assert.equal(audit([{ ...f.snapshot, more: false }]).status, 'CONSISTENT')
+  assert(audit([f.snapshot, { ...f.last, more: true }]).gaps.includes('PAGE_PENDING'))
+  assert.equal(
+    audit([
+      { ...f.snapshot, more: true },
+      { ...f.last, more: false },
+    ]).status,
+    'CONSISTENT',
+  )
+  assert(audit([f.snapshot, { ...f.last, more: 'false' }]).errors.includes('PAGE_FLAG'))
+})
+
+test('trigger fields are all present or all absent and must pair across the claim and result', () => {
+  const wake = { wake: 'paper-clock', wokenAt: start + 199, batch: 5 }
+  for (const kind of ['paper-clock', 'account-get', 'server']) {
+    const f = fixture()
+    Object.assign(f.claim, { ...wake, wake: kind })
+    assert.deepEqual(f.audit().accounts[0].errors, [])
+  }
+  for (const changes of [
+    {},
+    { batch: 1 },
+    { ...wake, wake: secret },
+    { ...wake, batch: 0 },
+    { ...wake, batch: 6 },
+    { ...wake, wokenAt: start + 201 },
+    { ...wake, wokenAt: 1.5 },
+    { ...wake, wake: 'server' },
+  ]) {
+    const f = fixture()
+    f.scanned.claim = { ...f.claim, ...changes }
+    Object.assign(f.claim, wake)
+    const report = f.audit()
+    assert(report.accounts[0].errors.includes('CLAIM_TRIGGER'))
+    assert(!JSON.stringify(report).includes(secret))
+  }
+})
+
+test('120-second overlap admits late arrivals, blocked cutoffs never advance coverage, stop excludes later rows', () => {
+  for (const blocked of [false, true]) {
+    const f = fixture()
+    const claim = { revision: 3, due: start + 264, claimed: start + 265, lease: start + 355 }
+    const times = { startedAt: start + 265, finishedAt: start + 266 }
+    const checked = blocked ? start + 202 : start + 265
+    const plans = [f.plans[0], { ...f.plans[1], checked, warning: blocked }]
+    const late = [trade(82), trade(202), trade(203), trade(265)]
+    const trace = {
+      ...f.trace,
+      ...times,
+      status: blocked ? 'BLOCKED' : 'SCANNED',
+      reason: blocked ? 'MISSING_BOOK' : null,
+      checkedBefore: start + 202,
+      checkedAfter: checked,
+      cutoff: start + 265,
+      coverageStart: start + 82,
+      discoveredAt: start + 266,
+      newRows: late.length,
+      ledgerRows: 0,
+      followFills: 0,
+      events: late.map((r) => ({
+        sourceRef: r.sourceRef,
+        sourceAt: r.at,
+        side: r.side,
+        book: blocked ? 'MISSING' : 'READY',
+        result: blocked ? 'PLAN_BLOCKED' : 'NO_LEDGER',
+        quoteAt: blocked ? null : start + 265,
+      })),
+    }
+    const receipt = {
+      ...f.scanned,
+      claim,
+      plans,
+      revision: 4,
+      due: start + 326,
+      entries: 0,
+      traces: [{ ...f.blocked, ...times }, trace],
+    }
+    const events = [
+      ...f.events.slice(0, -1),
+      f.event(40, 'CLAIMED', 265, claim),
+      f.event(45, 'SCANNED', 266, receipt),
+      f.event(50, 'STOPPED', 270),
+    ]
+    const snapshot = {
+      ...f.snapshot,
+      serverAt: start + 272,
+      progress: { ...f.progress, plans, revision: 5 },
+      events,
+      more: false,
+    }
+    const rows = [
+      ...late,
+      trade(271),
+      trade(270),
+      trade(266),
+      trade(145),
+      trade(144),
+      trade(15),
+      trade(9, 'SELL'),
+      trade(7),
+    ]
+    const observer = [
+      f.observer[0],
+      observe(
+        second,
+        rows.sort((a, b) => b.at - a.at),
+        start + 272,
+      ),
+    ]
+    const out = reconcileFollow([snapshot], observer)
+    const p = out.plans[1]
+    assert.deepEqual(out.accounts[0].errors, [])
+    assert.equal(p.confirmedThrough, checked)
+    assert.equal(p.lastCutoff, start + 265)
+    assert.equal(p.lateKnownRows, blocked ? 0 : 2)
+    assert.equal(p.observation.tail, blocked ? 4 : 2)
+    assert.equal(p.observation.afterStop, 1)
+    if (!blocked) {
+      assert.equal(p.observation.comparison?.lookback, 1)
+      assert.equal(p.observation.comparison?.notSeen, 1)
+      assert.equal(p.events[3].delaySeconds, 184)
+    }
+    trace.events[0].sourceAt--
+    assert(reconcileFollow([snapshot], observer).accounts[0].errors.includes('SOURCE_TIME'))
+  }
+  const f = fixture()
+  f.events.pop()
+  const out = f.audit()
+  assert.equal(out.plans[1].end, null)
+  assert.equal(out.plans[1].observation.tail, null)
+  assert.equal(out.plans[1].observation.complete, false)
+  assert.equal(out.plans[1].observation.comparison?.notSeen, 0)
 })

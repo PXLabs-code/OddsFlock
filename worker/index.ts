@@ -109,7 +109,7 @@ const worker = {
         if (request.method !== 'GET') return empty(405)
         // Wake only due, user-authorized simulations. No account input or output.
         try {
-          await tick(env.DB)
+          await tick(env.DB, 'paper-clock')
         } catch {
           return empty(503, { 'Cache-Control': 'no-store' })
         }
@@ -128,7 +128,7 @@ const worker = {
         request.headers.get('cookie')?.includes('__Host-oddsflock=')
       )
         ctx.waitUntil(
-          tick(env.DB)
+          tick(env.DB, 'account-get')
             .then(() => {})
             .catch(() => console.warn('Paper clock unavailable')),
         )

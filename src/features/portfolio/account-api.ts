@@ -16,6 +16,7 @@ import {
   activeSession,
   credentials,
   committedEvent,
+  encodeReceipt,
   ledgerTotals,
   liveTest,
   planState,
@@ -181,13 +182,15 @@ async function store(
 
 // Only previously authorized plans, selected by server time. Neither the
 // caller nor the scheduler supplies an account, a signal, or an execution price.
-export async function tick(db: Database) {
+type Wake = 'paper-clock' | 'account-get' | 'server'
+export async function tick(db: Database, wake: Wake = 'server') {
+  const wokenAt = seconds()
   const deadline = Date.now() + 15000
   let failed = 0,
     checked = 0,
     delayed = 0
   for (let batch = 0; batch < 5 && Date.now() < deadline; batch++) {
-    const progress = await scanDue(db)
+    const progress = await scanDue(db, { wake, wokenAt, batch: batch + 1 })
     failed += progress.failed
     checked += progress.checked
     delayed += progress.delayed
@@ -197,7 +200,7 @@ export async function tick(db: Database) {
   if (failed || delayed) console.warn('Paper scan incomplete', { checked, failed, delayed })
 }
 const leaseSeconds = 90
-async function scanDue(db: Database) {
+async function scanDue(db: Database, trigger: { wake: Wake; wokenAt: number; batch: number }) {
   const now = seconds()
   let failed = 0,
     delayed = 0
@@ -229,7 +232,9 @@ async function scanDue(db: Database) {
         row.lease = next.lease
       }
       const traces: ScanTrace[] | undefined = dedicated(row.owner) ? [] : undefined
-      const claim = { revision: row.revision, due: row.due, claimed: now, lease: row.lease }
+      // Record only which server path woke this batch. No request, caller,
+      // or session identity is retained or accepted from the client.
+      const claim = { revision: row.revision, due: row.due, claimed: now, lease: row.lease, ...trigger }
       try {
         if (traces) {
           const started = await db
@@ -280,7 +285,7 @@ async function scanDue(db: Database) {
               `INSERT INTO paper_test_events(owner,recorded,kind,payload)
             SELECT owner,?,CASE WHEN changes()=1 THEN 'FAILED' ELSE 'LOST' END,? FROM paper_test_accounts WHERE owner=?`,
             )
-            .bind(at, JSON.stringify({ claim, retryAt, reason: scanFailure(e), traces }), row.owner),
+            .bind(at, encodeReceipt({ claim, retryAt, reason: scanFailure(e), traces }), row.owner),
         ])) as { results: unknown[] }[]
         if (released.results.length) failed++
       }

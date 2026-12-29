@@ -551,6 +551,10 @@ test('workerd enrolls a password-only test slot and commits both paper feeds, re
     ['ENROLLED', 'PASSWORD_LOGIN', 'FOLLOW', 'FOLLOW', 'CLAIMED', 'SCANNED'],
   )
   const scan = report.events.at(-1).payload
+  assert.equal(scan.claim.wake, 'paper-clock')
+  assert.equal(scan.claim.batch, 1)
+  assert(scan.claim.wokenAt <= scan.claim.claimed)
+  assert.deepEqual(scan.claim, report.events.at(-2).payload)
   const traces = scan.traces as ScanTrace[]
   assert.deepEqual(
     traces.map((r) => r.feed),
@@ -587,6 +591,62 @@ test('workerd enrolls a password-only test slot and commits both paper feeds, re
   assert.equal(requests.length, 2)
   assert.equal(await db.prepare('SELECT 1 FROM paper_password_grants').first(), null)
   assert.equal(await db.prepare('SELECT 1 FROM paper_verification').first(), null)
+
+  await t.test('test-log pages by UTF-8 payload bytes and owner without losing the tail', async () => {
+    const peer = 'test:peer'
+    await db.batch([
+      db
+        .prepare('INSERT INTO paper_accounts(owner,email_tag,created,portfolio) VALUES(?,?,?,?)')
+        .bind(peer, peer, at, JSON.stringify(account)),
+      db
+        .prepare('INSERT INTO paper_test_accounts(owner,run,slot,created,expires) VALUES(?,?,?,?,?)')
+        .bind(peer, run, slot - 1, at, expires),
+    ])
+    // Generate large JSON inside the isolated DB. Two hex digits per zero
+    // byte become two three-byte characters. A character count would admit
+    // several reports in one response. Keep an unrelated owner's ID both
+    // between our records and after the very last one.
+    const insert = (bytes: number, recipient = slot) => {
+      const padding = bytes - Buffer.byteLength('{"pad":""}')
+      return db
+        .prepare(
+          `INSERT INTO paper_test_events(owner,recorded,kind,payload)
+         SELECT owner,?,'PAGE_FIXTURE','{"pad":"' || replace(hex(zeroblob(?)), '0', '界') || ? || '"}'
+         FROM paper_test_accounts WHERE run=? AND slot=? RETURNING id`,
+        )
+        .bind(at, Math.floor(padding / 6), 'x'.repeat(padding % 6), run, recipient)
+    }
+    const tail = Array.from({ length: 40 }, () => 24)
+    const pages = [[1_200_000, 300_000], [1_200_000, 24], [1_500_001], tail]
+    const operations = pages.flat().map((size) => insert(size))
+    operations.splice(1, 0, insert(24, slot - 1))
+    operations.push(insert(24, slot - 1))
+    const receipts = (await db.batch(operations)) as { results: { id: number }[] }[]
+    const expected = receipts
+      .filter((_, index) => index !== 1 && index !== receipts.length - 1)
+      .map((r) => r.results[0].id)
+    const seen: number[] = []
+    let after = stopped.events.at(-1).id
+    for (const [index, sizes] of [...pages, []].entries()) {
+      const { data } = await api({ ...log, after, historyAfter: report.history[0].id })
+      assert.equal(data.progress.slot, slot)
+      assert.deepEqual(data.history, [])
+      assert.equal(data.more, index < pages.length - 1)
+      const events = data.events as { id: number; kind: string; payload: { pad: string } }[]
+      assert.deepEqual(
+        events.map((e) => Buffer.byteLength(JSON.stringify(e.payload))),
+        sizes,
+      )
+      for (const e of events) {
+        assert.equal(e.kind, 'PAGE_FIXTURE')
+        assert(e.id > after)
+        seen.push(e.id)
+        after = e.id
+      }
+    }
+    assert.deepEqual(seen, expected)
+    assert.equal(requests.length, 2)
+  })
 })
 
 test('a clean D1 restores the synthetic ledger and sequence without reviving a revoked ranking', async (t) => {
