@@ -52,6 +52,8 @@ const outcomes = new Map([
   ['结算', 'SETTLEMENT'],
 ])
 const fills = new Set(['FOLLOW_BUY', 'FOLLOW_SELL', 'PARTIAL_SELL'])
+const saleFields = ['sourceShares', 'sourceBefore', 'eligibleShares']
+const hasSaleDetails = (row) => saleFields.some((key) => Object.hasOwn(row, key))
 const buyActions = new Set(['FOLLOW_BUY', 'NO_ASK', 'LATER_SALE', 'MARKET_LIMIT', 'INSUFFICIENT_CASH'])
 const saleActions = new Set([
   'FOLLOW_SELL',
@@ -274,7 +276,7 @@ function ledger(s) {
     realized = 0n,
     entries = 0,
     duplicates = 0
-  function apply(row) {
+  function apply(row, requireSaleDetails) {
     const result = outcomes.get(row.action)
     const settlement = result === 'SETTLEMENT'
     const fill = fills.has(result)
@@ -338,6 +340,19 @@ function ledger(s) {
         lot.shares += shares
         cash -= amount
       } else {
+        // Use the position immediately before this entry, including earlier
+        // entries in the same chunk. No balance is inferred from later rows.
+        if (!settlement && (requireSaleDetails || hasSaleDetails(row))) {
+          const { sourceShares, sourceBefore, eligibleShares } = row
+          if (!saleFields.every((key) => natural(row[key]) && row[key] > 0)) s.errors.add('SALE_FIELDS')
+          else if (sourceShares > sourceBefore || BigInt(eligibleShares) > lot.shares)
+            s.errors.add('SALE_ELIGIBILITY')
+          else {
+            const requested = (BigInt(eligibleShares) * BigInt(sourceShares)) / BigInt(sourceBefore)
+            if (!shares || (result === 'PARTIAL_SELL' ? shares >= requested : shares !== requested))
+              s.errors.add('SALE_SIZE')
+          }
+        }
         if (
           !lot.shares ||
           shares > lot.shares ||
@@ -457,6 +472,12 @@ function newPlan(s, p, observer) {
     const current = Object.hasOwn(t, 'eventLimit')
     const limit = current ? (publicFeed ? 5000 : 600) : publicFeed ? 100 : 12
     if (current && t.eventLimit !== limit) errors.add('TRACE_LIMIT')
+    if (
+      Object.hasOwn(t, 'inventoryConditions') &&
+      t.inventoryConditions !== null &&
+      (!natural(t.inventoryConditions) || t.inventoryConditions > 20)
+    )
+      errors.add('INVENTORY_CONDITIONS')
     const missing = t.newRows - t.events.length
     const unidentified = count(t.events, (event) => event.sourceRef === null)
     if (
@@ -690,6 +711,10 @@ function newPlan(s, p, observer) {
       }
       if (!action) continue
       const observed = observer?.refs.get(row.sourceRef)
+      if (publicFeed && (action === 'FOLLOW_SELL' || action === 'PARTIAL_SELL') && hasSaleDetails(row)) {
+        if (!observer?.info.complete || !observed) gaps.add('UNOBSERVED_SALE')
+        else if (row.sourceShares !== observed.size) errors.add('SALE_SOURCE_SIZE')
+      }
       if (publicFeed && observer?.info.complete && observed) {
         if (row.assetRef !== hash(observed.token) || row.marketRef !== hash(observed.condition))
           errors.add('PUBLIC_ASSET')
@@ -1050,9 +1075,12 @@ function account(s, observations) {
       const rows = book.batches.get(recorded) ?? []
       book.batches.delete(recorded)
       if (rows.length !== a.entries) errors.add('BATCH_ENTRY_COUNT')
+      // The trace marker is present even when the new reader issued no
+      // inventory request. Legacy batches can predate both sets of fields.
+      const requireSaleDetails = a.traces.some((t) => Object.hasOwn(t, 'inventoryConditions'))
       for (const r of rows) {
         if (!active.includes(byTarget.get(r.target))) errors.add('UNKNOWN_TARGET')
-        book.apply(r)
+        book.apply(r, requireSaleDetails)
       }
       if (
         a.traces.length !== active.length ||

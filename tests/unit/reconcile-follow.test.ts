@@ -1043,3 +1043,58 @@ test('120-second overlap admits late arrivals, blocked cutoffs never advance cov
   assert.equal(out.plans[1].observation.complete, false)
   assert.equal(out.plans[1].observation.comparison?.notSeen, 0)
 })
+
+test('new sale receipts validate the pre-sale position, public size and exact partial-fill boundary', () => {
+  const details = { sourceShares: 2e6, sourceBefore: 3e6, eligibleShares: 50e6 }
+  for (const inventoryConditions of [null, 0, 1, 20]) {
+    const f = fixture()
+    Object.assign(f.trace, { inventoryConditions })
+    assert(f.audit().accounts[0].errors.includes('SALE_FIELDS'))
+    Object.assign(f.entries[1], details)
+    const report = f.audit()
+    assert.equal(report.accounts[0].status, 'CONSISTENT')
+    assert.equal(report.channels[activity].reconciledFills, 2)
+    assert(!/sourceShares|sourceBefore|eligibleShares/.test(JSON.stringify(report)))
+    f.observer[1].complete = false
+    assert(f.audit().accounts[0].gaps.includes('UNOBSERVED_SALE'))
+  }
+  for (const [change, code] of [
+    [{ sourceBefore: undefined }, 'SALE_FIELDS'],
+    [{ sourceBefore: 0 }, 'SALE_FIELDS'],
+    [{ sourceShares: 0 }, 'SALE_FIELDS'],
+    [{ eligibleShares: 0 }, 'SALE_FIELDS'],
+    [{ eligibleShares: 50e6 + 1 }, 'SALE_ELIGIBILITY'],
+    [{ sourceBefore: 1999999 }, 'SALE_ELIGIBILITY'],
+    [{ eligibleShares: 5.1 }, 'SALE_FIELDS'],
+    [{ sourceShares: 2000001 }, 'SALE_SOURCE_SIZE'],
+    [{ sourceBefore: 4e6 }, 'SALE_SIZE'],
+    [{ sourceBefore: 4e6 + 1 }, 'SALE_SIZE'],
+  ] as const) {
+    const f = fixture()
+    Object.assign(f.trace, { inventoryConditions: 1 })
+    Object.assign(f.entries[1], details, change)
+    const out = f.audit()
+    assert(out.accounts[0].errors.includes(code), code)
+    assert.equal(out.channels[activity].reconciledFills, 0)
+  }
+  for (const inventoryConditions of [-1, 21, 2.5, '1']) {
+    const f = fixture()
+    Object.assign(f.trace, { inventoryConditions })
+    assert(f.audit().accounts[0].errors.includes('INVENTORY_CONDITIONS'))
+  }
+})
+
+test('a full sell uses integer floor and only older sales with no detail fields use legacy accounting', () => {
+  const f = fixture()
+  assert.equal(f.audit().accounts[0].status, 'CONSISTENT')
+  Object.assign(f.entries[1], { sourceShares: 2e6 })
+  assert(f.audit().accounts[0].errors.includes('SALE_FIELDS'))
+  Object.assign(f.trace, { inventoryConditions: 2 })
+  f.trace.events[1].result = 'FOLLOW_SELL'
+  Object.assign(f.entries[1], { action: '跟随卖出', sourceBefore: 3e6, eligibleShares: 37500001 })
+  assert.equal(f.audit().accounts[0].status, 'CONSISTENT')
+  for (const eligibleShares of [37500002, 37499999]) {
+    Object.assign(f.entries[1], { eligibleShares })
+    assert(f.audit().accounts[0].errors.includes('SALE_SIZE'))
+  }
+})
