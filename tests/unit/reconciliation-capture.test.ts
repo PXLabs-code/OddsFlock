@@ -8,7 +8,7 @@ import { capturePlan } from '../../scripts/reconciliation/capture-core'
 import { runCapture } from '../../scripts/reconciliation/capture'
 import { schedule, workOnce } from '../../scripts/reconciliation/jobs'
 import { activityParams, activityStream } from '../../scripts/reconciliation/markets'
-import { decodePage, publishedPage } from '../../scripts/reconciliation/pages'
+import { captureBuyPage, decodePage, publishedPage } from '../../scripts/reconciliation/pages'
 import { incident, incidentGate } from '../../scripts/reconciliation/xtx'
 
 const { wallet, start, end } = incident
@@ -121,6 +121,7 @@ test('frozen manual slices resume after restart, keep request filters and surviv
   const { summary } = replay
   assert.equal(summary.rows, trades.length)
   assert.equal(summary.identicalGroups, 1)
+  assert.ok(!('unsupportedConditionRows' in summary))
   assert.equal(summary.subMicroPrices, trades.length)
   assert.equal(summary.simulation.totals.lost, 2)
   assert.equal(summary.simulation.totals.legacyLostNotional, '26.571430')
@@ -156,6 +157,79 @@ test('sub-micro quotes survive exact multiset checking but cannot become ledger 
     assert.ok(!('summary' in report))
     assert.equal((await runCapture(db, ['fetch', name, '3'], { fetcher: forbidden })).requests, 0)
   }
+})
+
+test('long recapture retains unsupported conditions across cursors without allowing ledger use', async (t) => {
+  const id = '0x03' + 'aB'.repeat(30)
+  const item = { ...row, price: 0.93, condition_id: id }
+  const raw = await page([item]).text()
+  assert.equal(captureBuyPage(raw, w, 500).rows[0].condition, id.toLowerCase())
+  assert.throws(() => decodePage(raw, w, 500, 'BUY'), /INVALID_HASH/)
+  assert.throws(() => publishedPage(raw, w, 500, 'BUY'), /INVALID_HASH/)
+  const db = new Archive(':memory:')
+  t.after(() => db.close())
+  const fetcher: typeof fetch = async (input) => {
+    const u = new URL(String(input))
+    const second = u.searchParams.has('cursor')
+    const asc = u.searchParams.get('sort_direction') === 'ASC'
+    return page(asc === second ? [item, item] : [row], second ? null : 'next-page')
+  }
+  const first = await runCapture(db, ['fetch', 'opaque', '4'], { ...instant, fetcher })
+  assert.equal(first.requests, 4)
+  assert.equal(first.collection, 'REVIEW')
+  assert.equal(first.reason, 'UNSUPPORTED_CONDITION')
+  assert.equal(first.progress.DESC.terminal, true)
+  assert.equal(first.progress.ASC.terminal, true)
+  assert.ok('summary' in first)
+  assert.equal(first.summary.unsupportedConditionRows, 2)
+  assert.equal(first.summary.rows, 3)
+  assert.equal(first.summary.simulation.totals.publicNotional, '39.857145')
+  assert.equal(first.summary.simulation.totals.lost, 2)
+  assert.equal(first.summary.identicalGroups, 1)
+  const replay = await runCapture(db, ['replay', 'opaque'], { fetcher: forbidden })
+  assert.equal(replay.reason, 'UNSUPPORTED_CONDITION')
+  assert.equal(replay.collection, 'REVIEW')
+  assert.equal(replay.requests, 0)
+  assert.equal(replay.eligible, false)
+  assert.equal(replay.decision, 'D')
+  assert.ok('summary' in replay)
+  assert.deepEqual(replay.summary, first.summary)
+  assert.equal(replay.receiptDigest, first.receiptDigest)
+  assert.ok(!JSON.stringify(replay).includes(id.toLowerCase()))
+  const both = await runCapture(db, ['fetch', 'short-missing', '2'], {
+    ...instant,
+    fetcher: async () => page([{ ...item, usdc_size: null }]),
+  })
+  assert.equal(both.collection, 'REVIEW')
+  assert.equal(both.reason, 'BUY_AMOUNT_UNUSABLE')
+  assert.ok('summary' in both)
+  assert.equal(both.summary.unsupportedConditionRows, 1)
+  assert.equal(both.summary.simulation.totals.publicNotional, null)
+})
+
+test('short IDs remain distinct and cannot substitute for a full condition or transaction', async (t) => {
+  const id = '0x03' + 'a'.repeat(60)
+  const original = { ...row, condition_id: id }
+  const db = new Archive(':memory:')
+  t.after(() => db.close())
+  for (const [i, condition_id] of ['0x00' + id.slice(2), id.slice(0, -1) + 'b'].entries()) {
+    let calls = 0
+    const report = await runCapture(db, ['fetch', 'diff-' + i, '2'], {
+      ...instant,
+      fetcher: async () => page([calls++ ? { ...row, condition_id } : original]),
+    })
+    assert.equal(report.reason, 'PAGE_MISMATCH')
+    assert.equal(report.collection, 'REVIEW')
+    assert.ok(!('summary' in report))
+  }
+  for (const bad of ['0x04' + 'a'.repeat(60), id + '0', id.slice(0, -1), id.slice(0, -1) + 'z']) {
+    const raw = await page([{ ...row, condition_id: bad }]).text()
+    assert.throws(() => captureBuyPage(raw, w, 500), /INVALID_HASH/)
+  }
+  const tx = await page([{ ...row, transaction_hash: id }]).text()
+  assert.throws(() => captureBuyPage(tx, w, 500), /INVALID_HASH/)
+  const sell = await page([{ ...original, side: 'SELL' }]).text()
+  assert.throws(() => captureBuyPage(sell, w, 500), /ACTIVITY_SCHEMA/)
 })
 
 test('all attempts cost requests, including retries and bodyless 429 backoffs', async (t) => {

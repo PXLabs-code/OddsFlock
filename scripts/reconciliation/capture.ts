@@ -122,10 +122,15 @@ export async function runCapture(
     requireFact(payload === job.result && digest(payload) === job.checkpoint, 'REPLAY_MISMATCH')
     const { pages, ...summary } = collected
     const missing = summary.simulation.totals.missingAmounts > 0 || summary.zeroAmounts > 0
+    const reason = missing
+      ? 'BUY_AMOUNT_UNUSABLE'
+      : summary.unsupportedConditionRows
+        ? 'UNSUPPORTED_CONDITION'
+        : null
     return {
       ...base,
-      collection: missing ? 'REVIEW' : 'MATCHED',
-      reason: missing ? 'BUY_AMOUNT_UNUSABLE' : null,
+      collection: reason ? 'REVIEW' : 'MATCHED',
+      reason,
       receiptDigest: digest(canonical(pages)),
       summary,
     }

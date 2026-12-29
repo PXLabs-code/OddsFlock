@@ -31,12 +31,14 @@ node --import tsx scripts/reconciliation/capture.ts replay xtx-20261229-01
 | BUSY       | 同一任务有租约，等当前工作完成或租约到期                                                   |
 | RECORDED   | 仅在状态查询时表示已有结果，需运行 `replay` 复验                                           |
 | REVIEW     | 出现结构错误、方向或重数不一致、不可用金额、断点损坏、永久错误或重试用尽，保留原库人工核对 |
-| MATCHED    | 两向非空公开买入观察逐项重数一致，报告金额均为正，原始事故和账本门禁仍然关闭               |
+| MATCHED    | 两向非空公开买入观察逐项重数一致，报告金额均为正，无短编号，原始事故和账本门禁仍然关闭     |
 | ERROR      | 参数、文件或本地存储异常，检查允许路径与文件身份                                           |
 
 命令退出码 0 仅表示本轮 `MATCHED`，2 表示尚未完成复验或需复核，1 表示运行错误。每轮输出给出 `requests` 实际消耗，`progress` 分方向列出页数、是否到末页、首末采集时间和字节数。遇到失败只输出有限的原因代码及可用的证据摘要 `ref`，不打印上游正文、URL、游标或异常文本。遇到访问限制先核查权限和服务状态，不通过变更采集名重复试探。
 
 ## 数据范围与精度
+
+仅 30 天买入补采允许原样保留站点已观察到的短条件编号（`0x03` 后恰好 60 个十六进制字符）。原始正文不改动，比较时统一字母大小写，绝不补零、转成链上条件或发起条件查询。两向逐行核对仍包括该字段。只有 `DESC` 计入 `summary.unsupportedConditionRows`，无此类行时省略该字段，以兼容旧收据。两向一致但仍含短编号时返回 `REVIEW` 和 `UNSUPPORTED_CONDITION`，如同时存在不可用金额则优先报告 `BUY_AMOUNT_UNUSABLE`。双向不一致仍报 `PAGE_MISMATCH`。账本、历史原件和两分钟固定样本的格式检查保持严格。
 
 固定钱包 `0xad5353afe30c2da57709e2704ef3ccdcf67eef24`，UTC 区间 (2026-11-28 12:08:44, 2026-12-28 12:08:44]。只读请求 `https://data-api.polymarket.com/v2/activity`，每页携带相同的 `user`、`type=TRADE`、`side=BUY`、`start=1795867725`、`end=1798459724`、`limit=500`、`exclude_deposits_withdrawals=false` 和对应 `sort_direction`。后续页只传服务端返回的 `cursor`，要求 `has_more` 与非空 `next_cursor` 一致。参数和分页约定对照[官方 TypeScript SDK](https://github.com/Polymarket/ts-sdk/blob/4e6c363532876956054865efe5648f4b5e4e2f93/packages/client/src/actions/activity.ts)、[分页定义](https://github.com/Polymarket/ts-sdk/blob/4e6c363532876956054865efe5648f4b5e4e2f93/packages/bindings/src/data/envelope.ts)及[Python SDK](https://github.com/Polymarket/py-sdk/blob/8d7f6a75524375a5fcbf08cea9d137c0d262021a/src/polymarket/_internal/actions/data.py)。新采随 SDK 发送方向参数并实测行序，已有普通全成交请求格式保持不变。
 

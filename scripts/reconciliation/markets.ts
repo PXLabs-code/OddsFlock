@@ -4,6 +4,7 @@ import { observationKey } from '@/features/reconciliation/transactions'
 import { tradePage } from '@/services/polymarket/trades'
 import { seconds } from './archive'
 import {
+  captureBuyPage,
   comparePages,
   decodePage,
   digest,
@@ -55,8 +56,9 @@ export function activityStream(w: Window, run: string, dir: Direction, limit: nu
   requireFact(/^[a-z0-9-]{1,64}$/.test(run), 'CAPTURE_NAME')
   return digest(canonical(['activity-v2', run, w, dir, limit, ...(side ? [side] : [])]))
 }
-function publishedBuys(raw: string, w: Window, limit: number) {
-  const exact = publishedPage(raw, w, limit, 'BUY')
+function publishedBuys(raw: string, w: Window, limit: number, policy: 'strict' | 'recapture') {
+  const exact =
+    policy === 'recapture' ? captureBuyPage(raw, w, limit) : publishedPage(raw, w, limit, 'BUY')
   // The lossless parser preserves decimal tokens as strings. Independently
   // run the app's wire decoder to reject changed JSON types and any quantity
   // or cash amount that the legacy parser cannot represent without loss.
@@ -70,7 +72,8 @@ function publishedBuys(raw: string, w: Window, limit: number) {
   const rows = exact.rows.map((row, i) => {
     const parsed = app.rows[i]
     requireFact(
-      row.quantity === String(parsed.sizeMicro) &&
+      row.condition === parsed.condition &&
+        row.quantity === String(parsed.sizeMicro) &&
         row.amount === (parsed.reportedAmount === undefined ? null : String(parsed.reportedAmount)),
       'LEGACY_VALUE_MISMATCH',
     )
@@ -92,8 +95,10 @@ export class Markets {
     maxPages: number,
     limit = 500,
     notBefore = w.end,
+    policy: 'strict' | 'recapture' = 'strict',
   ) {
-    return this.activity(w, run, dir, maxPages, limit, publishedBuys, 'BUY', notBefore)
+    const decode = (body: string) => publishedBuys(body, w, limit, policy)
+    return this.activity(w, run, dir, maxPages, limit, decode, 'BUY', notBefore)
   }
   private async *activity<T extends { at: number }>(
     w: Window,

@@ -100,17 +100,22 @@ export type PublishedTrade = Omit<BuyObservation, 'price'> & { priceDecimal: str
 export function publishedPage(raw: string, w: Window, limit = 500, side?: 'BUY' | 'SELL') {
   return activityPage(raw, w, limit, side, 'published')
 }
+// The long-window recapture can retain the short identifier also observed
+// by tradePage. It is opaque evidence, never a bytes32 condition or ledger key.
+export function captureBuyPage(raw: string, w: Window, limit: number) {
+  return activityPage(raw, w, limit, 'BUY', 'capture')
+}
 function activityPage(
   raw: string,
   w: Window,
   limit: number,
   side: 'BUY' | 'SELL' | undefined,
-  mode: 'published' | 'lossless',
+  mode: 'published' | 'lossless' | 'capture',
 ) {
   validateWindow(w)
-  const body = object(decodeJson(raw, mode)),
+  const body = object(decodeJson(raw, mode === 'capture' ? 'published' : mode)),
     page = object(body.pagination)
-  const decimalToken = mode === 'published' ? publishedDecimal : field
+  const decimalToken = mode === 'lossless' ? field : publishedDecimal
   const next = page.next_cursor === null ? null : field(page.next_cursor)
   const max = page.limit === undefined ? limit : natural(page.limit)
   requireFact(
@@ -127,7 +132,8 @@ function activityPage(
     const at = natural(r.timestamp)
     const token = field(r.token_id)
     const tx = hash(field(r.transaction_hash).toLowerCase())
-    const condition = hash(field(r.condition_id).toLowerCase())
+    const id = field(r.condition_id).toLowerCase()
+    const condition = mode === 'capture' && /^0x03[0-9a-f]{60}$/.test(id) ? id : hash(id)
     const quantity = decimal(decimalToken(r.size)),
       price = decimalToken(r.price)
     requireFact(price.length <= 100 && /^(?:0(?:\.\d+)?|1(?:\.0+)?)$/.test(price), 'INVALID_DECIMAL')

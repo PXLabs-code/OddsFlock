@@ -110,6 +110,7 @@ export async function collectBuys(reader: Reader, run: string) {
   const legacy: BuyObservation[] = []
   let subMicroPrices = 0,
     zeroAmounts = 0,
+    unsupportedConditionRows = 0,
     notBefore: number = window.end
   for (const dir of ['DESC', 'ASC'] as const) {
     // Stream the pages so that the full raw responses for the two walks
@@ -121,6 +122,7 @@ export async function collectBuys(reader: Reader, run: string) {
       maxPages,
       limit,
       notBefore,
+      'recapture',
     )) {
       notBefore = captured
       refs[dir].push(page.ref)
@@ -130,6 +132,7 @@ export async function collectBuys(reader: Reader, run: string) {
           const { priceDecimal, ...trade } = row
           if (priceDecimal.length > 8) subMicroPrices++
           if (trade.amount === '0') zeroAmounts++
+          if (trade.condition.length !== 66) unsupportedConditionRows++
           // Reproduce the old application's price key ONLY for its collision
           // simulation. Neither the exact keys nor cash amounts use it.
           legacy.push({ ...trade, price: legacyPrice })
@@ -151,6 +154,8 @@ export async function collectBuys(reader: Reader, run: string) {
     identicalGroups: collisions.length,
     subMicroPrices,
     zeroAmounts,
+    // Preserve prior, strictly decoded receipt digests byte for byte.
+    ...(unsupportedConditionRows > 0 && { unsupportedConditionRows }),
     simulation: {
       ...comparison,
       totals: {
