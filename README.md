@@ -6,6 +6,10 @@
 
 [公开站](https://predictx-sim-26381.bubblymyrtle512.chatgpt.site/)将公开参考收益与独立核验分开呈现。事故钱包的证据仍不足以确认收益，真实钱包登录保持关闭。详见[生产预热与事故复核](docs/reconciliation/incident-recovery-20261229.md)、[独立核算交付索引](docs/reconciliation/README.md)和[发布验收记录](docs/wallet-release-checklist.md)。
 
+## Mac 本地跟单观察
+
+[部署和验收说明](docs/mac-follow.md)提供 100 户、10 组、30 天的独立本地账本。用真实公开成交和站内虚拟资金，前台运行，无需浏览器访问。核验订单只有经独立审核发布后才可消费。上轮公开站测试已到期，[中断快照](docs/reconciliation/unattended-20261229.md)单独保留。
+
 ## 开发
 
 先读[开发注意事项](docs/development-notes.md)和[本地环境说明](docs/docker.md)。在项目根目录运行 `docker compose up --build --watch dev`，访问 [本机首页](http://127.0.0.1:3000/)。HTTP 预览使用浏览器本机记录。服务端账户、后台模拟与持久化需要 Worker 和 D1，或 [VPS 和 SQLite](docs/vps.md)。发信见 [Google Apps Script 设置](docs/google-mail.md)。

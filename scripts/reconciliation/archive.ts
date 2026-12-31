@@ -49,9 +49,21 @@ const sourceOf: Record<Evidence['source'], string[]> = {
 }
 export class Archive {
   readonly sql: DatabaseSync
+  readonly #reader?: { sql: DatabaseSync; file: string }
+  // query_only can be changed on a writable connection. Retain the identity
+  // of the actual read-only handle supplied by this constructor.
+  get readOnly() {
+    return this.#reader?.sql === this.sql
+  }
+  // A URI (notably immutable=1) can intentionally omit live WAL changes.
+  // Offline readers keep that option. A live publisher requires a direct path.
+  get directReader() {
+    return this.readOnly && this.#reader?.file === this.sql.location()
+  }
   private readonly artifactById: ReturnType<DatabaseSync['prepare']>
   constructor(file: string, { readOnly = false } = {}) {
     this.sql = new DatabaseSync(file, { readOnly })
+    if (readOnly === true) this.#reader = { sql: this.sql, file }
     const app = this.sql.prepare('PRAGMA application_id').get()?.application_id
     const count = this.sql.prepare("SELECT count(*) AS n FROM sqlite_schema WHERE type='table'").get()!.n
     if (((count || readOnly) && app !== 1347308593) || (!count && app !== 0 && app !== 1347308593)) {

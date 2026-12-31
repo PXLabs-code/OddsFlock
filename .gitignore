@@ -24,3 +24,6 @@ dist
 OddsFlock.release.json
 OddsFlock.standard.json
 /.px-lab/
+/OddsFlock-Mac*.zip
+/.oddsflock-package-*/
+/wallets.json
