@@ -226,7 +226,9 @@ type Trigger = {
   pulseId: string
   readonly pool?: typeof clockPool
 }
-type Claimed = Stored & { cohort: string | null }
+type Claim = Trigger &
+  Pick<Stored, 'revision' | 'due' | 'lease'> & { claimed: number; recoveredLease?: number }
+type Claimed = Stored & { cohort: string | null; claim?: Claim }
 type ScanStats = { failed: number; delayed: number }
 export async function tick(db: Database, wake: Wake = 'server') {
   const wokenAt = seconds()
@@ -252,10 +254,10 @@ export async function tick(db: Database, wake: Wake = 'server') {
       const now = Math.floor(time / 1000)
       const take = Math.min(width - running.size, limit - claimed.length)
       const trigger: Trigger = { wake, wokenAt, batch, pulseId, ...(pooled && { pool: clockPool }) }
-      const rows = await claimDue(db, wokenAt, now, take, pooled ? claimed : undefined)
+      const rows = await claimDue(db, trigger, now, take, pooled ? claimed : undefined)
       for (const row of rows) {
         claimed.push(row.owner)
-        const task: Promise<void> = scanOwner(db, row, now, trigger, groups, stats)
+        const task: Promise<void> = scanOwner(db, row, now, groups, stats)
           .catch(() => {
             writeFailed = true
           })
@@ -280,21 +282,51 @@ export async function tick(db: Database, wake: Wake = 'server') {
   return pulseId
 }
 const leaseSeconds = 90
-async function claimDue(db: Database, wokenAt: number, now: number, width: number, claimed?: string[]) {
+async function claimDue(db: Database, trigger: Trigger, now: number, width: number, claimed?: string[]) {
   // Serialize claims and exclude previously selected owners even if a
   // concurrent revision releases a lease and resets the same due timestamp.
-  const rows = await db
-    .prepare(
-      `UPDATE paper_accounts SET lease=? WHERE owner IN
- (SELECT owner FROM paper_accounts WHERE due>0 AND due<=? AND lease<=?
+  const select = `SELECT owner FROM paper_accounts WHERE due>0 AND due<=? AND lease<=?
     AND (owner NOT LIKE 'test:%' OR ${liveTest})
     ${claimed ? 'AND owner NOT IN (SELECT value FROM json_each(?))' : ''}
-    ORDER BY (owner LIKE 'test:%'),due,owner LIMIT ?)
+    ORDER BY (owner LIKE 'test:%'),due,owner LIMIT ?`
+  const args = [trigger.wokenAt, now, now, ...(claimed ? [JSON.stringify(claimed)] : []), width]
+  const lease = now + leaseSeconds
+  // Use the same ordered selection twice in one write transaction. CLAIMED
+  // cannot change eligibility (only STOPPED can). Apply the test-only filter
+  // after LIMIT, so regular owners retain their places without test receipts.
+  // JSON Merge Patch removes the recovery field when no prior lease expired.
+  const [events, rows] = (await db.batch([
+    db
+      .prepare(
+        `INSERT INTO paper_test_events(owner,recorded,kind,payload)
+ SELECT owner,?,'CLAIMED',json_patch(json_object('revision',revision,'due',due),
+    json_set(?, '$.recoveredLease', CASE WHEN lease>0 AND typeof(lease)='integer' THEN lease END))
+ FROM paper_accounts WHERE owner GLOB 'test:*' AND owner IN (${select})
+ RETURNING owner,payload`,
+      )
+      .bind(now, JSON.stringify({ claimed: now, lease, ...trigger }), ...args),
+    db
+      .prepare(
+        `UPDATE paper_accounts SET lease=? WHERE owner IN (${select})
  RETURNING owner,portfolio,revision,failures,lease,due,
     (SELECT t.run FROM paper_test_accounts t WHERE t.owner=paper_accounts.owner) AS cohort`,
-    )
-    .bind(now + leaseSeconds, wokenAt, now, now, ...(claimed ? [JSON.stringify(claimed)] : []), width)
-    .all<Claimed>()
+      )
+      .bind(lease, ...args),
+  ])) as [{ results: { owner: string; payload: string }[] }, { results: Claimed[] }]
+  // SQLite RETURNING does not guarantee row order. Carry the exact original
+  // claim into each result, even if the lease is renewed during the scan.
+  const receipts = new Map(events.results.map((e) => [e.owner, JSON.parse(e.payload) as Claim]))
+  for (const row of rows.results) {
+    const claim = receipts.get(row.owner)
+    if (dedicated(row.owner) !== !!claim) throw Error('CLAIM_MISMATCH')
+    if (claim) {
+      if (claim.revision !== row.revision || claim.due !== row.due || claim.lease !== row.lease)
+        throw Error('CLAIM_MISMATCH')
+      row.claim = claim
+      receipts.delete(row.owner)
+    }
+  }
+  if (receipts.size) throw Error('CLAIM_MISMATCH')
   return rows.results
 }
 
@@ -302,7 +334,6 @@ async function scanOwner(
   db: Database,
   row: Claimed,
   now: number,
-  trigger: Trigger,
   groups: Map<string, ScanBatch>,
   stats: ScanStats,
 ) {
@@ -326,23 +357,8 @@ async function scanOwner(
   const scope = traces ? (row.cohort ?? row.owner) : 'regular'
   const reads = groups.get(scope) ?? createScanBatch(!!traces)
   if (groups.size < 4) groups.set(scope, reads)
-  // Record only which server path woke this batch. No request, caller,
-  // or session identity is retained or accepted from the client.
-  const claim = { revision: row.revision, due: row.due, claimed: now, lease: row.lease, ...trigger }
+  const claim = row.claim
   try {
-    if (traces) {
-      const started = await db
-        .prepare(
-          `INSERT INTO paper_test_events(owner,recorded,kind,payload)
-         SELECT owner,?,'CLAIMED',? FROM paper_accounts
-         WHERE owner=? AND revision=? AND lease=? AND ` +
-            liveTest +
-            ' RETURNING id',
-        )
-        .bind(now, JSON.stringify(claim), row.owner, row.revision, row.lease, seconds())
-        .first()
-      if (!started) throw Error('LEASE_LOST')
-    }
     const a: Account = JSON.parse(row.portfolio)
     assertLedger(a)
     if (!traces && a.plans.some((p) => p.activityVersion)) throw Error('TEST_DISABLED')

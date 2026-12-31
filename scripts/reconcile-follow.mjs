@@ -6,7 +6,7 @@ import { lstatSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
-import { reconcileClock } from './reconcile-clock.mjs'
+import { leaseFollowUp, reconcileClock } from './reconcile-clock.mjs'
 
 const orders = 'orders-v1',
   activity = 'public-activity-v1'
@@ -77,7 +77,14 @@ const silent = new Set([
   'FIXED_GROUP',
   'ZERO_DESIRED',
 ])
-const claimKey = (c) => [c.revision, c.claimed, c.due, c.lease].join('/')
+// A string or array in a result must not close a numeric claim by coercion.
+const claimKey = (c) => JSON.stringify([c.revision, c.claimed, c.due, c.lease])
+function validRecovery(c) {
+  return (
+    !Object.hasOwn(c, 'recoveredLease') ||
+    (second(c.recoveredLease) && second(c.claimed) && c.recoveredLease <= c.claimed)
+  )
+}
 const wakeFields = ['wake', 'wokenAt', 'batch', 'pulseId', 'pool']
 const uuid = (v) =>
   typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v)
@@ -1382,6 +1389,7 @@ function account(s, observations) {
   }
   const book = ledger(s),
     open = new Map(),
+    results = new Map(),
     claims = [],
     followed = new Set(),
     seenBatches = new Set()
@@ -1409,6 +1417,15 @@ function account(s, observations) {
     if (kind === 'CLAIMED') {
       check(natural(a.revision) && second(a.claimed) && second(a.due) && second(a.lease))
       if (!validWake(a)) errors.add('CLAIM_TRIGGER')
+      if (!validRecovery(a)) errors.add('CLAIM_RECOVERY')
+      else if (Object.hasOwn(a, 'recoveredLease')) {
+        // A lease can only be replaced while its original claim is open.
+        // An export missing that claim cannot prove a complete audit trail.
+        const prior = claims.at(-1)
+        if (prior?.revision !== a.revision || prior.due !== a.due || !open.has(claimKey(prior)))
+          gaps.add('CLAIM_NOT_RECORDED')
+        else if (a.recoveredLease < prior.lease) errors.add('CLAIM_RECOVERY')
+      }
       if (
         a.claimed !== recorded ||
         a.claimed < a.due ||
@@ -1431,6 +1448,9 @@ function account(s, observations) {
       const original = open.get(k)
       if (!validWake(a.claim) || (original && wakeFields.some((key) => original[key] !== a.claim[key])))
         errors.add('CLAIM_TRIGGER')
+      if (!validRecovery(a.claim) || (original && original.recoveredLease !== a.claim.recoveredLease))
+        errors.add('CLAIM_RECOVERY')
+      if (original && kind !== 'LOST') results.set(original, kind)
       if (!open.delete(k)) {
         if (kind !== 'LOST') gaps.add('CLAIM_NOT_RECORDED')
       }
@@ -1600,6 +1620,7 @@ function account(s, observations) {
       lost,
       failures,
       openClaims: open.size,
+      leaseFollowUp: leaseFollowUp(claims, open, results, errors.size > 0),
       historyChunks: s.history.size,
       entries: book.entries,
       duplicateSources: book.duplicates(),
@@ -1725,6 +1746,9 @@ export function reconcileFollow(client, observer, clock) {
     timeUnit: 'epoch_seconds',
     pulse204,
     ...(clock ? { clock: reconcileClock(clock, slots, client) } : {}),
+    leaseFollowUp: Object.fromEntries(
+      Object.keys(accounts[0].leaseFollowUp).map((k) => [k, sum(accounts, (a) => a.leaseFollowUp[k])]),
+    ),
     denominators: {
       accounts: size,
       plans: size * 2,

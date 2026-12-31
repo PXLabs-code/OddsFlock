@@ -563,6 +563,7 @@ test('workerd enrolls a password-only test slot and commits both paper feeds, re
   assert.equal(scan.reads.activity.requests, 1)
   assert.equal(scan.claim.batch, 1)
   assert.equal(scan.claim.pool, 5)
+  assert.equal(Object.hasOwn(scan.claim, 'recoveredLease'), false)
   assert(scan.claim.wokenAt <= scan.claim.claimed)
   assert.deepEqual(scan.claim, report.events.at(-2).payload)
   const traces = scan.traces as ScanTrace[]
@@ -618,10 +619,10 @@ test('workerd enrolls a password-only test slot and commits both paper feeds, re
         db
           .prepare(
             sequence +
-              `INSERT INTO paper_accounts(owner,email_tag,created,portfolio,due,revision)
-        SELECT 'test:bulk-'||i,'bulk-'||i,?,?,1,2 FROM seq`,
+              `INSERT INTO paper_accounts(owner,email_tag,created,portfolio,due,revision,lease)
+        SELECT 'test:bulk-'||i,'bulk-'||i,?,?,1,2,CASE WHEN i%2=1 THEN ?-i ELSE 0 END FROM seq`,
           )
-          .bind(at, JSON.stringify(portfolio)),
+          .bind(at, JSON.stringify(portfolio), at),
         db
           .prepare(
             sequence +
@@ -631,7 +632,51 @@ test('workerd enrolls a password-only test slot and commits both paper feeds, re
           .bind(synthetic, at, expires),
       ])
       requests.length = 0
+      // Each expired lease above is unique. A multi-owner claim sets the
+      // same deadline for all five owners, forcing the second D1 statement
+      // to fail after the first has written its CLAIMED receipts.
+      await db.prepare('CREATE UNIQUE INDEX reject_batch ON paper_accounts(lease) WHERE lease>0').all()
+      const failed = await mf.dispatchFetch(origin + '/api/paper-clock/')
+      assert.equal(failed.status, 503)
+      assert.equal(failed.headers.get('X-OddsFlock-Pulse'), null)
+      assert.equal(await failed.text(), '')
+      assert.deepEqual(requests, [])
+      assert.deepEqual(
+        await db
+          .prepare(
+            `SELECT count(*) AS intact, count(e.id) AS events, count(h.id) AS histories
+        FROM paper_accounts a JOIN paper_test_accounts t USING(owner)
+        LEFT JOIN paper_test_events e USING(owner) LEFT JOIN paper_history h USING(owner)
+        WHERE t.run=? AND a.revision=2 AND a.due=1 AND a.failures=0
+          AND a.lease=CASE WHEN t.slot%2=1 THEN ?-t.slot ELSE 0 END`,
+          )
+          .bind(synthetic, at)
+          .first(),
+        { intact: 100, events: 0, histories: 0 },
+      )
+      await db.prepare('DROP INDEX reject_batch').all()
       const id = await wake()
+      const receipts = await db
+        .prepare(
+          `SELECT t.slot, c.payload, json_extract(s.payload,'$.claim') AS carried
+        FROM paper_test_accounts t JOIN paper_test_events c USING(owner)
+        JOIN paper_test_events s USING(owner)
+        WHERE t.run=? AND c.kind='CLAIMED' AND s.kind='SCANNED' AND c.id<s.id`,
+        )
+        .bind(synthetic)
+        .all<{ slot: number; payload: string; carried: string }>()
+      assert.equal(receipts.results.length, 100)
+      assert.equal(new Set(receipts.results.map((r) => r.slot)).size, 100)
+      for (const { slot, payload, carried } of receipts.results) {
+        const claim = JSON.parse(payload)
+        assert.equal(claim.pulseId, id)
+        assert.equal(claim.revision, 2)
+        assert.equal(claim.due, 1)
+        assert.equal(claim.lease, claim.claimed + 90)
+        if (slot % 2) assert.equal(claim.recoveredLease, at - slot)
+        else assert.equal(Object.hasOwn(claim, 'recoveredLease'), false)
+        assert.deepEqual(JSON.parse(carried), claim)
+      }
       const stats = await db
         .prepare(
           `

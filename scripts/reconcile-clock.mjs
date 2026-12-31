@@ -27,6 +27,46 @@ function summary(values) {
   const p = (q) => values[Math.ceil(values.length * q) - 1] ?? null
   return { n: values.length, min: values[0] ?? null, p50: p(0.5), p95: p(0.95), max: p(1) }
 }
+
+// Separate evidence about subsequent work from the original open claims.
+// A later receipt belongs only to its own claim, even if several earlier
+// leases expired before it. Never synthesize a result for those leases.
+export function leaseFollowUp(claims, open, results, conflicting) {
+  const totals = {
+    openClaims: open.size,
+    withoutMatch: open.size,
+    explicit: 0,
+    possibleRenewal: 0,
+    timingOnly: 0,
+    laterScanned: 0,
+    laterFailed: 0,
+    distinctResults: 0,
+  }
+  if (conflicting || !open.size) return totals
+  const pending = new Set(open.values())
+  const later = new Map()
+  const counted = new Set()
+  for (let i = claims.length - 1; i >= 0; i--) {
+    const c = claims[i]
+    const key = c.revision + '/' + c.due
+    if (results.has(c)) later.set(key, c)
+    if (!pending.has(c)) continue
+    const next = later.get(key)
+    if (!next || next.claimed < c.lease) continue
+    // With intervening claims the marker may refer to another lease.
+    // A renewal can extend the initially logged deadline without a receipt.
+    if (claims[i + 1] !== next || !Object.hasOwn(next, 'recoveredLease')) totals.timingOnly++
+    else if (next.recoveredLease === c.lease) totals.explicit++
+    else totals.possibleRenewal++
+    totals.withoutMatch--
+    if (results.get(next) === 'SCANNED') totals.laterScanned++
+    else totals.laterFailed++
+    counted.add(next)
+  }
+  totals.distinctResults = counted.size
+  return totals
+}
+
 export function reconcileClock(lines, slots, client) {
   const issues = new Set()
   const pulses = new Map()
@@ -106,6 +146,7 @@ export function reconcileClock(lines, slots, client) {
     claimed = 0,
     missingStats = 0
   for (const slot of slots) {
+    if (slot.errors.has('CLAIM_RECOVERY')) issues.add('CLAIM_RECOVERY')
     let lastClaim,
       first = true
     const used = new Set()

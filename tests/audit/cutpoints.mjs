@@ -16,11 +16,15 @@ const stopAt = process.argv[3]
 const stages = ['claim', 'portfolio', 'history', 'commit']
 const epoch = 1800000000
 let now = epoch
+let pricedAt
 Date.now = () => now * 1000
 const plan = strategy(903, epoch - 240)
 globalThis.fetch = async (input) => {
   const url = new URL(input)
-  if (url.hostname === 'clob.polymarket.com') return Response.json([depth()])
+  if (url.hostname === 'clob.polymarket.com') {
+    pricedAt = now
+    return Response.json([depth()])
+  }
   assert.equal(url.hostname, 'data-api.polymarket.com')
   assert.equal(url.pathname, '/v2/activity')
   if (stopAt === 'claim' && now === epoch) process.exit(81)
@@ -74,6 +78,9 @@ if (stopAt) {
   assert.equal(first.revision, 1)
   const batch = db.batch.bind(db)
   db.batch = async (statements) => {
+    // The lease transaction also has two statements. Only interrupt
+    // portfolio/history writes after the second trade has been priced.
+    if (pricedAt !== epoch) return batch(statements)
     assert.equal(statements.length, 2)
     if (stopAt === 'portfolio' || stopAt === 'history') {
       const cut = stopAt === 'portfolio' ? 1 : 2

@@ -54,8 +54,8 @@ async function run(lines) {
     db.batch = async (sql) => {
       const result = await batch(sql)
       const history = result.at(-1).results.filter((r) => typeof r.entries === 'string')
-      batchesRead = history.length
-      historyInputBytes = history.reduce((sum, r) => sum + Buffer.byteLength(r.entries), 0)
+      batchesRead += history.length
+      historyInputBytes += history.reduce((sum, r) => sum + Buffer.byteLength(r.entries), 0)
       return result
     }
     const query = () =>
@@ -65,6 +65,9 @@ async function run(lines) {
     const sample = []
     let bodyBytes
     for (let i = 0; i < 34; i++) {
+      // Count all history reads per request, even if other SQL batches run.
+      batchesRead = 0
+      historyInputBytes = 0
       const start = performance.now()
       const res = await worker.fetch(query(), { DB: db })
       const body = await res.text()

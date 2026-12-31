@@ -1033,6 +1033,201 @@ test('trigger fields are all present or all absent and must pair across the clai
   }
 })
 
+function unfinishedLease(offset = 110) {
+  const f = fixture()
+  const prior = { ...f.claim, claimed: start + offset, lease: start + offset + 90 }
+  f.events.splice(4, 0, f.event(15, 'CLAIMED', offset, prior))
+  return { ...f, prior }
+}
+
+test('expired leases and timing alone never replace a missing result or change audit denominators', () => {
+  const legacy = unfinishedLease().audit()
+  for (const evidence of ['explicit', 'timingOnly', 'possibleRenewal'] as const) {
+    const f = unfinishedLease(evidence === 'possibleRenewal' ? 61 : 110)
+    if (evidence !== 'timingOnly')
+      Object.assign(f.claim, {
+        recoveredLease: f.prior.lease + (evidence === 'possibleRenewal' ? 45 : 0),
+      })
+    const out = f.audit()
+    const a = out.accounts[0]
+    assert.deepEqual(a.errors, [])
+    assert.deepEqual(a.gaps, ['UNFINISHED_CLAIM'])
+    assert.equal(a.status, 'INCOMPLETE')
+    assert.deepEqual([a.claims, a.openClaims, a.committed, a.lost, a.failed], [2, 1, 1, 0, 0])
+    assert.equal(a.reconciledFills, 0)
+    assert.equal(a.leaseFollowUp[evidence], 1)
+    assert.equal(a.leaseFollowUp.laterScanned, 1)
+    assert.equal(a.leaseFollowUp.distinctResults, 1)
+    assert.equal(a.leaseFollowUp.withoutMatch, 0)
+    assert.deepEqual(out.leaseFollowUp, a.leaseFollowUp)
+    assert.deepEqual(out.denominators, legacy.denominators)
+    assert(!JSON.stringify(out).includes('recoveredLease'))
+  }
+  const early = unfinishedLease(111).audit()
+  assert.equal(early.leaseFollowUp.withoutMatch, 1)
+  assert.equal(early.leaseFollowUp.laterScanned, 0)
+})
+
+test('a recovery marker cannot supply a missing claim, missing result or missing ledger', () => {
+  const missing = fixture()
+  Object.assign(missing.claim, { recoveredLease: start + 200 })
+  const orphan = missing.audit()
+  assert.deepEqual(orphan.accounts[0].gaps, ['CLAIM_NOT_RECORDED'])
+  assert.equal(orphan.accounts[0].status, 'INCOMPLETE')
+  assert.equal(orphan.leaseFollowUp.openClaims, 0)
+  assert.equal(orphan.denominators.committedFollowFills, 2)
+  assert.equal(orphan.denominators.reconciledFills, 0)
+
+  const f = unfinishedLease()
+  Object.assign(f.claim, { recoveredLease: f.prior.lease })
+  f.history.length = 0
+  const noLedger = f.audit()
+  assert(noLedger.accounts[0].errors.includes('BATCH_ENTRY_COUNT'))
+  assert.equal(noLedger.leaseFollowUp.distinctResults, 0)
+  assert.equal(noLedger.denominators.reconciledFills, 0)
+  f.events.splice(-2, 1)
+  Object.assign(f.progress, empty, { revision: 3, plans: [f.a, f.b] })
+  const noReceipt = f.audit()
+  assert.deepEqual(noReceipt.accounts[0].errors, [])
+  assert.deepEqual(noReceipt.accounts[0].gaps, ['UNFINISHED_CLAIM'])
+  assert.equal(noReceipt.leaseFollowUp.openClaims, 2)
+  assert.equal(noReceipt.leaseFollowUp.withoutMatch, 2)
+  assert.equal(noReceipt.leaseFollowUp.distinctResults, 0)
+  assert.equal(noReceipt.denominators.committed, 0)
+  assert.equal(noReceipt.denominators.committedFollowFills, 0)
+})
+
+test('one later scan cannot close multiple expired leases or balance their clock pulses', () => {
+  const f = fixture()
+  for (const e of f.follow.slice(-2))
+    Object.assign(e.payload, { cadenceSeconds: 20, due: e.recorded + 20 })
+  const stats = { requests: 1, shared: 0, sharedOk: 0, expired: 0, failed: 0 }
+  Object.assign(f.scanned, {
+    cadenceSeconds: 20,
+    due: start + 224,
+    reads: { activity: stats, inventory: stats, books: stats },
+  })
+  const clock: object[] = []
+  const claims = [21, 111, 201].map((offset, i) => {
+    const claimed = start + offset
+    const pulseId = i + '1111111-1111-4444-8111-111111111111'
+    const at = claimed * 1000
+    const attempt = i + 1
+    clock.push(
+      { event: 'clock_start', attempt, at },
+      {
+        event: 'clock_result',
+        attempt,
+        at: at + 4000,
+        elapsedMs: 4000,
+        skipped: 0,
+        ok: true,
+        status: 204,
+        pulseId,
+      },
+    )
+    return {
+      revision: 2,
+      claimed,
+      due: start + 21,
+      lease: claimed + 90,
+      wake: 'paper-clock',
+      pulseId,
+      wokenAt: claimed,
+      batch: 1,
+      ...(i ? { recoveredLease: claimed } : {}),
+    }
+  })
+  clock.push({
+    event: 'clock_end',
+    at: (start + 206) * 1000,
+    attempts: 3,
+    missed: 0,
+    failures: 0,
+    interrupted: false,
+  })
+  f.events.splice(4, 1, ...claims.map((c, i) => f.event(15 + i, 'CLAIMED', c.claimed - start, c)))
+  f.scanned.claim = { ...claims[2] }
+  const audit = () => reconcileFollow([f.snapshot, f.last], f.observer, clock)
+  const out = audit()
+  assert.deepEqual(out.accounts[0].errors, [])
+  assert.deepEqual(out.accounts[0].gaps, ['UNFINISHED_CLAIM'])
+  assert.deepEqual(out.leaseFollowUp, {
+    openClaims: 2,
+    withoutMatch: 0,
+    explicit: 1,
+    possibleRenewal: 0,
+    timingOnly: 1,
+    laterScanned: 2,
+    laterFailed: 0,
+    distinctResults: 1,
+  })
+  assert.deepEqual(out.clock?.serviceErrors, ['PULSE_SIZE'])
+  assert.equal(out.clock?.matched, 3)
+  assert.equal(out.clock?.committed, 1)
+  assert.equal(out.denominators.committedFollowFills, 2)
+  assert.equal(out.denominators.reconciledFills, 0)
+  Reflect.deleteProperty(f.scanned.claim, 'recoveredLease')
+  assert(audit().clock?.serviceErrors.includes('CLAIM_RECOVERY'))
+})
+
+test('stringified result keys cannot close a claim or establish a later result', () => {
+  const f = unfinishedLease()
+  Object.assign(f.claim, { recoveredLease: f.prior.lease })
+  f.scanned.claim = Object.assign({ ...f.claim }, { lease: String(f.claim.lease) })
+  const out = f.audit()
+  assert(out.accounts[0].gaps.includes('CLAIM_NOT_RECORDED'))
+  assert.equal(out.accounts[0].openClaims, 2)
+  assert.equal(out.leaseFollowUp.distinctResults, 0)
+  assert.equal(out.denominators.reconciledFills, 0)
+})
+
+test('an expired claim can precede a failure, a LOST result is not evidence of completed work', () => {
+  for (const kind of ['FAILED', 'LOST']) {
+    const f = unfinishedLease()
+    Object.assign(f.claim, { recoveredLease: f.prior.lease })
+    const resultClaim = { ...f.claim }
+    const end = f.event(25, kind, 204, {
+      claim: resultClaim,
+      retryAt: start + 234,
+      reason: 'SCAN_DEADLINE',
+      traces: [],
+    })
+    f.events.splice(-2, 1, end)
+    Object.assign(f.progress, empty, { revision: 3, plans: [f.a, f.b] })
+    f.history.length = 0
+    const out = f.audit()
+    const failed = Number(kind === 'FAILED')
+    assert.deepEqual(out.accounts[0].errors, [])
+    assert.equal(out.accounts[0].status, 'INCOMPLETE')
+    assert.equal(out.leaseFollowUp.openClaims, 1)
+    assert.equal(out.leaseFollowUp.laterFailed, failed)
+    assert.equal(out.leaseFollowUp.explicit, failed)
+    assert.equal(out.leaseFollowUp.laterScanned, 0)
+    assert.equal(out.denominators.failedClaims, failed)
+    assert.equal(out.denominators.lostClaims, 1 - failed)
+    Reflect.deleteProperty(resultClaim, 'recoveredLease')
+    assert(f.audit().accounts[0].errors.includes('CLAIM_RECOVERY'))
+  }
+})
+
+test('a recovered lease must be an expired positive second repeated verbatim on the result', () => {
+  for (const recoveredLease of [null, 0, -1, 1.5, start + 199, start + 201, secret]) {
+    const f = unfinishedLease()
+    Object.assign(f.claim, { recoveredLease })
+    const out = f.audit()
+    assert(out.accounts[0].errors.includes('CLAIM_RECOVERY'))
+    assert.equal(out.leaseFollowUp.distinctResults, 0)
+    assert(!JSON.stringify(out).includes(secret))
+  }
+  for (const onlyResult of [true, false]) {
+    const f = unfinishedLease()
+    f.scanned.claim = { ...f.claim }
+    Object.assign(onlyResult ? f.scanned.claim : f.claim, { recoveredLease: f.prior.lease })
+    assert(f.audit().accounts[0].errors.includes('CLAIM_RECOVERY'))
+  }
+})
+
 test('pooled claims require the same bounded scheduler and identity on claim and result', () => {
   const wake = {
     wake: 'paper-clock',

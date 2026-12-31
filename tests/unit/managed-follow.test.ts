@@ -30,6 +30,8 @@ type Log = {
       traces?: ScanTrace[]
       claim?: object
       pulseId?: string
+      lease?: number
+      recoveredLease?: number
       cadenceSeconds?: number
       cooldownDue?: number
       batch?: number
@@ -659,7 +661,8 @@ test('refill failure waits for previously leased owners and does not return a su
     return 1
   })
   f.sql.exec(`CREATE TEMP TRIGGER reject_refill BEFORE UPDATE OF lease ON paper_accounts
-    WHEN NEW.lease>0 AND EXISTS (SELECT 1 FROM paper_test_events WHERE kind='CLAIMED')
+    WHEN NEW.lease>0 AND EXISTS (SELECT 1 FROM paper_test_events WHERE kind='CLAIMED'
+      AND owner=NEW.owner AND json_extract(payload,'$.batch')>1)
     BEGIN SELECT fail_refill(); SELECT RAISE(ABORT, 'private-database-error'); END`)
   const release = stalledRead(f, 560)
   let done = false
@@ -681,7 +684,203 @@ test('refill failure waits for previously leased owners and does not return a su
     f.sql.prepare("SELECT count(*) AS n FROM paper_test_events WHERE kind='SCANNED'").get()?.n,
     5,
   )
+  assert.equal(
+    f.sql.prepare("SELECT count(*) AS n FROM paper_test_events WHERE kind='CLAIMED'").get()?.n,
+    5,
+  )
   assert.equal(f.sql.prepare('SELECT count(*) AS n FROM paper_accounts WHERE lease>0').get()?.n, 0)
+})
+
+for (const fault of ['receipt', 'lease'] as const) {
+  test('a failed ' + fault + ' write rolls back the entire mixed claim before any read', async (t) => {
+    const f = fixture(t)
+    const regular = f.session()
+    const first = f.session(1)
+    const second = f.session(2)
+    await regular.ok(regular.follow(0, 580))
+    await first.ok(first.follow(0, 581, activity))
+    f.advance(1)
+    await second.ok(second.follow(0, 582))
+    await second.ok(second.follow(1, 583, activity))
+    f.advance(20)
+    const snapshot = () =>
+      f.sql
+        .prepare('SELECT owner,revision,due,lease,failures,portfolio FROM paper_accounts ORDER BY owner')
+        .all()
+    const initial = snapshot()
+    const when =
+      fault === 'receipt'
+        ? "BEFORE INSERT ON paper_test_events WHEN NEW.kind='CLAIMED'"
+        : 'BEFORE UPDATE OF lease ON paper_accounts WHEN NEW.lease>0'
+    let pending = 0
+    f.sql.function('reject_claim', (count) => {
+      pending = Number(count)
+      return 1
+    })
+    // Fail while the transaction already contains at least one CLAIMED row.
+    f.sql.exec(`CREATE TEMP TRIGGER reject_write ${when}
+      AND EXISTS (SELECT 1 FROM paper_test_events WHERE kind='CLAIMED')
+      BEGIN SELECT reject_claim((SELECT count(*) FROM paper_test_events WHERE kind='CLAIMED'));
+        SELECT RAISE(ABORT, 'fixture'); END`)
+    await assert.rejects(f.tick('paper-clock'), /^Error: SCAN_WRITE$/)
+    assert.equal(pending, fault === 'receipt' ? 1 : 2)
+    assert.deepEqual(snapshot(), initial)
+    assert.deepEqual(kinds(await first.log()), ['FOLLOW'])
+    assert.deepEqual(kinds(await second.log()), ['FOLLOW', 'FOLLOW'])
+    assert.equal(f.network.reads.length, 0)
+    assert.equal(f.network.books, 0)
+    assert.equal(f.sql.prepare('SELECT count(*) AS n FROM paper_history').get()?.n, 0)
+    f.sql.exec('DROP TRIGGER reject_write')
+    const pulseId = await f.tick('paper-clock')
+    assert.equal((await regular.state()).revision, 2)
+    assert.equal(
+      f.sql.prepare('SELECT count(*) AS n FROM paper_test_events WHERE owner=?').get(regular.owner)?.n,
+      0,
+    )
+    for (const [user, revision, due] of [
+      [first, 1, f.now() - 1],
+      [second, 2, f.now()],
+    ] as const) {
+      const log = await user.log()
+      assert.deepEqual(kinds(log).slice(revision), ['CLAIMED', 'SCANNED'])
+      const claim = log.events[revision].payload
+      assert.deepEqual(claim, {
+        revision,
+        due,
+        lease: f.now() + 90,
+        claimed: f.now(),
+        wokenAt: f.now(),
+        wake: 'paper-clock',
+        batch: 1,
+        pool: 5,
+        pulseId,
+      })
+      assert.deepEqual(log.events.at(-1)!.payload.claim, claim)
+      assert.equal(log.progress.revision, revision + 1)
+      assert.equal(log.progress.lease, 0)
+    }
+  })
+}
+
+test('ordinary owners keep their places in a full claim and only selected test owners get receipts', async (t) => {
+  const f = fixture(t)
+  const managed = Array.from({ length: 4 }, (_, i) => f.session(i + 1))
+  for (const user of managed) {
+    await user.ok(user.follow(0, 586))
+    f.advance(1)
+  }
+  const regular = Array.from({ length: 3 }, () => f.session())
+  for (const user of regular) await user.ok(user.follow(0, 587))
+  f.advance(20)
+  const pulse = await f.tick('paper-clock')
+  // The three ordinary owners are due later but have priority. The first
+  // five places therefore include exactly the two earliest test owners.
+  for (const user of regular) assert.equal((await user.state()).revision, 2)
+  for (const [i, user] of managed.entries()) {
+    const log = await user.log()
+    assert.deepEqual(kinds(log), ['FOLLOW', 'CLAIMED', 'SCANNED'])
+    const claim = log.events[1].payload
+    assert.equal(claim.pulseId, pulse)
+    if (i < 2) assert.equal(claim.batch, 1)
+    else assert(claim.batch && claim.batch > 1)
+    assert.deepEqual(log.events[2].payload.claim, claim)
+    assert.equal(log.progress.revision, 2)
+  }
+  assert.equal(
+    f.sql.prepare("SELECT count(*) AS n FROM paper_test_events WHERE kind='CLAIMED'").get()?.n,
+    4,
+  )
+})
+
+test('a missing completion leaves the original claim visible and an expired retry books once', async (t) => {
+  const f = fixture(t)
+  const user = f.session(1)
+  await user.ok(user.follow(0, 584, activity))
+  f.advance(20)
+  const claimed = f.now()
+  f.network.buyAt = claimed - 1
+  // The scan commit and its error handler both fail before they can publish
+  // an outcome. The next invocation must not invent a receipt for either.
+  f.sql.exec(`CREATE TEMP TRIGGER reject_outcome BEFORE INSERT ON paper_test_events
+    WHEN NEW.kind IN ('SCANNED','FAILED','LOST') BEGIN SELECT RAISE(ABORT,'fixture'); END`)
+  await assert.rejects(f.tick('paper-clock'), /^Error: SCAN_WRITE$/)
+  const abandoned = await user.log()
+  assert.deepEqual(kinds(abandoned), ['FOLLOW', 'CLAIMED'])
+  assert.equal(abandoned.events[1].payload.lease, claimed + 90)
+  assert.equal(abandoned.progress.lease, claimed + 90)
+  assert.equal(abandoned.progress.revision, 1)
+  assert.deepEqual(abandoned.history, [])
+  f.sql.exec('DROP TRIGGER reject_outcome')
+  f.advance(116)
+  const pulse = await f.tick('paper-clock')
+  const retried = await user.log()
+  assert.deepEqual(kinds(retried), ['FOLLOW', 'CLAIMED', 'CLAIMED', 'SCANNED'])
+  assert.deepEqual(retried.events[1], abandoned.events[1])
+  const next = retried.events[2].payload
+  assert.equal(next.pulseId, pulse)
+  assert.equal(next.recoveredLease, claimed + 90)
+  assert.equal(next.lease, f.now() + 90)
+  assert.deepEqual(retried.events[3].payload.claim, next)
+  assert.equal(retried.progress.cash, 975e6)
+  assert.equal(retried.progress.lease, 0)
+  assert.equal(retried.history.length, 1)
+  assert.equal(retried.history[0].entries.length, 1)
+  assert.equal(retried.history[0].entries[0].sourceAt, f.network.buyAt)
+  f.advance(20)
+  await f.tick('paper-clock')
+  const replay = await user.log()
+  assert.equal(Object.hasOwn(replay.events.at(-2)!.payload, 'recoveredLease'), false)
+  assert.deepEqual(replay.history, retried.history)
+  assert.equal(replay.progress.cash, retried.progress.cash)
+})
+
+test('at exact expiry a late owner cannot release the replacement lease or write a second fill', async (t) => {
+  const f = fixture(t)
+  const user = f.session(1)
+  await user.ok(user.follow(0, 585, activity))
+  f.advance(20)
+  const expiry = f.now() + 90
+  f.network.buyAt = f.now() - 1
+  const old = Promise.withResolvers<void>()
+  const replacement = Promise.withResolvers<void>()
+  f.network.beforeReply = async () => {
+    await (f.network.reads.length === 1 ? old.promise : replacement.promise)
+  }
+  const original = f.tick('paper-clock')
+  let retry: Promise<string> | undefined
+  try {
+    await waitForWrites(() => f.network.reads.length === 1)
+    f.advance(89)
+    await f.tick('paper-clock')
+    assert.deepEqual(kinds(await user.log()), ['FOLLOW', 'CLAIMED'])
+    f.advance(1)
+    retry = f.tick('paper-clock')
+    await waitForWrites(() => f.network.reads.length === 2)
+    const owned = await user.log()
+    assert.deepEqual(kinds(owned), ['FOLLOW', 'CLAIMED', 'CLAIMED'])
+    assert.equal(owned.events[2].payload.recoveredLease, expiry)
+    assert.equal(owned.progress.lease, expiry + 90)
+    old.resolve()
+    await original
+    const late = await user.log()
+    assert.deepEqual(kinds(late), ['FOLLOW', 'CLAIMED', 'CLAIMED', 'LOST'])
+    assert.deepEqual(late.events[3].payload.claim, owned.events[1].payload)
+    assert.deepEqual(late.progress, owned.progress)
+    assert.deepEqual(late.history, [])
+  } finally {
+    old.resolve()
+    replacement.resolve()
+    await Promise.all([original, retry])
+  }
+  const final = await user.log()
+  assert.deepEqual(kinds(final), ['FOLLOW', 'CLAIMED', 'CLAIMED', 'LOST', 'SCANNED'])
+  assert.deepEqual(final.events[4].payload.claim, final.events[2].payload)
+  assert.equal(final.progress.failures, 0)
+  assert.equal(final.progress.revision, 2)
+  assert.equal(final.progress.lease, 0)
+  assert.equal(final.progress.cash, 975e6)
+  assert.equal(final.history.length, 1)
+  assert.equal(final.history[0].entries.length, 1)
 })
 
 test('stop revokes a live lease, preserves read access and prevents later writes or scans', async (t) => {

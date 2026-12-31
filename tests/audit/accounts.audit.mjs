@@ -503,6 +503,8 @@ test('A18: a withdrawal or replacement of a signal between pricing and commit ca
     const racing = {
       prepare: db.prepare,
       async batch(statements) {
+        // The earlier lease transaction must see the still-valid signal.
+        if (books === before) return db.batch(statements)
         changes++
         if (!expire) now += 2
         if (change === 'revoke')
